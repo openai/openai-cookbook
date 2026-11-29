@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -13,10 +14,9 @@ def get_changed_notebooks(base_ref: str = "origin/main") -> list[Path]:
     result = subprocess.run(
         ["git", "diff", "--name-only", "-z", base_ref, "--", "*.ipynb"],
         capture_output=True,
-        text=True,
         check=True,
     )
-    return [Path(path) for path in result.stdout.split("\0") if path]
+    return [Path(os.fsdecode(path)) for path in result.stdout.split(b"\0") if path]
 
 
 def is_valid_notebook(path: Path) -> bool:

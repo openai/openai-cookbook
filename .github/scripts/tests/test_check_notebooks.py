@@ -32,6 +32,13 @@ class ChangedNotebookPathsTest(unittest.TestCase):
                 Path("examples/多语言/notebook.ipynb"),
                 Path("examples/space topic/notebook.ipynb"),
             ]
+            if os.name == "posix":
+                paths.extend(
+                    [
+                        Path("examples/carriage\rreturn/notebook.ipynb"),
+                        Path("examples/crlf\r\nnotebook.ipynb"),
+                    ]
+                )
             for path in paths:
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)

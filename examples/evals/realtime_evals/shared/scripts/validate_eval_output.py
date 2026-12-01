@@ -269,6 +269,9 @@ def _validate_dynamic_grade_means(
     for grade_column in sorted(
         column for column in results.columns if column.endswith("_grade")
     ):
+        # CSV loads missing scores as empty strings, and the summary omits unscored graders.
+        if results[grade_column].eq("").all():
+            continue
         mean_key = f"{grade_column}_mean"
         if mean_key not in summary:
             raise ValueError(

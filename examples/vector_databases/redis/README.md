@@ -38,7 +38,7 @@ RediSearch uses compressed, inverted indexes for fast indexing with a low memory
 * Stemming-based query expansion in [many languages](https://redis.io/docs/stack/search/reference/stemming/) (using [Snowball](http://snowballstem.org/))
 * Support for Chinese-language tokenization and querying (using [Friso](https://github.com/lionsoul2014/friso))
 * Numeric filters and ranges
-* Geospatial searches using [Redis geospatial indexing](/commands/georadius)
+* Geospatial searches using [Redis geospatial indexing](https://redis.io/docs/latest/commands/georadius/)
 * A powerful aggregations engine
 * Supports for all utf-8 encoded text
 * Retrieve full documents, selected fields, or only the document IDs

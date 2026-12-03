@@ -109,6 +109,8 @@ Grading combines deterministic checks with an independent LLM judge. Determinist
 
 Consumption is tracked separately for the evaluated assistant’s frontend and backend.
 
+Testing across languages and longer conversations can produce more audio than you can manually review. Audio Perception lets you send live or recorded audio directly to OpenAI’s frontier models for evaluation. The models can understand what is said, how it is spoken and other sounds in the recording. These automated listening checks can uncover issues a transcript misses, even in languages you don’t speak. The cookbook [Evaluating & Tuning GPT-Live Conversations with Audio Perception](https://github.com/openai/audio-perception-voice-tuning-cookbook/blob/main/articles/audio_perception_voice_tuning.md) shows how to use these findings to revise a voice or prompt and test whether the next recording improves.
+
 Human reviewers can fill gaps in automated evaluation, particularly for subjective audio qualities such as naturalness, prosody, pronunciation, and whether the conversation feels appropriately paced.
 
 | **Category** | **Metric** | **Description** | **Applies to** |

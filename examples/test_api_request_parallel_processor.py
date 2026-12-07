@@ -1,6 +1,6 @@
 import unittest
 
-from examples.api_request_parallel_processor import api_endpoint_from_url
+from api_request_parallel_processor import api_endpoint_from_url
 
 
 class TestApiEndpointFromUrl(unittest.TestCase):

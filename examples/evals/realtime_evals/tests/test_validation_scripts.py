@@ -9,16 +9,15 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from run_harness.run_realtime_evals import compute_summary
 from shared.scripts.validate_eval_output import validate_output
 from shared.scripts.validate_eval_input import validate_input
 from shared.result_types import (
     EvalErrorInfo,
     ExpectedToolCall,
-    NumericMetricSummary,
     OutputTokenUsage,
     ResultLatencies,
     RunEvalRunConfig,
-    RunEvalRunSummary,
     RunTurnArtifactPaths,
     RunTurnResult,
     ToolCallGrade,
@@ -88,7 +87,10 @@ def test_validate_input_rejects_walk_audio_with_wrong_format(tmp_path: Path) -> 
         validate_input("walk", dataset_path)
 
 
-def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
+@pytest.mark.parametrize("include_unscored_grader", [False, True])
+def test_validate_output_accepts_valid_run_output(
+    tmp_path: Path, include_unscored_grader: bool
+) -> None:
     run_dir = tmp_path / "run_harness" / "results" / "demo_run"
     user_audio_path = run_dir / "audio" / "sim_1" / "turn_01_user.wav"
     assistant_audio_path = run_dir / "audio" / "sim_1" / "turn_01_assistant.wav"
@@ -124,13 +126,14 @@ def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
     )
     row.set_grader_result("instruction_following", 1, "ok")
 
-    pd.DataFrame([row.to_csv_row()]).to_csv(run_dir / "results.csv", index=False)
+    results = pd.DataFrame([row.to_csv_row()])
+    if include_unscored_grader:
+        results["unscored_grade"] = None
+    results.to_csv(run_dir / "results.csv", index=False)
 
-    summary = RunEvalRunSummary(
-        total_rows=1,
-        failed_simulations=0,
-        grade_means={"instruction_following_grade_mean": 1.0},
-        config=RunEvalRunConfig(
+    summary = compute_summary(
+        results,
+        RunEvalRunConfig(
             run_name="demo_run",
             assistant_model_default="assistant-model",
             simulator_model_default="simulator-model",
@@ -141,7 +144,6 @@ def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
             real_time=False,
             data_csv=tmp_path / "run_harness" / "data" / "simulations.csv",
         ),
-        latency_response_done_ms=NumericMetricSummary(avg=250.0),
     )
     summary_dict = summary.to_flat_summary()
     (run_dir / "summary.json").write_text(

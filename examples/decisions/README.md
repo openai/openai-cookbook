@@ -1,3 +1,19 @@
+# Decisions API examples
+
+The [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
+answers focused questions about text, images, and JSON. These examples show how
+to use its answers in application workflows.
+
+- **[Customer-support routing](customer_request_routing.ipynb)**:
+  Classify banking-support messages into four queues using choice questions.
+  [Setup and running instructions](#route-customer-support-messages-with-the-decisions-api)
+  follow below.
+- **[Product and campaign review](product_content_review/README.md)**:
+  Compare submitted images against catalog records, campaign requirements, and
+  approved references. Identify mismatches and cases where more evidence is needed.
+
+---
+
 # Route customer-support messages with the Decisions API
 
 The [Decisions API](https://developers.openai.com/api/docs/guides/decisions)

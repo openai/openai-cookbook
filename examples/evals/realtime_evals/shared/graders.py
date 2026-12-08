@@ -348,16 +348,19 @@ def check_tool_args_correct(
 ) -> tuple[bool, str]:
     """Deterministically verify that a named tool call includes expected args."""
 
-    for tool_call in tool_calls:
-        if _tool_call_name(tool_call) != expected_tool_name:
-            continue
-        actual_args = _tool_call_arguments(tool_call)
+    matching_args = [
+        _tool_call_arguments(tool_call)
+        for tool_call in tool_calls
+        if _tool_call_name(tool_call) == expected_tool_name
+    ]
+    for actual_args in matching_args:
         if expected_args_subset(dict(expected_args), actual_args):
             return True, ""
+    if matching_args:
         return (
             False,
             f"Arguments for {expected_tool_name} did not match. "
-            f"Expected subset {dict(expected_args)}, got {actual_args}.",
+            f"Expected subset {dict(expected_args)}, got {matching_args[0]}.",
         )
 
     return False, f"Expected tool call {expected_tool_name} was not found."

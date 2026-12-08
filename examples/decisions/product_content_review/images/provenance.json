@@ -17,8 +17,9 @@
   },
   "documentation_assets": {
     "architecture.png": {
-      "purpose": "Two-stage workflow diagram; not sent to the API",
-      "sha256": "9c3b679cf21ee63098063a4a5064c08e997adc651bd36f5704093299b6c657c4"
+      "source": "OpenAI Diagrams",
+      "purpose": "Shows how the app routes a listing or campaign image based on two Decisions API answers.",
+      "sha256": "836672c6d650fbd76f4cc06a462ebe7a1cc210e215242d4ae99a499d06816b0e"
     }
   },
   "additional_assets": {

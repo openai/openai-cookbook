@@ -17,7 +17,7 @@ A retailer is launching a navy backpack. Suppliers submit listing photos, and de
 | Listing review | Catalog record and approved product photo | Supplier's product photo | Color and front-pocket configuration |
 | Campaign review | Campaign requirements and approved creative | Designer's campaign variant | Product appearance and required disclosure |
 
-![Two-stage product and campaign review with the Decisions API](images/architecture.png)
+<p align="center" style="width: min(100%, clamp(480px, 78%, 600px)); margin-inline: auto;"><img src="images/architecture.png" width="600" alt="The app flags any mismatch for an editor. Otherwise, insufficient evidence or a refusal prompts a request for a clearer image. Two matches proceed to editorial review."></p>
 
 We keep one product and one campaign reference fixed so each change is easy to inspect. In an application, select records using the submitted asset's product and campaign IDs. Nine examples use small changes to the same backpack: a correct listing, different color, changed pockets, cropped detail, permitted campaign layout change, altered campaign product, missing disclosure, unreadable disclosure, and combined pocket and disclosure changes.
 

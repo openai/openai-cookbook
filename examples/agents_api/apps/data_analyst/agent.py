@@ -144,7 +144,7 @@ class DataAnalyst:
                 stream=True,
             )
 
-        parts: list[str] = []
+        parts: dict[tuple[int, int, str], list[str]] = {}
         completed = False
         handled_calls: set[tuple[str, str]] = set()
         async with events:
@@ -187,9 +187,11 @@ class DataAnalyst:
                         )
                         handled_calls.add(call)
                 elif event.type == "agent.session.turn.output_text.delta":
-                    parts.append(event.delta)
-                elif event.type == "agent.session.turn.output_text.done" and not parts:
-                    parts.append(event.text)
+                    key = (event.output_index, event.content_index, event.item_id)
+                    parts.setdefault(key, []).append(event.delta)
+                elif event.type == "agent.session.turn.output_text.done":
+                    key = (event.output_index, event.content_index, event.item_id)
+                    parts[key] = [event.text]
                 elif event.type in {
                     "agent.session.failed",
                     "agent.session.turn.failed",
@@ -205,7 +207,7 @@ class DataAnalyst:
                     completed = True
         if not completed or session_id is None:
             raise RuntimeError("Stream ended without a completed investigation.")
-        answer = "".join(parts)
+        answer = "".join(chunk for key in sorted(parts) for chunk in parts[key])
 
         return {
             "answer": answer,

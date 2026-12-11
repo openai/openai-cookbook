@@ -12,6 +12,8 @@ import live_audio
 import prompt_tuning as t
 from test_conversation_eval import grade
 
+NOTEBOOK = Path(__file__).resolve().parents[2] / 'audio_understanding_voice_tuning.ipynb'
+
 
 def recipe():
     return json.loads((Path(t.__file__).parent / 'fixtures/dual_prompt_recipe.json').read_text())
@@ -144,7 +146,7 @@ class NotebookWorkflowTests(unittest.TestCase):
         from unittest.mock import Mock
         import conversation_eval as c
         example = Path(t.__file__).parent
-        cells = json.loads((example / 'audio_understanding_voice_tuning.ipynb').read_text())['cells']
+        cells = json.loads(NOTEBOOK.read_text())['cells']
         review = '\n\n'.join(''.join(x['source']) for x in cells if 'dual-review' in x.get('metadata', {}).get('tags', []))
         creation = '\n\n'.join(''.join(x['source']) for x in cells if 'voice-candidates' in x.get('metadata', {}).get('tags', []))
         setup = '\n\n'.join(''.join(x['source']) for x in cells if 'matrix-setup' in x.get('metadata', {}).get('tags', []))
@@ -221,9 +223,8 @@ class NotebookStageBoundaryTests(unittest.TestCase):
     """Development must not spend the held-out/stress budget before validation."""
 
     def stage_source(self, tag):
-        notebook = Path(t.__file__).parent / 'audio_understanding_voice_tuning.ipynb'
         return '\n\n'.join(
-            ''.join(cell['source']) for cell in json.loads(notebook.read_text())['cells']
+            ''.join(cell['source']) for cell in json.loads(NOTEBOOK.read_text())['cells']
             if tag in cell.get('metadata', {}).get('tags', [])
         )
 

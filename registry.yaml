@@ -18,10 +18,25 @@
     - agents
     - evals
 
-- title: Evaluating & Tuning GPT-Live Conversations with Audio Understanding
-  path: examples/audio/audio_understanding_voice_tuning.md
-  slug: audio-understanding-voice-tuning
+- title: Guide on Evaluating & Tuning GPT-Live Conversations with Audio Understanding
+  path: examples/audio/audio_understanding_voice_tuning_guide.md
+  slug: audio_understanding_voice_tuning_guide
   description: Automate listening checks, use audio evidence to revise voice and session prompts, and compare recordings across languages and longer conversations.
+  date: '2026-12-11'
+  authors:
+    - marlene-oai
+    - duixo
+    - anchit-oai
+  tags:
+    - audio
+    - speech
+    - evals
+    - prompt-optimization
+
+- title: Evaluating and tuning GPT-Live voices with Audio Understanding
+  path: examples/audio/audio_understanding_voice_tuning.ipynb
+  slug: audio-understanding-voice-tuning
+  description: Use Python to replay recordings in Hindi, Spanish, and Arabic, inspect evaluation scores, and compare changes to GPT-Live voices and prompts.
   date: '2026-12-11'
   authors:
     - marlene-oai

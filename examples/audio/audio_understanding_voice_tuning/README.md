@@ -199,7 +199,11 @@ Leave `regional_targets` empty to disable regional checks, or select `wording`, 
 
 The current judge is `conversation-rubric-v3-general`. Earlier grades need regrading under this version. Historical listening assessments retain their original labels and scores. No new results are inferred from them.
 
-## Recorded examples
+## Run the tests
+
+```bash
+python -m unittest discover -s tests
+```
 
 The examples draw on work by Marlene Spangenberg, Duygu Ider-Schuetz and Anchit Nishant.
 

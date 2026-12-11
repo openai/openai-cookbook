@@ -13,7 +13,7 @@ image generation and image editing. The code mirrors the structure of
 
 ## Quickstart
 
-Python 3.9+ required.
+Python 3.10+ required.
 
 ```bash
 pip install -r requirements.txt

@@ -19,8 +19,8 @@
     - evals
 
 - title: Guide on Evaluating & Tuning GPT-Live Conversations with Audio Understanding
-  path: examples/audio/audio_understanding_voice_tuning-guide.md
-  slug: audio-understanding-voice-tuning-guide
+  path: examples/audio/audio_understanding_voice_tuning_guide.md
+  slug: audio_understanding_voice_tuning_guide
   description: Automate listening checks, use audio evidence to revise voice and session prompts, and compare recordings across languages and longer conversations.
   date: '2026-12-11'
   authors:

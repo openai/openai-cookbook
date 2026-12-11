@@ -132,6 +132,12 @@ Both Agents SDK enable you to override the OpenAI base client to point to Ollama
 - **Python:** Use [LiteLLM](https://openai.github.io/openai-agents-python/models/litellm/) to proxy to Ollama through LiteLLM
 - **TypeScript:** Use [AI SDK](https://openai.github.io/openai-agents-js/extensions/ai-sdk/) with the [ollama adapter](https://ai-sdk.dev/providers/community-providers/ollama)
 
+Install the Agents SDK with its LiteLLM integration:
+
+```bash
+pip install 'openai-agents[litellm]'
+```
+
 Here’s a Python Agents SDK example using LiteLLM:
 
 ```py
@@ -147,11 +153,11 @@ def get_weather(city: str):
     return f"The weather in {city} is sunny."
 
 
-async def main(model: str, api_key: str):
+async def main():
     agent = Agent(
         name="Assistant",
         instructions="You only respond in haikus.",
-        model=LitellmModel(model="ollama/gpt-oss:120b", api_key=api_key),
+        model=LitellmModel(model="ollama/gpt-oss:120b"),
         tools=[get_weather],
     )
 

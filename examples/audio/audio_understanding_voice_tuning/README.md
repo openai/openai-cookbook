@@ -4,7 +4,7 @@ Use audio understanding to evaluate recorded conversations, improve GPT-Live sys
 
 | Start here | What it contains |
 | --- | --- |
-| [Read the article](../audio_understanding_voice_tuning.md) | Narrative guide: the method, rubric design, recorded listening evidence, tradeoffs and interpretation. |
+| [Read the guide](../audio_understanding_voice_tuning-guide.md) | Narrative guide: the method, rubric design, recorded listening evidence, tradeoffs and interpretation. |
 | [Run the notebook](audio_understanding_voice_tuning.ipynb) | Executable tutorial: setup, editable settings, numbered code steps, saved outputs and comparison tables. |
 
 ## Quick start
@@ -140,7 +140,7 @@ Long instructions live in Markdown files with headings and bullets. The notebook
 | [Application profile](fixtures/evaluation_profile.json) | Task policy and optional regional targets for the worked shopping example. |
 | [Voice and system-prompt recipe](fixtures/dual_prompt_recipe.json) | D0/D1 descriptions, S0/S1 instructions and the separate bilingual creation hint. |
 
-The [mini-guide](../audio_understanding_voice_tuning.md#voice-selection-and-session-instructions) explains which information belongs in each prompt. Delivery can respond to both controls. Preserve the original voice description in runtime instructions and test the actual combination.
+The [mini-guide](../audio_understanding_voice_tuning-guide.md#voice-selection-and-session-instructions) explains which information belongs in each prompt. Delivery can respond to both controls. Preserve the original voice description in runtime instructions and test the actual combination.
 
 ## Tune both prompts
 

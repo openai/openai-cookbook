@@ -19,7 +19,7 @@ The focus is spoken language, pronunciation, dialect and delivery. For evaluatio
 
 ## Code
 
-The [audio understanding notebook on GitHub](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning.ipynb) puts this process into practice with runnable examples for conversation evaluation, voice design and pronunciation correction. You can run the saved examples without API calls; generating and evaluating new audio are separate opt-in steps. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#quick-start) explains installation, model access and credentials.
+The [Audio Understanding notebook](https://developers.openai.com/cookbook/examples/audio/audio_understanding_voice_tuning) puts this process into practice with runnable examples for conversation evaluation, voice design and pronunciation correction. You can run the saved examples without API calls; generating and evaluating new audio are separate opt-in steps. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#quick-start) explains installation, model access and credentials.
 
 ## The audio evaluation loop
 
@@ -508,7 +508,7 @@ In our example, the shopping assistant’s [profile](audio_understanding_voice_t
 
 - **Delivery or pronunciation problems.** In another recording, the Arabic wording may be appropriate while the phrasing sounds broken up or the vowels differ from the intended regional pronunciation. This calls for a closer look at delivery or voice design.
 
-When both issues occur, **test the voice and system-prompt edits separately** before trying them together. Keep the saved voice fixed for each system-prompt comparison and use the same caller recordings and reference facts. The notebook provides the [comparison matrix](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning.ipynb#7-compare-voice--prompt-candidates-on-development-conversations).
+When both issues occur, **test the voice and system-prompt edits separately** before trying them together. Keep the saved voice fixed for each system-prompt comparison and use the same caller recordings and reference facts. The notebook provides the [comparison matrix](https://developers.openai.com/cookbook/examples/audio/audio_understanding_voice_tuning#7-compare-voice--prompt-candidates-on-development-conversations).
 
 > **Keep the listening assessment separate from prompt revision.** The first judge hears the audio with the listening target and reference facts. A later proposal step sees the generation prompts and suggests an edit grounded in the reported turn and phrase.
 
@@ -518,11 +518,11 @@ When both issues occur, **test the voice and system-prompt edits separately** be
 
 Once both versions have been evaluated on the same cases and repeats with the same rubric, the scorecard shows where a revision helped and where it introduced a tradeoff.
 
-A reply might stay in the right language but lose the pronunciation or rhythm that made the original voice work well. Language behavior, factual accuracy and voice quality should therefore remain separate. The totals also need to be read alongside individual failures: fewer wrong-language replies overall could still mean worse performance in one language. [Scorecard definitions](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning.ipynb#9-build-the-final-evaluation-comparison-table)
+A reply might stay in the right language but lose the pronunciation or rhythm that made the original voice work well. Language behavior, factual accuracy and voice quality should therefore remain separate. The totals also need to be read alongside individual failures: fewer wrong-language replies overall could still mean worse performance in one language. [Scorecard definitions](https://developers.openai.com/cookbook/examples/audio/audio_understanding_voice_tuning#9-build-the-final-evaluation-comparison-table)
 
 #### Validate on fresh conversations
 
-Held-out evaluation tests whether the selected voice and prompts hold up on conversations kept out of tuning. The configuration should remain fixed, and the test set should include longer calls to check whether language choice, pronunciation or vocal character changes over time. [Held-out calls and stress tests](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning.ipynb#8-validate-frozen-candidates-with-human-review-held-out-calls-and-stress-tests)
+Held-out evaluation tests whether the selected voice and prompts hold up on conversations kept out of tuning. The configuration should remain fixed, and the test set should include longer calls to check whether language choice, pronunciation or vocal character changes over time. [Held-out calls and stress tests](https://developers.openai.com/cookbook/examples/audio/audio_understanding_voice_tuning#8-validate-frozen-candidates-with-human-review-held-out-calls-and-stress-tests)
 
 **Human listeners** familiar with the languages and regional variety should assess representative recordings using the same rubric. Disagreements with the automated judge can then be investigated through playback. When a validation failure leads to another prompt edit, that material becomes part of tuning, and the next validation needs fresh conversations.
 

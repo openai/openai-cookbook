@@ -1,0 +1,75 @@
+{
+  "label": "AMI IS1009a · 419–435 s of the original recording",
+  "duration_seconds": 16,
+  "segments": [
+    {
+      "speaker": "FIE088",
+      "start": 0.160000000000025,
+      "end": 8.579999999999984,
+      "text": "Now uh the discussion I guess is um does anyone of you have experience with remote control"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 1.1399999999999864,
+      "end": 1.4599999999999795,
+      "text": "Oops"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 9.689999999999998,
+      "end": 12.54000000000002,
+      "text": "Yeah of course using remote control Yeah"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 9.949999999999989,
+      "end": 15.990000000000009,
+      "text": "I exp I s 'cause we we use 'em we use 'em right everyday And um"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 10.730000000000018,
+      "end": 11.100000000000023,
+      "text": "Yes"
+    }
+  ],
+  "diarization_segments": [
+    {
+      "speaker": "FIE088",
+      "start": 0.160000000000025,
+      "end": 8.580000000000041
+    },
+    {
+      "speaker": "FIO089",
+      "start": 1.1399999999999864,
+      "end": 1.4599999999999795
+    },
+    {
+      "speaker": "FIO084",
+      "start": 9.689999999999998,
+      "end": 12.54000000000002
+    },
+    {
+      "speaker": "FIE088",
+      "start": 9.949999999999989,
+      "end": 15.990000000000009
+    },
+    {
+      "speaker": "FIO087",
+      "start": 10.730000000000018,
+      "end": 11.100000000000023
+    }
+  ],
+  "source": {
+    "kind": "AMI human word and utterance XML plus supplied reference RTTM",
+    "meeting": "IS1009a",
+    "original_start_seconds": 419,
+    "original_end_seconds": 435,
+    "annotations_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d",
+    "rttm_sha256": "ba38d35ca567f3f1e061d90fdc33579ce60d2060fc8664eaeb77d2e0fcd88b01",
+    "uem_sha256": "afdc9548c0178876108b7ac88b0464ace094fab910c5e8661c135837b81514c6",
+    "untimed_lexical_words_in_whole_meeting_excluded": 0,
+    "boundary_words": "Words intersecting the requested span are retained in full.",
+    "scoring_span": "Full cropped span, verified inside the supplied corpus UEM region."
+  }
+}

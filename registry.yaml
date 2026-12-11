@@ -4,6 +4,20 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Audio Understanding Diarization Cookbook
+  path: examples/audio/diarization/audio_understanding_diarization.ipynb
+  slug: audio-understanding-diarization
+  description: Replay unclear speech, compare voices, and check changes to speaker labels, timing, and words against an annotated meeting transcript.
+  date: '2026-12-11'
+  authors:
+    - chandra-oai
+  tags:
+    - audio
+    - transcription
+    - diarization
+    - agents
+    - evals
+
 - title: Evaluating & Tuning GPT-Live Conversations with Audio Understanding
   path: examples/audio/audio_understanding_voice_tuning.md
   slug: audio-understanding-voice-tuning

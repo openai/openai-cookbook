@@ -1,0 +1,22 @@
+AMI Meeting Corpus audio excerpt
+
+Created by the AMI Consortium. Credit: J. Carletta, S. Ashby, S. Bourban,
+M. Flynn, M. Guillemot, T. Hain, J. Kadlec, V. Karaiskos, W. Kraaij,
+M. Kronenthal, et al., The AMI Meeting Corpus: A Pre-announcement,
+International Workshop on Machine Learning for Multimodal Interaction,
+2006, pp. 28-39.
+
+Source: https://groups.inf.ed.ac.uk/ami/corpus/
+License notice: https://groups.inf.ed.ac.uk/ami/corpus/license.shtml
+Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+Terms and warranty disclaimer:
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+This file is a 16-second crop from IS1009a.Array1-01.wav, 06:59-07:15.
+The PCM samples, channel, sample rate, gain, and speed are unchanged.
+Inclusion does not imply endorsement by the AMI Consortium.
+
+The two transcript JSON files are saved model predictions, not AMI human
+reference annotations. The sample/samples/ami/ folder contains human references and
+their separate provenance and attribution.

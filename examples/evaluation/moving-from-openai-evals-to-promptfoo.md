@@ -54,6 +54,13 @@ promptfoo validate config -c promptfooconfig.yaml
 
 After your first Promptfoo run, review the results to confirm that the evaluation behaves as expected. Compare the recreated prompts, assertions, and outputs before using the eval in an ongoing workflow.
 
+Before comparing aggregate scores or pass rates, reconcile coverage with the original evaluation:
+
+- Match each original test case and grading criterion to a recreated case and assertion, using stable identifiers where available.
+- Record cases or criteria that are omitted, unsupported, or intentionally changed, and explain how those differences affect the comparison.
+
+A passing run only covers the cases and assertions it executed. If some original coverage has not been recreated, report the migration as partial rather than treating its pass rate as equivalent to the original evaluation.
+
 Similarity-based scoring may not produce identical numerical results across systems. Any manually recreated grader, especially an LLM-as-a-judge grader, should be validated before you rely on it for regression decisions.
 
 ### Cases That Require Manual Setup

@@ -1,6 +1,6 @@
 -r requirements.txt
 numpy==2.2.6
-torch==2.5.1
+torch==2.13.0
 torchaudio==2.5.1
 silero-vad==6.2.0
 speechbrain==1.0.3

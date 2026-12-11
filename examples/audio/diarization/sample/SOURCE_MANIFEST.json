@@ -1,0 +1,14 @@
+{
+  "description": "Upstream code fingerprints for the sample extraction. Bundled AMI audio and reference provenance is recorded in samples/ami/manifest.json.",
+  "files": {
+    "benchmark/core.py": "69612df4634981fcd0ba963e76246d8ef1e0cb91534762539409b4db7e300e67",
+    "benchmark/transcribe.py": "0a5cf3f4f4c30d3d3f83b843844bcbaed97d577f0af3ed943dd651047c3bbfcf",
+    "benchmark/engine.py": "2b2c5b085e055334065b78a059d50f204185e68ab813217182b383ee7c23c47f",
+    "benchmark/audio_return_tool.py": "fcd77ca2ee7182c85ad13df354b3f343c5aa4f413e07b5704156681f4523277e",
+    "benchmark/tools_backend.py": "06ee0d5d971de5c2228e130f9fb268dc04b7ddb15b971c183cf601bc96ae6412",
+    "acoustic/features.py": "e0c2f6790f036ae898e8c1643b6e153181833372fb080c6c1c5cb85f6d044e6c",
+    "acoustic/postprocess.py": "94d277234e6fa041b64d25c4891cf6857af2c97d1930c9ead01fff21c0233208",
+    "acoustic/alignment_library.py": "49b41846a44c44cf5e2c98f1c5feb5d7c2fe6c7ca21c19638bca897086e6ca9f",
+    "benchmark/word_score.py": "cff499b9506613f0bd689f170f6c53d22fe47a8dd195b3f59a4ab30c17da50b2"
+  }
+}

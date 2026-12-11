@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import shlex
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,6 +14,7 @@ import pandas as pd
 
 HARNESS_ROOT = Path(__file__).resolve().parents[3]
 ROOT_DIR = HARNESS_ROOT.parents[2]
+PROJECT_PATH = HARNESS_ROOT.relative_to(ROOT_DIR).as_posix()
 
 CRAWL_REQUIRED_COLUMNS = [
     "example_id",
@@ -438,6 +440,7 @@ def normalize_run_dataset(
 def build_run_commands(
     harness: str, eval_dir: Path, walk_info: dict[str, Any]
 ) -> dict[str, str]:
+    run_python = f"uv run --project {PROJECT_PATH} python"
     results_dir = repo_relative(eval_dir / "results")
     prompt_path = repo_relative(eval_dir / "system_prompt.txt")
     tools_path = repo_relative(eval_dir / "tools.json")
@@ -445,11 +448,11 @@ def build_run_commands(
     if harness == "crawl":
         data_path = repo_relative(eval_dir / "data" / "eval_dataset.csv")
         base_command = (
-            "uv run python examples/evals/realtime_evals/crawl_harness/run_realtime_evals.py "
-            f"--data-csv {data_path} "
-            f"--system-prompt-file {prompt_path} "
-            f"--tools-file {tools_path} "
-            f"--results-dir {results_dir}"
+            f"{run_python} {PROJECT_PATH}/crawl_harness/run_realtime_evals.py "
+            f"--data-csv {shlex.quote(data_path)} "
+            f"--system-prompt-file {shlex.quote(prompt_path)} "
+            f"--tools-file {shlex.quote(tools_path)} "
+            f"--results-dir {shlex.quote(results_dir)}"
         )
         return {
             "prep": "",
@@ -460,20 +463,20 @@ def build_run_commands(
     if harness == "walk":
         if walk_info["audio_generation_required"]:
             prep_command = (
-                "uv run python examples/evals/realtime_evals/walk_harness/generate_audio.py "
-                f"--source-csv {walk_info['source_csv_path']} "
-                f"--output-dir {walk_info['audio_dir']} "
-                f"--output-csv {walk_info['walk_csv_path']}"
+                f"{run_python} {PROJECT_PATH}/walk_harness/generate_audio.py "
+                f"--source-csv {shlex.quote(walk_info['source_csv_path'])} "
+                f"--output-dir {shlex.quote(walk_info['audio_dir'])} "
+                f"--output-csv {shlex.quote(walk_info['walk_csv_path'])}"
             )
         else:
             prep_command = ""
         data_path = walk_info["walk_csv_path"]
         base_command = (
-            "uv run python examples/evals/realtime_evals/walk_harness/run_realtime_evals.py "
-            f"--data-csv {data_path} "
-            f"--system-prompt-file {prompt_path} "
-            f"--tools-file {tools_path} "
-            f"--results-dir {results_dir}"
+            f"{run_python} {PROJECT_PATH}/walk_harness/run_realtime_evals.py "
+            f"--data-csv {shlex.quote(data_path)} "
+            f"--system-prompt-file {shlex.quote(prompt_path)} "
+            f"--tools-file {shlex.quote(tools_path)} "
+            f"--results-dir {shlex.quote(results_dir)}"
         )
         return {
             "prep": prep_command,
@@ -483,11 +486,11 @@ def build_run_commands(
 
     data_path = repo_relative(eval_dir / "data" / "simulations.csv")
     base_command = (
-        "uv run python examples/evals/realtime_evals/run_harness/run_realtime_evals.py "
-        f"--data-csv {data_path} "
-        f"--assistant-system-prompt-file {prompt_path} "
-        f"--assistant-tools-file {tools_path} "
-        f"--results-dir {results_dir}"
+        f"{run_python} {PROJECT_PATH}/run_harness/run_realtime_evals.py "
+        f"--data-csv {shlex.quote(data_path)} "
+        f"--assistant-system-prompt-file {shlex.quote(prompt_path)} "
+        f"--assistant-tools-file {shlex.quote(tools_path)} "
+        f"--results-dir {shlex.quote(results_dir)}"
     )
     return {
         "prep": "",
@@ -657,9 +660,7 @@ This folder bootstraps a **{harness}** realtime eval under `examples/evals/realt
 From the repository root:
 
 ```bash
-uv venv .venv
-source .venv/bin/activate
-uv sync --group dev
+uv sync --project {PROJECT_PATH} --group dev
 export OPENAI_API_KEY="your_api_key"
 ```
 
@@ -678,7 +679,7 @@ export OPENAI_API_KEY="your_api_key"
 ## Harness Test Suite
 
 ```bash
-pytest examples/evals/realtime_evals/tests -q
+uv run --project {PROJECT_PATH} pytest {PROJECT_PATH}/tests -q
 ```
 
 ## Results Viewer
@@ -686,7 +687,7 @@ pytest examples/evals/realtime_evals/tests -q
 After a run finishes, inspect it in the shared Streamlit viewer:
 
 ```bash
-make streamlit
+make -C {PROJECT_PATH} streamlit
 ```
 
 Then open the local Streamlit URL and use:

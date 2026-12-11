@@ -37,7 +37,7 @@ python generation_harness/run_imagegen_evals.py --run-ocr
 - `--cases`: limit runs to specific case ids. Valid values:
   - `ui_checkout_mockup`
   - `coffee_flyer_generation`
-- `--model`: image model under test (defaults to `gpt-image-1.5`).
+- `--model`: image model under test (defaults to `gpt-image-2.6-sunburst`).
 - `--judge-model`: LLM used to grade outputs (defaults to `gpt-5.2`).
 - `--num-images`: number of images to generate per case (defaults to 1).
 - `--image-size`: size for generated images (defaults to `1024x1024`).

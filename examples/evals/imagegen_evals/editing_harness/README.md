@@ -31,7 +31,7 @@ python editing_harness/run_imagegen_evals.py --cases vto_jacket_tryon,logo_year_
 - `--cases`: limit runs to specific case ids. Valid values:
   - `vto_jacket_tryon`
   - `logo_year_edit`
-- `--model`: image model under test (defaults to `gpt-image-1.5`).
+- `--model`: image model under test (defaults to `gpt-image-2.6-sunburst`).
 - `--judge-model`: LLM used to grade outputs (defaults to `gpt-5.2`).
 - `--num-images`: number of edited images to generate per case (defaults to 1).
 

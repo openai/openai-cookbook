@@ -60,7 +60,7 @@ cd examples/voice_solutions/realtime_translation_guide/browser-translation-demo
 npm test
 ```
 
-To run a live API smoke test:
+The optional smoke test calls the live API and requires translated audio or a transcript to pass. It generates speech on macOS when available and otherwise uses the bundled recording.
 
 ```bash
 npm run smoke

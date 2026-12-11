@@ -250,7 +250,11 @@ def run_recording(client, audio, out, options):
             rows = run_window(client, target, examples, known_ids, folder, options)
         except (Exception, KeyboardInterrupt) as exc:
             last = folder / "last-valid.json"
-            partial = json.loads(last.read_text())["segments"] if last.exists() else []
+            partial = (
+                json.loads(last.read_text(encoding="utf-8"))["segments"]
+                if last.exists()
+                else []
+            )
             segments.extend(
                 {**s, "start": s["start"] + start, "end": s["end"] + start}
                 for s in partial

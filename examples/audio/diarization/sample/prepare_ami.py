@@ -152,7 +152,8 @@ def main():
     result = prepare(a.annotations, a.rttm, a.meeting, a.start, a.end, a.uem)
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
     )
     print(a.out)
 

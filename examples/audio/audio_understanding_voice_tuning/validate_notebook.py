@@ -12,8 +12,7 @@ import tempfile
 
 
 def main() -> None:
-    example_dir = Path(__file__).resolve().parent
-    source = example_dir / "audio_understanding_voice_tuning.ipynb"
+    source = Path(__file__).resolve().parents[1] / "audio_understanding_voice_tuning.ipynb"
     with tempfile.TemporaryDirectory(prefix="audio-cookbook-jupyter-") as temporary:
         runtime = Path(temporary)
         for variable in ("JUPYTER_CONFIG_DIR", "JUPYTER_DATA_DIR", "JUPYTER_RUNTIME_DIR", "IPYTHONDIR"):
@@ -46,7 +45,7 @@ def main() -> None:
             # This dedicated kernel starts no child processes. Terminate it after
             # execution without ipykernel scanning unrelated macOS processes.
             shutdown_kernel="immediate",
-            resources={"metadata": {"path": str(example_dir)}},
+            resources={"metadata": {"path": str(source.parent)}},
         ).execute()
         notebook.cells.pop(0)
         nbformat.validate(notebook)

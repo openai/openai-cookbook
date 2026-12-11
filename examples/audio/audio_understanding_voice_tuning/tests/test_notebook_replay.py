@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
-NOTEBOOK = Path(__file__).resolve().parents[1] / 'audio_understanding_voice_tuning.ipynb'
+NOTEBOOK = Path(__file__).resolve().parents[2] / 'audio_understanding_voice_tuning.ipynb'
 CELLS = {c['id']: ''.join(c['source']) for c in json.loads(NOTEBOOK.read_text())['cells']}
 # Find cells by their behavior so this also exercises the pre-fix notebook.
 INSPECT = next(s for s in CELLS.values() if s.startswith('def inspect_matrix_captures'))

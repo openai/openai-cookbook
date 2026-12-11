@@ -4,6 +4,21 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Evaluating & Tuning GPT-Live Conversations with Audio Understanding
+  path: examples/audio/audio_understanding_voice_tuning.md
+  slug: audio-understanding-voice-tuning
+  description: Automate listening checks, use audio evidence to revise voice and session prompts, and compare recordings across languages and longer conversations.
+  date: '2026-12-10'
+  authors:
+    - marlene-oai
+    - duixo
+    - anchit-oai
+  tags:
+    - audio
+    - speech
+    - evals
+    - prompt-optimization
+
 - title: Build a voice agent that follows an SOP
   path: articles/sop_to_voice_agent_builder.md
   slug: sop-to-voice-agent-builder

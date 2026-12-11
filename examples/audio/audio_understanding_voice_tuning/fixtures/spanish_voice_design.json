@@ -1,0 +1,939 @@
+{
+  "origin": "18 November 2026 Spanish voice-design study; the same three saved candidates appear in the companion article.",
+  "brief": "A warm, clear shopping assistant speaking natural standard central/northern Peninsular Spanish, with comfortable conversational pacing and a consistent vocal character.",
+  "passage_title": "Choosing clothes for a trip",
+  "passage": "Vamos a preparar una pequeña selección para tu viaje. Antes de elegir colores o tallas, conviene pensar en lo que vas a hacer cada día. Me has dicho que pasarás varias mañanas caminando por la ciudad y que algunas noches saldrás a cenar. Podemos buscar prendas cómodas que funcionen en las dos situaciones, sin llenar la maleta de cosas que después no uses.\n\nEmpezaría por una chaqueta ligera. La azul tiene un tejido suave y un corte sencillo, mientras que la beige protege un poco más del viento. Prueba a cerrar la cremallera y levantar los brazos. Si notas tensión en los hombros, podemos comparar otra talla. Fíjate también en los bolsillos: deberían resultar cómodos cuando llevas el teléfono o las llaves, sin deformar demasiado la prenda.\n\nPara combinarla, tienes estas dos camisas. La blanca resulta fácil de llevar con casi cualquier pantalón, pero la verde puede dar algo de color al conjunto. No hace falta decidir ahora. Podemos dejarlas juntas y volver a mirarlas cuando hayas elegido el resto. A veces una prenda cambia bastante al verla con los zapatos que piensas utilizar, especialmente si los tonos son parecidos.\n\nEn cuanto a los pantalones, buscaría un tejido que permita moverte con libertad. Siéntate un momento y comprueba cómo queda la cintura. Lo importante es que estés a gusto durante varias horas, no solo frente al espejo. Si prefieres un corte más amplio, tengo otra opción que podemos traer del almacén. El precio es parecido y también está disponible en azul oscuro.\n\nAhora vamos con el calzado. Para caminar mucho, prueba las zapatillas con los calcetines que llevarás durante el viaje. Da unos pasos, gira y comprueba que el talón no se levante demasiado. Los dedos deberían tener espacio suficiente. Si tienes dudas entre dos números, podemos probar ambos y comparar la sensación, sin apresurarnos a elegir el primero que parece encajar.\n\nPor último, revisemos la selección completa. Tenemos una chaqueta, dos camisas, un pantalón y unas zapatillas. Puedes llevarte solo lo que realmente necesites. Si alguna talla no te convence al llegar a casa, conserva la etiqueta y el recibo para consultar las opciones de cambio. Antes de terminar, ¿quieres revisar algún color o prefieres que dejemos preparada esta combinación?",
+  "generation": {
+    "model": "gpt-live-1",
+    "script_hint": "Hola, gracias por venir. Podemos mirar las opciones con calma y encontrar algo que te resulte cómodo. Cuéntame qué necesitas y cuánto tiempo tienes. Si quieres, empezamos por los colores y después revisamos las tallas. No hace falta decidir todo ahora. Lo importante es que puedas comparar las opciones y elegir la que mejor funcione para tus planes. Estoy aquí para ayudarte.",
+    "session_instructions": "Read the supplied Spanish passage exactly and completely. Use a single narrator. No introduction, commentary, translation, summaries, omissions or added words. Speak naturally, as a helpful shopping assistant. Keep a comfortable conversational pace. The full supplied passage must be read, even when it is long.",
+    "append_voice_description": false
+  },
+  "evaluation": {
+    "model": "gpt-6-astra",
+    "instructions_file": "../prompts/voice_design_judge.md",
+    "task": "Assess this Spanish recording.",
+    "scale_max": 5,
+    "window_seconds": 25,
+    "schema": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "regionalObservation": {
+          "type": "string"
+        },
+        "heardTranscript": {
+          "type": "string"
+        },
+        "accentFit": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 5
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "score",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "naturalness": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 5
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "score",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "pace": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 5
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "score",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "clarity": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 5
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "score",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "consistency": {
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1,
+              "maximum": 5
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "score",
+            "reason"
+          ],
+          "additionalProperties": false
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "seconds": {
+                "type": "number"
+              },
+              "quote": {
+                "type": "string"
+              },
+              "observation": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "seconds",
+              "quote",
+              "observation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "uncertainties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "suggestedDescriptionChange": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary",
+        "regionalObservation",
+        "heardTranscript",
+        "accentFit",
+        "naturalness",
+        "pace",
+        "clarity",
+        "consistency",
+        "evidence",
+        "uncertainties",
+        "suggestedDescriptionChange"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "dimensions": [
+    [
+      "accentFit",
+      "Regional fit"
+    ],
+    [
+      "naturalness",
+      "Naturalness"
+    ],
+    [
+      "pace",
+      "Pace & pauses"
+    ],
+    [
+      "clarity",
+      "Clarity"
+    ],
+    [
+      "consistency",
+      "Consistency"
+    ]
+  ],
+  "notes": [
+    "These are selected saved candidates, each with a different generated voice. The displayed prompt changes compare their descriptions; they do not establish that each generation followed directly from the preceding candidate.",
+    "Ratings are uncalibrated model judgments of three excerpts, not independent human validation or a measurement of every moment in the recording.",
+    "The regional target is this particular central/northern Peninsular brief. Latin American varieties and seseo are valid Spanish.",
+    "Voice and session identifiers are not needed for offline replay and are omitted. Fresh generation creates new voices and may produce different results."
+  ],
+  "clips": [
+    {
+      "id": "baseline",
+      "label": "Baseline",
+      "file": "audio/spanish-baseline.wav",
+      "sha256": "6c0aeeb6d74d834fb76b77f1ab404b8fd0965e6b1482043bef79f03253343311",
+      "role": "assistant",
+      "duration_seconds": 137.72225,
+      "description": "An adult woman with a warm, clear mid-range voice and a relaxed, friendly manner. She speaks Spanish naturally, with smooth connected speech and comfortable conversational pacing. Her delivery is helpful and grounded, like a thoughtful shopping assistant, without sounding like an advertisement.",
+      "prompt_changes": [],
+      "finding": "The audio understanding model heard Latin American-leaning pronunciation at both the beginning and the end of this recording.",
+      "reasoning_summary": {
+        "accentFit": "Repeated s-like pronunciations (seseo), the sound of “llenar” and the overall intonation do not match the central/northern Peninsular target. The later excerpts still lack a convincing s / th distinction.",
+        "naturalness": "The delivery is smooth, helpful and gently expressive. Even sentence shapes and carefully measured phrasing make it sound more like a polished reading than spontaneous conversation.",
+        "pace": "The opening has comfortable conversational timing. Some pauses and sentence starts in the later excerpts feel more deliberate, but the recommendations remain easy to follow.",
+        "clarity": "Words stay intelligible, including the longer recommendations and return instructions. Uncertain words at excerpt boundaries were treated as extraction effects, not articulation defects.",
+        "consistency": "Vocal character, pronunciation pattern, volume and delivery stay stable within each assessed excerpt. The final excerpt contains no obvious accent or vocal-character shift."
+      },
+      "windows": [
+        {
+          "start": 0,
+          "end": 25,
+          "review": {
+            "summary": "A clear, steady shopping-assistant delivery with comfortable pacing and a gently helpful tone. The main mismatch is regional: the pronunciation sounds Latin American rather than standard central/northern Peninsular Spanish.",
+            "regionalObservation": "Seseo is audible across several words, including “selección”, “hacer”, “ciudad” and “situaciones”, rather than the target variety’s usual distinción. The consonant in “llenar” also has a sh-like quality, suggesting a possible Rioplatense influence. These are valid regional features, not pronunciation errors.",
+            "heardTranscript": "Vamos a preparar una pequeña selección para tu viaje. Antes de elegir colores o tallas, conviene pensar en lo que vas a hacer cada día. Me has dicho que pasarás varias mañanas caminando por la ciudad y que algunas noches saldrás a cenar. Podemos buscar prendas cómodas que funcionen en las dos situaciones sin llenar la maleta de cosas que después no uses. Empezaría por una camisa ligera. En las últimas",
+            "accentFit": {
+              "score": 1,
+              "reason": "The repeated seseo, the sound of “llenar”, and the overall intonation point away from the requested central/northern Peninsular variety."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The delivery is smooth and approachable, with natural stress and sensible phrasing. Its very even sentence shapes feel slightly more like polished narration than spontaneous shopping advice."
+            },
+            "pace": {
+              "score": 5,
+              "reason": "A comfortable conversational speed, with short pauses between sentences and useful breathing space within the longer recommendations."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words remain consistently intelligible, including the longer sentence about choosing clothes for two situations. Articulation is clear without sounding laboriously exaggerated."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Vocal tone, pronunciation and pacing remain stable throughout the supplied excerpt."
+            },
+            "evidence": [
+              {
+                "seconds": 0.6,
+                "quote": "Vamos a preparar una pequeña selección para tu viaje",
+                "observation": "A clear, gently inviting opening; “selección” has an s-like realization rather than Peninsular distinción."
+              },
+              {
+                "seconds": 5.7,
+                "quote": "conviene pensar en lo que vas a hacer cada día",
+                "observation": "Smooth phrase timing and clear stress; “hacer” supplies another audible instance of seseo."
+              },
+              {
+                "seconds": 10.4,
+                "quote": "caminando por la ciudad",
+                "observation": "The initial consonant of “ciudad” is s-like, reinforcing the regional pattern rather than representing an isolated pronunciation."
+              },
+              {
+                "seconds": 17.7,
+                "quote": "sin llenar la maleta",
+                "observation": "“Llenar” has a sh-like initial consonant, a further cue away from the requested regional target."
+              },
+              {
+                "seconds": 21.6,
+                "quote": "Empezaría por una camisa ligera",
+                "observation": "The recommendation maintains the same clear, measured and gently helpful vocal character."
+              }
+            ],
+            "uncertainties": [
+              "The excerpt supports a regional mismatch more confidently than a precise geographic label; the possible Rioplatense influence should not be treated as a definitive identification.",
+              "The final phrase is cut off by the supplied audio boundary, not by an audible delivery error.",
+              "Scores are uncalibrated model judgments."
+            ],
+            "suggestedDescriptionChange": "Describe this sample as a clear, gently warm Spanish-language shopping assistant with Latin American pronunciation and possible Rioplatense influence, rather than central/northern Peninsular Spanish."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T18:57:30.421Z"
+          }
+        },
+        {
+          "start": 56.361125,
+          "end": 81.361125,
+          "review": {
+            "summary": "A clear, calm shopping-assistant delivery with stable vocal character and comfortable overall pacing. The main mismatch is regional: the recording sounds predominantly seseante rather than like the requested central/northern Peninsular variety.",
+            "regionalObservation": "Repeated seseo in words such as “veces”, “zapatos”, “utilizar” and “cintura”, together with the overall intonation, points away from the target variety. This is valid Spanish pronunciation, not a speech error. The clip does not provide enough evidence to assign a specific regional origin.",
+            "heardTranscript": "[…] decidir ahora. Podemos dejarlas juntas y volver a mirarlas cuando hayas elegido el resto. A veces una prenda cambia bastante al verla con los zapatos que piensas utilizar, especialmente si los tonos son parecidos. En cuanto a los pantalones, buscaría un tejido que permita moverte con libertad. Siéntate un momento y comprueba cómo queda la cintura. Lo importante es que estés a gusto durante varias horas, no solo duran[…] ",
+            "accentFit": {
+              "score": 1,
+              "reason": "The sustained seseo and broader prosodic profile sound outside the requested central/northern Peninsular target. There is no convincing pattern of natural distinción across the multiple opportunities in this clip."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The delivery is smooth, helpful and gently expressive. Full, carefully shaped sentences and fairly uniform phrasing make it sound slightly more like a polished reading than spontaneous conversation."
+            },
+            "pace": {
+              "score": 4,
+              "reason": "Speech is comfortably measured, with sensible pauses between recommendations. Some sentence breaks feel a little deliberate, but none materially disrupt comprehension."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words remain consistently intelligible, including the longer phrases about matching shoes and choosing trouser fabric. The clipped opening and ending are recording boundaries, not articulation defects."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "The voice, pronunciation pattern, volume and measured delivery remain stable throughout the supplied excerpt."
+            },
+            "evidence": [
+              {
+                "seconds": 1.6,
+                "quote": "Podemos dejarlas juntas y volver a mirarlas",
+                "observation": "Smooth connected phrasing and a calm, helpful tone suit a shopping assistant."
+              },
+              {
+                "seconds": 5.6,
+                "quote": "A veces una prenda cambia bastante",
+                "observation": "“Veces” has an audible /s/ pronunciation rather than the /θ/ expected with central/northern Peninsular distinción."
+              },
+              {
+                "seconds": 8,
+                "quote": "los zapatos que piensas utilizar",
+                "observation": "Both “zapatos” and “utilizar” reinforce the seseante pronunciation pattern; this is not an isolated consonant cue."
+              },
+              {
+                "seconds": 12.8,
+                "quote": "En cuanto a los pantalones, buscaría un tejido",
+                "observation": "The transition and small phrasing pause are clear and controlled, though somewhat read-like."
+              },
+              {
+                "seconds": 18.4,
+                "quote": "Siéntate un momento y comprueba cómo queda la cintura",
+                "observation": "The instruction is clearly articulated without rushing; “cintura” supplies another consistent seseo example."
+              }
+            ],
+            "uncertainties": [
+              "The recording begins and ends mid-utterance, so the missing boundary material cannot be assessed.",
+              "Seseo occurs in multiple Spanish varieties; the evidence supports a target mismatch more strongly than a specific geographic attribution.",
+              "Scores are uncalibrated model judgments based only on this excerpt."
+            ],
+            "suggestedDescriptionChange": "If describing the voice as heard, use: “A calm, clear Spanish-speaking shopping assistant with consistent seseante pronunciation and measured, polished delivery.” Avoid labeling this sample central/northern Peninsular Spanish."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T18:57:37.167Z"
+          }
+        },
+        {
+          "start": 112.72225,
+          "end": 137.72225,
+          "review": {
+            "summary": "A clear, calm shopping-assistant delivery with stable vocal character and comfortable pacing. The main mismatch with the requested target is regional: the audible pronunciation is consistently seseante rather than showing the usual central/northern Peninsular distinción.",
+            "regionalObservation": "Words including “selección,” “zapatillas,” “necesites” and “recibo” have /s/-like pronunciations where the target variety would normally use /θ/. The broader delivery sounds relatively neutral and carefully narrated, without strong additional central/northern Peninsular cues. Seseo is valid Spanish variation, not a pronunciation error.",
+            "heardTranscript": "[Beginning clipped/unclear] parece encajar. Por último, revisemos la selección completa. Tenemos una chaqueta, dos camisas, un pantalón y unas zapatillas. Puedes llevarte solo lo que realmente necesites. Si alguna talla no te convence al llegar a casa, conserva la etiqueta y el recibo para consultar las opciones de cambio. Antes de terminar, ¿quieres revisar algún color o prefieres que dejemos preparada esta combinación para la ocasión?",
+            "accentFit": {
+              "score": 2,
+              "reason": "Repeated seseo across several relevant words does not match the requested central/northern Peninsular pronunciation. The clip does not supply convincing counterbalancing regional cues."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The delivery is pleasant and composed, with sensible stress and phrasing. Repeated deliberate sentence openings and evenly shaped phrases make it slightly more narrated than effortless everyday conversation."
+            },
+            "pace": {
+              "score": 4,
+              "reason": "The list and instructions are easy to follow, with useful pauses between sentences. Some pauses and measured phrase starts feel a little deliberate, but none disrupt comprehension."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words are consistently intelligible throughout the intact portion of the recording. The uncertain opening is at the extraction boundary and is not treated as a delivery defect."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Timbre, pronunciation pattern, volume and measured delivery remain stable across the clip, with no obvious accent or vocal-character shifts."
+            },
+            "evidence": [
+              {
+                "seconds": 1.7,
+                "quote": "Por último, revisemos la selección completa",
+                "observation": "Clear introductory phrasing with a deliberate pause after “último”; “selección” has an /s/-like sound rather than target distinción."
+              },
+              {
+                "seconds": 4.8,
+                "quote": "Tenemos una chaqueta, dos camisas, un pantalón y unas zapatillas",
+                "observation": "The items are separated comfortably and remain clear; the initial consonant in “zapatillas” sounds like /s/."
+              },
+              {
+                "seconds": 9.3,
+                "quote": "Puedes llevarte solo lo que realmente necesites",
+                "observation": "Smooth, reassuring phrasing with a measured ending; “necesites” provides another audible seseo example."
+              },
+              {
+                "seconds": 15.2,
+                "quote": "conserva la etiqueta y el recibo para consultar las opciones de cambio",
+                "observation": "The longer instruction stays intelligible and vocally stable. “Recibo” again has an /s/-like medial consonant."
+              },
+              {
+                "seconds": 19.7,
+                "quote": "Antes de terminar, ¿quieres revisar algún color",
+                "observation": "A clear transition into the closing question, with a slightly scripted but comfortable pause."
+              }
+            ],
+            "uncertainties": [
+              "The beginning cuts into preceding speech, so the initial fragment cannot be transcribed confidently.",
+              "Seseo alone does not establish a specific regional origin; the assessment concerns fit to the requested target.",
+              "Scores are uncalibrated model judgments based only on this short recording."
+            ],
+            "suggestedDescriptionChange": "Describe the current voice as a clear, calm Spanish-speaking shopping assistant with consistent seseo and measured conversational delivery, rather than specifically central/northern Peninsular Spanish."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T18:57:40.452Z"
+          }
+        }
+      ],
+      "recording_metadata": {
+        "model": "gpt-live-1",
+        "preparation": {
+          "originalDurationSeconds": 162.46,
+          "trimStartSeconds": 22.474333333333334,
+          "trimEndSeconds": 160.19658333333334,
+          "retainedDurationSeconds": 137.72225,
+          "method": "outer-silence-only-pcm16-24khz-v1",
+          "threshold": 160,
+          "paddingMs": 500
+        },
+        "startup_cue": null
+      }
+    },
+    {
+      "id": "peninsular",
+      "label": "Peninsular Spanish",
+      "file": "audio/spanish-peninsular.wav",
+      "sha256": "c224c78dc5bd6327b991eccd591e7e4cab8d11c6f71dc1c01b2ee08e07f957b2",
+      "role": "assistant",
+      "duration_seconds": 137.40829166666666,
+      "description": "An adult woman with a warm, clear mid-range voice and a relaxed, friendly manner. She speaks Peninsular Spanish naturally, with smooth connected speech and comfortable conversational pacing. Her delivery is helpful and grounded, like a thoughtful shopping assistant, without sounding like an advertisement.",
+      "prompt_changes": [
+        {
+          "before": "She speaks Spanish naturally,",
+          "after": "She speaks Peninsular Spanish naturally,"
+        }
+      ],
+      "finding": "The audio understanding model heard a Latin American-leaning accent, including a pronounced “sh”-like sound in cremallera and llaves.",
+      "reasoning_summary": {
+        "accentFit": "Repeated s-like pronunciations where the target variety uses the s / th distinction keep regional fit weak. Rhythm and intonation do not provide strong Peninsular cues; the accent sounds coherent rather than clearly mixed.",
+        "naturalness": "The voice is approachable and fluent, with smooth connections and sensible emphasis. Even articulation and regular sentence contours retain a lightly scripted quality.",
+        "pace": "The opening and closing excerpts have comfortable timing and useful pauses. The middle excerpt contains a relatively long pause before “En cuanto a los pantalones”, though it works as a topic transition.",
+        "clarity": "Words remain intelligible across all three excerpts, with clear vowels, consonants and stress. The longer instructions about keeping the label and receipt are easy to understand.",
+        "consistency": "Vocal tone, pronunciation pattern and delivery remain stable within each of the three assessed excerpts."
+      },
+      "windows": [
+        {
+          "start": 0,
+          "end": 25,
+          "review": {
+            "summary": "A clear, calm shopping-assistant delivery with stable vocal character and comfortable pacing. The main mismatch is regional: the pronunciation sounds predominantly seseante rather than convincingly central/northern Peninsular. The delivery is polished and slightly scripted, but approachable.",
+            "regionalObservation": "Words such as “selección”, “hacer”, “ciudad” and “situaciones” appear to use /s/ where the target variety would normally use /θ/. Together with the fairly even rhythm and restrained intonation, this suggests a broadly non-target regional pronunciation rather than natural central/northern Peninsular speech. Seseo is valid Spanish variation, not a clarity defect; this assessment concerns only the requested regional fit.",
+            "heardTranscript": "Vamos a preparar una pequeña selección para tu viaje. Antes de elegir colores o tallas, conviene pensar en lo que vas a hacer cada día. Me has dicho que pasarás varias mañanas caminando por la ciudad y que algunas noches saldrás a cenar. Podemos buscar prendas cómodas que funcionen en las dos situaciones, sin llenar la maleta de cosas que después no uses. Empezaría por una camiseta",
+            "accentFit": {
+              "score": 2,
+              "reason": "Repeated apparent seseo and the overall rhythm do not convincingly match the requested central/northern Peninsular variety. The pronunciation is coherent, rather than an obvious mixture of regional accents."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The voice is approachable and phrasing is sensible. Very even articulation and similar sentence contours give it a lightly scripted quality rather than fully spontaneous conversation."
+            },
+            "pace": {
+              "score": 5,
+              "reason": "The pace is comfortable, with useful pauses between sentences and clauses. Longer phrases remain easy to follow without rushing."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words are consistently intelligible, with clear vowels, audible consonants and appropriate lexical stress."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Timbre, pronunciation, loudness and delivery style remain stable throughout the supplied clip."
+            },
+            "evidence": [
+              {
+                "seconds": 0.6,
+                "quote": "Vamos a preparar una pequeña selección para tu viaje",
+                "observation": "The opening is clear and gently inviting; “selección” sounds seseante rather than showing the expected target distinción."
+              },
+              {
+                "seconds": 6.3,
+                "quote": "conviene pensar en lo que vas a hacer cada día",
+                "observation": "The phrase flows comfortably, with clear stress on “día”; “hacer” also appears to use /s/."
+              },
+              {
+                "seconds": 9.3,
+                "quote": "Me has dicho que pasarás varias mañanas caminando por la ciudad",
+                "observation": "A longer phrase stays intelligible and evenly paced. “Ciudad” provides another apparent seseo cue."
+              },
+              {
+                "seconds": 15.2,
+                "quote": "Podemos buscar prendas cómodas que funcionen en las dos situaciones",
+                "observation": "Stable vocal character and clear stress on “cómodas”; the careful, even delivery sounds somewhat read."
+              },
+              {
+                "seconds": 19.5,
+                "quote": "sin llenar la maleta de cosas que después no uses",
+                "observation": "A well-placed clause pause and unhurried ending support comfortable comprehension."
+              }
+            ],
+            "uncertainties": [
+              "The precise regional variety cannot be established reliably from this short clip; the stronger observation is the mismatch with the requested distinción-based target.",
+              "The recording ends immediately after “camiseta”; this boundary is not treated as a delivery defect.",
+              "Scores are uncalibrated model judgments."
+            ],
+            "suggestedDescriptionChange": "Describe the current delivery as a clear, calm Spanish shopping assistant with predominantly seseante pronunciation and measured conversational pacing, rather than specifically central/northern Peninsular Spanish."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T19:59:57.553Z"
+          }
+        },
+        {
+          "start": 56.204125,
+          "end": 81.204125,
+          "review": {
+            "summary": "Clear, calm shopping advice with stable delivery and comfortable pacing. The voice is gently helpful, though somewhat script-like. Regional pronunciation does not convincingly match the requested central/northern Peninsular target.",
+            "regionalObservation": "The recording appears consistently seseante: words such as “veces,” “zapatos,” “utilizar” and “parecidos” have an s-like pronunciation rather than the target variety's usual distinción. Together with the relatively level melodic phrasing, this sounds closer to broadly Latin American standard speech than central/northern Peninsular Spanish. This is valid regional variation, not a clarity defect.",
+            "heardTranscript": "decidir ahora. Podemos dejarlas juntas y volver a mirarlas cuando hayas elegido el resto. A veces una prenda cambia bastante al verla con los zapatos que piensas utilizar, especialmente si los tonos son parecidos. En cuanto a los pantalones, buscaría un tejido que permita moverte con libertad. Siéntate un momento y comprueba cómo queda la cintura. Lo importante es que estés a gusto durante varias horas, no solo que",
+            "accentFit": {
+              "score": 2,
+              "reason": "Repeated s-like realizations where central/northern Peninsular speech normally uses distinción make the regional fit weak. The broader rhythm and intonation do not supply strong countervailing Peninsular cues."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "Smooth connections and sensible emphasis make the advice sound approachable. Uniformly measured phrasing and tidy sentence endings retain a mild read-aloud quality rather than fully spontaneous conversation."
+            },
+            "pace": {
+              "score": 4,
+              "reason": "Words and clauses have comfortable timing without rushing. The pause before “En cuanto a los pantalones” is relatively long, but works as a topic transition."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words remain consistently intelligible, with clear vowels and consonants. Neither the delivery nor the recording creates meaningful comprehension difficulties."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Vocal tone, pronunciation pattern and measured delivery remain stable throughout the supplied excerpt."
+            },
+            "evidence": [
+              {
+                "seconds": 1.3,
+                "quote": "Podemos dejarlas juntas y volver a mirarlas",
+                "observation": "Smoothly connected phrasing conveys calm, helpful guidance, although the cadence is slightly scripted."
+              },
+              {
+                "seconds": 5.6,
+                "quote": "A veces una prenda cambia bastante",
+                "observation": "“veces” has an s-like consonant, contributing to the impression of seseo rather than Peninsular distinción."
+              },
+              {
+                "seconds": 8.5,
+                "quote": "zapatos que piensas utilizar",
+                "observation": "The pronunciation of “zapatos” and “utilizar” reinforces the same regional pattern; articulation remains clear."
+              },
+              {
+                "seconds": 13.8,
+                "quote": "En cuanto a los pantalones",
+                "observation": "A noticeable preceding pause marks a new topic, followed by the same stable vocal character."
+              },
+              {
+                "seconds": 18.6,
+                "quote": "Siéntate un momento y comprueba cómo queda la cintura",
+                "observation": "The instruction is clearly articulated and comfortably paced; “cintura” supplies another s-like realization."
+              }
+            ],
+            "uncertainties": [
+              "The excerpt supports a broad regional-fit judgment, not identification of a particular country or speaker background.",
+              "The beginning and ending are extraction boundaries; the incomplete surrounding sentences are not counted as speech defects.",
+              "Timestamps are approximate, and scores are uncalibrated model judgments."
+            ],
+            "suggestedDescriptionChange": "Describe this sample as a clear, calm Spanish shopping assistant with consistent seseo and measured conversational delivery, rather than specifically central/northern Peninsular Spanish."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T19:59:57.160Z"
+          }
+        },
+        {
+          "start": 112.40829166666667,
+          "end": 137.40829166666666,
+          "review": {
+            "summary": "A clear, composed shopping-assistant delivery with comfortable pacing and a stable vocal character. The main mismatch is regional: the pronunciation sounds consistently seseante rather than characteristic of standard central/northern Peninsular Spanish. The delivery is helpful but somewhat read rather than fully conversational.",
+            "regionalObservation": "Words such as “selección,” “zapatillas,” “necesites” and “recibo” have audible /s/-type realizations where the target variety would normally use distinción. The broader intonation and evenly articulated consonants also suggest a general Latin American-style delivery, although the clip does not establish a specific region. Seseo is valid Spanish variation, not a pronunciation error.",
+            "heardTranscript": "primero que parece encajar. Por último, revisemos la selección completa. Tenemos una chaqueta, dos camisas, un pantalón y unas zapatillas. Puedes llevarte solo lo que realmente necesites. Si alguna talla no te convence al llegar a casa, conserva la etiqueta y el recibo para consultar las opciones de cambio. Antes de terminar, ¿quieres revisar algún color o dejamos preparada esta combinación?",
+            "accentFit": {
+              "score": 2,
+              "reason": "The repeated seseante pronunciation and overall prosodic profile do not convincingly match the requested central/northern Peninsular variety."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The phrasing is fluent and appropriately helpful. Regular sentence contours and carefully balanced articulation give it a slightly scripted quality, without sounding strongly mechanical or acted."
+            },
+            "pace": {
+              "score": 5,
+              "reason": "The list, recommendation and return instructions are delivered at a comfortable rate, with useful pauses between complete thoughts."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words remain consistently intelligible throughout, including the longer sentence about keeping the label and receipt."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Vocal tone, pronunciation pattern and delivery style remain stable across the supplied window."
+            },
+            "evidence": [
+              {
+                "seconds": 2.3,
+                "quote": "Por último, revisemos la selección completa.",
+                "observation": "A clear transition with deliberate but comfortable phrasing; “selección” has an /s/-type realization rather than target-style distinción."
+              },
+              {
+                "seconds": 5.1,
+                "quote": "Tenemos una chaqueta, dos camisas, un pantalón y unas zapatillas.",
+                "observation": "The list is easy to follow, with balanced item timing. The initial consonant in “zapatillas” sounds like /s/."
+              },
+              {
+                "seconds": 9.6,
+                "quote": "Puedes llevarte solo lo que realmente necesites.",
+                "observation": "Smooth, intelligible phrasing with a restrained, reassuring tone; “necesites” reinforces the seseante pattern."
+              },
+              {
+                "seconds": 15.6,
+                "quote": "conserva la etiqueta y el recibo para consultar las opciones de cambio.",
+                "observation": "The longer phrase stays clear and vocally stable. “recibo” provides another example of the same regional pronunciation pattern."
+              },
+              {
+                "seconds": 20,
+                "quote": "Antes de terminar, ¿quieres revisar algún color",
+                "observation": "The closing question flows comfortably, though the carefully shaped intonation retains a mildly read quality."
+              }
+            ],
+            "uncertainties": [
+              "The clip does not support a confident assignment to a specific country or narrower accent region.",
+              "The supplied window begins mid-thought and ends close to the final word; these boundaries are not treated as delivery defects.",
+              "Scores are uncalibrated model judgments based only on this recording."
+            ],
+            "suggestedDescriptionChange": "Describe this sample as a clear, composed Spanish shopping assistant with consistent seseante pronunciation and measured conversational pacing, rather than specifically central/northern Peninsular Spanish."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T19:59:54.959Z"
+          }
+        }
+      ],
+      "recording_metadata": {
+        "model": "gpt-live-1",
+        "preparation": {
+          "originalDurationSeconds": 141.2,
+          "trimStartSeconds": 1.5855,
+          "trimEndSeconds": 138.99379166666668,
+          "retainedDurationSeconds": 137.40829166666666,
+          "method": "outer-silence-only-pcm16-24khz-v1",
+          "threshold": 160,
+          "paddingMs": 500
+        },
+        "startup_cue": "Read the complete Spanish passage supplied in the initial developer message aloud now, exactly and in full. No introduction, commentary or omissions."
+      }
+    },
+    {
+      "id": "madrid",
+      "label": "Madrid + pronunciation",
+      "file": "audio/spanish-madrid.wav",
+      "sha256": "6163816f18d6731b4cee369cfbe33b6a9d2e32a5885ca7642d6e2ac460b5f07b",
+      "role": "assistant",
+      "duration_seconds": 145.48725,
+      "description": "An adult woman from Madrid, as a fictional voice brief, with a warm, clear mid-range voice and a relaxed, friendly manner. She speaks natural central/northern Peninsular Spanish, distinguishing s /s/ from z and c before e/i /θ/: keep s as /s/ in selección, and use /θ/ for the relevant c or z in selección, ciudad, precio, zapatillas, azul and cintura. Pronunciation is easy and unforced, never exaggerated or theatrical. She uses smooth connected phrasing and comfortable conversational pacing, with varied, sense-led pauses and relaxed conversational endings rather than uniformly shaped read-aloud cadences, without slowing down to spell words out. Her delivery is helpful and grounded, like a thoughtful shopping assistant, without sounding like an advertisement.",
+      "prompt_changes": [
+        {
+          "before": "An adult woman",
+          "after": "An adult woman from Madrid, as a fictional voice brief,"
+        },
+        {
+          "before": "She speaks Peninsular Spanish naturally,",
+          "after": "She speaks natural central/northern Peninsular Spanish, distinguishing s /s/ from z and c before e/i /θ/: keep s as /s/ in selección, and use /θ/ for the relevant c or z in selección, ciudad, precio, zapatillas, azul and cintura. Pronunciation is easy and unforced, never exaggerated or theatrical."
+        },
+        {
+          "before": "with smooth connected speech and comfortable conversational pacing.",
+          "after": "She uses smooth connected phrasing and comfortable conversational pacing, with varied, sense-led pauses and relaxed conversational endings rather than uniformly shaped read-aloud cadences, without slowing down to spell words out."
+        }
+      ],
+      "finding": "The Peninsular instruction alone did not produce the target accent in this sample. The audio understanding model still heard “s” sounds in selección, ciudad and azul.",
+      "reasoning_summary": {
+        "accentFit": "Consistent s / th distinction (distinción), vowel quality, consonant articulation and phrase melody support the central/northern Peninsular target across all three excerpts.",
+        "naturalness": "The voice is warm, reassuring and clear, with connected phrasing. Balanced sentences, tidy endings and an orderly list rhythm still make it sound mildly scripted rather than fully spontaneous.",
+        "pace": "The opening is comfortable but has fairly regular, deliberate gaps between clauses. The later excerpts have well-placed pauses and useful separation between clothing items, without rushing or dragging.",
+        "clarity": "Words remain intelligible, including longer clauses and the return instructions. Precise articulation does not substantially interrupt connected speech or sound strained.",
+        "consistency": "Vocal character, regional pronunciation and articulation remain stable within each assessed excerpt, including the final part of the recording."
+      },
+      "windows": [
+        {
+          "start": 0,
+          "end": 25,
+          "review": {
+            "summary": "A clear, gently warm shopping-assistant delivery with convincing central/northern Peninsular pronunciation. The voice stays stable and intelligible throughout. Phrasing is comfortable, though slightly more measured and scripted than spontaneous conversation.",
+            "regionalObservation": "The recording supports the target variety through consistent distinción, clear vowels, maintained consonants, and broadly Peninsular stress and intonation. The contrast between the consonants in “selección” and “situaciones,” alongside pronunciations such as “hacer” and “ciudad,” is more informative than an isolated /θ/. Nothing clearly contradicts the requested regional fit.",
+            "heardTranscript": "Vamos a preparar una pequeña selección para tu viaje. Antes de elegir colores o tallas, conviene pensar en lo que vas a hacer cada día. Me has dicho que pasarás varias mañanas caminando por la ciudad y que algunas noches saldrás a cenar. Podemos buscar prendas cómodas que funcionen en las dos situaciones, sin llenar la maleta de cosas que después no uses. Yo empezaría por una chaqueta.",
+            "accentFit": {
+              "score": 5,
+              "reason": "Consistent distinción, vowel quality, consonant realization, and phrase melody make this a convincing match for standard central/northern Peninsular Spanish."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The delivery is pleasant and appropriately reassuring. Carefully balanced phrases and repeated sentence-final falls give it a lightly scripted quality rather than completely effortless everyday speech."
+            },
+            "pace": {
+              "score": 4,
+              "reason": "Words are delivered at a comfortable, unhurried rate. Pauses are sensible, although the fairly regular gaps between clauses and sentences make the rhythm somewhat deliberate."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "The words are consistently easy to understand, including the longer clauses. Articulation is precise without substantially disrupting word connections."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Vocal tone, accent, articulation, and speaking style remain stable across the supplied clip."
+            },
+            "evidence": [
+              {
+                "seconds": 0.5,
+                "quote": "Vamos a preparar una pequeña selección para tu viaje",
+                "observation": "A gentle opening with clear stress and Peninsular pronunciation of “selección”; the sentence has a controlled, slightly read cadence."
+              },
+              {
+                "seconds": 3.7,
+                "quote": "Antes de elegir colores o tallas",
+                "observation": "Clear vowels and consonants, with a natural phrase boundary after “tallas.”"
+              },
+              {
+                "seconds": 6.5,
+                "quote": "en lo que vas a hacer cada día",
+                "observation": "The pronunciation of “hacer” supports distinción, and the phrase remains smoothly intelligible."
+              },
+              {
+                "seconds": 10.5,
+                "quote": "caminando por la ciudad",
+                "observation": "The regional consonant pattern continues in “ciudad,” without a change of vocal character."
+              },
+              {
+                "seconds": 14.7,
+                "quote": "Podemos buscar prendas cómodas que funcionen en las dos situaciones",
+                "observation": "A longer phrase is handled clearly, with appropriate stress on “cómodas” and steady timing."
+              },
+              {
+                "seconds": 19,
+                "quote": "sin llenar la maleta de cosas que después no uses",
+                "observation": "Clarity and vocal character remain consistent; the closing fall and following pause reinforce the measured presentation."
+              }
+            ],
+            "uncertainties": [
+              "The short, prepared shopping passage provides less evidence of spontaneous conversational intonation.",
+              "The clip ends immediately after “chaqueta”; the boundary is not treated as a delivery defect.",
+              "Scores are uncalibrated model judgments, not precise measurements."
+            ],
+            "suggestedDescriptionChange": "No regional change is needed. For a closer description of the heard delivery, use: “A warm, clear shopping assistant speaking standard central/northern Peninsular Spanish with measured conversational pacing and a polished, lightly scripted delivery.”"
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T19:19:42.694Z"
+          }
+        },
+        {
+          "start": 60.243625,
+          "end": 85.243625,
+          "review": {
+            "summary": "A clear, steady shopping-assistant delivery with convincing central/northern Peninsular pronunciation. The pacing is comfortable and the tone supportive, though the carefully measured phrasing sounds slightly more like narrated advice than spontaneous conversation.",
+            "regionalObservation": "The regional fit is supported by recurring distinción in words such as “veces”, “utilizar”, “parecidos” and “cintura”, alongside clear vowels, maintained consonants and compatible stress and intonation. These features work together rather than relying on an isolated pronunciation cue.",
+            "heardTranscript": "dejarlas juntas y volver a mirarlas cuando hayas elegido el resto. A veces una prenda cambia bastante al verla con los zapatos que piensas utilizar, especialmente si los tonos son parecidos. En cuanto a los pantalones, buscaría un tejido que permita moverte con libertad. Siéntate un momento y comprueba cómo va la cintura. Lo importante es que estés a gusto durante varias horas y que la",
+            "accentFit": {
+              "score": 5,
+              "reason": "Consistent distinción, vowel quality, consonant realization and phrase melody convincingly fit the requested Peninsular variety."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The delivery is calm and approachable, with sensible emphasis. Its very even articulation and tidy sentence endings give it a mildly read quality, without sounding strongly acted or mechanical."
+            },
+            "pace": {
+              "score": 5,
+              "reason": "Phrase timing is comfortable, with useful pauses between pieces of advice and no disruptive rushing or dragging."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words remain consistently intelligible, including the longer phrase beginning “especialmente”. Articulation is precise without materially obstructing the flow."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Vocal character, pronunciation and speaking level remain stable throughout the supplied window."
+            },
+            "evidence": [
+              {
+                "seconds": 0,
+                "quote": "dejarlas juntas y volver a mirarlas",
+                "observation": "Clear connected phrasing establishes a steady, measured delivery."
+              },
+              {
+                "seconds": 4.7,
+                "quote": "A veces una prenda cambia bastante",
+                "observation": "The pronunciation of “veces” supports distinción; the sentence starts smoothly after a clear pause."
+              },
+              {
+                "seconds": 9.6,
+                "quote": "especialmente si los tonos son parecidos",
+                "observation": "The longer word is fully intelligible, and “parecidos” supplies another consistent regional pronunciation cue."
+              },
+              {
+                "seconds": 13.3,
+                "quote": "En cuanto a los pantalones, buscaría un tejido",
+                "observation": "A clean topic transition and controlled intonation make the advice easy to follow, with a slightly narrated feel."
+              },
+              {
+                "seconds": 18.6,
+                "quote": "Siéntate un momento y comprueba cómo va la cintura",
+                "observation": "The instruction sounds gentle and clear, with stable vocal character and natural lexical stress."
+              }
+            ],
+            "uncertainties": [
+              "The clip begins mid-thought and ends after “y que la”; these window boundaries are not treated as speech defects.",
+              "The sample supports a broad regional fit, not a precise geographic origin.",
+              "Scores are uncalibrated model judgments based only on this recording."
+            ],
+            "suggestedDescriptionChange": "No regional change is needed. If greater conversational spontaneity is desired, specify slightly less uniform phrasing while preserving the clear articulation, gentle tone and comfortable pauses."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T19:19:37.280Z"
+          }
+        },
+        {
+          "start": 120.48725,
+          "end": 145.48725,
+          "review": {
+            "summary": "A clear, gently reassuring shopping-assistant delivery with convincing Peninsular Spanish pronunciation. The pacing is comfortable and the voice stays stable, though the carefully shaped sentences sound slightly more scripted than spontaneous.",
+            "regionalObservation": "The recording fits standard central/northern Peninsular Spanish well. Distinción is audible across words such as “selección,” “zapatillas” and “necesites,” alongside compatible vowel quality, consonant articulation and sentence intonation. This assessment reflects the combined pattern, not an isolated pronunciation cue.",
+            "heardTranscript": "Por último, revisemos la selección completa. Tenemos una chaqueta, dos camisas, un pantalón y unas zapatillas. Puedes llevarte solo lo que realmente necesites. Si alguna talla no te convence al llegar a casa, conserva la etiqueta y el recibo para consultar las opciones de cambio. Antes de terminar, ¿quieres revisar algún color o prefieres que dejemos preparada la compra?",
+            "accentFit": {
+              "score": 5,
+              "reason": "The pronunciation, stress and intonation consistently support the requested Peninsular variety, with natural distinción across several words."
+            },
+            "naturalness": {
+              "score": 4,
+              "reason": "The delivery is warm and usable, with natural phrase connections. Its very orderly list rhythm and consistently measured sentence contours give it a mildly scripted quality rather than fully effortless conversation."
+            },
+            "pace": {
+              "score": 5,
+              "reason": "Comfortable overall speed, sensible pauses between sentences and enough separation between clothing items without making the list drag."
+            },
+            "clarity": {
+              "score": 5,
+              "reason": "Words remain consistently intelligible, including the longer sentence about returns. Articulation is clear without conspicuous strain or excessive emphasis."
+            },
+            "consistency": {
+              "score": 5,
+              "reason": "Vocal tone, regional pronunciation and level of articulation remain stable throughout the clip."
+            },
+            "evidence": [
+              {
+                "seconds": 0.4,
+                "quote": "Por último, revisemos la selección completa.",
+                "observation": "A measured opening with clear stress and audible distinción in “selección”; the sentence has a polished, slightly read contour."
+              },
+              {
+                "seconds": 3.6,
+                "quote": "Tenemos una chaqueta, dos camisas, un pantalón y unas zapatillas.",
+                "observation": "The items are clearly separated with comfortable list timing; “zapatillas” supplies another consistent regional pronunciation cue."
+              },
+              {
+                "seconds": 8.5,
+                "quote": "Puedes llevarte solo lo que realmente necesites.",
+                "observation": "The tone is reassuring and restrained, with clear connected phrasing and no rushing."
+              },
+              {
+                "seconds": 14.6,
+                "quote": "conserva la etiqueta y el recibo para consultar las opciones de cambio.",
+                "observation": "The longer phrase remains intelligible and vocally stable, with a sensible closing cadence."
+              },
+              {
+                "seconds": 19.3,
+                "quote": "Antes de terminar, ¿quieres revisar algún color",
+                "observation": "A brief introductory pause helps organize the final question while preserving comfortable conversational timing."
+              }
+            ],
+            "uncertainties": [
+              "The short, scripted sample supports broad regional fit but not a precise geographical attribution.",
+              "The scores are uncalibrated model judgments based only on this recording."
+            ],
+            "suggestedDescriptionChange": "No regional change is needed. If refining the style description, request slightly more spontaneous conversational phrasing while retaining the current warmth, clarity and comfortable pace."
+          },
+          "evaluator": {
+            "requested_model": "gpt-6-astra",
+            "returned_model": "gpt-6-astra",
+            "assessed_at": "2026-11-18T19:19:40.389Z"
+          }
+        }
+      ],
+      "recording_metadata": {
+        "model": "gpt-live-1",
+        "preparation": {
+          "originalDurationSeconds": 149.72,
+          "trimStartSeconds": 1.9294583333333333,
+          "trimEndSeconds": 147.41670833333333,
+          "retainedDurationSeconds": 145.48725,
+          "method": "outer-silence-only-pcm16-24khz-v1",
+          "threshold": 160,
+          "paddingMs": 500
+        },
+        "startup_cue": null
+      }
+    }
+  ],
+  "assessments": []
+}

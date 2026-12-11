@@ -8,7 +8,7 @@
   path: examples/audio/audio_understanding_voice_tuning.md
   slug: audio-understanding-voice-tuning
   description: Automate listening checks, use audio evidence to revise voice and session prompts, and compare recordings across languages and longer conversations.
-  date: '2026-12-10'
+  date: '2026-12-11'
   authors:
     - marlene-oai
     - duixo

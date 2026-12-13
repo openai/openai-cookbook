@@ -75,7 +75,7 @@ def _verify_score_column(source, group, clips):
 def read_listening_set(manifest_path: Path) -> tuple[dict, dict]:
     """Read saved scores at their original scope and check every local clip and source record."""
     manifest_path = Path(manifest_path)
-    manifest = json.loads(manifest_path.read_text())
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     clips = {}
     for clip in manifest["clips"]:
         key = clip["id"]

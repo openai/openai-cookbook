@@ -139,6 +139,48 @@ def test_check_tool_args_correct_handles_nested_json_arguments() -> None:
     assert reason == ""
 
 
+def test_check_tool_args_correct_accepts_retry_with_correct_args() -> None:
+    passed, reason = check_tool_args_correct(
+        [
+            {"name": "get_order_status", "arguments": {"order_id": "WRONG"}},
+            {"name": "get_order_status", "arguments": {"order_id": "ORD-1001"}},
+        ],
+        "get_order_status",
+        {"order_id": "ORD-1001"},
+    )
+
+    assert passed is True
+    assert reason == ""
+
+
+def test_check_tool_args_correct_reports_first_mismatch_when_no_call_matches() -> None:
+    passed, reason = check_tool_args_correct(
+        [
+            {"name": "get_order_status", "arguments": {"order_id": "WRONG"}},
+            {"name": "get_order_status", "arguments": {"order_id": "ALSO-WRONG"}},
+        ],
+        "get_order_status",
+        {"order_id": "ORD-1001"},
+    )
+
+    assert passed is False
+    assert reason == (
+        "Arguments for get_order_status did not match. "
+        "Expected subset {'order_id': 'ORD-1001'}, got {'order_id': 'WRONG'}."
+    )
+
+
+def test_check_tool_args_correct_reports_missing_tool_call() -> None:
+    passed, reason = check_tool_args_correct(
+        [],
+        "get_order_status",
+        {"order_id": "ORD-1001"},
+    )
+
+    assert passed is False
+    assert reason == "Expected tool call get_order_status was not found."
+
+
 def test_compute_tool_call_grade_uses_deterministic_graders() -> None:
     result = compute_tool_call_grade(
         "get_order_status",
@@ -149,6 +191,20 @@ def test_compute_tool_call_grade_uses_deterministic_graders() -> None:
     assert result["tool_call_correctness"] == 1
     assert result["tool_call_arg_correctness"] == 1
     assert result["pred_tool_call"] == "get_order_status"
+
+
+def test_compute_tool_call_grade_accepts_retry_with_correct_args() -> None:
+    result = compute_tool_call_grade(
+        "get_order_status",
+        '{"order_id": "ORD-1001"}',
+        [
+            {"name": "get_order_status", "arguments": {"order_id": "WRONG"}},
+            {"name": "get_order_status", "arguments": {"order_id": "ORD-1001"}},
+        ],
+    )
+
+    assert result["tool_call_correctness"] == 1
+    assert result["tool_call_arg_correctness"] == 1
 
 
 def test_instruction_following_grader_uses_instruction_prompt_and_schema() -> None:

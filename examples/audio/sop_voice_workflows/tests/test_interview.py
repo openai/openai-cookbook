@@ -3,9 +3,11 @@
 import asyncio
 
 import json
+import os
 
 from pathlib import Path
 
+import subprocess
 import sys
 
 import pytest
@@ -21,6 +23,31 @@ from interview_app.meaning import INTERPRETER, read_proposal, request, start_eve
 from interview_app.store import ATS
 
 from interview_app.workflow import Interview
+
+
+def test_describe_without_voice_dependencies_or_api_key(tmp_path):
+    environment = {name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ}
+    environment.update(PYTHONPATH=".", PYTHONDONTWRITEBYTECODE="1")
+    output = tmp_path / "run"
+    result = subprocess.run(
+        [sys.executable, "-S", "-m", "interview_app", "--describe", "--output", str(output)],
+        cwd=Path(__file__).resolve().parents[1],
+        env=environment,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["type"] == "session.start"
+    session = payload["session"]
+    assert "Which start day works for you, Monday or Tuesday?" in session["instructions"]
+    assert [
+        question["name"]
+        for trigger in session["triggers"]
+        for question in trigger["decisions"]["questions"]
+    ] == ["needs_backend_v1", "condition_v1"]
+    assert not output.exists()
 
 
 def intent(action, *, day="none", shift="none", focus="current", delivered=False, evidence=""):
@@ -960,7 +987,7 @@ def test_network_adapter_closes_and_writes_the_receipt(monkeypatch, tmp_path, ca
         async def close(self):
             pass
 
-    monkeypatch.setattr(live.aiohttp, "ClientSession", Http)
+    monkeypatch.setattr(aiohttp, "ClientSession", Http)
     path = tmp_path / "user.wav"
     Recorder.save_mono(path, LOUD)
     received = []

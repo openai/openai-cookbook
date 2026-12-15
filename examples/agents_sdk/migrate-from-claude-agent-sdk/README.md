@@ -604,9 +604,16 @@ Approval lifecycle:
 2. Run pauses.
 3. Interruptions surface for review.
 4. App approves or rejects.
-5. Same run resumes from RunState.
+5. Same run resumes from `RunState`.
+
+The flight search agent in step 4 requires a route, date, and budget. For an existing booking, register `add_checked_bag` on a separate agent. Setting `needs_approval=True` pauses the run before the simulated change.
+
+To try this with the OpenAI API, use a notebook with `openai-agents` installed, `OPENAI_API_KEY` set, and the `MODEL` value from above.
 
 ```python
+from agents import Agent, ModelSettings, Runner, function_tool
+
+
 @function_tool(needs_approval=True)
 async def add_checked_bag(booking_id: str, bags: int) -> dict:
     """Add checked bags to an existing booking after human approval."""
@@ -617,15 +624,30 @@ async def add_checked_bag(booking_id: str, bags: int) -> dict:
     }
 
 
-first = await Runner.run(agent, "Add one checked bag to booking AS-301.")
-state = first.to_state()
+baggage_agent = Agent(
+    name="Baggage Assistant",
+    model=MODEL,
+    tools=[add_checked_bag],
+    # Request one change and show the tool result directly.
+    model_settings=ModelSettings(tool_choice="required", parallel_tool_calls=False),
+    tool_use_behavior="stop_on_first_tool",
+)
 
-for interruption in first.interruptions:
-    state.approve(interruption)  # or state.reject(interruption)
+result = await Runner.run(baggage_agent, "Add one checked bag to booking AS-301.")
+while result.interruptions:
+    state = result.to_state()
+    for call in result.interruptions:
+        print(call.name, call.arguments)
+        if input("Approve this change? [y/N] ").strip().lower() == "y":
+            state.approve(call)
+        else:
+            state.reject(call)
+    result = await Runner.run(baggage_agent, state)
 
-resumed = await Runner.run(agent, state)
-print("FINAL:", resumed.final_output)
+print(result.final_output)
 ```
+
+Check that the request is for one bag on booking `AS-301`. Enter `y` to approve it and see the `submitted` status. Run the example again and press Enter to see the rejection message without running the tool.
 
 ## Final validation checklist
 

@@ -345,7 +345,7 @@ class APIRequest:
                 )
                 data = (
                     [self.request_json, [str(e) for e in self.result], self.metadata]
-                    if self.metadata
+                    if self.metadata is not None
                     else [self.request_json, [str(e) for e in self.result]]
                 )
                 append_to_jsonl(data, save_filepath)
@@ -354,7 +354,7 @@ class APIRequest:
         else:
             data = (
                 [self.request_json, response, self.metadata]
-                if self.metadata
+                if self.metadata is not None
                 else [self.request_json, response]
             )
             append_to_jsonl(data, save_filepath)

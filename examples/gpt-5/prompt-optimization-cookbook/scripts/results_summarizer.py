@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -74,21 +75,37 @@ def _read_quant_csv(path: Path) -> List[QuantRow]:
     return rows
 
 
+def _judge_score(path: Path, row: Dict[str, str], field: str) -> Optional[float]:
+    """Read a whole-number score on the 1–5 scale defined in llm_as_judge.txt."""
+    raw = row.get(field)
+    if not raw or not raw.strip():
+        return None
+    try:
+        score = float(raw)
+    except ValueError:
+        pass
+    else:
+        if score.is_integer() and 1 <= score <= 5:
+            return score
+
+    warnings.warn(
+        f"{path} ({row.get('File')}): ignoring invalid {field} {raw!r}. "
+        "Expected an integer from 1 to 5.",
+        stacklevel=2,
+    )
+    return None
+
+
 def _read_judge_csv(path: Path) -> List[JudgeRow]:
     out: List[JudgeRow] = []
     with open(path, newline="") as fp:
         r = csv.DictReader(fp)
         for d in r:
-            def _num(x):
-                try:
-                    return float(x)
-                except Exception:
-                    return None
             out.append(
                 JudgeRow(
                     file=str(d.get("File", "")),
-                    adherence_score=_num(d.get("adherence_score")),
-                    code_quality_score=_num(d.get("code_quality_score")),
+                    adherence_score=_judge_score(path, d, "adherence_score"),
+                    code_quality_score=_judge_score(path, d, "code_quality_score"),
                     parse_error=d.get("parse_error"),
                     error=d.get("error"),
                 )

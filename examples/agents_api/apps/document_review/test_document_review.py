@@ -114,6 +114,23 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             await agent.review_documents(self.inputs, self.output)
         self.sessions.create.assert_not_called()
 
+    async def test_canonically_equivalent_report_names_rejected_before_launch(self):
+        for first, second in (
+            ("caf\u00e9.txt", "cafe\u0301.pdf"),
+            ("\u03b1\u0345\u0301.txt", "\u03b1\u0301\u0345.pdf"),
+        ):
+            with (
+                self.subTest(first=first, second=second),
+                TemporaryDirectory() as directory,
+            ):
+                inputs = Path(directory)
+                (inputs / first).touch()
+                (inputs / second).touch()
+                with self.assertRaisesRegex(ValueError, "unique stems"):
+                    await agent.review_documents(inputs, self.output)
+        self.sessions.create.assert_not_called()
+        self.executor.assert_not_called()
+
 
 @unittest.skipUnless(
     os.getenv("RUN_LIVE_DOCUMENTS") == "1", "requires Docker and paid API access"

@@ -59,7 +59,9 @@ Invoice reports include extracted line items and a calculation. The application
 checks the arithmetic before returning a report. A person must still verify that
 the extracted amounts match the source document and review the recommendation.
 
-Use an empty output folder for each run and unique document stems, such as `invoice-104.txt` and `contract-208.txt`. The names `summary` and `review-activity` are reserved. The example ignores case when checking for duplicate and reserved names.
+Use an empty output folder for each run and unique document stems, such as `invoice-104.txt` and `contract-208.txt`. The names `summary` and `review-activity` are reserved.
+
+The example ignores case and normalizes Unicode to NFC when comparing stems. It rejects `café.txt` and `café.pdf` in the same batch even if one filename uses a separate combining accent. Both reports could otherwise point to the same `café.json` file on macOS.
 
 ## Follow the implementation
 

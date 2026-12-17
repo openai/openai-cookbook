@@ -10,6 +10,7 @@ import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
+from unicodedata import normalize
 
 from docker.errors import NotFound as ContainerNotFound
 from docker.models.containers import Container
@@ -103,17 +104,24 @@ def validate_review(report: dict[str, Any], document: str) -> None:
         raise ValueError(f"{document}: invalid invoice calculation: {error}") from error
 
 
+def _report_key(document: Path) -> str:
+    # Order combining marks before folding, which can turn a mark (U+0345) into a letter.
+    stem = normalize("NFD", document.stem)
+    return normalize("NFC", stem.casefold())
+
+
 async def review_documents(
     input_directory: Path, output_directory: Path
 ) -> dict[str, Any]:
     documents = sorted(path for path in input_directory.iterdir() if path.is_file())
     if not documents:
         raise ValueError("The input directory does not contain any documents.")
-    # Mounted output directories may be case-insensitive even on Linux containers.
-    stems = {document.stem.casefold() for document in documents}
+    # The host filesystem may treat case and Unicode variants as the same path.
+    stems = {_report_key(document) for document in documents}
     if len(stems) != len(documents):
         raise ValueError(
-            "Document filenames must have unique stems (ignoring case) for their JSON reports."
+            "Document filenames must have unique stems after case folding and "
+            "Unicode normalization. Rename one of the documents and retry."
         )
     if "summary" in stems:
         raise ValueError(

@@ -5,8 +5,7 @@
 1. [General App Information](#general-app-information)  
 2. [Authentication from ChatGPT to Workday](#authentication-from-chatgpt-to-workday)  
 3. [Sample Use Case: PTO Submission and Benefit Plan Inquiry](#sample-use-case-pto-submission-and-benefit-plan-inquiry)  
-4. [Additional Resources](#additional-resources)  
-5. [Conclusion](#conclusion)
+4. [Conclusion](#conclusion)
 
 ## General App Information
 

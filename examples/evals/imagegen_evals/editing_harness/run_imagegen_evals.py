@@ -18,6 +18,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from shared.case_selection import add_cases_argument
 from shared.reporting import default_run_id, save_results
 from vision_harness.evaluate import evaluate
 from vision_harness.graders import (
@@ -27,6 +28,8 @@ from vision_harness.graders import (
 from vision_harness.storage import OutputStore
 from vision_harness.types import ImageInputs, ModelRun, Score, TestCase
 
+VTO_CASE_ID = "vto_jacket_tryon"
+LOGO_CASE_ID = "logo_year_edit"
 DEFAULT_RESULTS_DIR = ROOT_DIR / "editing_harness" / "results"
 DEFAULT_MODEL = "gpt-image-1.5"
 DEFAULT_JUDGE_MODEL = "gpt-5.2"
@@ -235,12 +238,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", type=str, default=DEFAULT_MODEL)
     parser.add_argument("--judge-model", type=str, default=DEFAULT_JUDGE_MODEL)
     parser.add_argument("--num-images", type=int, default=1)
-    parser.add_argument(
-        "--cases",
-        type=str,
-        default="",
-        help="Comma-separated list of case ids to run (vto_jacket_tryon, logo_year_edit).",
-    )
+    add_cases_argument(parser, VTO_CASE_ID, LOGO_CASE_ID)
     return parser.parse_args()
 
 
@@ -259,12 +257,8 @@ def main() -> None:
     vto_garment_path = images_dir / "jacket.png"
     logo_input_path = images_dir / "logo_generation_1.png"
 
-    for path in [vto_person_path, vto_garment_path, logo_input_path]:
-        if not path.exists():
-            raise FileNotFoundError(f"Missing required image: {path}")
-
     vto_case = TestCase(
-        id="vto_jacket_tryon",
+        id=VTO_CASE_ID,
         task_type="image_editing",
         prompt=(
             "Put the person in the first image into the jacket shown in the second image.\n"
@@ -282,7 +276,7 @@ def main() -> None:
     )
 
     logo_case = TestCase(
-        id="logo_year_edit",
+        id=LOGO_CASE_ID,
         task_type="image_editing",
         prompt=(
             "Edit the logo by changing the text from FIELD to BUTTER .\n"
@@ -295,6 +289,12 @@ def main() -> None:
         ),
         image_inputs=ImageInputs(image_paths=[logo_input_path]),
     )
+
+    for case in (vto_case, logo_case):
+        if case.id in args.cases and case.image_inputs:
+            for path in case.image_inputs.image_paths:
+                if not path.is_file():
+                    raise FileNotFoundError(f"Missing required image: {path}")
 
     vto_run = ModelRun(
         label=f"{args.model}-vto",
@@ -334,10 +334,9 @@ def main() -> None:
         result_parser=parse_logo_result,
     )
 
-    selected = {c.strip() for c in args.cases.split(",") if c.strip()}
     results: list[dict[str, Any]] = []
 
-    if not selected or vto_case.id in selected:
+    if vto_case.id in args.cases:
         vto_results = evaluate(
             cases=[vto_case],
             model_runs=[vto_run],
@@ -346,7 +345,7 @@ def main() -> None:
         )
         results.extend(vto_results)
 
-    if not selected or logo_case.id in selected:
+    if logo_case.id in args.cases:
         logo_results = evaluate(
             cases=[logo_case],
             model_runs=[logo_run],

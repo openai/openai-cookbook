@@ -248,8 +248,23 @@ class NotebookStageBoundaryTests(unittest.TestCase):
             'VALIDATION_CAPTURE_INDEX': 0,
             'write_json': Mock(),
             'benchmark': Mock(return_value=[]),
+            'live_websocket_client': Mock(),
             'inspect_matrix_captures': Mock(),
         }
+
+    def test_missing_client_leaves_matrix_destination_available_for_retry(self):
+        for tag, flag in (
+            ("matrix-development-run", "RUN_MATRIX_DEVELOPMENT"),
+            ("matrix-validation-run", "RUN_MATRIX_HELDOUT"),
+        ):
+            with self.subTest(tag=tag), tempfile.TemporaryDirectory() as temporary:
+                state = self.namespace(Path(temporary))
+                state[flag] = True
+                state["live_websocket_client"].side_effect = RuntimeError("missing client")
+                with self.assertRaisesRegex(RuntimeError, "missing client"):
+                    exec(self.stage_source(tag), state)
+                self.assertFalse(state["matrix_root"].exists())
+                state["benchmark"].assert_not_called()
 
     def test_development_does_not_capture_validation_splits(self):
         from contextlib import redirect_stdout

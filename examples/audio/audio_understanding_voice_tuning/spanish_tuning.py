@@ -15,7 +15,7 @@ import wave
 
 from conversation_eval import write_json
 from helpers import ptv_request
-from live_audio import assess, create_voice, render_passage
+from live_audio import assess, create_voice, live_websocket_client, render_passage
 from recorded_audio import inspect_wav
 
 
@@ -276,6 +276,9 @@ def run_voice_tuning(study, *, destination, rubric, proposal_instructions, evalu
     if not isinstance(description, str) or not description.strip() or len(description) > 4000:
         raise ValueError("Supply a nonempty baseline description under 4,000 characters.")
     root = Path(destination)
+    if root.exists():
+        raise FileExistsError(root)
+    live_websocket_client()
     root.mkdir(parents=True, exist_ok=False)
     config = {
         "brief": study["brief"], "passage": study["passage"], "generation": deepcopy(study["generation"]),

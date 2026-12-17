@@ -4,21 +4,20 @@ Set OPENAI_API_KEY for voice creation and Live. Audio evaluation uses
 OPENAI_PERCEPTIONS_API_KEY if supplied, otherwise OPENAI_API_KEY.
 """
 
-from array import array
-from base64 import b64decode, b64encode
-from contextlib import closing
-from http.client import HTTPSConnection
-from io import BytesIO
 import json
 import math
 import os
 import sys
 import time
 import wave
+from array import array
+from base64 import b64decode, b64encode
+from contextlib import closing
+from http.client import HTTPSConnection
+from io import BytesIO
 
 from helpers import ptv_request, validate_reading_transcript
 from recorded_audio import inspect_pcm
-
 
 _RATE = 24_000
 _BYTES_PER_SECOND = 2 * _RATE
@@ -130,6 +129,22 @@ def _wav(pcm):
     return output.getvalue()
 
 
+def live_websocket_client():
+    """Load the optional client only when a live connection is requested."""
+    try:
+        import websocket
+    except ImportError as error:
+        raise RuntimeError(
+            "Install websocket-client with python -m pip install -r requirements.txt "
+            "in the voice tuning directory before a live run."
+        ) from error
+    if not callable(getattr(websocket, "create_connection", None)) or not hasattr(
+        websocket, "WebSocketTimeoutException"
+    ):
+        raise RuntimeError("Check that websocket-client supplies the websocket module.")
+    return websocket
+
+
 def render_passage(passage: str, *, voice: str, instructions: str, model: str,
                    max_seconds: float = 75) -> bytes:
     """Record one bounded read-aloud Live session as a 24 kHz mono PCM WAV.
@@ -144,10 +159,7 @@ def render_passage(passage: str, *, voice: str, instructions: str, model: str,
         raise ValueError("Supply a passage, saved voice ID or stock voice name, and Live model.")
     if not isinstance(instructions, str):
         raise TypeError("Session instructions must be text.")
-    try:
-        import websocket
-    except ImportError as error:
-        raise RuntimeError("Install websocket-client to record a live reading.") from error
+    websocket = live_websocket_client()
     voice_setting = {"id": voice} if voice.startswith("voice_") else voice
     session = {"model": model, "instructions": instructions, "store": False,
                "audio": {"format": {"type": "audio/pcm", "rate": _RATE}, "output": {"voice": voice_setting}},

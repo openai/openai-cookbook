@@ -80,7 +80,7 @@ def evaluate_folder(
     def topk_from_counts(cnt: Counter, k: int):
         items = list(cnt.items())
         items.sort(key=lambda x: (-x[1], x[0]))
-        return items[:k]
+        return items[: max(0, k)]
 
     ground_truth = topk_from_counts(counts, k)
 
@@ -195,11 +195,11 @@ def evaluate_folder(
             if is_exact:
                 exact_count += 1
 
-            is_sorted_ok = bool(result) and is_sorted_topk(result)
+            is_sorted_ok = (result == []) if k <= 0 else bool(result) and is_sorted_topk(result)
             if is_sorted_ok:
                 sorted_ok_count += 1
 
-            p_at_k = precision_at_k(result or [], ground_truth)
+            p_at_k = precision_at_k(result or [], ground_truth) if k > 0 else 0.0
 
             rows.append([
                 file_name,

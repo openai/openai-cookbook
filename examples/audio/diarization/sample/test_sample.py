@@ -10,6 +10,7 @@ import struct
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 import wave
 
 from audio_tools import AudioTools
@@ -200,6 +201,34 @@ class HarnessTests(unittest.TestCase):
                 api.requests[-1]["tool_choice"],
                 {"type": "function", "name": "replay_audio"},
             )
+
+    def test_short_normal_speed_replay_preserves_samples(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = AudioTools(tone(), {}, ["replay"], folder)
+            result, audio = tools.execute(
+                "replay_audio", {**REPLAY, "start": 0, "end": 0.02}
+            )
+            with wave.open(io.BytesIO(audio)) as wav:
+                self.assertEqual(wav.getnframes(), 320)
+            self.assertEqual(result["playback_seconds"], 0.02)
+            self.assertEqual(tools.target_replays, 1)
+
+    def test_empty_filter_output_does_not_count_as_a_replay(self):
+        def write_empty_wav(command, **kwargs):
+            Path(command[-1]).write_bytes(tone(0))
+
+        with tempfile.TemporaryDirectory() as folder:
+            tools = AudioTools(tone(), {}, ["replay"], folder)
+            with (
+                patch("audio_tools.subprocess.run", side_effect=write_empty_wav),
+                self.assertRaisesRegex(ValueError, "no audio"),
+            ):
+                tools.execute("replay_audio", {**REPLAY, "speed": 2})
+            self.assertEqual(tools.calls, 1)
+            self.assertEqual(tools.target_replays, 0)
+            self.assertEqual(tools.replays, 0)
+            self.assertEqual(tools.replay_seconds, 0)
+            self.assertFalse((Path(folder) / "replays").exists())
 
     def test_replay_speed_uses_source_seconds_for_budget(self):
         with tempfile.TemporaryDirectory() as folder:

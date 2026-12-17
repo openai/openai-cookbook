@@ -2050,7 +2050,7 @@
     - embeddings
   archived: true
 
-- title: Retrieval augmentation for GPT-4 using Pinecone
+- title: Retrieval augmentation using Pinecone
   path: examples/vector_databases/pinecone/GPT4_Retrieval_Augmentation.ipynb
   slug: gpt4-retrieval-augmentation
   date: 2023-03-24

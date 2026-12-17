@@ -121,6 +121,19 @@
     - agents
     - sandbox
 
+- title: Build and test iOS apps with Agents API sandboxes on macOS
+  path: examples/agents_api/sandboxes/macos/README.md
+  slug: agents-api-macos-sandbox
+  description: Run an application-managed Agents API session on a Mac with codex exec-server and MobileBuildMCP to build and test an iOS project.
+  date: 2026-12-16
+  authors:
+    - MacSwarm
+  tags:
+    - agents-api
+    - agents
+    - sandbox
+    - mcp
+
 - title: Run OpenAI agents on a Databricks Sandbox
   path: examples/agents_api/sandboxes/databricks/README.md
   slug: agents-api-databricks-sandbox

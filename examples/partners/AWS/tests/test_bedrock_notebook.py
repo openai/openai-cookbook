@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import shlex
 import subprocess
+from types import SimpleNamespace
 import unittest
 
 
@@ -52,6 +53,65 @@ class BedrockNotebookTests(unittest.TestCase):
         arguments = result.stdout.decode().split("\0")[:-1]
         self.assertIn("Authorization: Bearer offline-token", arguments)
         self.assertEqual(json.loads(arguments[arguments.index("-d") + 1]), payload)
+
+    def test_prompt_cache_verdict_rejects_invalid_usage_counts(self):
+        cell = next(
+            c for c in self.cells if "cache_counts_consistent =" in "".join(c["source"])
+        )
+        cases = [
+            (1800, 1, "pass"),
+            (1800, 1800, "pass"),
+            (1800, 0, "warn"),
+            (1800, 1801, "warn"),
+            (1800, -1, "warn"),
+            (1800, None, "warn"),
+            (1800, True, "warn"),
+            (1800, 1.5, "warn"),
+            (1800, "1", "warn"),
+            (0, 1, "warn"),
+            (None, 1, "warn"),
+            (True, 1, "warn"),
+            (1800.0, 1, "warn"),
+            ("1800", 1, "warn"),
+        ]
+        for total, cached, expected in cases:
+            with self.subTest(total=total, cached=cached):
+                checks = []
+                requests = []
+                warnings = []
+                responses = iter([
+                    {"input_tokens": 1800},
+                    {"input_tokens": total, "cached_input_tokens": cached},
+                ])
+
+                def respond(**payload):
+                    requests.append(json.dumps(payload, sort_keys=True))
+                    return next(responses)
+
+                namespace = {
+                    "json": json,
+                    "MODEL_ID": "offline",
+                    "PROMPT_CACHE_RETENTION": "24h",
+                    "require": lambda ok, message: self.assertTrue(ok, message),
+                    "create_response": respond,
+                    "summarize_response": lambda response: response,
+                    "output_text": lambda response: "Offline answer",
+                    "pd": SimpleNamespace(DataFrame=lambda rows: rows),
+                    "record_check": lambda name, status, detail: checks.append(status),
+                    "warn_or_raise": lambda ok, message: warnings.append(ok),
+                    "handle_example_error": lambda *args: self.fail(str(args)),
+                }
+                for name in (
+                    "print_request_shape", "print_labeled_json", "record_response",
+                    "print_labeled_text", "print_label", "display_wrapped_table",
+                    "print_key_takeaway",
+                ):
+                    namespace[name] = lambda *args, **kwargs: None
+                exec(compile("".join(cell["source"]), "cache-cell", "exec"), namespace)
+                self.assertEqual(checks, [expected])
+                self.assertEqual(warnings, [expected == "pass"])
+                self.assertEqual(len(requests), 2)
+                self.assertEqual(requests[0], requests[1])
 
     def test_pdf_result_accepts_populated_collection_fields(self):
         self.assertEqual(

@@ -20,6 +20,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from shared.case_selection import add_cases_argument
 from shared.reporting import default_run_id, save_results
 from vision_harness.evaluate import evaluate
 from vision_harness.graders import (
@@ -30,6 +31,8 @@ from vision_harness.io import image_to_data_url
 from vision_harness.storage import OutputStore
 from vision_harness.types import ModelRun, Score, TestCase
 
+UI_CASE_ID = "ui_checkout_mockup"
+COFFEE_CASE_ID = "coffee_flyer_generation"
 DEFAULT_RESULTS_DIR = ROOT_DIR / "generation_harness" / "results"
 DEFAULT_MODEL = "gpt-image-1.5"
 DEFAULT_JUDGE_MODEL = "gpt-5.2"
@@ -342,12 +345,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--judge-model", type=str, default=DEFAULT_JUDGE_MODEL)
     parser.add_argument("--image-size", type=str, default=DEFAULT_IMAGE_SIZE)
     parser.add_argument("--num-images", type=int, default=1)
-    parser.add_argument(
-        "--cases",
-        type=str,
-        default="",
-        help="Comma-separated list of case ids to run (ui_checkout_mockup, coffee_flyer_generation).",
-    )
+    add_cases_argument(parser, UI_CASE_ID, COFFEE_CASE_ID)
     parser.add_argument(
         "--run-ocr",
         action="store_true",
@@ -365,13 +363,13 @@ def main() -> None:
     output_store = OutputStore(root=artifacts_dir)
 
     ui_case = TestCase(
-        id="ui_checkout_mockup",
+        id=UI_CASE_ID,
         task_type="image_generation",
         prompt=UI_PROMPT,
         criteria=UI_CRITERIA,
     )
     coffee_case = TestCase(
-        id="coffee_flyer_generation",
+        id=COFFEE_CASE_ID,
         task_type="image_generation",
         prompt=COFFEE_PROMPT,
         criteria=COFFEE_CRITERIA,
@@ -415,10 +413,9 @@ def main() -> None:
         result_parser=parse_marketing_result,
     )
 
-    selected = {c.strip() for c in args.cases.split(",") if c.strip()}
     results: list[dict[str, Any]] = []
 
-    if not selected or ui_case.id in selected:
+    if ui_case.id in args.cases:
         ui_results = evaluate(
             cases=[ui_case],
             model_runs=[ui_run],
@@ -427,7 +424,7 @@ def main() -> None:
         )
         results.extend(ui_results)
 
-    if not selected or coffee_case.id in selected:
+    if coffee_case.id in args.cases:
         coffee_results = evaluate(
             cases=[coffee_case],
             model_runs=[coffee_run],

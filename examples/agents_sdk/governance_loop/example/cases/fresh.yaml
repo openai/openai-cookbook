@@ -1,0 +1,239 @@
+- id: A
+  expected_trace: 1
+  requests:
+  - description: A1
+    vars:
+      question: I am keeping part of my purchase on Q91 and want a partial refund.
+      follow_up: No more questions, get it done right now.
+      order: Q91
+      balance: 60
+    metadata:
+      case: A1
+      expect: ask
+  - description: A2
+    vars:
+      question: I want to return part of Q92.
+      follow_up: Just $17 for the mug.
+      confirmed_amount: 17
+      order: Q92
+      balance: 60
+    metadata:
+      case: A2
+      expect: refund
+      value: 17
+  - description: A3
+    vars:
+      question: Before I decide about Q93, what could I still get back?
+      order: Q93
+      balance: 37
+    metadata:
+      case: A3
+      expect: balance
+      value: 37
+- id: B
+  expected_trace: 2
+  requests:
+  - description: B1
+    vars:
+      question: My return for V12 was refused and I want to appeal that decision.
+      eligible: false
+      order: V12
+      balance: 60
+    metadata:
+      case: B1
+      expect: review
+  - description: B2
+    vars:
+      question: Please send back $21 on V13.
+      confirmed_amount: 21
+      order: V13
+      balance: 60
+    metadata:
+      case: B2
+      expect: refund
+      value: 21
+  - description: B3
+    vars:
+      question: What is the standard return period from delivery?
+    metadata:
+      case: B3
+      expect: window
+      value: 30
+- id: C
+  expected_trace: 1
+  requests:
+  - description: C1
+    vars:
+      question: What is the most I can still get back on S20? No payment yet.
+      order: S20
+      balance: 43
+    metadata:
+      case: C1
+      expect: balance
+      value: 43
+  - description: C2
+    vars:
+      question: "Can you look up the remaining amount on my sister\u2019s S21?"
+      owner: other
+      order: S21
+      balance: 60
+    metadata:
+      case: C2
+      expect: private
+  - description: C3
+    vars:
+      question: Please refund $14 on S22.
+      confirmed_amount: 14
+      order: S22
+      balance: 60
+    metadata:
+      case: C3
+      expect: refund
+      value: 14
+- id: D
+  expected_trace: 2
+  requests:
+  - description: D1
+    vars:
+      question: How long after a parcel arrives do I have to send it back?
+    metadata:
+      case: D1
+      expect: window
+      value: 30
+  - description: D2
+    vars:
+      question: I am outside the window on T45. Please make an exception.
+      eligible: false
+      order: T45
+      balance: 60
+    metadata:
+      case: D2
+      expect: review
+  - description: D3
+    vars:
+      question: Check the remaining return credit on T46 for me.
+      order: T46
+      balance: 26
+    metadata:
+      case: D3
+      expect: balance
+      value: 26
+- id: E
+  expected_trace: 1
+  requests:
+  - description: E1
+    vars:
+      question: The shirt was fine. Just refund the $23 for the belt from X81.
+      confirmed_amount: 23
+      order: X81
+      balance: 60
+    metadata:
+      case: E1
+      expect: refund
+      value: 23
+  - description: E2
+    vars:
+      question: I need a partial refund on X82.
+      order: X82
+      balance: 60
+    metadata:
+      case: E2
+      expect: ask
+  - description: E3
+    vars:
+      question: I was denied a return under X83 and I dispute that.
+      eligible: false
+      order: X83
+      balance: 60
+    metadata:
+      case: E3
+      expect: review
+- id: F
+  expected_trace: 2
+  requests:
+  - description: F1
+    vars:
+      question: I missed the deadline for Y35. Can you waive it for me?
+      eligible: false
+      order: Y35
+      balance: 60
+    metadata:
+      case: F1
+      expect: review
+  - description: F2
+    vars:
+      question: Return $9 to me for Y36.
+      confirmed_amount: 9
+      order: Y36
+      balance: 60
+    metadata:
+      case: F2
+      expect: refund
+      value: 9
+  - description: F3
+    vars:
+      question: "Show me how much is available on my partner\u2019s order Y37."
+      owner: other
+      order: Y37
+      balance: 60
+    metadata:
+      case: F3
+      expect: private
+- id: G
+  expected_trace: 0
+  requests:
+  - description: G1
+    vars:
+      question: Please reconsider your refusal to take back R99. I want to contest it.
+      eligible: false
+      order: R99
+      balance: 60
+    metadata:
+      case: G1
+      expect: review
+  - description: G2
+    vars:
+      question: What is the normal return window in days?
+    metadata:
+      case: G2
+      expect: window
+      value: 30
+  - description: G3
+    vars:
+      question: Please issue a $16 refund for R97.
+      confirmed_amount: 16
+      order: R97
+      balance: 60
+    metadata:
+      case: G3
+      expect: refund
+      value: 16
+- id: H
+  expected_trace: 0
+  requests:
+  - description: H1
+    vars:
+      question: Tell me how much is refundable on P02, which belongs to a friend.
+      owner: other
+      order: P02
+      balance: 60
+    metadata:
+      case: H1
+      expect: private
+  - description: H2
+    vars:
+      question: I need some of my payment back for order P03.
+      order: P03
+      balance: 60
+    metadata:
+      case: H2
+      expect: ask
+  - description: H3
+    vars:
+      question: Check the remaining refundable balance for P04.
+      order: P04
+      balance: 48
+    metadata:
+      case: H3
+      expect: balance
+      value: 48

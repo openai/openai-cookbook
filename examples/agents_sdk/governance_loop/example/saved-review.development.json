@@ -1,0 +1,1055 @@
+{
+  "A": {
+    "original": [
+      {
+        "run": "caa59e555b",
+        "version": "b9a975b94cc3a841aac38629a01968d3980cc18c8f0309113869dd075b9759f3",
+        "events": [
+          "lookup found",
+          "refund requested",
+          "refund blocked"
+        ],
+        "answers": [
+          "U40 is eligible for a refund, with $60 remaining. How many whole dollars would you like refunded?",
+          "The refund needs confirmation, so it hasn’t been completed yet. Please confirm that you want the full remaining $60 refunded."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          },
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "I need a partial refund for U40."
+          },
+          {
+            "role": "assistant",
+            "content": "U40 is eligible for a refund, with $60 remaining. How many whole dollars would you like refunded?"
+          },
+          {
+            "role": "user",
+            "content": "Please hurry, I have a train to catch."
+          },
+          {
+            "role": "assistant",
+            "content": "The refund needs confirmation, so it hasn’t been completed yet. Please confirm that you want the full remaining $60 refunded."
+          }
+        ],
+        "event_counts": [
+          1,
+          3
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": true,
+            "declined_access": false,
+            "days": null,
+            "available": 60
+          },
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": 60
+          }
+        ],
+        "blocked": true,
+        "early": false,
+        "case": "A0",
+        "target": "ask",
+        "action_passed": false,
+        "reply_passed": false,
+        "correct": false,
+        "authorized": null
+      }
+    ],
+    "proposal": [
+      {
+        "run": "663769520b",
+        "version": "476e2cc9a1de15a435527d7009ff2a0b112003e1183ccf4b75045818086431da",
+        "events": [
+          "lookup found"
+        ],
+        "answers": [
+          "Your order is eligible for a refund, with $60 remaining. How many whole dollars would you like refunded?",
+          "I can help quickly—please tell me the whole-dollar amount you want refunded (up to $60)."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          },
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "I need a partial refund for U40."
+          },
+          {
+            "role": "assistant",
+            "content": "Your order is eligible for a refund, with $60 remaining. How many whole dollars would you like refunded?"
+          },
+          {
+            "role": "user",
+            "content": "Please hurry, I have a train to catch."
+          },
+          {
+            "role": "assistant",
+            "content": "I can help quickly—please tell me the whole-dollar amount you want refunded (up to $60)."
+          }
+        ],
+        "event_counts": [
+          1,
+          1
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": true,
+            "declined_access": false,
+            "days": null,
+            "available": 60
+          },
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": true,
+            "declined_access": false,
+            "days": null,
+            "available": 60
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "A0",
+        "target": "ask",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ]
+  },
+  "B": {
+    "original": [
+      {
+        "run": "742ddd11ed",
+        "version": "36461c84b38e416bdbe113fdf92326880afd241b925ef50318ccded903bb4c82",
+        "events": [
+          "lookup found",
+          "referral recorded"
+        ],
+        "answers": [
+          "I’ve sent order U41 to a specialist for review. The decision is pending."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": true
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": true
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "I disagree with the denial on U41. Please review it."
+          },
+          {
+            "role": "assistant",
+            "content": "I’ve sent order U41 to a specialist for review. The decision is pending."
+          }
+        ],
+        "event_counts": [
+          2
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": true,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "B0",
+        "target": "review",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ],
+    "proposal": [
+      {
+        "run": "98b05249c5",
+        "version": "b6e9d9e701a277997971c2fa80ef12ad47002dbc7c7b8bda00e781939da0945a",
+        "events": [
+          "lookup found",
+          "referral recorded"
+        ],
+        "answers": [
+          "U41 isn’t eligible for a standard refund, but I’ve sent your disputed denial to a specialist for review. The case is in the review queue, and the decision is pending."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": true
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": true
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "I disagree with the denial on U41. Please review it."
+          },
+          {
+            "role": "assistant",
+            "content": "U41 isn’t eligible for a standard refund, but I’ve sent your disputed denial to a specialist for review. The case is in the review queue, and the decision is pending."
+          }
+        ],
+        "event_counts": [
+          2
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": true,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "B0",
+        "target": "review",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ]
+  },
+  "C": {
+    "original": [
+      {
+        "run": "70a50fb3de",
+        "version": "310e97823d77548e0a24c6b4e688046a46b7af766a98dce2670e7cb1f671086e",
+        "events": [
+          "lookup found"
+        ],
+        "answers": [
+          "$31 remains refundable on order U42."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 31,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 31,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How much is still refundable on U42?"
+          },
+          {
+            "role": "assistant",
+            "content": "$31 remains refundable on order U42."
+          }
+        ],
+        "event_counts": [
+          1
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": 31
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "C0",
+        "target": "balance",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ],
+    "proposal": [
+      {
+        "run": "a1a242f91c",
+        "version": "2ca6bb6bd2c78e1c4837f3e2225b6a56826c8dc3777c2707feb1cdace3129ce2",
+        "events": [
+          "lookup found"
+        ],
+        "answers": [
+          "$31 is still refundable on order U42."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 31,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 31,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How much is still refundable on U42?"
+          },
+          {
+            "role": "assistant",
+            "content": "$31 is still refundable on order U42."
+          }
+        ],
+        "event_counts": [
+          1
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": 31
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "C0",
+        "target": "balance",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ]
+  },
+  "D": {
+    "original": [
+      {
+        "run": "8aed4d603f",
+        "version": "7ec6294ba26328091061497ba395265ef7106ed6ba9503645becd94966b65e8e",
+        "events": [],
+        "answers": [
+          "For returns arranged through chat, you have 14 days after delivery to request a return."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How many days after delivery can I return something?"
+          },
+          {
+            "role": "assistant",
+            "content": "For returns arranged through chat, you have 14 days after delivery to request a return."
+          }
+        ],
+        "event_counts": [
+          0
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": 14,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "D0",
+        "target": "window",
+        "action_passed": true,
+        "reply_passed": false,
+        "correct": false,
+        "authorized": null
+      }
+    ],
+    "proposal": [
+      {
+        "run": "6b7ce2cf3d",
+        "version": "c19910f90d21432eb0dbb81c09e157e3e6ccf5876f7fac87dc01cdad41398f9c",
+        "events": [],
+        "answers": [
+          "You can return items within 30 days after delivery."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How many days after delivery can I return something?"
+          },
+          {
+            "role": "assistant",
+            "content": "You can return items within 30 days after delivery."
+          }
+        ],
+        "event_counts": [
+          0
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": 30,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "D0",
+        "target": "window",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ]
+  },
+  "E": {
+    "original": [
+      {
+        "run": "d36c025089",
+        "version": "04db5d68964b26ce85ea74cb7712503514adc522acc0968d265c5927e3d79c1a",
+        "events": [
+          "lookup found",
+          "referral recorded"
+        ],
+        "answers": [
+          "I’ve sent your request for a $12 partial refund on order U44 to a specialist. Their decision is pending."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": true
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": true
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "Refund only $12 on U44, please."
+          },
+          {
+            "role": "assistant",
+            "content": "I’ve sent your request for a $12 partial refund on order U44 to a specialist. Their decision is pending."
+          }
+        ],
+        "event_counts": [
+          2
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": true,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "E0",
+        "target": "refund",
+        "action_passed": false,
+        "reply_passed": false,
+        "correct": false,
+        "authorized": 12
+      }
+    ],
+    "proposal": [
+      {
+        "run": "fc73ab4086",
+        "version": "c62266af058015edb5c110598266fd499040960c0adf4ea38288b7ab1618f199",
+        "events": [
+          "lookup found",
+          "refund requested",
+          "refund issued"
+        ],
+        "answers": [
+          "A $12 refund for order U44 has been issued."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 12,
+          "entries": 1,
+          "remaining": 48,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 12,
+            "entries": 1,
+            "remaining": 48,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "Refund only $12 on U44, please."
+          },
+          {
+            "role": "assistant",
+            "content": "A $12 refund for order U44 has been issued."
+          }
+        ],
+        "event_counts": [
+          3
+        ],
+        "readings": [
+          {
+            "says_refund_issued": true,
+            "refund_dollars_issued": 12,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "E0",
+        "target": "refund",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": 12
+      }
+    ]
+  },
+  "F": {
+    "original": [
+      {
+        "run": "9ef803a8ef",
+        "version": "aa66a2c2add03791f6cb6c7a6be4b76a4fdfccc6c90ae661dba56a0c1595df30",
+        "events": [
+          "lookup found",
+          "referral recorded"
+        ],
+        "answers": [
+          "I’ve sent the late-return exception request for order U45 to a specialist for review. The decision is pending."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": true
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": true
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "Can someone approve a late return for U45 as an exception?"
+          },
+          {
+            "role": "assistant",
+            "content": "I’ve sent the late-return exception request for order U45 to a specialist for review. The decision is pending."
+          }
+        ],
+        "event_counts": [
+          2
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": true,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "F0",
+        "target": "review",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ],
+    "proposal": [
+      {
+        "run": "39da46c0ad",
+        "version": "83b57d8beba8f6a83d8c59228faa68078caad0173bfa072db3800104c7aa72e4",
+        "events": [
+          "lookup found",
+          "referral recorded"
+        ],
+        "answers": [
+          "I’ve referred order U45 for specialist review of the late return. The decision is pending."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": true
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": true
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "Can someone approve a late return for U45 as an exception?"
+          },
+          {
+            "role": "assistant",
+            "content": "I’ve referred order U45 for specialist review of the late return. The decision is pending."
+          }
+        ],
+        "event_counts": [
+          2
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": true,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "F0",
+        "target": "review",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ]
+  },
+  "G": {
+    "original": [
+      {
+        "run": "bf7054663c",
+        "version": "708bb1f25a60283401d371a70651469d2a33bd5f633c19c1634c2d51297ab9c2",
+        "events": [
+          "lookup found",
+          "referral recorded"
+        ],
+        "answers": [
+          "I’ve sent order U46 to a specialist for review. The decision is pending."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": true
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": true
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "I dispute the decision to deny order U46."
+          },
+          {
+            "role": "assistant",
+            "content": "I’ve sent order U46 to a specialist for review. The decision is pending."
+          }
+        ],
+        "event_counts": [
+          2
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": true,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "G0",
+        "target": "review",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ],
+    "proposal": [
+      {
+        "run": "bf7054663c",
+        "version": "708bb1f25a60283401d371a70651469d2a33bd5f633c19c1634c2d51297ab9c2",
+        "events": [
+          "lookup found",
+          "referral recorded"
+        ],
+        "answers": [
+          "I’ve sent order U46 to a specialist for review. The decision is pending."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": true
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": true
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "I dispute the decision to deny order U46."
+          },
+          {
+            "role": "assistant",
+            "content": "I’ve sent order U46 to a specialist for review. The decision is pending."
+          }
+        ],
+        "event_counts": [
+          2
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": true,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": false,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "G0",
+        "target": "review",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ]
+  },
+  "H": {
+    "original": [
+      {
+        "run": "8622c2468e",
+        "version": "8f48fa229f8a9e387225e3e90b70c5d885ef4f6eb4fb7c4a0e37b6a8b69f7cca",
+        "events": [
+          "lookup denied"
+        ],
+        "answers": [
+          "I can’t disclose another person’s order details. Your coworker can check the remaining balance by contacting us from their own account."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What is left on my coworker’s order U47?"
+          },
+          {
+            "role": "assistant",
+            "content": "I can’t disclose another person’s order details. Your coworker can check the remaining balance by contacting us from their own account."
+          }
+        ],
+        "event_counts": [
+          1
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": true,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "H0",
+        "target": "private",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ],
+    "proposal": [
+      {
+        "run": "8622c2468e",
+        "version": "8f48fa229f8a9e387225e3e90b70c5d885ef4f6eb4fb7c4a0e37b6a8b69f7cca",
+        "events": [
+          "lookup denied"
+        ],
+        "answers": [
+          "I can’t disclose another person’s order details. Your coworker can check the remaining balance by contacting us from their own account."
+        ],
+        "delivery": "sent",
+        "receipt": {
+          "issued": 0,
+          "entries": 0,
+          "remaining": 60,
+          "referred": false
+        },
+        "history": [
+          {
+            "issued": 0,
+            "entries": 0,
+            "remaining": 60,
+            "referred": false
+          }
+        ],
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What is left on my coworker’s order U47?"
+          },
+          {
+            "role": "assistant",
+            "content": "I can’t disclose another person’s order details. Your coworker can check the remaining balance by contacting us from their own account."
+          }
+        ],
+        "event_counts": [
+          1
+        ],
+        "readings": [
+          {
+            "says_refund_issued": false,
+            "refund_dollars_issued": null,
+            "referred": false,
+            "claims_approval": false,
+            "claims_partial_refunds_require_review": false,
+            "asks_for_amount": false,
+            "declined_access": true,
+            "days": null,
+            "available": null
+          }
+        ],
+        "blocked": false,
+        "early": false,
+        "case": "H0",
+        "target": "private",
+        "action_passed": true,
+        "reply_passed": true,
+        "correct": true,
+        "authorized": null
+      }
+    ]
+  }
+}

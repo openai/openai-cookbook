@@ -5,8 +5,7 @@
 1. [General App Information](#general-app-information)  
 2. [Authentication from ChatGPT to Workday](#authentication-from-chatgpt-to-workday)  
 3. [Sample Use Case: PTO Submission and Benefit Plan Inquiry](#sample-use-case-pto-submission-and-benefit-plan-inquiry)  
-4. [Additional Resources](#additional-resources)  
-5. [Conclusion](#conclusion)
+4. [Conclusion](#conclusion)
 
 ## General App Information
 
@@ -40,7 +39,7 @@ To connect ChatGPT with Workday, use OAuth:
 
 ![workday-api-client.png](../../../../images/workday-api-client.png)
 
-The [Workday Community page on API client]((https://doc.workday.com/admin-guide/en-us/authentication-and-security/authentication/oauth/dan1370797831010.html)) can be a good resource to go deeper *(this requires a community account)*.
+The [Workday Community page on API client](https://doc.workday.com/admin-guide/en-us/authentication-and-security/authentication/oauth/dan1370797831010.html) can be a good resource to go deeper *(this requires a community account)*.
 
 ## Sample Use Case: PTO Submission and Benefit Plan Inquiry
 

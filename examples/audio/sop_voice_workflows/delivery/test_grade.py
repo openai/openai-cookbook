@@ -66,6 +66,16 @@ class RubricTests(unittest.TestCase):
         self.assertEqual(verdict["failures"], [])
         self.assertTrue(verdict["pass"])
 
+    def test_zero_dollar_amounts_in_replacement_offers(self):
+        valid = ("$0", "$0.00")
+        invalid = ("$0.50", "$0.000", "$10", "$0.00USD", "$0.00.1", "item$0", "$$0", "$0,50")
+        for amount in valid + invalid:
+            with self.subTest(amount=amount):
+                offer = PIVOT["events"][5].copy()
+                offer["reply"] = offer["reply"].replace("no charge", amount)
+                expected = [] if amount in valid else ["no charge"]
+                self.assertEqual(check_guidance("replacement_offer", offer), expected)
+
     def test_missing_drop_and_wrongly_applied_old_turn(self):
         trace = deepcopy(PIVOT)
         trace["events"].pop(1)

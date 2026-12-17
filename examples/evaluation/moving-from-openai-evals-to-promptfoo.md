@@ -69,7 +69,7 @@ Some evaluations may require additional setup in Promptfoo.
 
 Once your migrated evaluation is working as expected, you can use Promptfoo to expand your test coverage, run evals in CI, and add red-team testing.
 
-If you use Codex, see [Add evals to your AI application](/codex/use-cases/ai-app-evals) to build and maintain Promptfoo eval suites with the Promptfoo Codex plugin.
+If you use Codex, see [Add evals to your AI application](https://developers.openai.com/codex/use-cases/ai-app-evals) to build and maintain Promptfoo eval suites with the Promptfoo Codex plugin.
 
 ### Next Steps
 

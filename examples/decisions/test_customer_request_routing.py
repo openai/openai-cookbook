@@ -1,4 +1,7 @@
-"""Offline application checks for the ten-message routing demo."""
+"""Run offline from this directory with python -m unittest test_customer_request_routing.
+
+Set RUN_LIVE_ROUTING=1 and OPENAI_API_KEY to include one paid prediction.
+"""
 
 import contextlib
 from email.message import Message
@@ -156,6 +159,32 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(len({case["id"] for case in cases}), 10)
         self.assertEqual({case["source_label"] for case in cases}, set(SOURCE_TO_ROUTE))
         self.assertTrue(all(case["message"].strip() for case in cases))
+
+    def test_malformed_last_case_stops_before_first_billable_request(self):
+        for field, value in [("id", None), ("id", "  "), ("id", []), ("source_label", {})]:
+            cases = load_demo_messages()
+            if value is None:
+                del cases[-1][field]
+            else:
+                cases[-1][field] = value
+            with self.subTest(field=field, value=value), contextlib.ExitStack() as stack:
+                stack.enter_context(patch.dict(os.environ, {"OPENAI_API_KEY": "test-only-placeholder"}))
+                stack.enter_context(patch.object(sys, "argv", ["demo"]))
+                stack.enter_context(patch.object(
+                    Path, "read_text", return_value=json.dumps({"messages": cases})
+                ))
+                send = stack.enter_context(patch("routing._OPENER.open"))
+                with self.assertRaisesRegex(ValueError, "Invalid bundled"):
+                    runpy.run_path(str(EXAMPLE / "run_customer_request_routing.py"), run_name="__main__")
+                send.assert_not_called()
+
+    @unittest.skipUnless(os.environ.get("RUN_LIVE_ROUTING") == "1", "requires paid API access")
+    def test_live_prediction_for_one_public_message(self):
+        message = load_demo_messages()[0]["message"]
+        response, _ = request_prediction(message)
+        route, confidence = parse_prediction(response)
+        self.assertIn(route, SOURCE_TO_ROUTE.values())
+        self.assertIsNotNone(confidence)
 
     def test_default_cli_makes_ten_model_requests(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only-placeholder"}):

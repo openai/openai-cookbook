@@ -228,6 +228,10 @@ class NotebookStageBoundaryTests(unittest.TestCase):
             if tag in cell.get('metadata', {}).get('tags', [])
         )
 
+    def run_stage(self, tag, state):
+        # Execute only tagged cells from the checked-in notebook.
+        exec(self.stage_source(tag), state)  # noqa: S102
+
     def namespace(self, root):
         from unittest.mock import Mock
         return {
@@ -262,7 +266,7 @@ class NotebookStageBoundaryTests(unittest.TestCase):
                 state[flag] = True
                 state["live_websocket_client"].side_effect = RuntimeError("missing client")
                 with self.assertRaisesRegex(RuntimeError, "missing client"):
-                    exec(self.stage_source(tag), state)
+                    self.run_stage(tag, state)
                 self.assertFalse(state["matrix_root"].exists())
                 state["benchmark"].assert_not_called()
 
@@ -274,7 +278,7 @@ class NotebookStageBoundaryTests(unittest.TestCase):
             # Even previously set validation flags cannot trigger calls in this stage.
             state.update(RUN_MATRIX_DEVELOPMENT=True, RUN_MATRIX_HELDOUT=True, RUN_LONG_STRESS=True)
             with redirect_stdout(StringIO()):
-                exec(self.stage_source('matrix-development-run'), state)
+                self.run_stage('matrix-development-run', state)
             self.assertEqual(state['benchmark'].call_count, 1)
             self.assertEqual(state['benchmark'].call_args.kwargs['split'], 'development')
             self.assertIs(state['benchmark'].call_args.args[0], state['matrix_configs'])
@@ -292,7 +296,7 @@ class NotebookStageBoundaryTests(unittest.TestCase):
                     return [destination / 'config-0' / 'case-repeat-0']
                 state['benchmark'].side_effect = capture
                 with redirect_stdout(StringIO()):
-                    exec(self.stage_source('matrix-validation-run'), state)
+                    self.run_stage('matrix-validation-run', state)
                 expected = [split for split, enabled in [('heldout', heldout), ('stress', stress)] if enabled]
                 self.assertEqual([call.kwargs['split'] for call in state['benchmark'].call_args_list], expected)
                 self.assertIn(original, state['matrix_paths'])

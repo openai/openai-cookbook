@@ -57,9 +57,15 @@ def show_result(answers, action):
 
 
 def image_url(relative_path):
-    """Encode a bundled PNG as a data URL for the API."""
-    encoded = base64.b64encode((ROOT / relative_path).read_bytes()).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
+    """Encode a PNG or JPEG as a data URL without changing its bytes."""
+    data = (ROOT / relative_path).read_bytes()
+    with PillowImage.open(io.BytesIO(data)) as image:
+        if image.format not in ("PNG", "JPEG"):
+            raise ValueError(f"Expected a PNG or JPEG image, got {image.format}")
+        mime_type = PillowImage.MIME[image.format]
+
+    encoded = base64.b64encode(data).decode("ascii")
+    return f"data:{mime_type};base64,{encoded}"
 
 
 def request_preview(value):

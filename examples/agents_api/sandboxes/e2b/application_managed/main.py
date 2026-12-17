@@ -1,8 +1,8 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "e2b>=2.45.1",
+#     "openai>=3.72.0",
+#     "e2b>=2.67.1",
 # ]
 # ///
 
@@ -26,13 +26,14 @@ async def main() -> None:
     executor_key = os.environ["OPENAI_EXECUTOR_API_KEY"]
     async with AsyncOpenAI(timeout=360) as client:
         session = await client.beta.agents.sessions.create(
-            agent={"model": "gpt-5.6-sol"},
+            agent={"model": "gpt-6.2-sol"},
             environment={"type": "self_hosted", "workspace_directory": WORKSPACE},
         )
         sandbox = None
         print(f"Session: {session.id}", flush=True)
         try:
-            assert session.environment.type == "self_hosted"
+            if session.environment.type != "self_hosted":
+                raise RuntimeError("Expected a self-hosted environment")
             async with asyncio.timeout(360):
                 sandbox = await AsyncSandbox.create(
                     timeout=600,
@@ -53,17 +54,31 @@ async def main() -> None:
                     session.id,
                     input="Read brief.txt and write a five-step migration plan to plan.md.",
                 ) as events:
+                    completed = False
                     async for event in events:
                         if event.type in {
-                            "error",
-                            "agent.session.environment.failed",
-                            "agent.session.failed",
+                            "agent.session.turn.completed",
                             "agent.session.turn.failed",
                             "agent.session.turn.cancelled",
                         }:
+                            if event.turn.subagent_id is not None:
+                                continue
+                            if event.type != "agent.session.turn.completed":
+                                raise RuntimeError(f"Agent failed: {event.type}")
+                            # Keep reading until the session is idle or reports a failure.
+                            completed = True
+                        elif event.type in {
+                            "error",
+                            "agent.session.environment.failed",
+                            "agent.session.environment.expired",
+                            "agent.session.expired",
+                            "agent.session.failed",
+                        }:
                             raise RuntimeError(f"Agent failed: {event.type}")
-                        if event.type == "agent.session.turn.output_text.delta":
+                        elif event.type == "agent.session.turn.output_text.delta":
                             print(event.delta, end="", flush=True)
+                    if not completed:
+                        raise RuntimeError("Stream ended without a completed turn")
 
                 plan = await sandbox.files.read(f"{WORKSPACE}/plan.md", user="root")
                 if not plan.strip():

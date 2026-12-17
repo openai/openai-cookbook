@@ -1,6 +1,6 @@
 # Bulk invoice and contract review
 
-Mount a folder of invoices and contracts alongside a reusable accounts-payable policy skill. A `gpt-5.6-luna` agent delegates each document to a specialist subagent, applies the discovered skill, writes individual reports plus a consolidated summary, and leaves every approval to a person.
+Mount a folder of invoices and contracts alongside a reusable accounts-payable policy skill. A `gpt-6-luna` agent delegates each document to a specialist subagent, applies the discovered skill, writes individual reports plus a consolidated summary, and leaves every approval to a person.
 
 ## Why use the Agents API?
 
@@ -59,7 +59,7 @@ Invoice reports include extracted line items and a calculation. The application
 checks the arithmetic before returning a report. A person must still verify that
 the extracted amounts match the source document and review the recommendation.
 
-Use an empty output folder for each run and unique document stems, such as `invoice-104.txt` and `contract-208.txt`. The names `summary` and `review-activity` are reserved.
+Use an empty output folder for each run and unique document stems, such as `invoice-104.txt` and `contract-208.txt`. The names `summary` and `review-activity` are reserved. The example ignores case when checking for duplicate and reserved names.
 
 ## Follow the implementation
 
@@ -85,7 +85,7 @@ Never approve a payment or sign a contract.
 """
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-luna",
+        "model": "gpt-6-luna",
         "instructions": instructions,
         "reasoning": {"effort": "high"},
         "multi_agent": {"enabled": True, "max_concurrent_subagents": 4},

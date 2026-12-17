@@ -109,15 +109,17 @@ async def review_documents(
     documents = sorted(path for path in input_directory.iterdir() if path.is_file())
     if not documents:
         raise ValueError("The input directory does not contain any documents.")
-    if len({document.stem for document in documents}) != len(documents):
+    # Mounted output directories may be case-insensitive even on Linux containers.
+    stems = {document.stem.casefold() for document in documents}
+    if len(stems) != len(documents):
         raise ValueError(
-            "Document filenames must have unique stems for their JSON reports."
+            "Document filenames must have unique stems (ignoring case) for their JSON reports."
         )
-    if any(document.stem == "summary" for document in documents):
+    if "summary" in stems:
         raise ValueError(
             "Rename summary.*; summary.json is reserved for the batch report."
         )
-    if any(document.stem == "review-activity" for document in documents):
+    if "review-activity" in stems:
         raise ValueError(
             "Rename review-activity.*; that name is reserved for command attribution."
         )
@@ -137,7 +139,7 @@ async def review_documents(
     async with AsyncOpenAI() as client:
         session = await client.beta.agents.sessions.create(
             agent={
-                "model": os.environ.get("OPENAI_MODEL", "gpt-5.6-luna"),
+                "model": os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
                 "instructions": INSTRUCTIONS,
                 "reasoning": {"effort": "high"},
                 "multi_agent": {
@@ -202,6 +204,11 @@ and summarize the most important findings for the human approver.
                         and not parts
                     ):
                         parts.append(event.text)
+                    if event.type in {
+                        "agent.session.expired",
+                        "agent.session.environment.expired",
+                    }:
+                        raise RuntimeError(f"Agent session expired: {event.type}")
                     if event.type in {
                         "agent.session.failed",
                         "agent.session.turn.failed",

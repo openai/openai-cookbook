@@ -136,6 +136,10 @@ class AudioTools:
         if self.replay_seconds + end - start > self.max_replay_seconds:
             raise ValueError("Replayed-audio budget exhausted.")
         raw = clip_audio(self.sources[source], start, end)
+        # Even at 1x, atempo can drop every sample of a short clip.
+        filters = f"volume={gain_db}dB"
+        if speed != 1:
+            filters += f",atempo={speed}"
         with tempfile.TemporaryDirectory() as folder:
             source_path, output = (
                 Path(folder) / "source.wav",
@@ -152,7 +156,7 @@ class AudioTools:
                     "-i",
                     str(source_path),
                     "-af",
-                    f"volume={gain_db}dB,atempo={speed}",
+                    filters,
                     "-ac",
                     "1",
                     "-ar",
@@ -166,6 +170,9 @@ class AudioTools:
                 capture_output=True,
             )
             audio = output.read_bytes()
+        playback_seconds = duration(audio)
+        if not playback_seconds:
+            raise ValueError("Replay produced no audio. Try a longer span or speed 1.")
         self.replays += 1
         self.target_replays += int(source == "target")
         self.replay_seconds += end - start
@@ -179,7 +186,7 @@ class AudioTools:
             "end": end,
             "gain_db": gain_db,
             "speed": speed,
-            "playback_seconds": duration(audio),
+            "playback_seconds": playback_seconds,
             "sha256": digest(audio),
             "file": relative,
             "clock": "source_time = start + playback_time * speed",

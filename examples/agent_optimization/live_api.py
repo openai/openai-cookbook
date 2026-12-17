@@ -180,8 +180,16 @@ def run_live_support_ticket(
     if config.context_management:
         request["context_management"] = config.context_management
 
+    def create_completed_response(params: dict[str, Any]) -> Any:
+        response = client.responses.create(**params)
+        if getattr(response, "status", "completed") != "completed":
+            raise RuntimeError(
+                "The live response did not complete; inspect the output-token budget."
+            )
+        return response
+
     started = time.perf_counter()
-    response = client.responses.create(**request)
+    response = create_completed_response(request)
     total_usage = response_usage_dict(response)
     tool_calls = 0
     tool_results = []
@@ -217,17 +225,13 @@ def run_live_support_ticket(
         followup_request["tool_choice"] = (
             "none" if round_index + 1 == max_tool_rounds else config.tool_choice
         )
-        response = client.responses.create(**followup_request)
+        response = create_completed_response(followup_request)
         usage = response_usage_dict(response)
         for key in total_usage:
             total_usage[key] += usage[key]
 
     if any(getattr(item, "type", None) == "function_call" for item in response.output):
         raise RuntimeError("The final response still contains unexecuted tool calls.")
-    if getattr(response, "status", "completed") != "completed":
-        raise RuntimeError(
-            "The live response did not complete; inspect the output-token budget."
-        )
 
     latency_s = time.perf_counter() - started
     cost_usd = estimate_cost_usd(

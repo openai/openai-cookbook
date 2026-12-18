@@ -209,7 +209,7 @@ async def play(case, model, send):
                     )
                     break
 
-                def record_review(review, receipt):
+                def record_review(review, receipt, rev=rev):
                     event("consent_review", rev, **review)
                     if receipt:
                         receipts.append(receipt)

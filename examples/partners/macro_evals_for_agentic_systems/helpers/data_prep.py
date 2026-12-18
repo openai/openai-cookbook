@@ -410,6 +410,8 @@ def add_public_label_columns(
                 result["eval_finding"] = result["promptfoo_primary_finding"].combine_first(
                     result["eval_finding"]
                 )
+    if "promptfoo_pass" not in result.columns:
+        result["promptfoo_pass"] = pd.Series(pd.NA, index=result.index, dtype="boolean")
     return result
 
 

@@ -64,7 +64,7 @@ See the documentation [here](https://cloud.google.com/functions/docs/create-depl
 
 
 ##### Part 1: Install and initialize Google Cloud CLI (`gcloud`)
-Follow the steps [here](https://cloud.google.com/sdk/docs/install) that are relevant to the OS you are runnning. The last step of this process is for you to run `gcloud init` and sign in to your Google account
+Follow the steps [here](https://cloud.google.com/sdk/docs/install) that are relevant to the OS you are running. The last step of this process is for you to run `gcloud init` and sign in to your Google account
 
 ##### Part 2: Setup local development environment
 In this example, we will be setting up a Node.js environment.

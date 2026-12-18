@@ -54,6 +54,8 @@ Inputs:
     - if omitted, will default to 1,500
 - max_tokens_per_minute : float, optional
     - target number of tokens to use per minute (will use less if limited by requests)
+    - for Chat Completions, the estimate includes `max_completion_tokens` per choice
+      when set, with `max_tokens` as a fallback
     - leave headroom by setting this to 50% or 75% of your limit
     - if omitted, will default to 125,000
 - token_encoding_name : str, optional
@@ -391,14 +393,19 @@ def num_tokens_consumed_from_request(
 ):
     """Count the number of tokens in the request. Only supports completion and embedding requests."""
     encoding = tiktoken.get_encoding(token_encoding_name)
-    # if completions request, tokens = prompt + n * max_tokens
+    # if completions request, tokens = prompt + n * completion budget
     if api_endpoint.endswith("completions"):
-        max_tokens = request_json.get("max_tokens", 15)
+        is_chat_completion = api_endpoint.startswith("chat/")
+        max_tokens = (
+            request_json.get("max_completion_tokens") if is_chat_completion else None
+        )
+        if max_tokens is None:
+            max_tokens = request_json.get("max_tokens")
         n = request_json.get("n", 1)
-        completion_tokens = n * max_tokens
+        completion_tokens = n * (15 if max_tokens is None else max_tokens)
 
         # chat completions
-        if api_endpoint.startswith("chat/"):
+        if is_chat_completion:
             num_tokens = 0
             for message in request_json["messages"]:
                 num_tokens += 4  # every message follows <im_start>{role/name}\n{content}<im_end>\n

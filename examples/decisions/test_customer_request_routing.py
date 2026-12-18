@@ -5,6 +5,7 @@ Set RUN_LIVE_ROUTING=1 and OPENAI_API_KEY to include one paid prediction.
 
 import contextlib
 from email.message import Message
+import http.client
 import io
 import json
 import os
@@ -139,6 +140,25 @@ class RoutingTests(unittest.TestCase):
             with patch("routing._OPENER.open", return_value=io.BytesIO(b"invalid JSON")) as send:
                 with self.assertRaisesRegex(RuntimeError, "invalid JSON"):
                     request_prediction("My card is late.")
+                send.assert_called_once()
+
+    def test_response_body_errors_are_reported_without_retry(self):
+        errors = (
+            TimeoutError(),
+            ConnectionResetError(),
+            http.client.IncompleteRead(b'{"answers":', 5),
+        )
+        for error in errors:
+            response = io.BytesIO()
+            with (
+                self.subTest(error=type(error).__name__),
+                patch("routing._OPENER.open", return_value=response) as send,
+                patch.object(response, "read", side_effect=error),
+            ):
+                with self.assertRaisesRegex(
+                    RuntimeError, "Decisions network request failed; no automatic retry"
+                ):
+                    request_prediction("My card is late.", api_key="test-only-placeholder")
                 send.assert_called_once()
 
     def test_cli_custom_message_makes_one_request_and_displays_response(self):

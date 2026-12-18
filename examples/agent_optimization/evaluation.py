@@ -51,7 +51,21 @@ def evaluate_answer_traces(
                 **grade,
             }
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "variant",
+            "variant_label",
+            "ticket_id",
+            "deterministic_passed",
+            "judge_model",
+            "judge_status",
+            "passed",
+            "reason",
+            "judge_cost_usd",
+            "judge_usage",
+        ],
+    )
 
 
 def summarize_answer_evals(results: pd.DataFrame) -> pd.DataFrame:
@@ -81,4 +95,19 @@ def summarize_answer_evals(results: pd.DataFrame) -> pd.DataFrame:
                 "judge_cost_unavailable": int(attempted["judge_cost_usd"].isna().sum()),
             }
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "variant",
+            "variant_label",
+            "tickets",
+            "deterministic_pass_rate",
+            "judge_graded",
+            "judge_coverage",
+            "judge_errors",
+            "judge_pass_rate",
+            "both_pass_rate",
+            "known_judge_cost_usd",
+            "judge_cost_unavailable",
+        ],
+    )

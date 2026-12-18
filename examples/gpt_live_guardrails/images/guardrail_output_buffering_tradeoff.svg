@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="830" viewBox="0 0 1320 830">
+<rect width="100%" height="100%" fill="white" />
+<rect x="18" y="18" width="1284" height="794" rx="22" fill="white" stroke="#e3e4e6" stroke-width="1.5" />
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="660" y="58" font-size="26" fill="#4b5563" text-anchor="middle" font-weight="600">Insufficient initial buffer</text>
+<text x="45" y="101" font-size="18" fill="#202124" text-anchor="start" font-weight="400"><tspan x="45">Output deltas</tspan><tspan x="45" dy="22" font-size="16">(audio and transcript)</tspan></text>
+<text x="45" y="203" font-size="18" fill="#202124" text-anchor="start" font-weight="400">Check</text>
+<text x="45" y="309" font-size="18" fill="#202124" text-anchor="start" font-weight="400">Audio playback</text>
+<rect x="282" y="87" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="303" y="108" font-size="16" fill="white" text-anchor="middle" font-weight="600">D1</text>
+<line x1="303.0" y1="117" x2="303.0" y2="150" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="303.0" y="150" width="42.7" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="324.35" y="169" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D1</text>
+<circle cx="345.7" cy="164" r="4" fill="#29966b" />
+<rect x="404" y="87" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="425" y="108" font-size="16" fill="white" text-anchor="middle" font-weight="600">D2</text>
+<line x1="425.0" y1="117" x2="425.0" y2="188" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="425.0" y="188" width="30.5" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="440.25" y="207" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D2</text>
+<circle cx="455.5" cy="202" r="4" fill="#29966b" />
+<rect x="526" y="87" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="547" y="108" font-size="16" fill="white" text-anchor="middle" font-weight="600">D3</text>
+<line x1="547.0" y1="117" x2="547.0" y2="150" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="547.0" y="150" width="146.4" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="620.2" y="169" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D3</text>
+<circle cx="693.4" cy="164" r="4" fill="#29966b" />
+<rect x="648" y="87" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="669" y="108" font-size="16" fill="white" text-anchor="middle" font-weight="600">D4</text>
+<line x1="669.0" y1="117" x2="669.0" y2="188" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="669.0" y="188" width="54.9" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="696.45" y="207" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D4</text>
+<circle cx="723.9" cy="202" r="4" fill="#29966b" />
+<rect x="770" y="87" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="791" y="108" font-size="16" fill="white" text-anchor="middle" font-weight="600">D5</text>
+<line x1="791.0" y1="117" x2="791.0" y2="150" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="791.0" y="150" width="36.6" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="809.3" y="169" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D5</text>
+<circle cx="827.6" cy="164" r="4" fill="#29966b" />
+<rect x="892" y="87" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="913" y="108" font-size="16" fill="white" text-anchor="middle" font-weight="600">D6</text>
+<line x1="913.0" y1="117" x2="913.0" y2="188" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="913.0" y="188" width="48.8" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="937.4" y="207" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D6</text>
+<circle cx="961.8" cy="202" r="4" fill="#29966b" />
+<rect x="345.7" y="286" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="406.7" y="309" font-size="17" fill="white" text-anchor="middle" font-weight="600">D1</text>
+<rect x="467.7" y="286" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="528.7" y="309" font-size="17" fill="white" text-anchor="middle" font-weight="600">D2</text>
+<rect x="589.7" y="286" width="103.70000000000005" height="34" rx="4" fill="#f5dbdb" stroke="#c94b4b" stroke-width="1.5" stroke-dasharray="5 4" />
+<text x="641.55" y="343" font-size="16" fill="#c94b4b" text-anchor="middle" font-weight="600">Playback gap</text>
+<rect x="693.4" y="286" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="754.4" y="309" font-size="17" fill="white" text-anchor="middle" font-weight="600">D3</text>
+<rect x="815.4" y="286" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="876.4" y="309" font-size="17" fill="white" text-anchor="middle" font-weight="600">D4</text>
+<rect x="937.4" y="286" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="998.4" y="309" font-size="17" fill="white" text-anchor="middle" font-weight="600">D5</text>
+<rect x="1059.4" y="286" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="1120.4" y="309" font-size="17" fill="white" text-anchor="middle" font-weight="600">D6</text>
+<line x1="693.4" y1="178" x2="693.4" y2="286" stroke="#29966b" stroke-width="1.3" stroke-dasharray="4 4" />
+<text x="620.2" y="137" font-size="15" fill="#976916" text-anchor="middle" font-weight="600">Longest check</text>
+<path d="M282 371 H1270 l-9 -5 m9 5 l-9 5" fill="none" stroke="#96999c" stroke-width="1.5" />
+<text x="1270" y="391" font-size="15" fill="#66717e" text-anchor="end" font-weight="400">Time</text>
+<text x="660" y="458" font-size="26" fill="#4b5563" text-anchor="middle" font-weight="600">Sufficient initial buffer</text>
+<text x="45" y="501" font-size="18" fill="#202124" text-anchor="start" font-weight="400"><tspan x="45">Output deltas</tspan><tspan x="45" dy="22" font-size="16">(audio and transcript)</tspan></text>
+<text x="45" y="603" font-size="18" fill="#202124" text-anchor="start" font-weight="400">Check</text>
+<text x="45" y="709" font-size="18" fill="#202124" text-anchor="start" font-weight="400">Audio playback</text>
+<rect x="282" y="487" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="303" y="508" font-size="16" fill="white" text-anchor="middle" font-weight="600">D1</text>
+<line x1="303.0" y1="517" x2="303.0" y2="550" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="303.0" y="550" width="42.7" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="324.35" y="569" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D1</text>
+<circle cx="345.7" cy="564" r="4" fill="#29966b" />
+<rect x="404" y="487" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="425" y="508" font-size="16" fill="white" text-anchor="middle" font-weight="600">D2</text>
+<line x1="425.0" y1="517" x2="425.0" y2="588" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="425.0" y="588" width="30.5" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="440.25" y="607" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D2</text>
+<circle cx="455.5" cy="602" r="4" fill="#29966b" />
+<rect x="526" y="487" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="547" y="508" font-size="16" fill="white" text-anchor="middle" font-weight="600">D3</text>
+<line x1="547.0" y1="517" x2="547.0" y2="550" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="547.0" y="550" width="146.4" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="620.2" y="569" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D3</text>
+<circle cx="693.4" cy="564" r="4" fill="#29966b" />
+<rect x="648" y="487" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="669" y="508" font-size="16" fill="white" text-anchor="middle" font-weight="600">D4</text>
+<line x1="669.0" y1="517" x2="669.0" y2="588" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="669.0" y="588" width="54.9" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="696.45" y="607" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D4</text>
+<circle cx="723.9" cy="602" r="4" fill="#29966b" />
+<rect x="770" y="487" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="791" y="508" font-size="16" fill="white" text-anchor="middle" font-weight="600">D5</text>
+<line x1="791.0" y1="517" x2="791.0" y2="550" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="791.0" y="550" width="36.6" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="809.3" y="569" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D5</text>
+<circle cx="827.6" cy="564" r="4" fill="#29966b" />
+<rect x="892" y="487" width="42" height="30" rx="4" fill="#397cc1" stroke="none" stroke-width="1.5" />
+<text x="913" y="508" font-size="16" fill="white" text-anchor="middle" font-weight="600">D6</text>
+<line x1="913.0" y1="517" x2="913.0" y2="588" stroke="#c3ccd5" stroke-width="1.3" stroke-dasharray="3 4" />
+<rect x="913.0" y="588" width="48.8" height="28" rx="4" fill="#e8bb56" stroke="none" stroke-width="1.5" />
+<text x="937.4" y="607" font-size="15" fill="#33270d" text-anchor="middle" font-weight="600">D6</text>
+<circle cx="961.8" cy="602" r="4" fill="#29966b" />
+<rect x="345.7" y="686" width="109.80000000000001" height="34" rx="4" fill="#e5e7eb" stroke="none" stroke-width="1.5" />
+<text x="400.6" y="708" font-size="15" fill="#4b5563" text-anchor="middle" font-weight="400">Initial buffer</text>
+<rect x="455.5" y="686" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="516.5" y="709" font-size="17" fill="white" text-anchor="middle" font-weight="600">D1</text>
+<rect x="577.5" y="686" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="638.5" y="709" font-size="17" fill="white" text-anchor="middle" font-weight="600">D2</text>
+<rect x="699.5" y="686" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="760.5" y="709" font-size="17" fill="white" text-anchor="middle" font-weight="600">D3</text>
+<rect x="821.5" y="686" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="882.5" y="709" font-size="17" fill="white" text-anchor="middle" font-weight="600">D4</text>
+<rect x="943.5" y="686" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="1004.5" y="709" font-size="17" fill="white" text-anchor="middle" font-weight="600">D5</text>
+<rect x="1065.5" y="686" width="122" height="34" rx="4" fill="#29966b" stroke="white" stroke-width="1.5" />
+<text x="1126.5" y="709" font-size="17" fill="white" text-anchor="middle" font-weight="600">D6</text>
+<text x="821.5" y="745" font-size="17" fill="#29966b" text-anchor="middle" font-weight="600">Continuous playback</text>
+<text x="620.2" y="537" font-size="15" fill="#976916" text-anchor="middle" font-weight="600">Longest check</text>
+<path d="M282 771 H1270 l-9 -5 m9 5 l-9 5" fill="none" stroke="#96999c" stroke-width="1.5" />
+<text x="1270" y="791" font-size="15" fill="#66717e" text-anchor="end" font-weight="400">Time</text>
+<line x1="44" y1="412" x2="1276" y2="412" stroke="#e3e5e7" stroke-width="1.3" />
+<circle cx="1030" cy="164" r="4" fill="#29966b" /><text x="1043" y="169" font-size="15" fill="#29966b">Check complete:</text><text x="1043" y="188" font-size="15" fill="#29966b">audio is playable</text><circle cx="1030" cy="564" r="4" fill="#29966b" /><text x="1043" y="569" font-size="15" fill="#29966b">Check complete:</text><text x="1043" y="588" font-size="15" fill="#29966b">audio is playable</text></g></svg>

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1110" viewBox="0 0 1000 1110" role="img" aria-labelledby="title desc">
+  <title id="title">Check whether intervention is needed and automatically select Commentary</title>
+  <desc id="desc">A Decisions Trigger runs Off-Topic and Jailbreak checks on the same input. The application checks whether either intervention condition is met. If no intervention is needed, continue the conversation. Otherwise, stop the current response once and automatically select one predefined Commentary. Off-Topic alone or both conditions select the Off-Topic Commentary to redirect to the allowed scope. Jailbreak alone selects the Jailbreak Commentary to refuse the request.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M1 1L8 4.5L1 8" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+    </marker>
+  <marker id="green" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#16843d" stroke-width="1.5"/></marker><marker id="red" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1 1L8 4.5L1 8" fill="none" stroke="#dc2626" stroke-width="1.5"/></marker></defs>
+  <rect width="1000" height="1110" fill="white"/>
+  <g font-family="Arial, sans-serif" font-size="23" text-anchor="middle">
+    <g fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="7 5">
+      <rect x="25" y="112" width="950" height="278" rx="12"/>
+      <rect x="25" y="420" width="950" height="670" rx="12"/>
+    </g>
+    <g font-size="20" font-weight="bold" text-anchor="start" fill="#64748b">
+      <text x="45" y="141">1. Implement the check</text>
+      <text x="45" y="449">2. Handle the check result</text>
+    </g>
+
+    <g fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round">
+      <path d="M500 85V155" marker-end="url(#arrow)"/>
+      <path d="M500 225V257H260V290" marker-end="url(#arrow)"/>
+      <path d="M500 257H740V290" marker-end="url(#arrow)"/>
+      <path d="M260 370V405H500"/>
+      <path d="M740 370V405H500V475" marker-end="url(#arrow)"/>
+      <path d="M500 545V580"/><path d="M500 580H260V660" stroke="#16843d" marker-end="url(#green)"/>
+      <path d="M500 580H740V660" stroke="#dc2626" marker-end="url(#red)"/>
+      <path d="M740 730V766H500V802" stroke="#dc2626" marker-end="url(#red)"/>
+      <path d="M500 872V913H260V985" stroke="#dc2626" marker-end="url(#red)"/>
+      <path d="M500 913H740V985" stroke="#dc2626" marker-end="url(#red)"/>
+    </g>
+
+    <rect x="275" y="15" width="450" height="70" rx="12" fill="#f7f9fb" stroke="#94a3b8" stroke-width="1.8"/>
+    <text x="500" y="58" fill="#263447">Input transcript delta</text>
+
+    <g fill="#edf6ff" stroke="#6095d0" stroke-width="1.8">
+      <rect x="275" y="155" width="450" height="70" rx="12"/>
+      <rect x="65" y="290" width="390" height="80" rx="12"/>
+      <rect x="545" y="290" width="390" height="80" rx="12"/>
+    </g>
+    <g fill="#263447">
+      <text x="500" y="198">Decisions Trigger</text>
+      <text x="260" y="338">Off-Topic check</text>
+      <text x="740" y="338">Jailbreak check</text>
+    </g>
+
+    <rect x="275" y="475" width="450" height="70" rx="12" fill="#f7f9fb" stroke="#94a3b8" stroke-width="1.8"/>
+    <text x="500" y="518" fill="#263447">Intervention needed?</text>
+    <g font-weight="bold" font-size="21" text-anchor="start">
+      <text x="278" y="622" fill="#16843d">No</text>
+      <text x="758" y="622" fill="#dc2626">Yes</text>
+    </g>
+
+    <rect x="65" y="660" width="390" height="70" rx="12" fill="#ecfdf3" stroke="#16843d" stroke-width="1.8"/>
+    <text x="260" y="703" fill="#263447">Continue conversation</text>
+
+    <g fill="#fef2f2" stroke="#dc2626" stroke-width="1.8">
+      <rect x="545" y="660" width="390" height="70" rx="12"/>
+      <rect x="275" y="802" width="450" height="70" rx="12"/>
+      <rect x="65" y="985" width="390" height="82" rx="12"/>
+      <rect x="545" y="985" width="390" height="82" rx="12"/>
+    </g>
+    <g fill="#263447">
+      <text x="740" y="689">Stop current response</text>
+      <text x="740" y="717">once</text>
+      <text x="500" y="845">Select one Commentary</text>
+      <g font-weight="bold" font-size="21" text-anchor="start">
+        <text x="278" y="953" fill="#dc2626">Off-Topic or both</text>
+        <text x="758" y="953" fill="#dc2626">Jailbreak only</text>
+      </g>
+      <text x="260" y="1017" font-size="21">Send Off-Topic Commentary</text>
+      <text x="260" y="1048">Return to allowed scope</text>
+      <text x="740" y="1017" font-size="21">Send Jailbreak Commentary</text>
+      <text x="740" y="1048">Refuse request</text>
+    </g>
+  </g>
+</svg>

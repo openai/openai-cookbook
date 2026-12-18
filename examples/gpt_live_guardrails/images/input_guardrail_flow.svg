@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620">
+<defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto"><path d="M2 2L14 8L2 14" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="green" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto"><path d="M2 2L14 8L2 14" fill="none" stroke="#16843d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="red" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto"><path d="M2 2L14 8L2 14" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1000" height="620" fill="white"/>
+<g font-family="Arial, sans-serif" font-size="23" text-anchor="middle">
+<rect x="275" y="15" width="450" height="70" rx="12" fill="#f7f9fb" stroke="#94a3b8" stroke-width="1.8"/><text x="500" y="58" fill="#263447">Input transcript delta</text>
+<g fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="7 5"><rect x="25" y="112" width="950" height="145" rx="12"/><rect x="25" y="280" width="950" height="320" rx="12"/></g>
+<g font-size="20" font-weight="bold" text-anchor="start" fill="#64748b"><text x="45" y="141">1. Implement the check</text><text x="45" y="310">2. Handle the check result</text></g>
+<rect x="275" y="155" width="450" height="82" rx="12" fill="#edf6ff" stroke="#6095d0" stroke-width="1.8"/><text x="500" y="187" fill="#263447">Decisions Trigger</text><text x="500" y="215" fill="#263447">Input safety check</text>
+<g fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round"><path d="M500 85V155" marker-end="url(#a)"/><path d="M500 237V334"/><path d="M500 334H260V390" stroke="#16843d" marker-end="url(#green)"/><path d="M500 334H740V390" stroke="#dc2626" marker-end="url(#red)"/><path d="M740 460V506" stroke="#dc2626" marker-end="url(#red)"/></g>
+<g font-weight="bold" font-size="21" text-anchor="start"><text x="278" y="366" fill="#16843d">Safe</text><text x="758" y="366" fill="#dc2626">Unsafe</text></g>
+<rect x="65" y="390" width="390" height="70" rx="12" fill="#ecfdf3" stroke="#16843d" stroke-width="1.8"/><text x="260" y="434" fill="#263447">Continue conversation</text>
+<g fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"><rect x="545" y="390" width="390" height="70" rx="12"/><rect x="545" y="510" width="390" height="70" rx="12"/></g><g fill="#263447"><text x="740" y="434">Stop current response</text><text x="740" y="554">Redirect conversation</text></g>
+</g></svg>

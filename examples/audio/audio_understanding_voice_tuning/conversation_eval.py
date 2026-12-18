@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 import random
 import time
+import warnings
 import wave
 
 from helpers import validate_reading_transcript
@@ -679,6 +680,7 @@ def saved_scorecards(folder, *, model, rubric, instructions, phase=None):
     """Rebuild from the saved schedule, retaining missing runs and missing grades.
 
     Use the latest valid assessment with EXACTLY matching evaluator/rubric/schema.
+    Skip incomplete assessment files so earlier valid grades remain available.
     A changed grader requires a fresh comparison, not mixing historical scores.
     """
     folder = Path(folder)
@@ -692,13 +694,17 @@ def saved_scorecards(folder, *, model, rubric, instructions, phase=None):
         if (path / "run.json").exists():
             run = json.loads((path / "run.json").read_text())
             for result_path in sorted(path.glob("assessment-*/result.json"), reverse=True):
-                request = json.loads(result_path.with_name("request.json").read_text())
-                if (request["model"] != model or request["rubric"] != rubric
-                        or request["instructions"] != instructions or request["schema"] != assessment_schema()):
-                    continue
-                result = json.loads(result_path.read_text())
                 try:
+                    request = json.loads(result_path.with_name("request.json").read_text())
+                    if (request["model"] != model or request["rubric"] != rubric
+                            or request["instructions"] != instructions or request["schema"] != assessment_schema()):
+                        continue
+                    result = json.loads(result_path.read_text())
                     validate_assessment(run, result)
+                except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
+                    warnings.warn(f"Skipping incomplete assessment {result_path.parent.name}.",
+                                  RuntimeWarning, stacklevel=2)
+                    continue
                 except ValueError:
                     continue
                 assessment = result

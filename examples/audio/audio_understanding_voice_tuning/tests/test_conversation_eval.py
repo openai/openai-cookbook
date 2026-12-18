@@ -201,6 +201,44 @@ class MetricsTests(unittest.TestCase):
 
 
 class PersistenceTests(unittest.TestCase):
+    def test_saved_scorecards_skip_incomplete_assessments(self):
+        for fault in ('missing request', 'truncated request', 'truncated result'):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                specs = [spec(1)]
+                c.write_json(root / 'experiment.json', {
+                    'configs': [{'version': 'baseline'}],
+                    'suite': {'cases': [{'id': 'case', 'turns': specs}]},
+                    'schedule': [{'config_index': 0, 'case_id': 'case', 'repeat': 0}],
+                })
+                path = root / 'config-0' / 'case-repeat-0'
+                older = path / 'assessment-1'
+                newer = path / 'assessment-2'
+                older.mkdir(parents=True)
+                newer.mkdir()
+                c.write_json(path / 'run.json', run(specs))
+                request = {'model': 'eval', 'rubric': {}, 'instructions': 'Listen',
+                           'schema': c.assessment_schema()}
+                c.write_json(older / 'request.json', request)
+                c.write_json(older / 'result.json', {'turns': [grade(1, 'fail')]})
+                if fault != 'missing request':
+                    c.write_json(newer / 'request.json', request)
+                c.write_json(newer / 'result.json', {'turns': [grade(1)]})
+                if fault == 'truncated request':
+                    (newer / 'request.json').write_text('{', encoding='utf-8')
+                elif fault == 'truncated result':
+                    (newer / 'result.json').write_text('{"turns": [', encoding='utf-8')
+
+                with self.assertWarnsRegex(RuntimeWarning, 'Skipping incomplete assessment assessment-2'):
+                    result = c.saved_scorecards(root, model='eval', rubric={}, instructions='Listen')
+                self.assertEqual(result['baseline']['language_all']['fail'], 1)
+
+                (older / 'result.json').unlink()
+                with self.assertWarnsRegex(RuntimeWarning, 'Skipping incomplete assessment assessment-2'):
+                    result = c.saved_scorecards(root, model='eval', rubric={}, instructions='Listen')
+                counts = result['baseline']['language_all']
+                self.assertEqual((counts['planned'], counts['unknown']), (1, 1))
+
     def test_saved_schedule_keeps_missing_runs_and_rejects_stale_grader(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

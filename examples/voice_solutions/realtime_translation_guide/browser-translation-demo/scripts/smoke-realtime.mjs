@@ -22,14 +22,20 @@ if (!process.env.OPENAI_API_KEY) {
   throw new Error("OPENAI_API_KEY is not configured.");
 }
 
+const audio =
+  createSpeechPcm16(PHRASE) ??
+  extractWavData(readFileSync(new URL("../src/public/source-speech.wav", import.meta.url)));
+const usedSpeech = audio.some((byte) => byte !== 0);
+if (!usedSpeech) {
+  throw new Error("The smoke test requires non-silent speech input.");
+}
+
 const session = await createClientSecret({
   apiKey: process.env.OPENAI_API_KEY,
   targetLanguage: TARGET_LANGUAGE,
   model: process.env.OPENAI_TRANSLATION_MODEL ?? DEFAULT_TRANSLATION_MODEL,
 });
 
-const audio = createSpeechPcm16(PHRASE) ?? Buffer.alloc(24_000 * 2);
-const usedSpeech = audio.some((byte) => byte !== 0);
 const result = await runWebSocketSmoke({ session, audio, requireOutput: usedSpeech });
 
 console.log(

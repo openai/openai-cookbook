@@ -1,2 +1,3 @@
 jiwer==4.0.0
 pyannote.metrics==4.0.0
+typing-extensions==4.15.0  # Imported by pyannote.metrics 4.0.0 but missing from its package metadata.

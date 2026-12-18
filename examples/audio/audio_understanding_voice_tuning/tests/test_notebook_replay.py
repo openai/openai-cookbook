@@ -1,15 +1,18 @@
 """Offline replay of the actual notebook cells; no API or saved user runs."""
 from collections import Counter
 from contextlib import redirect_stdout
+from importlib import import_module
 from io import StringIO
 import json
+import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 NOTEBOOK = Path(__file__).resolve().parents[2] / 'audio_understanding_voice_tuning.ipynb'
-CELLS = {c['id']: ''.join(c['source']) for c in json.loads(NOTEBOOK.read_text())['cells']}
+CELLS = {c['id']: ''.join(c['source']) for c in json.loads(NOTEBOOK.read_text(encoding='utf-8'))['cells']}
 # Find cells by their behavior so this also exercises the pre-fix notebook.
 INSPECT = next(s for s in CELLS.values() if s.startswith('def inspect_matrix_captures'))
 PLAYER = next(s for s in CELLS.values() if s.startswith('MATRIX_CAPTURE_INDEX ='))
@@ -23,6 +26,25 @@ def execute(source, state):
 
 
 class NotebookReplayTests(unittest.TestCase):
+    def test_bundled_assets_load_with_an_ascii_default(self):
+        example_dir = NOTEBOOK.with_suffix('')
+        state = dict(json=json, os=os, example_dir=example_dir, fixtures=example_dir / 'fixtures')
+        read_text = Path.read_text
+
+        def read_text_with_ascii_default(path, encoding=None, *args, **kwargs):
+            return read_text(path, encoding if encoding is not None else 'ascii', *args, **kwargs)
+
+        with patch.object(sys, 'path', [str(example_dir), *sys.path]), patch.object(
+            Path, 'read_text', read_text_with_ascii_default
+        ):
+            state['read_listening_set'] = import_module('recorded_audio').read_listening_set
+            with self.subTest(asset='conversation suite'):
+                execute(CELLS['conversation-code-1'], state)
+                self.assertIn('السعر', state['suite']['cases'][0]['turns'][0]['backend_text'])
+            with self.subTest(asset='Spanish listening manifest'):
+                execute(CELLS['load-spanish'], state)
+                self.assertIn('pequeña selección', state['spanish']['passage'])
+
     def state(self, root, splits=('development', 'heldout', 'stress')):
         matrix = root / 'matrix'
         matrix.mkdir()

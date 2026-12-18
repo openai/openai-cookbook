@@ -83,7 +83,11 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(case["metadata"]["eval_id"], "1")
         with TemporaryDirectory() as temp:
             path = Path(temp) / "result.json"
-            result = {"success": True, "testCase": case}
+            result = {
+                "success": True,
+                "testCase": case,
+                "gradingResult": {"pass": True, "metadata": {"renderedGradingPrompt": "Test"}},
+            }
             path.write_text(json.dumps({"results": {"outputs": [result]}}))
             self.assertEqual(self.summarize(path, [item])["passed"], 1)
 
@@ -132,6 +136,69 @@ class ReplayTests(unittest.TestCase):
             path.write_text(json.dumps({"results": {"results": [result]}}))
             self.assertEqual(self.summarize(path)["failed"], 1)
 
+    def test_each_rubric_needs_its_own_grade(self):
+        result = self.results[1]
+        result.update(failureReason=1, error="HTTP 429")
+        result["testCase"]["assert"] = [
+            {"type": "llm-rubric"}, {"type": "contains"}, {"type": "llm-rubric"}
+        ]
+        completed = {"pass": True, "metadata": {"renderedGradingPrompt": "Graded"}}
+        literal = {"pass": True, "assertion": {"type": "contains"}}
+        outage = {"pass": False, "reason": "HTTP 429"}
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "result.json"
+            for grades in (
+                [completed, literal, {"metadata": completed["metadata"]}],
+                [completed, literal, {**completed, "pass": None}],
+                [completed, literal, {**completed, "pass": "false"}],
+                [completed, literal, outage],
+                [outage, literal, completed],
+                [completed, literal],
+                [completed, completed, outage],
+            ):
+                with self.subTest(grades=grades):
+                    result["gradingResult"]["componentResults"] = grades
+                    path.write_text(json.dumps({"results": {"results": [result]}}))
+                    with self.assertRaisesRegex(ValueError, "completed rubric grade"):
+                        self.summarize(path)
+            result["gradingResult"]["componentResults"] = [
+                completed, literal, {**completed, "pass": False, "reason": "Missing citation"}
+            ]
+            result["error"] = "Missing citation"
+            path.write_text(json.dumps({"results": {"results": [result]}}))
+            self.assertEqual(self.summarize(path)["failed"], 1)
+
+    def test_aggregate_verdict_cannot_stand_in_for_one_of_several_checks(self):
+        result = self.results[1]
+        checks = [{"type": "llm-rubric"}, {"type": "contains"}]
+        result["testCase"]["assert"] = checks
+        aggregate = {"pass": False, "metadata": {"renderedGradingPrompt": "Aggregate"}}
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "result.json"
+            for partial in ({}, {"componentResults": []}, {"componentResults": [aggregate]}):
+                result["gradingResult"] = {**aggregate, **partial}
+                path.write_text(json.dumps({"results": {"results": [result]}}))
+                with self.subTest(partial=partial), self.assertRaisesRegex(ValueError, "rubric grade"):
+                    self.summarize(path)
+            result["testCase"]["assert"] = checks[:1]
+            result["gradingResult"] = aggregate
+            path.write_text(json.dumps({"results": {"results": [result]}}))
+            self.assertEqual(self.summarize(path)["failed"], 1)
+
+    def test_rubric_known_only_from_suite_or_component(self):
+        result = self.results[1]
+        result.update(failureReason=1, error="HTTP 429")
+        component = result["gradingResult"]["componentResults"][0]
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "result.json"
+            path.write_text(json.dumps({"results": {"results": [result]}}))
+            with self.assertRaisesRegex(ValueError, "completed rubric grade"):
+                self.summarize(path, [dict(self.suite[1], rubric="Test")])
+            component["assertion"] = {"type": "llm-rubric"}
+            path.write_text(json.dumps({"results": {"results": [result]}}))
+            with self.assertRaisesRegex(ValueError, "completed rubric grade"):
+                self.summarize(path)
+
     def test_failed_rerun_cannot_reuse_an_old_report(self):
         scope = self.notebook_scope()
         suite = [dict(i, title="Test", scoring_method="hybrid", rubric="Test") for i in self.suite]
@@ -146,7 +213,11 @@ class ReplayTests(unittest.TestCase):
             gate = scope["run_promptfoo_feedback_eval_gate"]
 
             def write_report(command, **kwargs):
-                Path(command[-1]).write_bytes(self.report.read_bytes())
+                for result in self.results:
+                    result["gradingResult"] = {
+                        "pass": result["success"], "metadata": {"renderedGradingPrompt": "Test"}
+                    }
+                Path(command[-1]).write_text(json.dumps({"results": {"results": self.results}}))
                 return SimpleNamespace(returncode=100, stdout="")
 
             run.side_effect = write_report

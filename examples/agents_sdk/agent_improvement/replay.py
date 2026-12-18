@@ -31,13 +31,46 @@ def prepare_suite(suite: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return normalized
 
 
+def check_rubric_grades(test_case: dict, grading: dict, *, expects_rubric: bool) -> None:
+    """Promptfoo 0.121.9 reports some grader errors as failed assertions."""
+    # The notebook uses flat assertions. Component results follow assertion order.
+    checks = test_case.get("assert") or []
+    grades = grading.get("componentResults") or []
+    if not grades and len(checks) <= 1:
+        grades = [grading]
+    rubric_indices = {
+        i for i, check in enumerate(checks)
+        if isinstance(check, dict) and check.get("type") == "llm-rubric"
+    }
+    for i, grade in enumerate(grades):
+        if not isinstance(grade, dict):
+            raise ValueError("Expected a grading component for each assertion.")
+        if (grade.get("assertion") or {}).get("type") == "llm-rubric":
+            rubric_indices.add(i)
+    if checks and (rubric_indices or expects_rubric) and len(grades) != len(checks):
+        raise ValueError("Cannot confirm a completed rubric grade from partial results.")
+    if expects_rubric and not rubric_indices:
+        # The notebook appends its rubric last, even if the export omits assertions.
+        rubric_indices.add(len(grades) - 1)
+
+    for i in sorted(rubric_indices):
+        grade = grades[i] if i < len(grades) else {}
+        prompt = (grade.get("metadata") or {}).get("renderedGradingPrompt")
+        if (
+            not isinstance(grade.get("pass"), bool)
+            or not isinstance(prompt, str)
+            or not prompt.strip()
+        ):
+            raise ValueError(f"Cannot confirm a completed rubric grade for assertion {i + 1}.")
+
+
 def promptfoo_summary(
     path: Path, suite: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
     """Check the result structure and, when supplied, the full eval-to-trace mapping."""
     expected = {}
     if suite is not None:
-        expected = {item["eval_id"]: item["source_trace_id"] for item in prepare_suite(suite)}
+        expected = {item["eval_id"]: item for item in prepare_suite(suite)}
 
     data = json.loads(path.read_text(encoding="utf-8"))
     report = data.get("results")
@@ -63,24 +96,12 @@ def promptfoo_summary(
             raise ValueError("Each result needs an eval ID and a trace ID.")
         if key in seen:
             raise ValueError("Duplicate eval ID in results.")
-        if expected and expected.get(key) != trace:
+        if expected and expected.get(key, {}).get("source_trace_id") != trace:
             raise ValueError("Unexpected eval ID or trace ID.")
         seen.add(key)
         grading = result.get("gradingResult") or {}
         components = grading.get("componentResults") or []
-        # In Promptfoo 0.121.9, grader outages can look like assertion failures.
-        # Only a completed local rubric grade carries the rendered grading prompt.
-        has_rubric = any(
-            check.get("type") == "llm-rubric"
-            for check in test_case.get("assert") or []
-            if isinstance(check, dict)
-        )
-        if has_rubric and not result["success"] and not any(
-            (grade.get("metadata") or {}).get("renderedGradingPrompt")
-            for grade in components or [grading]
-            if isinstance(grade, dict)
-        ):
-            raise ValueError("Cannot confirm a completed rubric grade. Check the grader output.")
+        check_rubric_grades(test_case, grading, expects_rubric="rubric" in expected.get(key, {}))
         failing_component = next(
             (
                 component

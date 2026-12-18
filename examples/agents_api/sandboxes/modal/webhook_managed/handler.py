@@ -1,9 +1,9 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "modal>=1.5.4,<2",
-#     "fastapi[standard]",
+#     "openai>=3.72.0",
+#     "modal>=1.7.0,<2",
+#     "fastapi[standard]>=0.167.0",
 # ]
 # ///
 
@@ -30,7 +30,7 @@ APP_NAME = "agents-api-webhook-modal"
 app = modal.App(APP_NAME)
 executor_image = base_image()
 controller_image = executor_image.pip_install(
-    "fastapi[standard]", "openai>=3.13.0"
+    "fastapi[standard]>=0.167.0", "openai>=3.72.0"
 ).add_local_python_source("modal_executor")
 
 

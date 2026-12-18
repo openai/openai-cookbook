@@ -4,6 +4,17 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Migrate from Claude Managed Agents to the OpenAI Agents API
+  path: examples/agents_api/migrate-from-claude-managed-agents/README.md
+  slug: migrate-from-claude-managed-agents
+  description: Move an order assistant from Claude Managed Agents to the OpenAI Agents API while reusing its lookup function, access checks, and JSON Schema.
+  date: '2026-12-14'
+  authors:
+    - ritik-OAI
+  tags:
+    - agents-api
+    - functions
+
 - title: Audio Understanding Diarization Cookbook
   path: examples/audio/diarization/audio_understanding_diarization.ipynb
   slug: audio-understanding-diarization

@@ -237,12 +237,13 @@ def render_report(result, audio=False):
         .replace(">", "\\u003e")
         .replace("&", "\\u0026")
     )
-    return template.replace("__DATA__", payload).replace(
+    # Insert the payload last so marker text in transcript data stays literal.
+    return template.replace(
         "__AUDIO__",
         '<audio id="audio" controls preload="metadata" src="audio.wav"></audio>'
         if audio
         else '<p class="muted">Add --audio recording.wav when generating this report to enable playback.</p>',
-    )
+    ).replace("__DATA__", payload)
 
 
 def main():

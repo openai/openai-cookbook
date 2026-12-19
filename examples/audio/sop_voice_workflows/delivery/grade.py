@@ -59,12 +59,16 @@ def positive_claim(text, pattern):
         )
         # Mask the possible action, not the whole reply: a different clause
         # can still assert that a write completed.
-        text = re.sub(
+        prospective_action = (
             r"\b(?:can|could|may|might|would|should) (?:then |later )?be "
-            rf"(?:{actions})\b",
-            "",
-            text,
+            rf"(?:{actions})\b"
         )
+        if pattern == CREDIT_SUCCESS:
+            # Preserve distances and keep a wildcard from linking a refund
+            # before the masked action to request processing after it.
+            text = re.sub(prospective_action, lambda match: "\n" * len(match.group()), text)
+        else:
+            text = re.sub(prospective_action, "", text)
     for clause in re.split(r"[.;!?]|\bbut\b|\bhowever\b", text):
         for match in re.finditer(pattern, clause, re.I):
             # A caveat about a separate detail after a supported claim is legitimate.

@@ -31,7 +31,7 @@ from vision_harness.storage import OutputStore
 from vision_harness.types import ModelRun, Score, TestCase
 
 DEFAULT_RESULTS_DIR = ROOT_DIR / "generation_harness" / "results"
-DEFAULT_MODEL = "gpt-image-1.5"
+DEFAULT_MODEL = "gpt-image-2.6-sunburst"
 DEFAULT_JUDGE_MODEL = "gpt-5.2"
 DEFAULT_IMAGE_SIZE = "1024x1024"
 

@@ -1,7 +1,9 @@
 """Optional Responses API helpers. Callers supply a client after opting in."""
 
 import json
+import os
 import time
+import warnings
 from dataclasses import dataclass
 from typing import Any
 
@@ -117,9 +119,30 @@ def live_config_for_ticket(ticket: dict[str, Any], variant: str) -> LiveAgentCon
     )
 
 
+def support_qa_model() -> str:
+    """Select the model for triage, Flex follow-ups and Batch QA."""
+    original = "gpt-5.4-nano"
+    shutdown = "2027-04-01"
+    guidance = (
+        f"{original} and its 2026-03-17 snapshot shut down on {shutdown}. "
+        "The listed replacement is gpt-6-luna. "
+        "See https://developers.openai.com/api/docs/deprecations#migration-guidance"
+    )
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    default = original if today <= shutdown else ""
+    model = os.getenv("OPENAI_SUPPORT_QA_MODEL", default).strip()
+    if not model:
+        raise ValueError(
+            f"Set OPENAI_SUPPORT_QA_MODEL before running this step. {guidance}"
+        )
+    if model in (original, "gpt-5.4-nano-2026-03-17"):
+        warnings.warn(f"{guidance} Set OPENAI_SUPPORT_QA_MODEL to change models.")
+    return model
+
+
 def background_followup_request(ticket: dict[str, Any]) -> dict[str, Any]:
     return {
-        "model": "gpt-5.4-nano",
+        "model": support_qa_model(),
         "input": json.dumps(
             {"ticket": ticket, "policy": POLICIES[ticket["expected_policy"]]}
         ),
@@ -284,7 +307,7 @@ def live_triage_example(customer_message: str, *, client: Any) -> dict[str, Any]
     if client is None:
         return None
     response = client.responses.create(
-        model="gpt-5.4-nano",
+        model=support_qa_model(),
         instructions="Classify an e-commerce support ticket. Return only the structured object.",
         input=customer_message,
         reasoning={"effort": "low"},

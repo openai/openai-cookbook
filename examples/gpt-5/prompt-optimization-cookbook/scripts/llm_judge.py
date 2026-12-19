@@ -7,9 +7,9 @@ from typing import Dict, Optional, Tuple, Any, List
 from openai import APIStatusError, OpenAI
 
 if __package__:
-    from .model_output import completed_text
+    from .model_output import completed_text, unused_output
 else:  # python scripts/llm_judge.py
-    from model_output import completed_text
+    from model_output import completed_text, unused_output
 
 # Default task text aligned with the Top-K evaluation used in the notebook
 DEFAULT_TASK_TEXT = (
@@ -145,7 +145,7 @@ def judge_folder(
             suffix = "optimized"
         else:
             suffix = "baseline"
-        out_dir = in_dir.parent / f"results_llm_as_judge_{suffix}"
+        out_dir = unused_output(in_dir.parent / f"results_llm_as_judge_{suffix}")
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
@@ -270,7 +270,7 @@ def judge_one(
             suffix = "optimized"
         else:
             suffix = "baseline"
-        out_dir = in_path.parent.parent / f"results_llm_as_judge_{suffix}"
+        out_dir = unused_output(in_path.parent.parent / f"results_llm_as_judge_{suffix}")
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 

@@ -2,10 +2,11 @@ import re
 import time
 import random
 from pathlib import Path
+from typing import Optional
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from openai import APIStatusError, OpenAI
 
-from .model_output import completed_text
+from .model_output import completed_text, unused_output
 
 CODE_BLOCK = re.compile(r"```[ \t]*(?:[A-Za-z0-9_+\-]+)?[ \t]*\r?\n(.*?)```", re.DOTALL)
 
@@ -52,12 +53,14 @@ def generate_baseline_topk(
     model: str,
     n_runs: int = 30,
     concurrency: int = 10,
-    output_dir: str = "results_topk_baseline",
+    output_dir: Optional[str] = None,
     dev_prompt: str,
     user_prompt: str,
 ) -> Path:
     if not model.strip():
         raise ValueError("Choose an answer model before generating scripts.")
+    if output_dir is None:
+        output_dir = unused_output(Path("results_topk_baseline"))
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
 

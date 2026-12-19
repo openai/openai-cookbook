@@ -6,13 +6,14 @@ import time
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from datasets import load_dataset
 from openai import APIStatusError
 from tqdm import tqdm
 
-from scripts.model_output import completed_text
+from scripts.model_output import completed_text, unused_output
 
 # --------------- Config ---------------
 
@@ -506,6 +507,7 @@ def run_failsafeqa(
 # Convenience wrappers with opinionated defaults for output paths
 def run_failsafeqa_baseline(
     *,
+    out: Optional[str] = None,
     system_prompt: Optional[str] = None,
     answer_model_name: str,
     judge_model_name: str,
@@ -514,8 +516,10 @@ def run_failsafeqa_baseline(
     backoff: float = 1.0,
     compliance_threshold: int = 6,
 ) -> Dict[str, Any]:
+    if out is None:
+        out = unused_output(Path("results_failsafeqa_baseline.csv"))
     return run_failsafeqa(
-        out="results_failsafeqa_baseline.csv",
+        out=out,
         answer_model_name=answer_model_name,
         judge_model_name=judge_model_name,
         system_prompt=system_prompt,
@@ -528,6 +532,7 @@ def run_failsafeqa_baseline(
 
 def run_failsafeqa_optimized(
     *,
+    out: Optional[str] = None,
     system_prompt: Optional[str] = None,
     answer_model_name: str,
     judge_model_name: str,
@@ -536,8 +541,10 @@ def run_failsafeqa_optimized(
     backoff: float = 1.0,
     compliance_threshold: int = 6,
 ) -> Dict[str, Any]:
+    if out is None:
+        out = unused_output(Path("results_failsafeqa_optimized.csv"))
     return run_failsafeqa(
-        out="results_failsafeqa_optimized.csv",
+        out=out,
         answer_model_name=answer_model_name,
         judge_model_name=judge_model_name,
         system_prompt=system_prompt,

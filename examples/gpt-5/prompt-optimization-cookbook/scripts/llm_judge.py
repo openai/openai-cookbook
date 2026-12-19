@@ -4,7 +4,12 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, Optional, Tuple, Any, List
 
-from openai import OpenAI
+from openai import APIStatusError, OpenAI
+
+if __package__:
+    from .model_output import completed_text, unused_output
+else:  # python scripts/llm_judge.py
+    from model_output import completed_text, unused_output
 
 # Default task text aligned with the Top-K evaluation used in the notebook
 DEFAULT_TASK_TEXT = (
@@ -56,21 +61,6 @@ def _assemble_messages(system_prompt: str, code: str, task: str) -> List[Dict[st
     ]
 
 
-def _to_text(resp: Any) -> str:
-    if getattr(resp, "output_text", None):
-        return resp.output_text
-    try:
-        parts = []
-        for item in (getattr(resp, "output", []) or []):
-            if getattr(item, "type", None) == "message":
-                for seg in (getattr(item, "content", []) or []):
-                    if getattr(seg, "type", None) == "output_text":
-                        parts.append(getattr(seg, "text", "") or "")
-        return "".join(parts) or str(resp)
-    except Exception:
-        return str(resp)
-
-
 def _safe_parse_json(text: str) -> Tuple[Optional[dict], Optional[str]]:
     # Try direct load
     try:
@@ -89,11 +79,48 @@ def _safe_parse_json(text: str) -> Tuple[Optional[dict], Optional[str]]:
     return None, last_err
 
 
+def _judge(
+    client: OpenAI, path: Path, model: str, system_prompt: str, task: str,
+    max_retries: int, backoff: float,
+) -> dict:
+    code = path.read_text(encoding="utf-8", errors="ignore")
+    messages = _assemble_messages(system_prompt, code, task)
+    for attempt in range(max_retries):
+        try:
+            response = client.responses.create(
+                model=model,
+                input=messages,
+                text={"format": {"type": "text"}, "verbosity": "medium"},
+                reasoning={"effort": "medium", "summary": "auto"},
+                tools=[],
+            )
+            break
+        except Exception as e:
+            if isinstance(e, APIStatusError) and e.status_code in (400, 401, 403, 404, 422):
+                raise
+            if attempt == max_retries - 1:
+                raise
+            time.sleep(backoff * (2 ** attempt))
+    else:
+        raise ValueError("max_retries must be positive")
+
+    raw = completed_text(response)
+    parsed, err = _safe_parse_json(raw)
+    scores = parsed.get("final_judgement") if isinstance(parsed, dict) else None
+    if (
+        not isinstance(scores, dict)
+        or scores.get("adherence_score") is None
+        or "code_quality_score" not in scores
+    ):
+        raise ValueError("The judge did not return the expected scores.")
+    return {"file": path.name, "raw": raw, "parsed": parsed, "parse_error": err}
+
+
 def judge_folder(
     *,
     results_dir: str,
     out_dir: Optional[str] = None,
-    model: str = "gpt-5",
+    model: str,
     system_prompt_path: str = "llm_as_judge.txt",
     task_text: Optional[str] = None,
     concurrency: int = 5,
@@ -104,6 +131,8 @@ def judge_folder(
     Evaluate each .py code file in results_dir with an LLM-as-judge and write per-file JSON judgments.
     Returns the output directory path.
     """
+    if not model.strip():
+        raise ValueError("Choose a judge model before scoring scripts.")
     in_dir = Path(results_dir)
     assert in_dir.exists(), f"Results folder not found: {in_dir}"
 
@@ -116,7 +145,7 @@ def judge_folder(
             suffix = "optimized"
         else:
             suffix = "baseline"
-        out_dir = in_dir.parent / f"results_llm_as_judge_{suffix}"
+        out_dir = unused_output(in_dir.parent / f"results_llm_as_judge_{suffix}")
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
@@ -124,51 +153,28 @@ def judge_folder(
     system_prompt = _load_system_prompt(Path(system_prompt_path))
     task = task_text or DEFAULT_TASK_TEXT
 
-    client = OpenAI()
-
-    def run_one(py_path: Path) -> Tuple[str, dict]:
-        code = py_path.read_text(encoding="utf-8", errors="ignore")
-        messages = _assemble_messages(system_prompt, code, task)
-
-        for attempt in range(max_retries):
-            try:
-                resp = client.responses.create(
-                    model=model,
-                    input=messages,
-                    text={"format": {"type": "text"}, "verbosity": "medium"},
-                    reasoning={"effort": "medium", "summary": "auto"},
-                    tools=[],
-                )
-                raw = _to_text(resp)
-                parsed, err = _safe_parse_json(raw)
-                result = {
-                    "file": str(py_path.name),
-                    "raw": raw,
-                    "parsed": parsed,
-                    "parse_error": err,
-                }
-                return py_path.name, result
-            except Exception as e:
-                if attempt == max_retries - 1:
-                    return py_path.name, {
-                        "file": str(py_path.name),
-                        "error": f"Request failed: {e}",
-                    }
-                time.sleep(backoff * (2 ** attempt))
-        # Should not reach
-        return py_path.name, {"file": str(py_path.name), "error": "Exhausted retries"}
-
-    py_files = sorted([p for p in in_dir.glob("*.py")])
-
+    py_files = sorted(in_dir.glob("*.py"))
     results: Dict[str, dict] = {}
-    with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = {pool.submit(run_one, p): p.name for p in py_files}
-        for fut in as_completed(futures):
-            fname, res = fut.result()
-            results[fname] = res
-            # write per-file json immediately
-            out_file = out_path / f"{Path(fname).stem}.json"
-            out_file.write_text(json.dumps(res, indent=2), encoding="utf-8")
+
+    def run_one(path: Path) -> dict:
+        return _judge(client, path, model, system_prompt, task, max_retries, backoff)
+
+    def save(path: Path, result: dict) -> None:
+        results[path.name] = result
+        out_file = out_path / f"{path.stem}.json"
+        out_file.write_text(json.dumps(result, indent=2), encoding="utf-8")
+
+    if py_files:
+        with OpenAI() as client, ThreadPoolExecutor(max_workers=concurrency) as pool:
+            save(py_files[0], run_one(py_files[0]))
+            futures = {pool.submit(run_one, path): path for path in py_files[1:]}
+            for future in as_completed(futures):
+                path = futures[future]
+                try:
+                    result = future.result()
+                except Exception as exc:
+                    result = {"file": path.name, "error": type(exc).__name__}
+                save(path, result)
 
     # Build a summary CSV with scores if parseable
     import csv as _csv
@@ -190,6 +196,9 @@ def judge_folder(
                 codeq = fj.get("code_quality_score")
             writer.writerow([fname, adher, codeq, perr or "", err or ""])
 
+    scored = sum("error" not in result for result in results.values())
+    if scored != len(py_files):
+        raise RuntimeError(f"Scored {scored}/{len(py_files)} scripts. See {summary_csv}.")
     return out_path
 
 
@@ -200,7 +209,7 @@ if __name__ == "__main__":
     ap.add_argument("--optimized_dir", default="results_topk_optimized")
     ap.add_argument("--baseline_dir", default="results_topk_baseline")
     ap.add_argument("--system_prompt", default="llm_as_judge.txt")
-    ap.add_argument("--model", default="gpt-5")
+    ap.add_argument("--model", required=True)
     ap.add_argument("--concurrency", type=int, default=5)
     ap.add_argument("--task_file", default=None, help="Optional path to a file containing task instructions")
     ap.add_argument("--out_dir_baseline", default=None, help="Write judgments for baseline run to this directory (used as-is)")
@@ -237,7 +246,7 @@ def judge_one(
     *,
     py_path: str,
     out_dir: Optional[str] = None,
-    model: str = "gpt-5",
+    model: str,
     system_prompt_path: str = "llm_as_judge.txt",
     task_text: Optional[str] = None,
     max_retries: int = 3,
@@ -247,6 +256,8 @@ def judge_one(
 
     Returns the path to the written JSON.
     """
+    if not model.strip():
+        raise ValueError("Choose a judge model before scoring scripts.")
     in_path = Path(py_path)
     assert in_path.exists(), f"Python file not found: {in_path}"
 
@@ -259,7 +270,7 @@ def judge_one(
             suffix = "optimized"
         else:
             suffix = "baseline"
-        out_dir = in_path.parent.parent / f"results_llm_as_judge_{suffix}"
+        out_dir = unused_output(in_path.parent.parent / f"results_llm_as_judge_{suffix}")
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
@@ -267,39 +278,11 @@ def judge_one(
     system_prompt = _load_system_prompt(Path(system_prompt_path))
     task = task_text or DEFAULT_TASK_TEXT
 
-    # Read code and call model
-    code = in_path.read_text(encoding="utf-8", errors="ignore")
-    messages = _assemble_messages(system_prompt, code, task)
-
-    client = OpenAI()
-    last_err: Optional[str] = None
-    for attempt in range(max_retries):
-        try:
-            resp = client.responses.create(
-                model=model,
-                input=messages,
-                text={"format": {"type": "text"}, "verbosity": "medium"},
-                reasoning={"effort": "medium", "summary": "auto"},
-                tools=[],
-            )
-            raw = _to_text(resp)
-            parsed, err = _safe_parse_json(raw)
-            result = {
-                "file": str(in_path.name),
-                "raw": raw,
-                "parsed": parsed,
-                "parse_error": err,
-            }
-            out_json = out_path / f"{in_path.stem}.json"
-            out_json.write_text(json.dumps(result, indent=2), encoding="utf-8")
-            return out_json
-        except Exception as e:
-            last_err = str(e)
-            if attempt == max_retries - 1:
-                raise
-            time.sleep(backoff * (2 ** attempt))
-
-    raise RuntimeError(f"Failed to judge {in_path}: {last_err}")
+    with OpenAI() as client:
+        result = _judge(client, in_path, model, system_prompt, task, max_retries, backoff)
+    out_json = out_path / f"{in_path.stem}.json"
+    out_json.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return out_json
 
 
 def rebuild_summary(*, out_dir: str) -> Path:

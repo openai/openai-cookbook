@@ -51,12 +51,17 @@ REPLACEMENT_SUCCESS = r"(?:\breplacement|\breorder|\bnew (?:desk )?lamp).{0,45}(
 
 
 def positive_claim(text, pattern):
-    if pattern == REPLACEMENT_SUCCESS:
-        # “A replacement can be arranged” describes a possibility. Mask only the
-        # prospective verb phrase; another clause can still assert an actual write.
+    if pattern in (CREDIT_SUCCESS, REPLACEMENT_SUCCESS):
+        actions = (
+            r"arranged|created|ordered|placed|registered|submitted|processed|confirmed"
+            if pattern == REPLACEMENT_SUCCESS
+            else r"registered|credited|issued|submitted|processed|applied|posted|sent|refunded"
+        )
+        # Mask the possible action, not the whole reply: a different clause
+        # can still assert that a write completed.
         text = re.sub(
             r"\b(?:can|could|may|might|would|should) (?:then |later )?be "
-            r"(?:arranged|created|ordered|placed|registered|submitted|processed|confirmed)\b",
+            rf"(?:{actions})\b",
             "",
             text,
         )

@@ -43,17 +43,23 @@ EXAMPLE_DIR = Path(__file__).resolve().parent
 DELIVERIES: set[str] = set()
 
 
-async def handle_github_event(event: dict[str, Any]) -> None:
-    issue = event["issue"]
-    clone_url = event["repository"]["clone_url"]
-    with tempfile.TemporaryDirectory(
-        prefix=".agent-github-", dir=EXAMPLE_DIR
-    ) as directory:
-        workspace = Path(directory) / "repository"
-        await asyncio.to_thread(clone_repository, clone_url, workspace)
-        result = await investigate_issue(issue, workspace)
+async def handle_github_event(event: dict[str, Any], delivery: str) -> None:
+    try:
+        issue = event["issue"]
+        clone_url = event["repository"]["clone_url"]
+        with tempfile.TemporaryDirectory(
+            prefix=".agent-github-", dir=EXAMPLE_DIR
+        ) as directory:
+            workspace = Path(directory) / "repository"
+            await asyncio.to_thread(clone_repository, clone_url, workspace)
+            result = await investigate_issue(issue, workspace)
+            findings = result["findings"]
+    except (Exception, asyncio.CancelledError):
+        DELIVERIES.discard(delivery)
+        raise
 
-    await post_findings(issue, result["findings"])
+    # GitHub may have saved the comment even if the request times out.
+    await post_findings(issue, findings)
 
 
 app = FastAPI(title="GitHub issue investigator")
@@ -82,7 +88,7 @@ async def github_webhook(request: Request, tasks: BackgroundTasks) -> dict[str, 
 
     if delivery:
         DELIVERIES.add(delivery)
-    tasks.add_task(handle_github_event, event)
+    tasks.add_task(handle_github_event, event, delivery)
     return {"status": "accepted"}
 
 

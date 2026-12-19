@@ -16,6 +16,8 @@ For a paid run with the bundled sample, follow the README to build the
 Docker image, export both API keys, and set RUN_LIVE_ISSUE=1.
 """
 
+import asyncio
+import hmac
 import io
 import os
 import sys
@@ -95,6 +97,62 @@ class SampleTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError, "cancelled"):
             await main.investigate_sample_issue()
         self.sessions.delete.assert_awaited_once_with("session")
+
+
+class WebhookTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.enterContext(patch.object(main, "DELIVERIES", set()))
+        secret = "test"
+        self.enterContext(patch.dict(os.environ, GITHUB_WEBHOOK_SECRET=secret))
+        self.enterContext(patch.object(main, "clone_repository"))
+        self.investigate = self.enterContext(patch.object(main, "investigate_issue"))
+        self.investigate.return_value = {"findings": "Reproduced"}
+        self.post = self.enterContext(patch.object(main, "post_findings"))
+        body = (main.EXAMPLE_DIR / "sample_event.json").read_bytes()
+        signature = hmac.digest(secret.encode(), body, "sha256").hex()
+        self.request = AsyncMock(spec=main.Request)
+        self.request.body.return_value = body
+        self.request.headers = {
+            "x-hub-signature-256": f"sha256={signature}",
+            "x-github-delivery": "delivery-1",
+            "x-github-event": "issues",
+        }
+
+    async def deliver(self, expected):
+        tasks = main.BackgroundTasks()
+        response = await main.github_webhook(self.request, tasks)
+        self.assertEqual(response["status"], expected)
+        if expected == "already_processed":
+            self.assertFalse(tasks.tasks)
+        return tasks
+
+    async def test_redelivery_after_failed_investigation(self):
+        tasks = await self.deliver("accepted")
+        await self.deliver("already_processed")
+        self.investigate.side_effect = RuntimeError("session expired")
+        with self.assertRaisesRegex(RuntimeError, "session expired"):
+            await tasks()
+        self.post.assert_not_awaited()
+
+        self.investigate.side_effect = None
+        retry = await self.deliver("accepted")
+        await retry()
+        self.post.assert_awaited_once()
+        await self.deliver("already_processed")
+
+    async def test_cancelled_investigation_allows_redelivery(self):
+        self.investigate.side_effect = asyncio.CancelledError()
+        tasks = await self.deliver("accepted")
+        with self.assertRaises(asyncio.CancelledError):
+            await tasks()
+        await self.deliver("accepted")
+
+    async def test_uncertain_comment_outcome_keeps_delivery_id(self):
+        self.post.side_effect = TimeoutError()
+        tasks = await self.deliver("accepted")
+        with self.assertRaises(TimeoutError):
+            await tasks()
+        await self.deliver("already_processed")
 
 
 @unittest.skipUnless(

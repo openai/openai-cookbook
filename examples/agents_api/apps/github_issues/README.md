@@ -54,7 +54,11 @@ Expose the application through your normal hosting provider. In your GitHub repo
 3. Subscribe to **Issues** events.
 4. Open an issue and wait for the agent's investigation comment.
 
-The receiver verifies GitHub signatures, ignores duplicate deliveries, and releases the sandbox after each investigation. The agent is instructed to inspect without editing; the application only posts an investigation comment and never opens a pull request.
+The receiver verifies GitHub signatures and releases the sandbox after each investigation. The agent is instructed to inspect without editing. The application only posts an investigation comment and never opens a pull request.
+
+The receiver ignores duplicate deliveries while an investigation is queued or running. If the checkout or investigation fails or is cancelled, you can [redeliver the webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks) without restarting the receiver.
+
+Once the application starts posting the findings, it keeps the delivery ID and ignores further deliveries with that ID. If the request times out, check the issue. GitHub may already have saved the comment.
 
 For deployment, persist delivery IDs and use a durable job queue so failed investigations can be retried after a restart.
 

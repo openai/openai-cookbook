@@ -9,7 +9,7 @@ Example code and guides for accomplishing common tasks with the [OpenAI API](htt
 
 Most code examples are written in Python, though the concepts can be applied in any language.
 
-For other useful tools, guides and courses, check out these [related resources from around the web](https://cookbook.openai.com/related_resources).
+For other useful tools, guides and courses, check out these [related resources from around the web](https://cookbook.openai.com/related_resources). The linked page is archived and may reference outdated models or APIs.
 
 ## License
 

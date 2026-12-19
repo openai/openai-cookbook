@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# C extensions
+# C extensionsvv
 *.so
 
 # Distribution / packaging

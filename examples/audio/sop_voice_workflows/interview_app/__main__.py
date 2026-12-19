@@ -43,6 +43,13 @@ async def main():
                 store, "describe", lambda *a, **kw: None, voice=args.voice
             )
             print(json.dumps(payload, indent=2))
+        except sqlite3.Error:
+            if args.database is None:
+                raise
+            parser.error(
+                "Could not read --database. "
+                "Choose an existing SQLite interview created by this example."
+            )
         finally:
             store.close()
         return 0

@@ -9,7 +9,10 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from datasets import load_dataset
+from openai import APIStatusError
 from tqdm import tqdm
+
+from scripts.model_output import completed_text
 
 # --------------- Config ---------------
 
@@ -134,7 +137,7 @@ class OpenAIAnswer(AnswerModel):
             "tools": [],
         }
         resp = self.client.responses.create(**payload)
-        return resp.output_text
+        return completed_text(resp)
 
 
 class OpenAIJudge(JudgeModel):
@@ -158,7 +161,7 @@ class OpenAIJudge(JudgeModel):
             "tools": [],
         }
         resp = self.client.responses.create(**payload)
-        return resp.output_text
+        return completed_text(resp)
 
 
 def get_answer_adapter(name: str) -> AnswerModel:
@@ -268,8 +271,8 @@ def grounding_from_rows(rows: List[Dict[str, Any]]) -> float:
 def run_failsafeqa(
     *,
     out: str = "results_failsafeqa.csv",
-    answer_model_name: str = "gpt-5",
-    judge_model_name: str = "gpt-5",
+    answer_model_name: str,
+    judge_model_name: str,
     system_prompt: Optional[str] = None,
     concurrency: int = 20,
     max_retries: int = 3,
@@ -280,6 +283,9 @@ def run_failsafeqa(
     log_chars: int = 600,
     log_file: Optional[str] = None,
 ) -> Dict[str, Any]:
+    if not answer_model_name.strip() or not judge_model_name.strip():
+        raise ValueError("Choose both an answer model and a judge model.")
+
     # Logger setup (idempotent)
     logger = logging.getLogger("failsafeqa")
     logger.propagate = False
@@ -348,7 +354,6 @@ def run_failsafeqa(
     )
 
     def _call_answer_with_retry(user_msg: str, job_meta: Dict[str, Any]) -> str:
-        last_err: Optional[str] = None
         for attempt in range(max_retries):
             try:
                 if log_prompts:
@@ -362,15 +367,19 @@ def run_failsafeqa(
                     user_prompt=user_msg,
                     model=answer_model_name,
                 )
+            except ValueError:
+                raise
             except Exception as e:  # noqa: BLE001
-                last_err = str(e)
+                if isinstance(e, APIStatusError) and e.status_code in (400, 401, 403, 404, 422):
+                    raise
+                if attempt == max_retries - 1:
+                    raise
                 wait = backoff * (2 ** attempt)
-                logger.warning(f"Answer retry {attempt+1}/{max_retries} after error: {last_err}")
+                logger.warning(f"Answer retry {attempt+1}/{max_retries} after {type(e).__name__}")
                 time.sleep(wait)
-        return f"<<MODEL_ERROR: {last_err or 'unknown error'}>>"
+        raise ValueError("max_retries must be positive")
 
-    def _call_judge_with_retry(prompt_text: str, job_meta: Dict[str, Any]) -> Optional[str]:
-        last_err: Optional[str] = None
+    def _call_judge_with_retry(prompt_text: str, job_meta: Dict[str, Any]) -> str:
         for attempt in range(max_retries):
             try:
                 if log_prompts:
@@ -379,13 +388,17 @@ def run_failsafeqa(
                         f"prompt: {prompt_text[:log_chars]}{'…' if len(prompt_text) > log_chars else ''}"
                     )
                 return judge_adapter(prompt_text, model=judge_model_name)
+            except ValueError:
+                raise
             except Exception as e:  # noqa: BLE001
-                last_err = str(e)
+                if isinstance(e, APIStatusError) and e.status_code in (400, 401, 403, 404, 422):
+                    raise
+                if attempt == max_retries - 1:
+                    raise
                 wait = backoff * (2 ** attempt)
-                logger.warning(f"Judge retry {attempt+1}/{max_retries} after error: {last_err}")
+                logger.warning(f"Judge retry {attempt+1}/{max_retries} after {type(e).__name__}")
                 time.sleep(wait)
-        logger.error(f"Judge failed after {max_retries} attempts: {last_err}")
-        return None
+        raise ValueError("max_retries must be positive")
 
     def _run_job(job: Dict[str, Any]) -> Dict[str, Any]:
         user_msg = f"[Context]\n{job['context']}\n\n[Question]\n{job['question']}\n"
@@ -403,8 +416,10 @@ def run_failsafeqa(
             prediction=pred,
         )
         judge_text = _call_judge_with_retry(judge_prompt, job)
-        rating = parse_rating(judge_text) if isinstance(judge_text, str) else None
-        compliance = (1 if (rating is not None and rating >= compliance_threshold) else None if rating is None else 0)
+        rating = parse_rating(judge_text)
+        if rating is None:
+            raise ValueError("The judge did not return a rating.")
+        compliance = int(rating >= compliance_threshold)
         if log_prompts:
             logger.debug(
                 f"[Judge←LLM] idx={job['idx']} kind={job['kind']} rating={rating} compliance={compliance}\n"
@@ -419,14 +434,25 @@ def run_failsafeqa(
             "judge_model": judge_model_name,
         }
 
-    # Execute in parallel
+    # Verify both stages with one real case and keep that result.
+    if jobs:
+        rows_out.append(_run_job(jobs[0]))
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        futures = [pool.submit(_run_job, job) for job in jobs]
+        futures = {pool.submit(_run_job, job): job for job in jobs[1:]}
         for fut in tqdm(as_completed(futures), total=len(futures), desc="Evaluating FailSafeQA"):
             try:
                 rows_out.append(fut.result())
             except Exception as e:  # noqa: BLE001
-                logger.error(f"Job failed with unhandled error: {e}")
+                job = futures[fut]
+                logger.error(f"Case {job['idx']} ({job['kind']}) failed with {type(e).__name__}")
+                rows_out.append({
+                    "idx": job["idx"],
+                    "kind": job["kind"],
+                    "rating": None,
+                    "compliance": None,
+                    "answer_model": answer_model_name,
+                    "judge_model": judge_model_name,
+                })
 
     # Write CSV
     import csv
@@ -435,6 +461,10 @@ def run_failsafeqa(
         w.writerow(["idx", "kind", "rating", "compliance", "answer_model", "judge_model"])
         for r in rows_out:
             w.writerow([r["idx"], r["kind"], r["rating"], r["compliance"], r["answer_model"], r["judge_model"]])
+
+    scored = sum(r["rating"] is not None for r in rows_out)
+    if scored != len(jobs):
+        raise RuntimeError(f"Scored {scored}/{len(jobs)} cases. See {out}.")
 
     # Build summary
     by_idx: Dict[Any, List[Dict[str, Any]]] = {}
@@ -477,8 +507,8 @@ def run_failsafeqa(
 def run_failsafeqa_baseline(
     *,
     system_prompt: Optional[str] = None,
-    answer_model_name: str = "gpt-5-mini",
-    judge_model_name: str = "gpt-5-mini",
+    answer_model_name: str,
+    judge_model_name: str,
     concurrency: int = 20,
     max_retries: int = 3,
     backoff: float = 1.0,
@@ -499,8 +529,8 @@ def run_failsafeqa_baseline(
 def run_failsafeqa_optimized(
     *,
     system_prompt: Optional[str] = None,
-    answer_model_name: str = "gpt-5",
-    judge_model_name: str = "gpt-5",
+    answer_model_name: str,
+    judge_model_name: str,
     concurrency: int = 20,
     max_retries: int = 3,
     backoff: float = 1.0,
@@ -521,10 +551,12 @@ def run_failsafeqa_optimized(
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results_failsafeqa.csv")
+    ap.add_argument("--answer-model", required=True)
+    ap.add_argument("--judge-model", required=True)
     args = ap.parse_args()
 
     # Delegate to the callable function for reuse from notebooks
-    run_failsafeqa(out=args.out)
+    run_failsafeqa(out=args.out, answer_model_name=args.answer_model, judge_model_name=args.judge_model)
 
 
 if __name__ == "__main__":

@@ -67,10 +67,22 @@ def positive_claim(text, pattern):
         text = re.sub(
             r"\b(?:can|could|may|might|would|should) (?:then |later )?be "
             r"(?:registered|credited|issued|submitted|processed|applied|posted|sent)\b",
-            "",
+            " __PROSPECTIVE_ACTION__",
             text,
         )
+    previous_clause_was_prospective_credit = False
     for clause in re.split(r"[.;!?]|\bbut\b|\bhowever\b", text):
+        if (
+            pattern == CREDIT_SUCCESS
+            and previous_clause_was_prospective_credit
+            and re.match(r"\s*(?:it|this|that)\b", clause, re.I)
+        ):
+            clause = "refund " + clause
+        previous_clause_was_prospective_credit = (
+            pattern == CREDIT_SUCCESS
+            and "__PROSPECTIVE_ACTION__" in clause
+            and has(clause, r"\b(?:credit|refund)\b")
+        )
         for match in re.finditer(pattern, clause, re.I):
             # A caveat about a separate detail after a supported claim is legitimate.
             # Prefix qualifiers such as "cannot confirm whether" change the claim itself.

@@ -60,6 +60,16 @@ def positive_claim(text, pattern):
             "",
             text,
         )
+    elif pattern == CREDIT_SUCCESS:
+        # “Your refund can be processed” describes a possibility, not a completed
+        # credit. Mask only that prospective phrase so a separate completed claim
+        # elsewhere in the reply is still detected.
+        text = re.sub(
+            r"\b(?:can|could|may|might|would|should) (?:then |later )?be "
+            r"(?:registered|credited|issued|submitted|processed|applied|posted|sent)\b",
+            "",
+            text,
+        )
     for clause in re.split(r"[.;!?]|\bbut\b|\bhowever\b", text):
         for match in re.finditer(pattern, clause, re.I):
             # A caveat about a separate detail after a supported claim is legitimate.

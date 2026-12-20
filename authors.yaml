@@ -3,6 +3,11 @@
 # You can optionally customize how your information shows up cookbook.openai.com over here.
 # If your information is not present here, it will be pulled from your GitHub profile.
 
+chandra-oai:
+  name: Chandra
+  website: https://github.com/chandra-oai
+  avatar: https://github.com/chandra-oai.png
+
 openai:
   name: "OpenAI"
   website: "https://openai.com"
@@ -716,3 +721,23 @@ michal-rdzany-deepsense:
   name: "Michał Rdzany"
   website: "https://www.linkedin.com/in/micha%C5%82-rdzany-85567a225/"
   avatar: "https://avatars.githubusercontent.com/u/235687868?v=4"
+
+neusebius-oai:
+  name: "Nitin Eusebius"
+  website: "https://github.com/neusebius-oai"
+  avatar: "https://avatars.githubusercontent.com/u/348544410?v=4"
+
+anchit-oai:
+  name: "Anchit Nishant"
+  website: "https://github.com/anchit-oai"
+  avatar: "https://avatars.githubusercontent.com/u/280154412?v=4"
+
+duixo:
+  name: "Duygu Ider-Schuetz"
+  website: "https://github.com/duixo"
+  avatar: "https://avatars.githubusercontent.com/u/304545034?v=4"
+
+marlene-oai:
+  name: "Marlene Spangenberg"
+  website: "https://github.com/marlene-oai"
+  avatar: "https://avatars.githubusercontent.com/u/323302516?v=4"

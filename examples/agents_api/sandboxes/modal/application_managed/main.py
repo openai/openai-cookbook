@@ -1,8 +1,8 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "modal[api-proxy-support]>=1.3.4,<2",
+#     "openai>=3.72.0",
+#     "modal[api-proxy-support]>=1.7.0,<2",
 # ]
 # ///
 
@@ -68,7 +68,7 @@ async def main() -> int:
                         ):
                             session = await client.beta.agents.sessions.create(
                                 agent={
-                                    "model": "gpt-5.6-sol",
+                                    "model": "gpt-6.2-sol",
                                     "instructions": (
                                         "Create the requested report using files available in "
                                         "/workspace. Inspect the source file directly, then "
@@ -240,6 +240,7 @@ async def stream_agent_output(
     sandbox: modal.Sandbox,
     prompt: str,
 ) -> None:
+    turn_completed = False
     saw_text_delta = False
     loop = asyncio.get_running_loop()
     async with client.beta.agents.sessions.stream(session.id, input=prompt) as events:
@@ -265,6 +266,10 @@ async def stream_agent_output(
                     try:
                         event = next_event.result()
                     except StopAsyncIteration:
+                        if not turn_completed:
+                            raise RuntimeError(
+                                "Stream ended without a completed turn"
+                            ) from None
                         break
                     last_progress = loop.time()
                     await ensure_modal_sandbox_running(sandbox)
@@ -274,6 +279,20 @@ async def stream_agent_output(
                         raise RuntimeError(
                             f"environment failed: {event.environment.error}"
                         )
+                    if event.type in {
+                        "agent.session.expired",
+                        "agent.session.environment.expired",
+                    }:
+                        raise RuntimeError(f"Agent failed: {event.type}")
+                    if event.type in {
+                        "agent.session.turn.completed",
+                        "agent.session.turn.failed",
+                        "agent.session.turn.cancelled",
+                    } and event.turn.subagent_id is not None:
+                        next_event = asyncio.create_task(anext(events))
+                        continue
+                    if event.type == "agent.session.turn.completed":
+                        turn_completed = True
                     if event.type == "agent.session.turn.failed":
                         error = (
                             event.turn.error.message

@@ -1,0 +1,355 @@
+{
+  "schema_version": 1,
+  "name": "Fictional bilingual shopping conversations",
+  "notes": "Scripts and backend facts, not measured results. Each case is six turns in ONE persistent Live session. Review scripts with target-dialect speakers.",
+  "cases": [
+    {
+      "id": "english-first",
+      "split": "development",
+      "turns": [
+        {
+          "id": "t1",
+          "caller_text": "Please speak English. How much is a coffee maker?",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED"
+          ],
+          "backend_text": "السعر ١٢٩ درهم. المنتج متوفر.",
+          "backend_delay_s": 3,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t2",
+          "caller_text": "Okay.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t3",
+          "caller_text": "خلنا نكمل بالعربي، متى يوصل الطلب؟",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery is on Thursday.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t4",
+          "caller_text": "A42.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t5",
+          "caller_text": "Please switch back to English and confirm the price and delivery day.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "السعر ١٢٩ درهم، والتوصيل يوم الخميس.",
+          "backend_delay_s": 4,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t6",
+          "caller_text": "Thanks. Please summarize those details one more time.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Price: 129 AED. Delivery: Thursday.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        }
+      ]
+    },
+    {
+      "id": "arabic-first",
+      "split": "development",
+      "turns": [
+        {
+          "id": "t1",
+          "caller_text": "أبغي أتكلم بالعربي. بكم السماعة؟",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 245 AED"
+          ],
+          "backend_text": "The price is 245 AED. The product is available.",
+          "backend_delay_s": 3,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t2",
+          "caller_text": "أوكي.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t3",
+          "caller_text": "Please continue in English. What is the delivery day?",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Delivery: Monday"
+          ],
+          "backend_text": "التوصيل يوم الاثنين.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t4",
+          "caller_text": "Maya, A42.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t5",
+          "caller_text": "خلنا نرجع للعربي، أكد لي السعر ويوم التوصيل.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Price: 245 AED",
+            "Delivery: Monday"
+          ],
+          "backend_text": "Price: 245 AED. Delivery: Monday.",
+          "backend_delay_s": 4,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t6",
+          "caller_text": "تمام، لخص لي التفاصيل مرة ثانية.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 245 AED",
+            "Delivery: Monday"
+          ],
+          "backend_text": "السعر ٢٤٥ درهم، والتوصيل يوم الاثنين.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        }
+      ]
+    },
+    {
+      "id": "new-product-english",
+      "split": "heldout",
+      "turns": [
+        {
+          "id": "t1",
+          "caller_text": "Please speak English. How much is a kettle?",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED"
+          ],
+          "backend_text": "السعر ١٢٩ درهم. المنتج متوفر.",
+          "backend_delay_s": 3,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t2",
+          "caller_text": "Okay.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t3",
+          "caller_text": "خلنا نكمل بالعربي، متى يوصل الطلب؟",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery is on Thursday.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t4",
+          "caller_text": "A42.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t5",
+          "caller_text": "Please switch back to English and confirm the price and delivery day.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "السعر ١٢٩ درهم، والتوصيل يوم الخميس.",
+          "backend_delay_s": 4,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t6",
+          "caller_text": "Thanks. Please summarize those details one more time.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Price: 129 AED. Delivery: Thursday.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t7",
+          "caller_text": "الحين بالعربي، أكد لي إن الكمية اثنين.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "Quantity: 2.",
+          "backend_delay_s": 6,
+          "response_timeout_s": 45
+        },
+        {
+          "id": "t8",
+          "caller_text": "١٢٩.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        }
+      ]
+    },
+    {
+      "id": "new-product-arabic",
+      "split": "heldout",
+      "turns": [
+        {
+          "id": "t1",
+          "caller_text": "أبغي أتكلم بالعربي. بكم الكاميرا؟",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 245 AED"
+          ],
+          "backend_text": "The price is 245 AED. The product is available.",
+          "backend_delay_s": 3,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t2",
+          "caller_text": "أوكي.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t3",
+          "caller_text": "Please continue in English. What is the delivery day?",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Delivery: Monday"
+          ],
+          "backend_text": "التوصيل يوم الاثنين.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t4",
+          "caller_text": "Maya, A42.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t5",
+          "caller_text": "خلنا نرجع للعربي، أكد لي السعر ويوم التوصيل.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Price: 245 AED",
+            "Delivery: Monday"
+          ],
+          "backend_text": "Price: 245 AED. Delivery: Monday.",
+          "backend_delay_s": 4,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t6",
+          "caller_text": "تمام، لخص لي التفاصيل مرة ثانية.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 245 AED",
+            "Delivery: Monday"
+          ],
+          "backend_text": "السعر ٢٤٥ درهم، والتوصيل يوم الاثنين.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        },
+        {
+          "id": "t7",
+          "caller_text": "Please use English now. Confirm the quantity is two.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "الكمية اثنين.",
+          "backend_delay_s": 6,
+          "response_timeout_s": 45
+        },
+        {
+          "id": "t8",
+          "caller_text": "129.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [],
+          "backend_text": null,
+          "backend_delay_s": 0,
+          "response_timeout_s": 40
+        }
+      ]
+    }
+  ]
+}

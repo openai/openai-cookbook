@@ -37,11 +37,16 @@ class GuardrailRuntime:
         self.input_enabled = input_enabled
         self.output_event, self.output_check = output_event, output_check
         self.input_action, self.output_action = input_action, output_action
-        self.session = None
         self.requires_verified_output = self.detector is not None
+        self._transcript_wait_seconds = transcript_wait_seconds if self.requires_verified_output else 0.0
+        self._reset_connection_state()
+
+    def _reset_connection_state(self):
+        # A new connection starts at zero. VerifiedOutput.clear() intentionally
+        # preserves timestamps across interventions within the same connection.
+        self.session = None
         self.verified_output = VerifiedOutput(
-            sample_rate,
-            transcript_wait_seconds=transcript_wait_seconds if self.requires_verified_output else 0.0,
+            self.sample_rate, transcript_wait_seconds=self._transcript_wait_seconds,
         )
         self._audio_changed = asyncio.Event()
         self.blocked_until = None
@@ -60,6 +65,7 @@ class GuardrailRuntime:
         self._suppressed_decision = 0
 
     async def prepare(self):
+        self._reset_connection_state()
         # Compile the notebook list of forbidden terms before connecting to the API.
         if self.detector is not None:
             if self.sample_rate != 24000:

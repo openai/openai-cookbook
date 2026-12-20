@@ -53,7 +53,7 @@ def ensure_dir(path: Path) -> None:
 
 
 def load_dataset(path: Path) -> pd.DataFrame:
-    dataset = pd.read_csv(path)
+    dataset = pd.read_csv(path, converters={"example_id": str})
     required_columns = {"example_id", "user_text", "gt_tool_call", "gt_tool_call_arg"}
     missing = required_columns.difference(dataset.columns)
     if missing:

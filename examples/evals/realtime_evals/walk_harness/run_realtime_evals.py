@@ -117,7 +117,7 @@ def load_tools(path: Path) -> List[Dict[str, Any]]:
 
 
 def load_dataset(path: Path) -> pd.DataFrame:
-    data = pd.read_csv(path)
+    data = pd.read_csv(path, converters={"example_id": str})
     required_columns = {
         "example_id",
         "user_text",

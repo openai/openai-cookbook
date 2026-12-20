@@ -121,7 +121,7 @@ def load_tools(path: Path) -> List[Dict[str, Any]]:
 
 
 def load_simulation_index(path: Path) -> pd.DataFrame:
-    data = pd.read_csv(path)
+    data = pd.read_csv(path, converters={"simulation_id": str})
     required_columns = {"simulation_id", "simulation_path"}
     missing = required_columns.difference(data.columns)
     if missing:

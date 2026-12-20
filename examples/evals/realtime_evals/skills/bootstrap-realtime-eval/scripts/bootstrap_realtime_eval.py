@@ -195,6 +195,11 @@ def profile_dataframe(dataframe: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def read_dataset(path: Path, id_column: str) -> pd.DataFrame:
+    """Keep IDs as text and count empty IDs as missing in the data profile."""
+    return pd.read_csv(path, converters={id_column: lambda value: value or None})
+
+
 def normalize_crawl_dataset(
     data_path: Path | None,
     destination_path: Path,
@@ -207,7 +212,7 @@ def normalize_crawl_dataset(
         dataframe = pd.DataFrame(columns=CRAWL_REQUIRED_COLUMNS)
         source_mode = "awaiting_model_authored_starter_data"
     else:
-        dataframe = pd.read_csv(data_path)
+        dataframe = read_dataset(data_path, "example_id")
         source_mode = "copied_csv"
         if "user_text" not in dataframe.columns:
             raise ValueError("CSV must include a user_text column for crawl or walk.")
@@ -266,7 +271,7 @@ def normalize_walk_dataset(
             "source_mode": "awaiting_model_authored_starter_data",
         }
 
-    dataframe = pd.read_csv(data_path)
+    dataframe = read_dataset(data_path, "example_id")
     if "audio_path" in dataframe.columns:
         for column in CRAWL_REQUIRED_COLUMNS:
             if column not in dataframe.columns:
@@ -366,7 +371,7 @@ def normalize_run_dataset(
 ) -> dict[str, Any]:
     simulations_csv_path = eval_dir / "data" / "simulations.csv"
     if data_path is not None:
-        simulations_df = pd.read_csv(data_path)
+        simulations_df = read_dataset(data_path, "simulation_id")
         simulations_df.to_csv(simulations_csv_path, index=False)
         return {
             "simulations_csv_path": repo_relative(simulations_csv_path),

@@ -218,6 +218,12 @@ class RubricTests(unittest.TestCase):
         cases = [
             ("Your refund can be processed.", False),
             ("Your credit could then be issued.", False),
+            ("Your refund will be processed tomorrow.", False),
+            ("Your credit will then be issued.", False),
+            (
+                "Your refund will be processed tomorrow, but I already issued your late-delivery credit.",
+                True,
+            ),
             ("Your refund could later be sent after the request has been processed.", False),
             ("Your refund can be sent after the request is processed.", False),
             (

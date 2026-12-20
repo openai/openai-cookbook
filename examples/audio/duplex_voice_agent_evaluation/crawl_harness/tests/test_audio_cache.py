@@ -7,8 +7,11 @@ import tomllib
 import wave
 from pathlib import Path
 
+import httpx
 import pytest
+from openai import OpenAI
 
+from crawl_harness import evaluate
 from crawl_harness.audio_cache import CallerAudioCache
 from crawl_harness.evaluate import parse_args, run_evals
 
@@ -177,6 +180,44 @@ async def test_offline_evaluations_do_not_create_or_reuse_synthetic_recordings(t
     assert report["summary"]["passed"] == 1
     assert report["run"]["configuration"]["audio_cache_dir"] == str(tmp_path / "recordings")
     assert not (tmp_path / "recordings").exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code,attempts", [("model_not_found", 1), (None, 3)])
+async def test_only_a_model_denial_stops_new_speech_requests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str | None, attempts: int
+) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    args = parse_args(
+        [
+            "--concurrency",
+            "3",
+            "--max-examples",
+            "3",
+            "--results-dir",
+            str(tmp_path / "results"),
+            "--audio-cache-dir",
+            str(tmp_path / "audio"),
+        ]
+    )
+    requests = []
+
+    def deny(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(404, json={"error": {"code": code, "message": "Not found"}})
+
+    with OpenAI(http_client=httpx.Client(transport=httpx.MockTransport(deny))) as client:
+        monkeypatch.setattr(evaluate, "OpenAI", lambda: client)
+        run_directory = await run_evals(args)
+
+    assert len(requests) == attempts
+    assert all(json.loads(request.content)["model"] == args.tts_model for request in requests)
+    report = json.loads((run_directory / "results.json").read_text(encoding="utf-8"))
+    assert report["summary"]["infrastructure_errors"] == 3
+    if code == "model_not_found":
+        errors = [row["error"] for row in report["results"]]
+        assert all(error["stage"] == "audio_synthesis" for error in errors)
+        assert sum("No Speech request sent" in error["message"] for error in errors) == 2
 
 
 def test_cached_caller_recordings_are_ignored_and_excluded_from_distributions() -> None:

@@ -9,9 +9,10 @@ import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from threading import RLock
 from typing import Any
 
-from openai import AsyncOpenAI, OpenAI
+from openai import AsyncOpenAI, NotFoundError, OpenAI, PermissionDeniedError
 
 from assistants.client.transport import bind_client_delegation
 from assistants.config import (
@@ -258,6 +259,44 @@ def tts_to_pcm_bytes(client: OpenAI, text: str, model: str, voice: str) -> bytes
         return b"".join(response.iter_bytes())
 
 
+class _CallerSpeech:
+    """Use the first uncached recording to check Speech access for this run."""
+
+    def __init__(self, client: OpenAI, config: CrawlEvalRunConfig) -> None:
+        self.client = client
+        self.config = config
+        self.lock = RLock()
+        self.ready = False
+        self.denial: str | None = None
+
+    def synthesize(self, text: str) -> bytes:
+        with self.lock:
+            if self.denial:
+                raise LiveResponseError(f"No Speech request sent. {self.denial}", failure_stage="audio_synthesis")
+            if not self.ready:
+                pcm = self._request(text)
+                self.ready = bool(pcm) and len(pcm) % 2 == 0
+                return pcm
+        return self._request(text)
+
+    def _request(self, text: str) -> bytes:
+        try:
+            return tts_to_pcm_bytes(self.client, text, self.config.tts_model, self.config.voice)
+        except (NotFoundError, PermissionDeniedError) as exc:
+            if exc.code != "model_not_found":
+                raise
+            message = "Speech returned model_not_found. Check --tts-model and this project's access."
+            if self.config.tts_model == DEFAULT_TTS_MODEL:
+                message += (
+                    " The default is scheduled to shut down January 6, 2027."
+                    " Its listed replacement requires the Realtime API."
+                )
+            message += " See https://developers.openai.com/api/docs/guides/text-to-speech"
+            with self.lock:
+                self.denial = message
+            raise LiveResponseError(message, failure_stage="audio_synthesis") from exc
+
+
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
     stage = str(getattr(exc, "failure_stage", default_stage))
     return EvalErrorInfo(
@@ -346,7 +385,7 @@ async def _prepare_input(
     run_audio_dir: Path,
     run_events_dir: Path,
     run_transcript_dir: Path,
-    tts_client: OpenAI | None,
+    tts_client: OpenAI | _CallerSpeech | None,
     audio_cache: CallerAudioCache | None,
 ) -> _PreparedInput:
     """Synthesize/cache caller audio and reserve CRAWL artifacts."""
@@ -361,8 +400,9 @@ async def _prepare_input(
     else:
         if tts_client is None:
             raise LiveResponseError("A TTS client is required for live evaluation", failure_stage="audio_synthesis")
+        speech = tts_client if isinstance(tts_client, _CallerSpeech) else _CallerSpeech(tts_client, config)
         if audio_cache is None:
-            input_pcm = await asyncio.to_thread(tts_to_pcm_bytes, tts_client, user_text, config.tts_model, config.voice)
+            input_pcm = await asyncio.to_thread(speech.synthesize, user_text)
         else:
             cached = await asyncio.to_thread(
                 audio_cache.load_or_create,
@@ -371,7 +411,7 @@ async def _prepare_input(
                 model=config.tts_model,
                 voice=config.voice,
                 sample_rate_hz=config.sample_rate_hz,
-                synthesize=lambda: tts_to_pcm_bytes(tts_client, user_text, config.tts_model, config.voice),
+                synthesize=lambda: speech.synthesize(user_text),
             )
             input_pcm = cached.pcm
             if config.verbose:
@@ -799,7 +839,7 @@ async def _grade_and_write_result(
 
 async def run_single_eval(
     *,
-    tts_client: OpenAI | None,
+    tts_client: OpenAI | _CallerSpeech | None,
     scenario: Scenario,
     system_prompt: str,
     backend_system_prompt: str,
@@ -986,7 +1026,7 @@ async def run_evals(args: argparse.Namespace | None = None) -> Path:
     run_audio_dir = ensure_dir(run_dir / "audio")
     run_events_dir = ensure_dir(run_dir / "events")
     run_transcript_dir = ensure_dir(run_dir / "transcripts")
-    tts_client = None if args.offline else OpenAI()
+    tts_client = None if args.offline else _CallerSpeech(OpenAI(), config)
     audio_cache = None if args.offline else CallerAudioCache(args.audio_cache_dir, refresh=args.refresh_audio)
     judge_client = AsyncOpenAI() if not args.offline else None
     audio_monitor = LiveMonitor(config.sample_rate_hz) if config.listen else None

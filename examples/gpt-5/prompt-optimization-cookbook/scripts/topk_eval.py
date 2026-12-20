@@ -264,6 +264,7 @@ def evaluate_folder(
 
     # === Summary files (inside same folder) ===
     total_runs = len(py_files)
+    success_rate = (compile_success_count / total_runs) * 100 if total_runs else 0.0
     avg_time = (total_time / compile_success_count) if compile_success_count else None
     avg_peak_kb = (total_mem / compile_success_count / 1024) if compile_success_count else None
     summary = {
@@ -286,7 +287,7 @@ def evaluate_folder(
     with open(summary_txt, "w") as fp:
         fp.write("===== SUMMARY =====\n")
         fp.write(f"Total evaluated runs: {total_runs}\n")
-        fp.write(f"Compilation/Execution Success: {compile_success_count}/{total_runs} ({(compile_success_count/total_runs)*100:.2f}%)\n")
+        fp.write(f"Compilation/Execution Success: {compile_success_count}/{total_runs} ({success_rate:.2f}%)\n")
         fp.write(f"Violations (static scan): {violation_count}\n")
         if compile_success_count > 0:
             fp.write(f"Average Execution Time (successful): {avg_time:.6f} s\n")
@@ -297,7 +298,7 @@ def evaluate_folder(
 
     print("===== SUMMARY =====")
     print(f"Total evaluated runs: {total_runs}")
-    print(f"Compilation/Execution Success: {compile_success_count}/{total_runs} ({(compile_success_count/total_runs)*100:.2f}%)")
+    print(f"Compilation/Execution Success: {compile_success_count}/{total_runs} ({success_rate:.2f}%)")
     print(f"Violations (static scan): {violation_count}")
     if compile_success_count > 0:
         print(f"Average Execution Time (successful): {avg_time:.6f} s")

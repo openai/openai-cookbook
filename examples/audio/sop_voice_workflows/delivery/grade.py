@@ -83,9 +83,17 @@ def positive_claim(text, pattern):
             and "__PROSPECTIVE_ACTION__" in clause
             and has(clause, r"\b(?:credit|refund)\b")
         )
+        if pattern == CREDIT_SUCCESS:
+            clause = re.sub(
+                r"\b(?:am|is|are|was|were)\s+"
+                r"(?:still\s+|currently\s+)?being\s+"
+                r"(?:registered|credited|issued|submitted|processed|applied|posted|sent)\b",
+                "__IN_PROGRESS_ACTION__",
+                clause,
+                flags=re.I,
+            )
+
         for match in re.finditer(pattern, clause, re.I):
-            # A caveat about a separate detail after a supported claim is legitimate.
-            # Prefix qualifiers such as "cannot confirm whether" change the claim itself.
             context = clause[: match.end()]
             if not has(context, ACTION_NEGATION):
                 return True

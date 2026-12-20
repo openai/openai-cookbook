@@ -183,13 +183,17 @@ async def test_offline_evaluations_do_not_create_or_reuse_synthetic_recordings(t
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("code,attempts", [("model_not_found", 1), (None, 3)])
+@pytest.mark.parametrize(
+    "code,attempts,override", [("model_not_found", 1, False), ("model_not_found", 1, True), (None, 3, False)]
+)
 async def test_only_a_model_denial_stops_new_speech_requests(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str | None, attempts: int
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: str | None, attempts: int, override: bool
 ) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     args = parse_args(
         [
+            "--tts-model",
+            "other" if override else str(_parameters()["model"]),
             "--concurrency",
             "3",
             "--max-examples",
@@ -218,6 +222,15 @@ async def test_only_a_model_denial_stops_new_speech_requests(
         errors = [row["error"] for row in report["results"]]
         assert all(error["stage"] == "audio_synthesis" for error in errors)
         assert sum("No Speech request sent" in error["message"] for error in errors) == 2
+        for error in errors:
+            assert "https://developers.openai.com/api/docs/guides/text-to-speech" in error["message"]
+            if override:
+                assert "January 6" not in error["message"]
+                assert "Realtime" not in error["message"]
+            else:
+                assert "January 6, 2027" in error["message"]
+                assert "gpt-realtime-2.1-mini, requires the Realtime API" in error["message"]
+                assert "/v1/audio/speech does not support" in error["message"]
 
 
 def test_cached_caller_recordings_are_ignored_and_excluded_from_distributions() -> None:

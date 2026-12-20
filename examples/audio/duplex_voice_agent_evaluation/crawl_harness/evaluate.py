@@ -86,7 +86,8 @@ RESTAURANT_FACTS_PATH = ASSISTANTS_DIR / "responses" / "tools" / "restaurant_fac
 DEFAULT_SYSTEM_PROMPT_PATH = RESTAURANT_SYSTEM_PROMPT_PATH
 DEFAULT_BACKEND_SYSTEM_PROMPT_PATH = RESTAURANT_BACKEND_SYSTEM_PROMPT_PATH
 DEFAULT_TOOLS_PATH = RESTAURANT_TOOLS_PATH
-DEFAULT_TTS_MODEL = "gpt-4o-mini-tts"
+LEGACY_TTS_MODEL = "gpt-4o-mini-tts"
+DEFAULT_TTS_MODEL = LEGACY_TTS_MODEL
 DEFAULT_CHUNK_MS = 20
 DEFAULT_SAMPLE_RATE_HZ = 24_000
 DEFAULT_INPUT_AUDIO_FORMAT = "pcm16"
@@ -272,7 +273,10 @@ class _CallerSpeech:
     def synthesize(self, text: str) -> bytes:
         with self.lock:
             if self.denial:
-                raise LiveResponseError(f"No Speech request sent. {self.denial}", failure_stage="audio_synthesis")
+                raise LiveResponseError(
+                    f"No Speech request sent. An earlier request returned model_not_found. {self.denial}",
+                    failure_stage="audio_synthesis",
+                )
             if not self.ready:
                 pcm = self._request(text)
                 self.ready = bool(pcm) and len(pcm) % 2 == 0
@@ -285,16 +289,19 @@ class _CallerSpeech:
         except (NotFoundError, PermissionDeniedError) as exc:
             if exc.code != "model_not_found":
                 raise
-            message = "Speech returned model_not_found. Check --tts-model and this project's access."
-            if self.config.tts_model == DEFAULT_TTS_MODEL:
+            message = "Check --tts-model and this project's access before starting another run."
+            if self.config.tts_model == LEGACY_TTS_MODEL:
                 message += (
-                    " The default is scheduled to shut down January 6, 2027."
-                    " Its listed replacement requires the Realtime API."
+                    f" {LEGACY_TTS_MODEL} has a shutdown date of January 6, 2027."
+                    " The listed replacement, gpt-realtime-2.1-mini, requires the Realtime API."
+                    " /v1/audio/speech does not support it."
                 )
             message += " See https://developers.openai.com/api/docs/guides/text-to-speech"
             with self.lock:
                 self.denial = message
-            raise LiveResponseError(message, failure_stage="audio_synthesis") from exc
+            raise LiveResponseError(
+                f"Speech returned model_not_found. {message}", failure_stage="audio_synthesis"
+            ) from exc
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:

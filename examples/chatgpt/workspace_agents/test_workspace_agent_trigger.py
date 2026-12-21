@@ -40,17 +40,21 @@ class TriggerTests(unittest.TestCase):
         scope = run_example()
         scope.update(TRIGGER_ID="agtch_demo", ACCESS_TOKEN="test-token")
         with patch("urllib.request.urlopen") as send:
-            send.return_value.__enter__.return_value.status = 202
+            response = send.return_value.__enter__.return_value
+            response.status = 202
+            url = "https://chatgpt.com/c/example"
+            response.read.return_value = json.dumps({"conversation_url": url}).encode()
             result = scope["handle_source_event"](scope["source_event"], live=True)
-            self.assertTrue(result["queued"])
+            self.assertIs(result["queued"], True)
+            self.assertEqual(result["conversation_url"], url)
             request = send.call_args.args[0]
             self.assertEqual(request.get_method(), "POST")
             self.assertEqual(json.loads(request.data), scope["payload"])
             self.assertEqual(
                 request.get_header("Idempotency-key"), scope["idempotency_key"]
             )
-            send.return_value.__enter__.return_value.status = 200
-            self.assertFalse(
+            response.status = 200
+            self.assertIsNone(
                 scope["handle_source_event"](scope["source_event"], live=True)["queued"]
             )
 
@@ -73,7 +77,7 @@ class TriggerTests(unittest.TestCase):
                 patch("urllib.request.urlopen", side_effect=error),
             ):
                 result = scope["handle_source_event"](scope["source_event"], live=True)
-                self.assertFalse(result["queued"])
+                self.assertIs(result["queued"], False)
                 self.assertEqual(result["status"], 403)
                 self.assertIsInstance(result["error"]["message"], str)
                 self.assertNotIn("test-token", json.dumps(result))
@@ -81,9 +85,22 @@ class TriggerTests(unittest.TestCase):
     def test_timeout_preserves_the_retry_key(self):
         scope = run_example()
         scope.update(TRIGGER_ID="agtch_demo", ACCESS_TOKEN="test-token")
-        with patch("urllib.request.urlopen", side_effect=TimeoutError("test-token")):
+        with patch("urllib.request.urlopen") as send:
+            send.side_effect = [TimeoutError("test-token"), send.return_value]
+            response = send.return_value.__enter__.return_value
+            response.status = 202
+            response.read.return_value = b"{}"
             result = scope["handle_source_event"](scope["source_event"], live=True)
+            retry = scope["handle_source_event"](scope["source_event"], live=True)
+        first, second = (call.args[0] for call in send.call_args_list)
+        self.assertEqual(first.data, second.data)
+        for request in (first, second):
+            self.assertEqual(
+                request.get_header("Idempotency-key"), scope["idempotency_key"]
+            )
+        self.assertIs(retry["queued"], True)
         self.assertIsNone(result["status"])
+        self.assertIsNone(result["queued"])
         self.assertEqual(result["idempotency_key"], scope["idempotency_key"])
         self.assertIn("unknown", result["error"]["message"])
         self.assertNotIn("test-token", json.dumps(result))
@@ -109,8 +126,38 @@ class TriggerTests(unittest.TestCase):
             ):
                 result = scope["handle_source_event"](scope["source_event"], live=True)
                 self.assertEqual(result["status"], status)
-                self.assertFalse(result["queued"])
+                self.assertIsNone(result["queued"])
                 self.assertEqual(result["idempotency_key"], scope["idempotency_key"])
+
+    def test_lost_body_after_acceptance(self):
+        scope = run_example()
+        scope.update(TRIGGER_ID="agtch_demo", ACCESS_TOKEN="test-token")
+        with patch("urllib.request.urlopen") as send:
+            response = send.return_value.__enter__.return_value
+            response.status = 202
+            response.read.side_effect = IncompleteRead(b"partial")
+            result = scope["handle_source_event"](scope["source_event"], live=True)
+        self.assertEqual(result["status"], 202)
+        self.assertIs(result["queued"], True)
+        self.assertNotIn("conversation_url", result)
+        send.assert_called_once()
+
+    def test_unusable_link_preserves_acceptance(self):
+        scope = run_example()
+        scope.update(TRIGGER_ID="agtch_demo", ACCESS_TOKEN="test-token")
+        for body in (
+            b"invalid JSON",
+            b"null",
+            b'{"conversation_url": "https://chatgpt.com.example.invalid/c/demo"}',
+            b'{"conversation_url": "https://chatgpt.com/c/test-token"}',
+        ):
+            with self.subTest(body=body), patch("urllib.request.urlopen") as send:
+                response = send.return_value.__enter__.return_value
+                response.status = 202
+                response.read.return_value = body
+                result = scope["handle_source_event"](scope["source_event"], live=True)
+                self.assertIs(result["queued"], True)
+                self.assertNotIn("conversation_url", result)
 
     def test_missing_credentials(self):
         scope = run_example()

@@ -20,6 +20,27 @@ The OpenAI Cookbook is a community resource for practical patterns, runnable exa
 
 Ask the relevant product or partner team to review the draft when applicable. The finished Cookbook requires Developer Experience approval before publication.
 
+## Maintain a runnable sample
+
+For a new sample or a substantial rewrite, include the following in your
+proposal and README. A focused correction to an existing example can stay
+focused on the problem it fixes.
+
+1. **Owner.** Name the maintainer or team that agreed to review changes and fix regressions. Ask before naming someone. Author credit alone doesn't imply ownership.
+2. **Models and tests.** Use a supported model for the task and check the [shutdown dates](https://developers.openai.com/api/docs/deprecations). Include a repeatable offline test of the result and a failure case. Document how to run any live checks separately.
+3. **Purpose.** Link to the [developer guide](https://developers.openai.com/) the sample supports. Say what the reader can do after running it and why they need this example.
+4. **One source.** Keep reusable logic in ordinary source files. Link to or import that code from the walkthrough. Use notebooks when the interactive steps help readers understand the result.
+5. **Reproducibility.** List runtime versions and dependencies. Show a command that works from a clean checkout and describe the expected output.
+6. **Safe defaults.** Use synthetic or public data and environment variables for secrets. Make paid calls and external writes explicit opt-ins. Explain costs, permissions and cleanup before the first live command.
+7. **Simplicity.** Keep only the dependencies and setup the example needs. Prefer a short working path through the task.
+8. **Public access.** Make code, tests and fixtures available to readers. Document any service access they need and provide an offline path when possible.
+9. **Lifecycle.** Say when the owner will check the example again. Recheck on SDK or model changes. If maintenance stops, identify a replacement and update incoming links.
+10. **Language coverage.** For each language the guide promises, cover the same task and expected outcome. Document gaps when an SDK or runtime lacks a feature.
+
+Run the documented commands in a fresh environment before submitting. Report
+which checks passed and which you skipped. Keep keys, private data and raw
+service logs out of the pull request.
+
 ## Place and publish content
 
 - Put notebooks, Python scripts, and their related assets in `examples/<topic>/`. Put long-form guides in `articles/` and shared diagrams or screenshots in `images/`.

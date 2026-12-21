@@ -2258,23 +2258,26 @@
 - title: Typesense
   path: examples/vector_databases/typesense/README.md
   slug: typesense-readme
-  date: 2023-04-13
+  description: Learn what Typesense offers for storing and searching OpenAI embeddings, and find the notebook for semantic and hybrid search.
+  date: '2026-12-21'
   authors:
     - jasonbosco
+    - nikhiladiga
   tags:
     - embeddings
-  archived: true
+    - retrieval
 
-- title: Using Typesense for embeddings search
+- title: Semantic and hybrid search with OpenAI embeddings and Typesense
   path: >-
     examples/vector_databases/typesense/Using_Typesense_for_embeddings_search.ipynb
   slug: using-typesense-for-embeddings-search
-  date: 2023-06-28
+  description: Embed movies with text-embedding-3-small, let Typesense call the Embeddings API for you, and combine keyword and semantic search with filters.
+  date: '2026-12-21'
   authors:
-    - colin-openai
+    - nikhiladiga
   tags:
     - embeddings
-  archived: true
+    - retrieval
 
 - title: Weaviate <> OpenAI
   path: examples/vector_databases/weaviate/README.md

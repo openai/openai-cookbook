@@ -1,12 +1,17 @@
 name: Test Cookbook examples
 
 on:
+  # Recheck dependency resolution and offline behavior even during quiet weeks.
+  schedule:
+    - cron: '23 8 * * 2'
+  workflow_dispatch:
   pull_request:
     paths:
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
       - 'examples/agents_api/**'
       - 'examples/agents_sdk/agent_improvement_loop.ipynb'
+      - 'examples/agents_sdk/agent_improvement/**'
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
       - 'examples/audio/audio_understanding_voice_tuning/**'
@@ -21,6 +26,7 @@ on:
       - 'examples/multimodal/images/**'
       - 'examples/multimodal/test_document_understanding.py'
       - 'examples/multimodal/test_transparent_image_assets.py'
+      - 'examples/csv_insights_skill/**'
       - 'examples/skills_in_api.ipynb'
       - 'examples/test_skills_in_api.py'
       - 'images/3C_insurance_form.png'

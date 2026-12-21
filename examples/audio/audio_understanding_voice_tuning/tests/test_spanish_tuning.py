@@ -132,7 +132,8 @@ class SpanishLoopTests(unittest.TestCase):
 
     def run_mocked(self, grades, proposals, **overrides):
         # Every triple of assessments belongs to a newly recorded voice.
-        with patch.object(tuning, "create_voice", side_effect=[f"voice_test{i}" for i in range(5)]) as create, \
+        with patch.object(tuning, "live_websocket_client"), \
+             patch.object(tuning, "create_voice", side_effect=[f"voice_test{i}" for i in range(5)]) as create, \
              patch.object(tuning, "render_passage", side_effect=[wav_bytes(i + 1) for i in range(5)]) as render, \
              patch.object(tuning, "check_reading", return_value=self.study["passage"]), \
              patch.object(tuning, "assess", side_effect=[deepcopy(r) for r in grades for _ in range(3)]) as assess, \
@@ -203,7 +204,8 @@ class SpanishLoopTests(unittest.TestCase):
         self.assertEqual(create.call_count, 2)
 
     def test_incomplete_reading_preserves_files_and_does_not_grade_or_continue(self):
-        with patch.object(tuning, "create_voice", return_value="voice_new"), \
+        with patch.object(tuning, "live_websocket_client"), \
+             patch.object(tuning, "create_voice", return_value="voice_new"), \
              patch.object(tuning, "render_passage", return_value=wav_bytes()), \
              patch.object(tuning, "check_reading", side_effect=ValueError("Incomplete reading")), \
              patch.object(tuning, "assess") as assess, self.assertRaises(ValueError):
@@ -212,6 +214,16 @@ class SpanishLoopTests(unittest.TestCase):
         state = json.loads((self.root / "run.json").read_text())
         self.assertEqual(state["status"], "failed")
         self.assertTrue((self.root / "round-00/recording.wav").is_file())
+
+    def test_missing_client_stops_before_creating_a_voice_or_run(self):
+        with (
+            patch.dict(sys.modules, {"websocket": None}),
+            patch.object(tuning, "create_voice") as create,
+            self.assertRaisesRegex(RuntimeError, "websocket-client"),
+        ):
+            tuning.run_voice_tuning(self.study, **self.settings)
+        create.assert_not_called()
+        self.assertFalse(self.root.exists())
 
     def test_invalid_settings_and_existing_destination_make_no_calls(self):
         for settings in ({"max_rounds": 0}, {"patience": 0}, {"baseline_voice_id": "voice_existing"},

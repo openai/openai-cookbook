@@ -72,6 +72,25 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.executor.return_value.remove.assert_called_once_with(force=True)
         self.sessions.delete.assert_awaited_once_with("session")
 
+    def test_invoice_rejects_incorrect_line_item_total(self):
+        report = {
+            "document": "invoice.txt",
+            "document_type": "invoice",
+            "policy_id": "test-policy",
+            "decision": "needs_info",
+            "amount": "10.00",
+            "calculation": {
+                "line_items": [{"quantity": 2, "unit_price": "4.50"}],
+                "shipping": "1.00",
+                "calculated_total": "10.00",
+                "difference": "0.00",
+            },
+        }
+        agent.validate_review(report, "invoice.txt")
+        report["calculation"]["line_items"][0]["quantity"] = 3
+        with self.assertRaisesRegex(ValueError, "Invoice totals"):
+            agent.validate_review(report, "invoice.txt")
+
     async def test_contract_review_and_cleanup(self):
         (self.inputs / "contract.txt").write_text("Example contract")
 

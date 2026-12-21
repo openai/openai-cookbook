@@ -17,7 +17,7 @@
     "dotenv": "^16.4.5",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.474.0",
-    "papaparse": "^5.5.2",
+    "papaparse": "^5.7.1",
     "path-browserify": "^1.0.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

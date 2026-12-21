@@ -1,0 +1,4 @@
+# Jupyter execution and notebook validation
+nbformat==5.11.1
+nbclient==0.11.0
+ipykernel==7.4.0

@@ -32,6 +32,18 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r examples/decisions/product_content_review/requirements.txt
 ```
 
+Run all nine cases offline first. This command uses the bundled images and mocked Decisions responses. It checks that missing, duplicate, or unexpected answers cannot advance a submission. It needs no API key or Jupyter server.
+
+```bash
+.venv/bin/python examples/decisions/product_content_review/test_product_content_review.py
+```
+
+If you need a local Jupyter server, install it separately. You can skip this step if you already have a notebook environment with the dependencies above.
+
+```bash
+.venv/bin/python -m pip install "jupyterlab>=4,<5"
+```
+
 To set your key in zsh, run this in Terminal before starting Jupyter. Paste the key at the hidden prompt, not into the command itself:
 
 ```bash
@@ -58,7 +70,7 @@ The published walkthrough embeds each submitted image beside its recorded API an
 
 `cases.json` contains fictional catalog records, campaign requirements, and submitted image paths. Replace its catalog records, campaign requirements, reference paths, and proposed assets with data from your existing systems. The notebook's listing and campaign question patterns can be reused with those records.
 
-Application code chooses a review step from the API answers. A mismatch goes to an editor; unclear or unusable evidence requests a better image; all matches proceed to editor review. The editor approval step is a sample application policy, not an API requirement; map outcomes to your own publishing controls. Probabilities and confidence are model outputs, not guarantees of correctness.
+Application code chooses a review step from the API answers. A mismatch goes to an editor; unclear or unusable evidence requests a better image; one match per expected check advances the submission to editor review. The editor approval step is a sample application policy, not an API requirement; map outcomes to your own publishing controls. Probabilities and confidence are model outputs, not guarantees of correctness.
 
 ## Files
 

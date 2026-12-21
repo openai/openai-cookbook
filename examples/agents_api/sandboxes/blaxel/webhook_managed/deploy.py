@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "blaxel",
+#     "blaxel>=0.4.30",
 # ]
 # ///
 

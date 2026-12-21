@@ -43,7 +43,7 @@ async def investigate_issue(issue: dict[str, Any], workspace: Path) -> dict[str,
     async with AsyncOpenAI() as client:
         session = await client.beta.agents.sessions.create(
             agent={
-                "model": os.environ.get("OPENAI_MODEL", "gpt-5.6-sol"),
+                "model": os.environ.get("OPENAI_MODEL", "gpt-6.2-sol"),
                 "instructions": INSTRUCTIONS,
                 "reasoning": {"effort": "high"},
             },
@@ -77,6 +77,11 @@ Inspect /workspace, run relevant tests, identify the root cause, and write
                         and not parts
                     ):
                         parts.append(event.text)
+                    if event.type in {
+                        "agent.session.expired",
+                        "agent.session.environment.expired",
+                    }:
+                        raise RuntimeError(f"Agent session expired: {event.type}")
                     if event.type in {
                         "agent.session.failed",
                         "agent.session.turn.failed",

@@ -183,11 +183,12 @@ def _add_triplet_edge(
     if event_attrs:
         edge_attrs.update(event_attrs)
 
+    # The same predicate can recur across periods. Keep one edge per triplet.
     if canonical_obj is None:
         # Handle self-loops for null objects
         graph.add_edge(
             subj_node, subj_node,
-            key=t["predicate"],
+            key=t["id"],
             **edge_attrs,
             literal_object=t["object_name"],
         )
@@ -199,6 +200,6 @@ def _add_triplet_edge(
         )
         graph.add_edge(
             subj_node, obj_node,
-            key=t["predicate"],
+            key=t["id"],
             **edge_attrs,
         )

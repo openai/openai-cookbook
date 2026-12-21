@@ -25,6 +25,8 @@ from support import (
     lookup_policy,
 )
 
+CLASSIFICATION_MODEL = "gpt-6-luna"
+
 LOCAL_TOOL_FUNCTIONS = {
     "lookup_customer": lookup_customer,
     "lookup_order": lookup_order,
@@ -117,17 +119,20 @@ def live_config_for_ticket(ticket: dict[str, Any], variant: str) -> LiveAgentCon
     )
 
 
-def background_followup_request(ticket: dict[str, Any]) -> dict[str, Any]:
+def support_qa_request(ticket: dict[str, Any]) -> dict[str, Any]:
+    """Keep reference labels out of the QA inputs."""
     return {
-        "model": "gpt-5.4-nano",
-        "input": json.dumps(
-            {"ticket": ticket, "policy": POLICIES[ticket["expected_policy"]]}
-        ),
+        "model": CLASSIFICATION_MODEL,
+        "instructions": "Return intent and risk tags plus a one-sentence support summary.",
+        "input": json.dumps({"ticket_id": ticket["ticket_id"], "message": ticket["message"]}),
         "reasoning": {"effort": "low"},
         "text": {"verbosity": "low"},
         "max_output_tokens": 160,
-        "service_tier": "flex",
     }
+
+
+def background_followup_request(ticket: dict[str, Any]) -> dict[str, Any]:
+    return {**support_qa_request(ticket), "service_tier": "flex"}
 
 
 def run_live_support_ticket(
@@ -284,13 +289,15 @@ def live_triage_example(customer_message: str, *, client: Any) -> dict[str, Any]
     if client is None:
         return None
     response = client.responses.create(
-        model="gpt-5.4-nano",
+        model=CLASSIFICATION_MODEL,
         instructions="Classify an e-commerce support ticket. Return only the structured object.",
         input=customer_message,
         reasoning={"effort": "low"},
         text={"format": TRIAGE_SCHEMA, "verbosity": "low"},
         max_output_tokens=120,
     )
+    if response.status != "completed" or not response.output_text:
+        raise RuntimeError("Missing triage result. Check the token budget and any refusal.")
     return json.loads(response.output_text)
 
 

@@ -747,6 +747,7 @@
 - title: GPT-5 Prompt Migration and Improvement Using the New Optimizer
   path: examples/gpt-5/prompt-optimization-cookbook.ipynb
   slug: prompt-optimization-cookbook
+  archived: true
   date: 2025-08-07
   authors:
     - rajpathak-openai

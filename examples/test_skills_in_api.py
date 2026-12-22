@@ -77,6 +77,18 @@ class CsvSkillTests(unittest.TestCase):
         output = self.run_skill("quantity,price\n,12\n,15\n")
         self.assertTrue((output / "plot.png").is_file())
 
+    def test_histogram_skips_infinite_values_and_columns(self):
+        output = self.run_skill("quantity,price\ninf,12\n-inf,inf\n,15\n")
+        report = (output / "report.md").read_text(encoding="utf-8")
+        self.assertIn("Infinite values are excluded", report)
+        self.assertIn("`quantity`: 1", report)
+        self.assertTrue((output / "plot.png").is_file())
+
+    def test_no_histogram_without_finite_values(self):
+        output = self.run_skill("quantity,category\ninf,books\n-inf,games\n")
+        self.assertTrue((output / "report.md").is_file())
+        self.assertFalse((output / "plot.png").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

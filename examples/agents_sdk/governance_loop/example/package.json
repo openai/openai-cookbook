@@ -1,5 +1,10 @@
 {
   "dependencies": {
     "promptfoo": "0.126.0"
+  },
+  "overrides": {
+    "@opencode-ai/sdk": {
+      "cross-spawn": "7.1.2"
+    }
   }
 }

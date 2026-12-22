@@ -30,7 +30,7 @@ The script checks the suggestions against these expected results.
 
 ## Choose what to remember
 
-For a seat and a meal, a structured profile is enough. Each field acts as a short memory note that you can review, replace or delete. A transcript also includes incidental requests and old choices, so replaying it on every trip can bring back preferences the traveler has changed.
+For a seat and a meal, a structured profile is enough. You can update either preference or clear the whole profile. Passing `None` for a field leaves its saved value unchanged. A transcript also includes incidental requests and old choices, so replaying it on every trip can bring back preferences the traveler has changed.
 
 Keep the trip separate from the profile. That way, you can drop temporary choices when the trip ends, even if the conversation stretches across many turns.
 

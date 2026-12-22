@@ -16,7 +16,7 @@ Use Python 3.12. From `examples/audio/audio_understanding_voice_tuning`:
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-offline.txt
 ```
 
 ### 2. Open the notebook
@@ -45,6 +45,12 @@ python validate_notebook.py
 This writes `audio_understanding_voice_tuning.executed.ipynb` beside the source. It does not run new voice generation or grading.
 
 ## Configure a live run
+
+For live conversation replay or speech generation, add the WebSocket client to the same environment before starting the kernel. The full install includes the offline dependencies.
+
+```bash
+python -m pip install -r requirements.txt
+```
 
 Set credentials in the environment that launches Jupyter or VS Code. Keys are read from the environment and are not printed.
 
@@ -200,6 +206,8 @@ Leave `regional_targets` empty to disable regional checks, or select `wording`, 
 The current judge is `conversation-rubric-v3-general`. Earlier grades need regrading under this version. Historical listening assessments retain their original labels and scores. No new results are inferred from them.
 
 ## Run the tests
+
+From this folder, run the local tests without an API key. They use mock connections. An archive replay test can skip if its optional recordings are unavailable.
 
 ```bash
 python -m unittest discover -s tests

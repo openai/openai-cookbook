@@ -6,20 +6,20 @@ review before a capture can enter the benchmark denominator.
 """
 from __future__ import annotations
 
+import json
+import random
+import time
+import wave
 from base64 import b64decode, b64encode
 from contextlib import closing
 from copy import deepcopy
 from datetime import datetime, timezone
 from hashlib import sha256
 from io import BytesIO
-import json
 from pathlib import Path
-import random
-import time
-import wave
 
 from helpers import validate_reading_transcript
-from live_audio import _audible, _key, assess, render_passage
+from live_audio import _audible, _key, assess, live_websocket_client, render_passage
 
 RATE = 24_000
 FRAME_BYTES = 4_800  # 100 ms, PCM16 mono.
@@ -151,6 +151,7 @@ def prepare_callers(suite, destination, *, model, voice, evaluator_model):
     """
     if not evaluator_model.strip():
         raise ValueError("Select an audio evaluation model before caller preparation.")
+    live_websocket_client()
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     write_json(destination / "suite.json", suite)
@@ -227,7 +228,7 @@ class CaptureTimeout(TimeoutError):
 
 def replay_conversation(config, case, callers, destination):
     """One WebSocket and one session for ALL turns. Always save failed captures."""
-    import websocket
+    websocket = live_websocket_client()
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     record = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
@@ -549,11 +550,12 @@ def benchmark(configs, suite, callers_folder, destination, *, repeats=2, split="
            or not config["voice_id"].strip() for config in configs):
         raise ValueError("Configure every planned voice ID and custom creation description before live replay.")
     callers = load_callers(suite, callers_folder)
-    destination = Path(destination)
-    destination.mkdir(parents=True, exist_ok=False)
     cases = [c for c in suite["cases"] if c["split"] == split]
     if not cases:
         raise ValueError("No cases in this split.")
+    live_websocket_client()
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=False)
     schedule = [(i, c, r) for r in range(repeats) for c in cases for i in range(len(configs))]
     random.Random(seed).shuffle(schedule)
     write_json(destination / "experiment.json", {"configs": configs, "suite": suite, "suite_sha256": digest(suite),

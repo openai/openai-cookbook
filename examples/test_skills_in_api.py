@@ -7,11 +7,14 @@
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 import unittest
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 
 class CsvSkillTests(unittest.TestCase):
@@ -83,6 +86,24 @@ class CsvSkillTests(unittest.TestCase):
         self.assertIn("Infinite values are excluded", report)
         self.assertIn("`quantity`: 1", report)
         self.assertTrue((output / "plot.png").is_file())
+
+    def test_histogram_receives_only_finite_values_from_the_first_usable_column(self):
+        import pandas as pd
+
+        make_plot = runpy.run_path(str(self.script))["make_plot"]
+        cases = [
+            ("inf,12\n-inf,inf\n,18\n", "price", [12.0, 18.0]),
+            ("0,12\n-inf,inf\n4,18\n", "quantity", [0.0, 4.0]),
+        ]
+        for rows, column, values in cases:
+            with self.subTest(column=column), TemporaryDirectory() as tmp:
+                df = pd.read_csv(StringIO("quantity,price\n" + rows))
+                with patch.object(pd.Series, "hist", autospec=True) as hist:
+                    make_plot(df, Path(tmp) / "plot.png")
+                hist.assert_called_once()
+                series = hist.call_args.args[0]
+                self.assertEqual(series.name, column)
+                self.assertEqual(series.tolist(), values)
 
     def test_no_histogram_without_finite_values(self):
         output = self.run_skill("quantity,category\ninf,books\n-inf,games\n")

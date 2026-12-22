@@ -3711,10 +3711,10 @@
     - security
   archived: true
 
-- title: Context Engineering for Personalization - State Management with Long-Term Memory Notes
+- title: Context engineering for personalization with a travel agent
   path: examples/agents_sdk/context_personalization.md
   slug: context-personalization
-  description: Use the Agents SDK to apply one-trip overrides, remember confirmed travel preferences and clear a profile.
+  description: Use the Agents SDK to remember confirmed preferences across trips in one process, override them for one trip and clear the profile.
   date: 2026-01-05
   authors:
     - emreokcular

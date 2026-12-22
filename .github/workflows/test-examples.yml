@@ -13,6 +13,8 @@ on:
       - 'examples/agents_sdk/agent_improvement_loop.ipynb'
       - 'examples/agents_sdk/agent_improvement/**'
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'
+      - 'examples/agents_sdk/session_memory.md'
+      - 'examples/agents_sdk/session_memory/**'
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
       - 'examples/audio/audio_understanding_voice_tuning/**'
       - 'examples/chatgpt/daily_usage_limits/**'

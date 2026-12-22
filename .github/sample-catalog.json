@@ -345,15 +345,21 @@
     "tests": null
   },
   {
-    "entry": "examples/agents_sdk/session_memory.ipynb",
+    "entry": "examples/agents_sdk/session_memory.md",
     "owner": null,
     "stage": "candidate",
-    "review_by": null,
+    "review_by": "2027-01-22",
     "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
-    "source": "examples/agents_sdk/session_memory.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/session_memory/session_memory.py",
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/session_memory/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/session_memory/test_session_memory.py"
+    ]
   },
   {
     "entry": "examples/api_request_parallel_processor.py",

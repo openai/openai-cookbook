@@ -698,8 +698,9 @@
   archived: true
 
 - title: Context Engineering - Short-Term Memory Management with Sessions
-  path: examples/agents_sdk/session_memory.ipynb
+  path: examples/agents_sdk/session_memory.md
   slug: session-memory
+  description: Compare trimming and summarizing the same conversation with the Agents SDK and an in-memory SQLite session.
   date: 2025-09-09
   authors:
     - emreokcular

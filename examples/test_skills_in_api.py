@@ -3,7 +3,7 @@
 # dependencies = ["pandas>=3.1.2", "matplotlib>=3.11.2", "tabulate>=0.10.0"]
 # ///
 
-"""Exercise the CSV script in skills_in_api.ipynb without uploading a skill."""
+"""Exercise the bundled CSV script without uploading a skill."""
 
 import json
 import os
@@ -15,28 +15,50 @@ from tempfile import TemporaryDirectory
 
 
 class CsvSkillTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        notebook = json.loads(
-            Path(__file__).with_name("skills_in_api.ipynb").read_text(encoding="utf-8")
-        )
-        cells = ["".join(cell["source"]) for cell in notebook["cells"]]
-        (cls.script,) = (cell for cell in cells if "def write_report(" in cell)
-        (sample,) = (cell for cell in cells if "```csv" in cell)
-        cls.sample = sample.split("```csv\n", 1)[1].split("```", 1)[0]
+    folder = Path(__file__).resolve().with_name("csv_insights_skill")
+    script = folder / "run.py"
+    sample = (folder / "assets/example.csv").read_text(encoding="utf-8")
 
     def run_skill(self, data):
         root = Path(self.enterContext(TemporaryDirectory()))
-        (root / "run.py").write_text(self.script, encoding="utf-8")
         (root / "input.csv").write_text(data, encoding="utf-8")
         subprocess.run(
-            [sys.executable, "run.py", "--input", "input.csv", "--outdir", "out"],
+            [sys.executable, str(self.script), "--input", "input.csv", "--outdir", "out"],
             cwd=root,
             env={**os.environ, "MPLBACKEND": "Agg"},
             check=True,
             timeout=60,
         )
         return root / "out"
+
+    def test_disabled_notebook_runs_without_the_sdk(self):
+        notebook = json.loads((self.folder.parent / "skills_in_api.ipynb").read_text())
+        script = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code")
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", "-c", script], cwd=self.folder.parent,
+            env={"RUN_SKILLS_API": "0"}, capture_output=True, text=True, timeout=10, check=True,
+        )
+        self.assertEqual(result.stdout.count("Skipped live API request."), 2)
+
+    def test_local_shell_does_not_reuse_the_offline_output_directory(self):
+        notebook = json.loads((self.folder.parent / "skills_in_api.ipynb").read_text())
+        cells = ["".join(cell["source"]) for cell in notebook["cells"]]
+        offline, = (text for text in cells if "python csv_insights_skill/run.py" in text)
+        local, = (text for text in cells if "skill_path = Path(" in text)
+        folder = offline.split("--outdir ", 1)[1].split()[0]
+        self.assertNotIn(folder, local)
+        self.assertIn("local-shell-output", local)
+
+    def test_refuses_stale_output(self):
+        output = self.run_skill(self.sample)
+        previous = (output / "plot.png").read_bytes()
+        result = subprocess.run(
+            [sys.executable, str(self.script), "--input", "input.csv", "--outdir", "out"],
+            cwd=output.parent, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("new or empty", result.stderr)
+        self.assertEqual((output / "plot.png").read_bytes(), previous)
 
     def test_bundled_input(self):
         output = self.run_skill(self.sample)

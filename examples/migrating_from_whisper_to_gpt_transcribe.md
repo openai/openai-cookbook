@@ -43,7 +43,7 @@ The response field `languages` contains model predictions. An empty array is val
 
 For a live captioning integration using `gpt-realtime-whisper`, select `gpt-live-transcribe` in the transcription session. The example opens a fresh server-side WebSocket for each comparison with `intent=transcription`. Keep the API key on the server.
 
-- **Configure the session.** Set `type` to `transcription`, specify 24 kHz mono PCM16 and set `turn_detection` to `null`. Wait for `session.updated` before sending audio. The sample uses `delay="low"` only for the live model.
+- **Configure the session.** Set `type` to `transcription`, specify 24 kHz mono PCM16 and set `turn_detection` to `null`. For both models, remove the singular `language` hint and set `session.audio.input.transcription.languages` to `["en"]` for this clip. Wait for `session.updated` before sending audio. The sample uses `delay="low"` only for the live model.
 - **Send the audio.** Strip the WAV container and send base64-encoded audio frames through `input_audio_buffer.append`. The live path paces the recording in chunks of up to 100 ms. For the committed-turn path, send the same frames without pacing. Both paths call `input_audio_buffer.commit` once.
 - **Reconcile events.** The live model can emit `conversation.item.input_audio_transcription.delta` before the server acknowledges the commit. Track partials by `item_id` and use the `conversation.item.input_audio_transcription.completed` event matching the committed item. The live model omits detected languages, which the example displays as `null`.
 

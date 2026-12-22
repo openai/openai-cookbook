@@ -161,6 +161,7 @@ class TranscriptionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(config["format"], {"type": "audio/pcm", "rate": 24000})
             self.assertIsNone(config["turn_detection"])
             self.assertEqual(config["transcription"]["model"], model)
+            self.assertEqual(config["transcription"]["languages"], ["en"])
             self.assertNotIn("language", config["transcription"])
             if connection is live:
                 self.assertEqual(config["transcription"]["delay"], "low")

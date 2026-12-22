@@ -151,11 +151,11 @@ class LLMajRubricGrader:
         ):
             raise ValueError("Judge omitted required scores.")
         for key, spec in self.json_schema.get("properties", {}).items():
-            if key not in data:
+            # Composite schemas (including nullable fields) belong to the custom parser.
+            kind = spec.get("type") if isinstance(spec, dict) else None
+            if key not in data or not isinstance(kind, str):
                 continue
-            expected = {"integer": int, "boolean": bool, "string": str}.get(
-                spec.get("type")
-            )
+            expected = {"integer": int, "boolean": bool, "string": str}.get(kind)
             if expected and type(data[key]) is not expected:
                 raise ValueError(f"Unexpected value type for {key}.")
         return self._parse_result(data)

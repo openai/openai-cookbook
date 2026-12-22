@@ -14,8 +14,10 @@ from unittest.mock import patch
 
 from editing_harness import run_imagegen_evals as editing
 from generation_harness import run_imagegen_evals as generation
-from vision_harness.graders import rubric_scores
+from vision_harness.graders import LLMajRubricGrader, rubric_scores
 from vision_harness.storage import OutputStore
+from vision_harness.types import Artifact, ModelResponse, Score
+from vision_harness.types import TestCase as ImageCase
 
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -235,6 +237,38 @@ class ImageEvalsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_example(editing, "--live", "--run-name", str(i))
         self.assertFalse(list(self.output.rglob("results.json")))
+
+    def test_nullable_schema_reaches_the_custom_parser(self):
+        self.client.responses.create.side_effect = None
+        self.client.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text='{"pass":true,"note":null}'
+        )
+        grader = LLMajRubricGrader(
+            key="custom",
+            system_prompt="Check the image.",
+            content_builder=generation.build_generation_judge_content,
+            json_schema={
+                "type": "object",
+                "properties": {
+                    "pass": {"type": "boolean"},
+                    "note": {"type": ["string", "null"]},
+                },
+                "required": ["pass", "note"],
+                "additionalProperties": False,
+            },
+            result_parser=lambda data, key: Score(
+                key, data["pass"], data["note"] or "No note"
+            ),
+        )
+        image = self.output / "image.png"
+        image.write_bytes(PNG)
+        score = grader.grade(
+            ModelResponse([Artifact("image", image)]),
+            ImageCase(
+                "custom", "image_generation", "Create a flyer.", "Check the copy."
+            ),
+        )
+        self.assertEqual(score, Score("custom", True, "No note"))
 
     def test_verdict_requires_every_check(self):
         for metric, threshold, expected in [

@@ -5,31 +5,29 @@ Two example use cases:
 - Logo editing (precision text edits)
 
 Run:
-  python editing_harness/run_imagegen_evals.py
+  python editing_harness/run_imagegen_evals.py --live
 """
 
-import argparse
 import json
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from shared.reporting import default_run_id, save_results
+from shared.cli import parse_options, run_cli
+from shared.reporting import save_results
 from vision_harness.evaluate import evaluate
 from vision_harness.graders import (
     LLMajRubricGrader,
     build_editing_judge_content,
+    rubric_scores,
 )
 from vision_harness.storage import OutputStore
-from vision_harness.types import ImageInputs, ModelRun, Score, TestCase
+from vision_harness.types import ImageInputs, ModelRun, TestCase
 
-DEFAULT_RESULTS_DIR = ROOT_DIR / "editing_harness" / "results"
-DEFAULT_MODEL = "gpt-image-1.5"
-DEFAULT_JUDGE_MODEL = "gpt-5.2"
+ROOT_DIR = Path(__file__).resolve().parents[1]
 
 VTO_JUDGE_PROMPT = """<core_mission>
 Evaluate whether a virtual try-on edit preserves the person while accurately applying the reference garment.
@@ -46,10 +44,7 @@ You focus on identity preservation, garment fidelity, and body-shape preservatio
 3) body_shape_preservation: 0-5
 </metrics>
 
-<verdict_rules>
-FAIL if any metric <= 2.
-PASS if all metrics >= 3.
-</verdict_rules>
+Give each metric and a concise explanation. The caller computes the verdict.
 
 <output_constraints>
 Return JSON only with the fields specified in the schema.
@@ -147,14 +142,7 @@ and icon geometry.
 
 </metrics_and_scoring>
 
-<verdict_rules>
-- Edit Intent Correctness must be ≥ 4.
-- Non-Target Invariance must be ≥ 4.
-- Character and Style Integrity must be ≥ 4.
-
-If ANY metric falls below threshold, the overall verdict is FAIL.
-Do not average scores to determine the verdict.
-</verdict_rules>
+Give each metric and a concise explanation. The caller computes the verdict.
 
 <consistency_rules>
 - Score conservatively.
@@ -172,14 +160,12 @@ No additional text.
 VTO_SCHEMA = {
     "type": "object",
     "properties": {
-        "verdict": {"type": "string"},
-        "facial_similarity": {"type": "number"},
-        "outfit_fidelity": {"type": "number"},
-        "body_shape_preservation": {"type": "number"},
+        "facial_similarity": {"type": "integer", "minimum": 0, "maximum": 5},
+        "outfit_fidelity": {"type": "integer", "minimum": 0, "maximum": 5},
+        "body_shape_preservation": {"type": "integer", "minimum": 0, "maximum": 5},
         "reason": {"type": "string"},
     },
     "required": [
-        "verdict",
         "facial_similarity",
         "outfit_fidelity",
         "body_shape_preservation",
@@ -191,14 +177,16 @@ VTO_SCHEMA = {
 LOGO_SCHEMA = {
     "type": "object",
     "properties": {
-        "verdict": {"type": "string"},
-        "edit_intent_correctness": {"type": "number"},
-        "non_target_invariance": {"type": "number"},
-        "character_and_style_integrity": {"type": "number"},
+        "edit_intent_correctness": {"type": "integer", "minimum": 0, "maximum": 5},
+        "non_target_invariance": {"type": "integer", "minimum": 0, "maximum": 5},
+        "character_and_style_integrity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+        },
         "reason": {"type": "string"},
     },
     "required": [
-        "verdict",
         "edit_intent_correctness",
         "non_target_invariance",
         "character_and_style_integrity",
@@ -208,47 +196,11 @@ LOGO_SCHEMA = {
 }
 
 
-def parse_vto_result(data: dict, base_key: str) -> list[Score]:
-    return [
-        Score(key="facial_similarity", value=float(data["facial_similarity"]), reason=""),
-        Score(key="outfit_fidelity", value=float(data["outfit_fidelity"]), reason=""),
-        Score(key="body_shape_preservation", value=float(data["body_shape_preservation"]), reason=""),
-        Score(key="verdict", value=str(data["verdict"]), reason=(data.get("reason") or "").strip()),
-    ]
-
-
-def parse_logo_result(data: dict, base_key: str) -> list[Score]:
-    return [
-        Score(key="edit_intent_correctness", value=float(data["edit_intent_correctness"]), reason=""),
-        Score(key="non_target_invariance", value=float(data["non_target_invariance"]), reason=""),
-        Score(key="character_and_style_integrity", value=float(data["character_and_style_integrity"]), reason=""),
-        Score(key="verdict", value=str(data["verdict"]), reason=(data.get("reason") or "").strip()),
-    ]
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Run image editing evals for virtual try-on and logo edits."
-    )
-    parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR)
-    parser.add_argument("--run-name", type=str, default="")
-    parser.add_argument("--model", type=str, default=DEFAULT_MODEL)
-    parser.add_argument("--judge-model", type=str, default=DEFAULT_JUDGE_MODEL)
-    parser.add_argument("--num-images", type=int, default=1)
-    parser.add_argument(
-        "--cases",
-        type=str,
-        default="",
-        help="Comma-separated list of case ids to run (vto_jacket_tryon, logo_year_edit).",
-    )
-    return parser.parse_args()
-
-
 def main() -> None:
-    args = parse_args()
-    run_id = default_run_id(args.run_name)
-
-    run_dir = args.results_dir / run_id
+    args = parse_options(
+        Path(__file__).resolve().parent, ("vto_jacket_tryon", "logo_year_edit")
+    )
+    run_dir = args.run_dir
     artifacts_dir = run_dir / "artifacts"
     output_store = OutputStore(root=artifacts_dir)
 
@@ -258,10 +210,6 @@ def main() -> None:
     vto_person_path = images_dir / "base_woman.png"
     vto_garment_path = images_dir / "jacket.png"
     logo_input_path = images_dir / "logo_generation_1.png"
-
-    for path in [vto_person_path, vto_garment_path, logo_input_path]:
-        if not path.exists():
-            raise FileNotFoundError(f"Missing required image: {path}")
 
     vto_case = TestCase(
         id="vto_jacket_tryon",
@@ -285,7 +233,7 @@ def main() -> None:
         id="logo_year_edit",
         task_type="image_editing",
         prompt=(
-            "Edit the logo by changing the text from FIELD to BUTTER .\n"
+            "Edit the logo by changing the text from FIELD to BUTTER.\n"
             "Do not change any other text, colors, shapes, or layout."
         ),
         criteria=(
@@ -321,7 +269,7 @@ def main() -> None:
         judge_model=args.judge_model,
         json_schema_name="vto_eval",
         json_schema=VTO_SCHEMA,
-        result_parser=parse_vto_result,
+        result_parser=partial(rubric_scores, threshold=3),
     )
 
     logo_grader = LLMajRubricGrader(
@@ -331,13 +279,12 @@ def main() -> None:
         judge_model=args.judge_model,
         json_schema_name="logo_eval",
         json_schema=LOGO_SCHEMA,
-        result_parser=parse_logo_result,
+        result_parser=partial(rubric_scores, threshold=4),
     )
 
-    selected = {c.strip() for c in args.cases.split(",") if c.strip()}
     results: list[dict[str, Any]] = []
 
-    if not selected or vto_case.id in selected:
+    if vto_case.id in args.cases:
         vto_results = evaluate(
             cases=[vto_case],
             model_runs=[vto_run],
@@ -346,7 +293,7 @@ def main() -> None:
         )
         results.extend(vto_results)
 
-    if not selected or logo_case.id in selected:
+    if logo_case.id in args.cases:
         logo_results = evaluate(
             cases=[logo_case],
             model_runs=[logo_run],
@@ -361,4 +308,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_cli(main)

@@ -244,6 +244,16 @@ def main() -> None:
         image_inputs=ImageInputs(image_paths=[logo_input_path]),
     )
 
+    # Verify every selected reference before paying for the first edit.
+    for case in (vto_case, logo_case):
+        if case.id in args.cases:
+            for path in case.image_inputs.image_paths:
+                if path.is_symlink() or not path.is_file():
+                    raise ValueError(f"Expected a local PNG reference at {path}.")
+                with path.open("rb") as image:
+                    if image.read(8) != b"\x89PNG\r\n\x1a\n":
+                        raise ValueError(f"Invalid PNG header for {path}.")
+
     vto_run = ModelRun(
         label=f"{args.model}-vto",
         task_type="image_editing",

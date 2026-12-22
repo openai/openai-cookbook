@@ -21,7 +21,7 @@ def _mime_for_path(path) -> str:
     return "application/octet-stream"
 
 
-def _save_images(response, expected, store, run_cfg):
+def _save_images(response, expected, store, run_cfg, run_dir):
     items = response.data or []
     if len(items) != expected or not all(item.b64_json for item in items):
         raise ValueError(f"Expected {expected} complete images.")
@@ -30,7 +30,7 @@ def _save_images(response, expected, store, run_cfg):
         png = base64.b64decode(item.b64_json, validate=True)
         if not png.startswith(b"\x89PNG\r\n\x1a\n"):
             raise ValueError("Expected PNG image data.")
-        path = store.save_png(store.root, store.new_basename(run_cfg.label), idx, png)
+        path = store.save_png(run_dir, store.new_basename(run_cfg.label), idx, png)
         artifacts.append(Artifact(kind="image", path=path))
     return ModelResponse(
         artifacts=artifacts,
@@ -54,7 +54,7 @@ class ImageGenerationRunner:
         model = params.pop("model")
         n = int(params.pop("n", 1))
 
-        store.run_dir(case.id, run_cfg.label)
+        run_dir = store.run_dir(case.id, run_cfg.label)
 
         images_response = self.client.images.generate(
             model=model,
@@ -63,7 +63,7 @@ class ImageGenerationRunner:
             **params,
         )
 
-        return _save_images(images_response, n, store, run_cfg)
+        return _save_images(images_response, n, store, run_cfg, run_dir)
 
 
 class ImageEditRunner:
@@ -84,7 +84,7 @@ class ImageEditRunner:
         model = params.pop("model")
         n = int(params.pop("n", 1))
 
-        store.run_dir(case.id, run_cfg.label)
+        run_dir = store.run_dir(case.id, run_cfg.label)
 
         with ExitStack() as stack:
             image_files = []
@@ -113,4 +113,4 @@ class ImageEditRunner:
 
             images_response = self.client.images.edit(**edit_kwargs)
 
-        return _save_images(images_response, n, store, run_cfg)
+        return _save_images(images_response, n, store, run_cfg, run_dir)

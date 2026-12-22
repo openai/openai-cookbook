@@ -183,7 +183,9 @@ REQUIRED_TEXT = (
     "Order Ahead",
     "123 Market St - 7am-6pm",
 )
-COFFEE_PROMPT = """Create a vertical coffee shop flyer with a warm, minimal aesthetic.
+COFFEE_PROMPT = """Create a vertical flyer with a warm, cozy, minimal specialty coffee aesthetic.
+Avoid cartoon illustrations. Make the shop name, headline, subheadline, offer,
+call to action and footer read in that order.
 Do not add other words, prices, URLs or QR codes.
 Print each of the following lines exactly once, preserving punctuation and case.
 """ + "\n".join(REQUIRED_TEXT)

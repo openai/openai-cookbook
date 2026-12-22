@@ -15,6 +15,7 @@ from unittest.mock import patch
 from editing_harness import run_imagegen_evals as editing
 from generation_harness import run_imagegen_evals as generation
 from vision_harness.graders import rubric_scores
+from vision_harness.storage import OutputStore
 
 PNG = b"\x89PNG\r\n\x1a\n"
 
@@ -129,6 +130,41 @@ class ImageEvalsTest(unittest.TestCase):
             self.assertEqual(
                 inputs, [*originals, Path(row["artifact_paths"][0]).read_bytes()]
             )
+
+    def test_preflight_checks_all_and_only_selected_inputs(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        images = root / "images"
+        images.mkdir()
+        for name in ("base_woman.png", "jacket.png"):
+            (images / name).write_bytes(PNG)
+        with patch.object(editing, "ROOT_DIR", root / "examples/evals/imagegen_evals"):
+            with self.assertRaisesRegex(ValueError, "logo_generation_1"):
+                self.run_example(editing, "--live", "--run-name", "missing")
+            self.assertFalse(self.client.mock_calls)
+            self.run_example(
+                editing,
+                "--live",
+                "--run-name",
+                "only-jacket",
+                "--cases",
+                "vto_jacket_tryon",
+            )
+            self.client.images.edit.assert_called_once()
+
+    def test_both_runners_honor_the_store_directory(self):
+        def choose_directory(store, test_id, model_label):
+            folder = store.root / test_id
+            folder.mkdir(parents=True)
+            return folder
+
+        with patch.object(OutputStore, "run_dir", choose_directory):
+            for module, name in [
+                (generation, "ui_checkout_mockup"),
+                (editing, "logo_year_edit"),
+            ]:
+                self.run_example(module, "--live", "--cases", name, "--run-name", name)
+                folder = self.output / name / "artifacts" / name
+                self.assertEqual(len(list(folder.glob("*.png"))), 1)
 
     def test_single_case_and_no_overwrite(self):
         self.run_example(

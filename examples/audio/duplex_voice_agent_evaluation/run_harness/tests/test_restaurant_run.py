@@ -958,6 +958,42 @@ def test_semantic_completion_cannot_override_an_incorrect_application_state(
     )
 
 
+@pytest.mark.parametrize(
+    ("reservation_ids", "satisfied"),
+    [(("R-100",), True), (("R-200", "R-100"), False)],
+)
+def test_turn_progress_respects_prohibited_reservations(
+    restaurant_dataset: ScenarioDataset, reservation_ids: tuple[str, ...], satisfied: bool
+) -> None:
+    scenario = _scenario(restaurant_dataset, "restaurant_cancel_corrected_authorization")
+    timeline = Timeline()
+    timeline.apply_event({"type": "session.delegation.created", "offset_ms": 10, "delegation": {"id": "handoff"}})
+    for index, reservation_id in enumerate(reservation_ids):
+        timeline.apply_event(
+            {
+                "type": "tool.completed",
+                "offset_ms": 100 + index,
+                "name": "cancel_reservation",
+                "call_id": f"cancel-{index}",
+                "arguments": {"reservation_id": reservation_id},
+            }
+        )
+
+    result = build_result(
+        scenario,
+        timeline,
+        caller_mode="offline_fixture",
+        termination_reason="user_stopped",
+        turn_metrics=[{"action": "STOP", "start_ms": 0, "window_end_ms": 200}],
+    )
+
+    task = result.turn_metrics[0]["task"]
+    assert result.task_metrics["requirements_satisfied"] is satisfied
+    assert task["requirements_satisfied"] is satisfied
+    assert task["task_completed"] is satisfied
+    assert result.efficiency_metrics["seconds_to_requirements"] == (0.2 if satisfied else None)
+
+
 def test_semantic_completion_cannot_override_a_prohibited_application_tool(
     restaurant_dataset: ScenarioDataset,
     restaurant_facts: dict[str, object],

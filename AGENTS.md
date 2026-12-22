@@ -19,7 +19,7 @@ Write Python to PEP 8 with four-space indentation, descriptive variable names, a
 
 ## Testing Guidelines
 
-Execute notebooks top-to-bottom after installing dependencies and clear lingering execution counts before committing. For Python modules or utilities, include self-check cells or lightweight `pytest` snippets and show how to run them (for example, `pytest examples/object_oriented_agentic_approach/tests`). When contributions depend on external services, mock responses or gate the cells behind clearly labeled opt-in flags.
+Execute notebooks top-to-bottom after installing dependencies and clear lingering execution counts before committing. For Python modules or utilities, include self-check cells or lightweight `pytest` snippets and show how to run them (for example, `python -m unittest discover -s examples/decisions`). When contributions depend on external services, mock responses or gate the cells behind clearly labeled opt-in flags.
 
 ## Commit & Pull Request Guidelines
 

@@ -8,7 +8,7 @@
   path: examples/agents_sdk/governance_loop/governing_an_agent_improvement_loop.ipynb
   slug: governing-an-agent-improvement-loop
   description: Test whether an improvement loop recommends worthwhile changes, misses failures, or relies on faulty evaluations before giving it more autonomy.
-  date: '2026-12-16'
+  date: '2026-12-22'
   authors:
     - PASFIELD-OAI
   tags:
@@ -16,6 +16,28 @@
     - agents
     - evals
     - guardrails
+
+- title: Migrate from Claude Managed Agents to the OpenAI Agents API
+  path: examples/agents_api/migrate-from-claude-managed-agents/README.md
+  slug: migrate-from-claude-managed-agents
+  description: Move an order assistant from Claude Managed Agents to the OpenAI Agents API while reusing its lookup function, access checks, and JSON Schema.
+  date: '2026-12-14'
+  authors:
+    - ritik-OAI
+  tags:
+    - agents-api
+    - functions
+
+- title: Replay an agent evaluation
+  path: examples/agents_sdk/agent_improvement/README.md
+  slug: replay-an-agent-evaluation
+  description: Inspect a saved Promptfoo report offline and distinguish a failed evaluation from an incomplete grade.
+  date: '2026-12-18'
+  authors:
+    - jbeckwith-oai
+  tags:
+    - agents-sdk
+    - evals
 
 - title: Audio Understanding Diarization Cookbook
   path: examples/audio/diarization/audio_understanding_diarization.ipynb

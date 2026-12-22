@@ -1,18 +1,61 @@
 """Exercise the live adapters without opening a network connection."""
 import base64
-from copy import deepcopy
 import io
 import json
 import os
-from pathlib import Path
 import sys
 import unittest
-from unittest.mock import MagicMock, patch
 import wave
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 EXAMPLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLE))
 import live_audio as live
+
+
+class OptionalClientTests(unittest.TestCase):
+    def test_live_capture_explains_missing_or_wrong_package(self):
+        for module in (None, object()):
+            with (
+                self.subTest(module=module),
+                patch.dict(sys.modules, {"websocket": module}),
+                self.assertRaisesRegex(RuntimeError, "websocket-client"),
+            ):
+                live.render_passage(
+                    "Hello", voice="marin", instructions="", model="gpt-live-1"
+                )
+
+    def test_missing_client_creates_no_partial_replay(self):
+        import tempfile
+
+        import conversation_eval
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(sys.modules, {"websocket": None}),
+        ):
+            destination = Path(tmp) / "trial"
+            with self.assertRaisesRegex(RuntimeError, "websocket-client"):
+                conversation_eval.replay_conversation({}, {}, {}, destination)
+            self.assertFalse(destination.exists())
+            with self.assertRaisesRegex(RuntimeError, "websocket-client"):
+                conversation_eval.prepare_callers(
+                    {}, destination, model="test", voice="test", evaluator_model="test"
+                )
+            self.assertFalse(destination.exists())
+            with (
+                patch.object(conversation_eval, "load_callers", return_value={}),
+                self.assertRaisesRegex(RuntimeError, "websocket-client"),
+            ):
+                conversation_eval.benchmark(
+                    [{"version": "one", "voice_id": "test"}],
+                    {"cases": [{"split": "development"}]},
+                    tmp,
+                    destination,
+                )
+            self.assertFalse(destination.exists())
 
 
 class ResponsesTests(unittest.TestCase):

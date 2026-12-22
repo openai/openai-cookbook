@@ -4,7 +4,7 @@ The [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
 answers focused questions about text, images, and JSON. These examples show how
 to use its answers in application workflows.
 
-- **[Customer-support routing](customer_request_routing.ipynb)**:
+- **[Customer-support routing](run_customer_request_routing.py)**:
   Classify banking-support messages into four queues using choice questions.
   [Setup and running instructions](#route-customer-support-messages-with-the-decisions-api)
   follow below.
@@ -14,19 +14,29 @@ to use its answers in application workflows.
 
 ---
 
-# Route customer-support messages with the Decisions API
+## Route customer-support messages with the Decisions API
 
 The [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
-turns text and images into decisions your application can use, about **10× faster
-than the Responses API**. It also accepts JSON input. Use it to classify content,
+turns text, images, and JSON into decisions your application can use. Use it to classify content,
 route requests, or score inputs against a rubric.
 
 In this example, you'll route ten banking-support messages to four specialist
 queues. You'll define a `choice` question, inspect the API's answers, and extract
 a queue and confidence for each message. The example uses **`gpt-6-luna`**.
 
-Open the [notebook](customer_request_routing.ipynb) for the walkthrough, or
-[run the terminal demo](#run-the-demo) to try it immediately.
+### Preview the requests offline
+
+From the repository root, run this command with Python 3.10 or later.
+
+```bash
+python3 examples/decisions/run_customer_request_routing.py --preview
+```
+
+Inspect the ten request bodies. The [script](run_customer_request_routing.py)
+uses the standard library and sends nothing in preview mode, even if you have
+an API key. Add `--message "My new card is late."` to preview one request.
+For predictions, [run the live demo](#run-the-demo). The
+[notebook](customer_request_routing.ipynb) is an optional walkthrough.
 
 ## What you'll build
 
@@ -43,7 +53,7 @@ example, a forgotten app passcode from a blocked card PIN.
 
 ![Customer messages pass through Decisions to four support queues, with human review when no usable answer is available.](images/decisions-customer-support-use-case.png)
 
-The demo prints a recommendation; your application handles ticket assignment.
+The live demo prints a recommendation. Your application handles ticket assignment.
 Only the message and question go to the model. Dataset labels stay local.
 
 ## Run the demo

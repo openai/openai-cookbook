@@ -15,6 +15,17 @@
     - agents-api
     - functions
 
+- title: Replay an agent evaluation
+  path: examples/agents_sdk/agent_improvement/README.md
+  slug: replay-an-agent-evaluation
+  description: Inspect a saved Promptfoo report offline and distinguish a failed evaluation from an incomplete grade.
+  date: '2026-12-18'
+  authors:
+    - jbeckwith-oai
+  tags:
+    - agents-sdk
+    - evals
+
 - title: Audio Understanding Diarization Cookbook
   path: examples/audio/diarization/audio_understanding_diarization.ipynb
   slug: audio-understanding-diarization

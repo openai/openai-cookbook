@@ -312,15 +312,21 @@
     "tests": null
   },
   {
-    "entry": "examples/agents_sdk/context_personalization.ipynb",
+    "entry": "examples/agents_sdk/context_personalization.md",
     "owner": null,
     "stage": "candidate",
-    "review_by": null,
+    "review_by": "2027-01-22",
     "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
-    "source": "examples/agents_sdk/context_personalization.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/context_personalization/concierge.py",
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/context_personalization/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/context_personalization/test_concierge.py"
+    ]
   },
   {
     "entry": "examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb",

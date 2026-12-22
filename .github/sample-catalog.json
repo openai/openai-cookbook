@@ -464,6 +464,24 @@
     ]
   },
   {
+    "entry": "examples/audio/transcription_migration/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/transcription",
+    "source": "examples/audio/transcription_migration/transcribe.py",
+    "models": [
+      "gpt-transcribe",
+      "gpt-live-transcribe"
+    ],
+    "dependencies": [
+      "examples/audio/transcription_migration/requirements.txt"
+    ],
+    "tests": [
+      "examples/audio/transcription_migration/test_transcribe.py"
+    ]
+  },
+  {
     "entry": "examples/chatgpt/daily_usage_limits/README.md",
     "owner": null,
     "stage": "candidate",

@@ -259,9 +259,9 @@
     - cost-management
 
 - title: Migrate from Whisper to GPT-Transcribe and GPT-Live-Transcribe
-  path: examples/migrating_from_whisper_to_gpt_transcribe.ipynb
+  path: examples/migrating_from_whisper_to_gpt_transcribe.md
   slug: migrating-from-whisper-to-gpt-transcribe
-  description: Migrate existing Whisper integrations to GPT-Transcribe and GPT-Live-Transcribe with before-and-after examples for file, streaming, and Realtime transcription.
+  description: Compare file uploads, streamed results, live captions and committed turns on the same recording using the OpenAI Python SDK.
   date: 2026-07-28
   authors:
     - cguo-oai

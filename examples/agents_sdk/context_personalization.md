@@ -1,4 +1,4 @@
-# Personalize a travel agent across trips
+# Context engineering for personalization with a travel agent
 
 A traveler usually sits in the aisle but wants a window seat on the way to Paris. They also ask for a vegetarian meal. On the next trip, which choices should the agent remember?
 
@@ -27,6 +27,12 @@ The script checks the suggestions against these expected results.
 | Paris | Window | Vegetarian | The trip changes the seat. The current request changes the meal. |
 | Rome | Aisle | Vegetarian | The traveler saved the meal. The window seat applied only to Paris. |
 | Lima | No preference | No preference | The traveler cleared their saved choices before this trip. |
+
+## Choose what to remember
+
+For a seat and a meal, a structured profile is enough. Each field acts as a short memory note that you can review, replace or delete. A transcript also includes incidental requests and old choices, so replaying it on every trip can bring back preferences the traveler has changed.
+
+Keep the trip separate from the profile. That way, you can drop temporary choices when the trip ends, even if the conversation stretches across many turns.
 
 ## Decide what the agent sees
 

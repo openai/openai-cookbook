@@ -726,7 +726,7 @@
   tags:
     - agents-sdk
 - title: Codex Prompting Guide
-  path: examples/gpt-5/codex_prompting_guide.ipynb
+  path: examples/gpt-5/codex_prompting_guide.md
   slug: codex-prompting-guide
   redirects:
     - gpt-5-1-codex-max-prompting-guide

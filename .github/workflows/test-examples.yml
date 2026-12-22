@@ -20,6 +20,8 @@ on:
       - 'examples/codex/Build_iterative_repair_loops_with_Codex.ipynb'
       - 'examples/codex/data/docs/**'
       - 'examples/codex/test_iterative_repair.py'
+      - 'examples/codex/prompting/**'
+      - 'examples/gpt-5/codex_prompting_guide.md'
       - 'examples/decisions/**'
       - 'examples/multimodal/document_and_multimodal_understanding_tips.ipynb'
       - 'examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb'

@@ -55,7 +55,9 @@ The example rejects conflicting reports for the same issuer and day or quarter. 
 
 ## Ask the model to extract facts and cite its sources
 
-The optional live run uses `gpt-6-luna`. [The runner](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.py) calls the Responses API once to classify all six passages using [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs). It checks the resulting source IDs, statement types, product name and amounts against the reviewed labels before building the graph. The historical questions each start with a fresh conversation.
+The optional live run uses `gpt-6-luna`. [The runner](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.py) calls the Responses API once to classify all six passages using [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs). It checks the resulting source IDs, statement types, product name and amounts against the reviewed labels before building the graph. The launch in this dataset uses a single uppercase product code. The schema rejects a phrase such as `EPYC family`. An unrelated code can still match that format, so the label check matters.
+
+The historical questions each start with a fresh conversation.
 
 1. The model calls `find_issuer` with the product name. The host applies the cutoff to the launch evidence and returns the issuer and source `s3`.
 2. The model calls `find_balances` with the returned ticker. The host checks the argument and runs the parameterized query for the same cutoff.

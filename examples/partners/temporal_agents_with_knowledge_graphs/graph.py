@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 
 class Excerpt(BaseModel):
@@ -22,7 +22,8 @@ class Fact(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     source: str
     kind: Literal["launch", "long_term_debt", "forecast", "other"]
-    product: str | None
+    # This corpus uses single-token, uppercase product families.
+    product: str | None = Field(pattern=r"^[A-Z][A-Z0-9]+$")
     usd_millions: int | None
 
 

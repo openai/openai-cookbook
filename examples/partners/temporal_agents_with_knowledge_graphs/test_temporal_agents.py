@@ -168,6 +168,18 @@ class ResponseTests(unittest.TestCase):
             ["find_issuer", "find_balances"],
         )
 
+    def test_launch_requires_one_product_token_and_a_source_match(self):
+        for product in ("EPYC family", "AMD EPYC", "epyc", "EPYC "):
+            raw = self.batch.model_dump()
+            launch = next(f for f in raw["facts"] if f["source"] == "s3")
+            launch["product"] = product
+            with self.subTest(product=product), self.assertRaises(ValueError):
+                Extraction.model_validate(raw)
+        index_facts(self.batch)["s3"].product = "AMD"
+        with self.assertRaisesRegex(ValueError, "reviewed facts"):
+            demo.run(self.client)
+        self.client.responses.create.assert_not_called()
+
     def test_hallucinated_amount_stops_before_retrieval(self):
         index_facts(self.batch)["s4"].usd_millions = 14
         with self.assertRaisesRegex(ValueError, "reviewed facts"):

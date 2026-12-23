@@ -11,6 +11,12 @@ Most code examples are written in Python, though the concepts can be applied in 
 
 For other useful tools, guides and courses, check out these [related resources from around the web](https://cookbook.openai.com/related_resources).
 
+## Archived recipes
+
+Browse the [Cookbook archive](https://developers.openai.com/cookbook/archive) for historical examples. They may use outdated models, APIs, or dependencies.
+
+For the original code and data, open the [repository snapshot](https://github.com/openai/openai-cookbook/tree/c57984af4a98bdca7fc46ac461f32e184ee98ad9) or find a recipe by title in its [registry](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/registry.yaml). To fix an old GitHub link, replace `main` in the URL with `c57984af4a98bdca7fc46ac461f32e184ee98ad9`.
+
 ## License
 
 MIT License

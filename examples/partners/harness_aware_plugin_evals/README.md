@@ -24,7 +24,7 @@ See the [Makefile](Makefile) for the actual commands.
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - Python 3.11+ (`uv python install 3.11`).
-- [Node.js and npm](https://nodejs.org/en/download): Node.js 20.20.x or later in the 20.x line, or 22.22.0 or later, as required by the locked promptfoo version. npm ships with Node.js.
+- [Node.js and npm](https://nodejs.org/en/download). Use Node.js 22.22.2 or later in the 22.x line, 24.15.0 or later in the 24.x line, or 26 or later. These versions meet the locked Promptfoo requirement. npm ships with Node.js.
 - An OpenAI API key for the standalone loop and Codex
 - The standalone loop and Codex can incur additional cost. With the default settings in this example it is roughly $0.01 per run
 

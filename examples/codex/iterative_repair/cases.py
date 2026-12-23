@@ -5,6 +5,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+MODEL = "gpt-6.3-astra"
+EMBEDDING_MODEL = "text-embedding-3-large"
 DATA = Path(__file__).resolve().parents[1] / "data" / "docs"
 
 
@@ -27,7 +29,7 @@ CASES = (
         "getting_started_evals",
         "af071d6e9f4b5a0ee7d50d6a0c03097947cb53549831bf39b116b5e0eea37ab1",
         ("eval_requests", "score_locally"),
-        "2 requests, 1 correct",
+        "2 answers, 1 correct",
     ),
     Case(
         "knowledge_retrieval",
@@ -72,7 +74,7 @@ def build_script(case, applied):
         raise ValueError("Edit doesn't belong to this case.")
     setup, first, second, last = read_cells(case)
     if "query_points" in applied:
-        setup = change_model(setup, "EMBEDDING_MODEL", "text-embedding-3-large")
+        setup = change_model(setup, "EMBEDDING_MODEL", EMBEDDING_MODEL)
         last = """def query_qdrant(query, collection_name, vector_name="title", top_k=3):
     return qdrant.query_points(
         collection_name=collection_name, query=embed(query), using=vector_name, limit=top_k
@@ -81,14 +83,14 @@ def build_script(case, applied):
 score, article = query_qdrant("Modern art in Europe", "Articles")[0]
 print(f'{article["title"]}: {score:.3f}')"""
     if "eval_requests" in applied:
-        setup = change_model(setup, "MODEL", "gpt-6.3-astra")
+        setup = change_model(setup, "MODEL", MODEL)
         second = """requests = [{"model": MODEL, "input": row["input"]} for row in eval_rows]"""
     if "score_locally" in applied:
         last = """answers = ["SELECT Id FROM cars_data WHERE Horsepower > 100", "SELECT 0"]
 correct = sum(answer == row["ideal"] for answer, row in zip(answers, eval_rows, strict=True))
-print(f"{len(eval_rows)} requests, {correct} correct")"""
+print(f"{len(answers)} answers, {correct} correct")"""
     if "chat_model" in applied:
-        setup = change_model(setup, "GPT_MODEL", "gpt-6.3-astra")
+        setup = change_model(setup, "GPT_MODEL", MODEL)
     if "responses_tool" in applied:
         last = """tool = {
     "type": "function",

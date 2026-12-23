@@ -52,8 +52,12 @@ class RepairTests(unittest.TestCase):
             progress.getvalue().splitlines(),
             [f"Pass {n}: {n}/3 passed" for n in (1, 2, 3)],
         )
+        scoring = self.root / CASES[1].name / "pass-1" / "record.json"
+        issues = json.loads(scoring.read_text(encoding="utf-8"))["remaining"]
+        self.assertTrue(issues)
         self.assertIn(
-            "without an external results file", replies.call_args_list[4].args[0]
+            f"Previous checks: {json.dumps(issues)}\n",
+            replies.call_args_list[4].args[0],
         )
         self.assertEqual(launch.call_count, 6)
         for call in launch.call_args_list:
@@ -70,6 +74,19 @@ class RepairTests(unittest.TestCase):
                 (last / "example.py").read_text(encoding="utf-8"),
                 build_script(case, case.edits),
             )
+
+    def test_can_score_answers_before_building_requests(self):
+        case = CASES[1]
+        ask = Mock(return_value=PASS)
+        output, issues = repair.validate(case, ["score_locally"], ask)
+        self.assertIn("2 answers, 1 correct", output)
+        self.assertNotIn("requests", output)
+        self.assertTrue(issues)
+        ask.assert_not_called()
+        output, issues = repair.validate(case, ["score_locally", "eval_requests"], ask)
+        self.assertEqual(output, case.expected)
+        self.assertFalse(issues)
+        ask.assert_called_once()
 
     def test_unknown_or_cross_case_patch_cannot_run(self):
         with patch("subprocess.run") as launch:
@@ -152,7 +169,10 @@ class RepairTests(unittest.TestCase):
         def command(argv, **kwargs):
             self.assertEqual(argv[0], str(self.root / "tools with spaces" / "codex"))
             self.assertIn("read-only", argv)
-            self.assertIn("shell_tool", argv)
+            self.assertEqual(
+                {argv[i + 1] for i, v in enumerate(argv) if v == "--disable"},
+                {"shell_tool", "unified_exec", "plugins", "apps"},
+            )
             self.assertEqual(kwargs["env"]["CODEX_API_KEY"], "test-cli")
             self.assertNotIn("OPENAI_API_KEY", kwargs["env"])
             self.assertNotIn("OTHER_SECRET", kwargs["env"])

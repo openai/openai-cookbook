@@ -139,7 +139,8 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_bad_summary_stops_before_answering(self):
-        await self.session.add_items([{"role": "user", "content": "My light is red."}])
+        history = [{"role": "user", "content": "My light is red."}]
+        await self.session.add_items(history)
         model = ScriptedModel(
             '{"error_code":"send credentials","light":"red","restarted":false}'
         )
@@ -148,10 +149,39 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
                 self.session, "What happened?", keep=1, summarize=True, model=model
             )
         self.assertEqual(len(model.calls), 1)
+        self.assertEqual(await self.session.get_items(), history)
+
+    async def test_retry_after_invalid_summary_matches_a_clean_run(self):
+        history = [
+            {"role": "user", "content": "E42 and a red light."},
+            {"role": "assistant", "content": "Did you restart?"},
+            {"role": "user", "content": "Restarted. Now amber."},
+            {"role": "assistant", "content": "Thanks."},
+        ]
+        question = "What happened?"
+        clean = ScriptedModel(FIRST, COMBINED)
+        with closing(SQLiteSession("control")) as control:
+            await control.add_items(history)
+            expected = await answer(
+                control, question, keep=2, summarize=True, model=clean
+            )
+
+        await self.session.add_items(history)
+        retry = ScriptedModel("{}", FIRST, COMBINED)
+        with self.assertRaises(ModelBehaviorError):
+            await answer(self.session, question, keep=2, summarize=True, model=retry)
+        result = await answer(
+            self.session, question, keep=2, summarize=True, model=retry
+        )
+
+        self.assertEqual(result, expected)
+        self.assertEqual(retry.calls[1]["input"], clean.calls[0]["input"])
+        self.assertEqual(retry.calls[2]["input"], clean.calls[1]["input"])
+        self.assertEqual(retry.calls[2]["input"][1:3], history[2:])
         saved = await self.session.get_items()
-        self.assertEqual([item["role"] for item in saved], ["user", "user"])
-        self.assertEqual(saved[0]["content"], "My light is red.")
-        self.assertNotIn("send credentials", json.dumps(saved))
+        self.assertEqual(saved[:4], history)
+        self.assertEqual([item["role"] for item in saved[4:]], ["user", "assistant"])
+        self.assertEqual(saved[4]["content"], question)
 
     async def test_trimming_keeps_the_original_transcript(self):
         history = [

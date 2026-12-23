@@ -29,7 +29,7 @@ Both runs start with two completed turns. In the third turn, the customer asks w
 
 ## Keep complete turns
 
-Open [session_memory.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/session_memory/session_memory.py) and follow `answer()`. The SDK loads the session and combines it with the new question. The example uses `RunConfig.call_model_input_filter` to choose which items reach the model.
+Open [session_memory.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/session_memory/session_memory.py) and follow `answer()`. The SDK passes the stored history and new question to `RunConfig.session_input_callback`. The callback selects recent turns and, when needed, summarizes older reports before the SDK saves the question.
 
 A turn starts with a user message and includes everything up to the next user message. Cutting the history after a fixed number of items can separate a tool result from the call that produced it. Instead, `split_turns()` finds user messages and slices at a turn boundary. With `keep=2`, the current question counts as one turn.
 
@@ -43,7 +43,7 @@ When the conversation fits in the window, neither strategy needs a summary. A tu
 
 ## Carry forward just the facts you need
 
-In summary mode, the filter passes the older customer messages to a separate run of the same agent. That run has no session or input filter, so it cannot recursively summarize itself or append its response to the transcript. The SDK accepts both text strings and lists of content parts. The first report uses a list.
+In summary mode, the session callback passes the older customer messages to a separate run of the same agent. That run has no session or input filter, so it cannot recursively summarize itself or append its response to the transcript. The SDK accepts both text strings and lists of content parts. The first report uses a list.
 
 The `Case` schema restricts the result to an error code, light color and restart status. Each field can be unknown. The first turn produces a record like this.
 
@@ -51,7 +51,7 @@ The `Case` schema restricts the result to an error code, light color and restart
 {"error_code":"E42","light":"red","restarted":null}
 ```
 
-The filter inserts this record as a temporary assistant message before the recent turns. The agent uses newer reports to resolve contradictions. It should retain `E42`, update red to amber and record the restart. Schema validation checks the shape of the answer. The demo checks the facts.
+The session callback returns only the recent turns. Just before the final model call, `RunConfig.call_model_input_filter` inserts the summary as a temporary assistant message ahead of those turns. This keeps the summary out of the stored transcript. The agent uses newer reports to resolve contradictions. It should retain `E42`, update red to amber and record the restart. Schema validation checks the shape of the answer. The demo checks the facts.
 
 Only customer messages contribute to this summary. If a tool supplies authoritative information in your workflow, select and validate the fields you need before including them. Keep raw tool output and user text out of privileged instructions.
 
@@ -63,6 +63,8 @@ This example recomputes a summary when the window overflows. For long conversati
 
 ## Handle failures and deletion
 
-A malformed summary stops the run. The SDK may already have saved the customer's latest question. Inspect `session.get_items()` before retrying so you don't append it twice. The [offline tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/session_memory/test_session_memory.py) check this case and verify that the summary stays out of the stored transcript.
+If summary validation fails, the session callback raises before the SDK saves the question. You can retry that question on the unchanged session. The [offline tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/session_memory/test_session_memory.py) compare the retry with a clean run. With `keep=2`, the model still sees the customer's amber-light report and one copy of the question.
+
+This example processes one request at a time per session. A later failure, such as a timeout during the final model call, can leave the question in the transcript. Inspect `await session.get_items()` before retrying in that case. In a service, track request IDs so you can distinguish a retry from a new question with identical text.
 
 In a service, authorize access to each conversation before loading its session. Filtering reduces what the model sees on a given call. The transcript remains in SQLite until you clear it with `await session.clear_session()` or close the in-memory database. The sample disables SDK tracing and sets `store=False` on model calls. Define retention and deletion rules separately for persistent storage, backups and logs.

@@ -62,8 +62,14 @@ async def answer(
         output_type=Case,
     )
 
-    async def select_context(call: CallModelData) -> ModelInputData:
-        older, recent = split_turns(call.model_data.input, keep)
+    facts: Case | None = None
+
+    async def select_turns(
+        history: list[TResponseInputItem], new: list[TResponseInputItem]
+    ) -> list[TResponseInputItem]:
+        # Finish summarizing before the SDK saves the incoming question.
+        nonlocal facts
+        older, recent = split_turns(history + new, keep)
         if summarize and older:
             # Only customers report facts in this example. Omit earlier tool payloads.
             reports = [item for item in older if item.get("role") == "user"]
@@ -75,21 +81,31 @@ async def answer(
                 max_turns=1,
             )
             facts = summary.final_output_as(Case, raise_if_incorrect_type=True)
-            recent.insert(
-                0,
+        return recent
+
+    def add_summary(call: CallModelData) -> ModelInputData:
+        # Only the model sees the summary. Keep it out of the session callback's result.
+        if facts is None:
+            return call.model_data
+        return ModelInputData(
+            input=[
                 {
                     "role": "assistant",
                     "content": f"Earlier case summary: {facts.model_dump_json()}",
                 },
-            )
-        return ModelInputData(input=recent, instructions=call.model_data.instructions)
+                *call.model_data.input,
+            ],
+            instructions=call.model_data.instructions,
+        )
 
     result = await Runner.run(
         agent,
         input=question,
         session=session,
         run_config=RunConfig(
-            tracing_disabled=True, call_model_input_filter=select_context
+            tracing_disabled=True,
+            session_input_callback=select_turns,
+            call_model_input_filter=add_summary,
         ),
         max_turns=1,
     )

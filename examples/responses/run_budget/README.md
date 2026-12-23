@@ -14,7 +14,9 @@ Check that `mode` is `fixture`. The example reserves $0.0146 of the fictional $0
 
 ## Check a live request
 
-Check [API pricing](https://developers.openai.com/api/docs/pricing) against `STANDARD` in the script before using `--confirm-rates`. The sample uses `gpt-6.3-astra` on the default tier with short text and [30-minute cache writes](https://developers.openai.com/api/docs/guides/prompt-caching). On December 23, 2026, the corresponding prices in USD per million tokens were $8 for ordinary input, $0.40 for cached input, $10 for cache writes, and $40 for output. If your rates differ, skip the live command until you've updated the card and tests. The flag records your confirmation for this invocation only. The script doesn't fetch prices.
+Check [API pricing](https://developers.openai.com/api/docs/pricing) against `STANDARD` in the script before using `--confirm-rates`. The sample uses `gpt-6.3-astra` on the default tier. The controller uses the [30-minute cache-write rate](https://developers.openai.com/api/docs/guides/prompt-caching) as its highest input price when reserving funds. The fictional ticket is below the caching threshold, so expect ordinary input charges.
+
+On December 23, 2026, the corresponding prices in USD per million tokens were $8 for ordinary input, $0.40 for cached input, $10 for cache writes, and $40 for output. If your rates differ, skip the live command until you've updated the card and tests. The flag records your confirmation for this invocation only. The script doesn't fetch prices.
 
 Set `OPENAI_API_KEY` in your environment. The live command sends the fictional ticket for a token count and makes one paid generation with at most 100 counted input tokens and 256 output tokens. At these rates the reservation is at most $0.01124. This estimate excludes other costs and doesn't enforce an account spending limit.
 

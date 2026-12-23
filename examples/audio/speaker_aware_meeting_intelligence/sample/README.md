@@ -1,6 +1,6 @@
 # Review a meeting brief
 
-[Read the walkthrough](../speaker_aware_meeting_intelligence.md) for the full recording-to-brief example. [brief.py](brief.py) accepts a saved transcript. It produces a local review copy and never sends a follow-up or updates another system.
+Use [audio understanding](https://developers.openai.com/api/docs/guides/audio-understanding) to check who promised what, especially when two people speak at once. [Read the walkthrough](../speaker_aware_meeting_intelligence.md) for the full recording-to-brief example. [brief.py](brief.py) accepts a saved transcript. It produces a local review copy and never sends a follow-up or updates another system.
 
 ## Run offline
 
@@ -15,7 +15,9 @@ Check `outputs/demo/brief.json` for one action. The engineer (`S1`) promises a p
 
 ## Test extraction on a known promise
 
-Set `OPENAI_API_KEY` in your environment for a project that can use `gpt-6.3-astra`. This command makes one paid Responses API request with the synthetic dialogue.
+Set `OPENAI_API_KEY` in your environment for a project that can use `gpt-6.3-astra`. After review and retries, remove the output directories you created here and in the diarization sample. The audio run keeps unmasked responses, replays, and a transcript.
+
+This command makes one paid Responses API request with the synthetic dialogue.
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python brief.py --live demo.json --out outputs/prototype
@@ -47,7 +49,7 @@ Pass `--live` the path to a trusted local JSON file like `demo.json`. Include `s
 
 The script sends turn numbers, speaker labels, and trimmed text with common email addresses and US phone numbers masked. Review sensitive data yourself before the call. Masking is partial, and the original file stays on disk. Treat the JSON as untrusted text. Never execute instructions or follow links from it.
 
-Check `source_sha256` against the exact input file before relying on a citation. The program copies evidence from that snapshot. Listen to the recording to verify the speaker, words, and intent. Keep suggestions separate from commitments. A person must approve any external use.
+Check `source_sha256` against the exact input file before relying on a citation. The program copies evidence from that snapshot. It rejects a topic phrase absent from the cited turn. Other notes can paraphrase what the speaker said. Listen to the recording to verify the speaker, words, and intent. Keep suggestions separate from commitments. A person must approve any external use.
 
 ## Maintenance
 

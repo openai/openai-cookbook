@@ -81,7 +81,9 @@ class MeetingTests(unittest.TestCase):
 
     def test_request_and_evidence_use_masked_turns(self):
         self.source["windows"] = [{"comment": "PRIVATE_METADATA"}]
-        self.turns[1]["text"] = "Ask alex@example.com or call (415) 555-0100."
+        self.turns[1]["text"] = (
+            "Our escalation notes are inconsistent. Ask alex@example.com or call (415) 555-0100."
+        )
         self.save()
         self.run_live()
         self.factory.assert_called_once_with(timeout=90, max_retries=0)
@@ -92,7 +94,7 @@ class MeetingTests(unittest.TestCase):
         self.assertEqual(request["model"], brief.MODEL)
         self.assertIs(request["text_format"], brief.Brief)
         self.assertNotIn("PRIVATE_METADATA", request["input"])
-        masked = "Ask [email] or call [phone]."
+        masked = "Our escalation notes are inconsistent. Ask [email] or call [phone]."
         self.assertEqual(
             json.loads(request["input"])[1],
             {"turn": 2, "speaker": "S2", "text": masked},
@@ -118,10 +120,21 @@ class MeetingTests(unittest.TestCase):
             with self.subTest(turn=index), self.assertRaises(ValueError):
                 brief.cite(
                     brief.Brief(
-                        notes=[brief.Note(kind="topic", text="Overview", turn=index)]
+                        notes=[
+                            brief.Note(
+                                kind="topic", text="I will send a prototype", turn=index
+                            )
+                        ]
                     ),
                     segments,
                 )
+
+    def test_topic_must_appear_in_its_own_turn(self):
+        segments, _ = brief.read_transcript(self.path)
+        notes = brief.demo_brief()
+        notes.notes[0].turn = 3
+        with self.assertRaisesRegex(ValueError, "topic must appear"):
+            brief.cite(notes, segments)
 
     def test_invalid_briefs(self):
         segments, _ = brief.read_transcript(self.path)

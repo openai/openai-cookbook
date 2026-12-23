@@ -22,16 +22,18 @@ In [brief.py](https://github.com/openai/openai-cookbook/blob/main/examples/audio
 ```python
 if not 1 <= note.turn <= len(segments):
     raise ValueError("Missing evidence.")
-evidence = segments[note.turn - 1].model_dump()
+evidence = segments[note.turn - 1]
+if note.kind == "topic" and note.text.strip() not in evidence.text:
+    raise ValueError("The topic must appear in the cited turn.")
 ```
 
-The evidence includes the speaker label, start and end times, and the full turn after whitespace trimming and basic contact masking. The model can choose the wrong turn or misinterpret it. Check the claim against both the text and the recording. A label such as `S1` only distinguishes voices within the transcript.
+The evidence includes the speaker label, start and end times, and the full turn after whitespace trimming and basic contact masking. The topic must appear verbatim in its cited turn. Other notes can paraphrase the dialogue. The model can choose the wrong turn or misinterpret it. Check the claim against both the text and the recording. A label such as `S1` only distinguishes voices within the transcript.
 
 ## Try a recording
 
 Install [FFmpeg](https://ffmpeg.org/download.html) on your `PATH` and set `OPENAI_API_KEY` in your environment. Use a project with access to `gpt-6.3-astra`. Start from the same sample directory. Use fresh output directories for each run.
 
-This step sends a [16-second AMI Meeting Corpus clip](https://github.com/openai/openai-cookbook/blob/main/examples/audio/diarization/sample/samples/ami/ATTRIBUTION.md) and short replays to the Responses API. It can make up to five paid requests. Only use recordings you have permission to process. Keep the audio, response traces, transcripts, and notes private. The audio step runs before any text masking.
+This step sends a [16-second AMI Meeting Corpus clip](https://github.com/openai/openai-cookbook/blob/main/examples/audio/diarization/sample/samples/ami/ATTRIBUTION.md) and short replays to the Responses API. It can make up to five paid requests. Only use recordings you have permission to process. Keep the audio, response traces, transcripts, and notes private. The audio step runs before any text masking. After review and retries, remove the output directories you created in both samples. Deleting the brief alone leaves the unmasked transcript, replays, and response traces on disk.
 
 ```bash
 cd ../../diarization/sample

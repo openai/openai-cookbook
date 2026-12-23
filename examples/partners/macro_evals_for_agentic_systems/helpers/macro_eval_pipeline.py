@@ -89,10 +89,16 @@ def inspect_group(group: list[Trace]) -> dict:
     checks = Counter(check for t in failed for check in t.failures)
     # Count a handoff at most once per run, even if the agent retried it.
     edges = Counter(edge for t in candidates for edge in sorted(set(t.handoffs)))
-    examples = [example(candidates[0])]
     if failed and passed:
-        match = next((t for t in passed if t.scenario == failed[0].scenario), passed[0])
-        examples.append(example(match))
+        # Prefer any within-scenario pair. Use run IDs to break ties.
+        passing_scenarios = {t.scenario for t in passed}
+        failure = min(
+            failed, key=lambda t: (t.scenario not in passing_scenarios, t.run_id)
+        )
+        control = min(passed, key=lambda t: (t.scenario != failure.scenario, t.run_id))
+        examples = [example(failure), example(control)]
+    else:
+        examples = [example(candidates[0])]
     scenarios = defaultdict(list)
     for trace in group:
         scenarios[trace.scenario].append(trace)

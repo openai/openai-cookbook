@@ -4,6 +4,7 @@ import os
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
+from itertools import permutations
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -146,6 +147,44 @@ class PatternTests(unittest.TestCase):
         ]
         inspected = pipeline.inspect_group(group)
         self.assertEqual([x["run_id"] for x in inspected["examples"]], ["r", "y"])
+
+    def test_find_matched_pair_across_all_failures(self):
+        group = [
+            trace(run_id="a", scenario="return"),
+            trace(run_id="b", scenario="delivery"),
+            trace(run_id="c", scenario="delivery", failures=()),
+        ]
+        for order in permutations(group):
+            report = pipeline.summarize(list(order), [0, 0, 0])
+            examples = report["top_pattern"]["examples"]
+            self.assertEqual([x["run_id"] for x in examples], ["b", "c"])
+            self.assertEqual(report["population"], {"traces": 3, "failed": 2})
+            self.assertEqual(
+                report["patterns"], [{"cluster": 0, "traces": 3, "failed": 2}]
+            )
+
+    def test_control_fallback_stays_within_cluster(self):
+        group = [
+            trace(run_id="a", scenario="return"),
+            trace(run_id="b", scenario="delivery", failures=()),
+            trace(run_id="c", scenario="return", failures=()),
+            trace(run_id="d", scenario="delivery"),
+        ]
+        report = pipeline.summarize(group, [0, 0, 1, -1])
+        examples = report["top_pattern"]["examples"]
+        self.assertEqual([x["run_id"] for x in examples], ["a", "b"])
+
+    def test_matching_pair_ties_use_run_ids(self):
+        group = [
+            trace(run_id="a", scenario="return"),
+            trace(run_id="b", scenario="delivery"),
+            trace(run_id="c", scenario="delivery", failures=()),
+            trace(run_id="d", scenario="return", failures=()),
+            trace(run_id="e", scenario="return", failures=()),
+        ]
+        for order in permutations(group):
+            examples = pipeline.inspect_group(list(order))["examples"]
+            self.assertEqual([x["run_id"] for x in examples], ["a", "d"])
 
 
 class EmbeddingTests(unittest.TestCase):

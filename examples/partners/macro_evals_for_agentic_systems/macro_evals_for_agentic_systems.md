@@ -54,7 +54,9 @@ In `top_pattern`, start with `failed_checks`. In the first group, 51 orders fail
 
 For the handoff from `BuildabilityValidationAgent` to `HumanEscalationAgent`, the counts were 58 and 75. That means all 17 passing orders also took that path. The handoff alone doesn't distinguish a bad decision from a good one.
 
-Read `examples` to compare a failed run with a passing run when both exist. The script prefers the same scenario for the passing control. Each window shows up to three handoffs before the first warning or error status event, or the final three if neither status appeared. The script ignores span events. The window describes timing. It doesn't show which event caused the failure.
+Read `examples` to compare a failed run with a passing run when both exist. The script looks across the whole group for a pair from the same scenario. It breaks ties by sorting the run IDs as text, first by the failed run and then by the passing run. If no scenario has both outcomes, it compares runs from different scenarios in the group. Treat that comparison with care because the tasks differ.
+
+Each window shows up to three handoffs before the first warning or error status event, or the final three if neither status appeared. The script ignores span events. The window describes timing. It doesn't show which event caused the failure.
 
 For a follow-up, open the matching `trace_bundles/<run_id>.json` members in the archive. Compare the tradeoffs that the two orders presented, the decision the policy required, and the final recommendation. Review the original grading rationale in `data/eval_labels.jsonl`. Turn a confirmed mistake and its passing control into a regression pair.
 

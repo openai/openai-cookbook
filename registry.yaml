@@ -516,10 +516,10 @@
     - tracing
     - deployment
 
-- title: Getting the Most out of GPT-5.4 for Vision and Document Understanding
-  path: examples/multimodal/document_and_multimodal_understanding_tips.ipynb
+- title: Read documents and check visual evidence with the Responses API
+  path: examples/multimodal/document_and_multimodal_understanding_tips.md
   slug: vision-understanding
-  description: A practical guide to get the best performance on vision tasks with GPT-5.4.
+  description: Extract handwritten fields, read a chart, and verify a small region with a second image request.
   date: 2026-03-06
   authors:
     - annikab-oai

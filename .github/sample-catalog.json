@@ -622,15 +622,21 @@
     "tests": null
   },
   {
-    "entry": "examples/multimodal/document_and_multimodal_understanding_tips.ipynb",
+    "entry": "examples/multimodal/document_understanding/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/images-vision",
-    "source": "examples/multimodal/document_and_multimodal_understanding_tips.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/multimodal/document_understanding/read_documents.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/multimodal/document_understanding/requirements.txt"
+    ],
+    "tests": [
+      "examples/multimodal/document_understanding/test_documents.py"
+    ]
   },
   {
     "entry": "examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb",

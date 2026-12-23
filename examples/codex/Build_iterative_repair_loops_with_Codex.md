@@ -1,6 +1,6 @@
 # Build iterative repair loops with Codex
 
-Updating a model name can leave a broken example behind. In the local scoring example below, the first repair replaces a retired command with two request bodies. The program runs, but a leftover placeholder still tells readers to edit a filename. A second repair uses the answers in the example and prints how many were correct.
+Updating a model name can leave a broken example behind. In the local scoring example below, the first repair replaces a command that names a retired model with two request bodies. The program runs, but a leftover placeholder still tells readers to edit a filename. A second repair uses the answers in the example and prints how many were correct.
 
 Build a loop that makes that second repair possible. Codex reviews a Python example and selects an edit. Your program applies the edit, checks the output, and returns any remaining problems for the next pass. Once a case passes, the loop leaves it alone.
 

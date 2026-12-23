@@ -685,9 +685,10 @@
     - gpt-oss-providers
     - gpt-oss-fine-tuning
 
-- title: Temporal Agents with Knowledge Graphs
-  path: examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.ipynb
+- title: Answer questions with a time-aware knowledge graph
+  path: examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.md
   slug: temporal-agents
+  description: Build a small graph from earnings call excerpts, follow two relationships and verify which reports were available on each date.
   date: 2025-07-22
   authors:
     - dwigg-openai

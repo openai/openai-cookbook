@@ -649,6 +649,23 @@
     ]
   },
   {
+    "entry": "examples/partners/temporal_agents_with_knowledge_graphs/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/structured-outputs",
+    "source": "examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/partners/temporal_agents_with_knowledge_graphs/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/temporal_agents_with_knowledge_graphs/test_temporal_agents.py"
+    ]
+  },
+  {
     "entry": "examples/skills_in_api.ipynb",
     "owner": null,
     "stage": "candidate",

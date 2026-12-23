@@ -883,9 +883,9 @@
     - responses
 
 - title: Catch product and campaign mistakes with the Decisions API
-  path: examples/decisions/product_content_review/product_content_review.ipynb
+  path: examples/decisions/product_content_review/product_content_review.md
   slug: decisions_product_content_review
-  description: Implement notebook-only listing and campaign reviews with catalog JSON, approved reference images, and named Decisions API checks.
+  description: Check nine product and campaign images against catalog records and route mismatches and unclear evidence for human review.
   date: "2026-11-18"
   authors:
     - neusebius-oai

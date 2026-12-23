@@ -41,3 +41,7 @@ uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -
 uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
 ```
+
+## Maintenance
+
+This example is a candidate for ongoing maintenance. A maintainer and review date are still pending. Repeat the offline tests and the filtered live check whenever the Python SDK or either API's pagination contract changes.

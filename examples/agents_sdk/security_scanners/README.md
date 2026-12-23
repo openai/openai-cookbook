@@ -24,7 +24,7 @@ Stay in the example directory. This command downloads the three approved public 
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --scan
 ```
 
-Expect 12 alerts, six observations and four calls. A report with fewer alerts would indicate a change to investigate. Keep the exact-match requirement specific to this controlled exercise.
+Expect 12 alerts, six observations and four calls. If either scanner’s findings change, the program stops without printing a report. Check the discrepancy before updating this fixture.
 
 ## Run the paid review
 

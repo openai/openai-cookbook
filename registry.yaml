@@ -738,8 +738,9 @@
   tags:
     - agents-sdk
 - title: Codex Prompting Guide
-  path: examples/gpt-5/codex_prompting_guide.ipynb
+  path: examples/gpt-5/codex_prompting_guide.md
   slug: codex-prompting-guide
+  description: Prompt a coding agent to edit a React component, compare two tools in the Responses API, and verify the result without running generated code.
   redirects:
     - gpt-5-1-codex-max-prompting-guide
     - gpt-5-1-codex-max_prompting_guide

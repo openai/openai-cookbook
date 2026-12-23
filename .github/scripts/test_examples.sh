@@ -76,3 +76,11 @@ run_if_present examples/decisions/product_content_review/test_product_content_re
   --with-requirements examples/decisions/product_content_review/requirements.txt
 run_if_present examples/multimodal/test_document_understanding.py \
   --with openai --with pillow --with ipython
+
+(
+  cd examples/codex/prompting
+  test -f test_prompting.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_prompting.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)

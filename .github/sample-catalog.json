@@ -528,6 +528,23 @@
     "tests": null
   },
   {
+    "entry": "examples/codex/prompting/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/tools-apply-patch",
+    "source": "examples/codex/prompting/prompting.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/codex/prompting/requirements.txt"
+    ],
+    "tests": [
+      "examples/codex/prompting/test_prompting.py"
+    ]
+  },
+  {
     "entry": "examples/completions_usage_api.ipynb",
     "owner": null,
     "stage": "candidate",

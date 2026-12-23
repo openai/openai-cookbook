@@ -202,10 +202,10 @@
     - agents-api
     - agents
 
-- title: Combining security scanners with the Agents SDK
-  path: examples/agents_sdk/security_scanners_with_agents_sdk.ipynb
+- title: Review scanner findings with the OpenAI Agents SDK
+  path: examples/agents_sdk/security_scanners_with_agents_sdk.md
   slug: evidence-grounded-security-review-swarm
-  description: Use the OpenAI Agents SDK to route scanner findings to specialist agents, check source evidence, and prepare a Codex prompt for human review.
+  description: Group Bandit and Ruff alerts by Python call, compare two agent readings, and prepare a Codex prompt for human review.
   date: 2026-08-05
   authors:
     - hreh-oai

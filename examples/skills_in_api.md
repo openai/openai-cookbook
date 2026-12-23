@@ -4,7 +4,9 @@ Suppose your team needs the same checks on every CSV file. You want to count mis
 
 In this example, the model chooses how to invoke a Python script. The script calculates the statistics. Your application checks the resulting files before it reports success.
 
-## Decide what belongs in the skill
+## What is a skill?
+
+A skill is a directory of instructions, scripts, and supporting files for a repeatable task. The model first sees the skill's name, description, and path. It can use those details to decide whether to open `SKILL.md`.
 
 Use application instructions for rules that apply to every task, such as which data the assistant may use. Enable a tool for the capability the model needs, such as running a command. Give the skill a narrow job and package the files it needs to do that job.
 
@@ -18,6 +20,8 @@ csv-insights/
     └── example.csv
 ```
 
+### SKILL.md frontmatter
+
 The name and description in [SKILL.md](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/SKILL.md) tell the model when to use the skill. The body explains how to run the script and when to expect a histogram. Keep the description specific enough to distinguish the skill from other ways to analyze a spreadsheet.
 
 ## Establish the expected result
@@ -30,7 +34,7 @@ uv run --no-env-file --python 3.14 --with-requirements requirements.txt python r
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python demo.py
 ```
 
-Check `output/report.md` for three rows, three columns, and one missing `quantity`. The last order has a price but no quantity. The histogram in `output/plot.png` should include only the quantities 2 and 3. Remove the output directory when you're finished.
+Check `output/report.md` for three rows, three columns, and one missing `quantity`. The last order has a price but no quantity. The text histogram in `output/histogram.txt` should include only the quantities 2 and 3. Remove the output directory when you're finished.
 
 The second command builds a ZIP in memory. [demo.py](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/demo.py) names each file explicitly so local results, credentials, and tests stay out of the archive. Review the three files before uploading. Only run code you trust.
 
@@ -53,10 +57,14 @@ The script passes the container ID to the shell tool as a `container_reference`.
 
 ## Verify the hosted outputs
 
-The following command incurs model and container charges. Set `OPENAI_API_KEY` in your environment for a project with access to Skills, Containers, and `gpt-6.3-astra` with hosted shell. It uploads the three files, runs a single Responses API request, and retrieves the report and plot in memory. The script attempts to delete the container and skill on exit. If interrupted, check for resources from your run and follow the [cleanup instructions](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/README.md).
+The following command incurs model and container charges. Set `OPENAI_API_KEY` in your environment for a project with access to Skills, Containers, and `gpt-6.3-astra` with hosted shell. It uploads the three files, runs a single Responses API request, and retrieves the report and histogram in memory. The script attempts to delete the container and skill on exit. If interrupted, check for resources from your run and follow the [cleanup instructions](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/README.md).
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python demo.py --live
 ```
 
-A completed response alone doesn't tell you whether the analysis produced usable files. The example checks for a shell call, looks up both files in `/mnt/data/csv-insights-output`, compares the counts with the local result, and checks the PNG signature. For a production workflow, add checks specific to your data before using a report in a decision.
+## Operational best practices
+
+Design the script as a small command-line program. Give it explicit inputs and output paths, make any status messages predictable, and exit with a useful error on invalid arguments. For example, `run.py` refuses a nonempty directory so an old histogram can't pass for a new one.
+
+A completed response alone doesn't tell you whether the analysis produced usable files. The example checks for a shell call, looks up both files in `/mnt/data/csv-insights-output`, checks the three counts against the sample, and verifies both histogram entries. For a production workflow, add checks specific to your data before using a report in a decision.

@@ -39,36 +39,45 @@ def bundle(root: Path) -> bytes:
 
 def ready_version(client, skill) -> str:
     # A newly uploaded version may briefly be unavailable.
-    for delay in (1, 2, 4):
-        try:
-            version = client.skills.versions.retrieve(
-                str(skill.default_version), skill_id=skill.id
-            )
-            return str(version.version)
-        except NotFoundError:
-            time.sleep(delay)
-    return str(
-        client.skills.versions.retrieve(
+    def lookup():
+        return client.skills.versions.retrieve(
             str(skill.default_version), skill_id=skill.id
         ).version
-    )
+
+    for delay in (1, 2, 4):
+        try:
+            return str(lookup())
+        except NotFoundError:
+            time.sleep(delay)
+    return str(lookup())
 
 
 def verify_outputs(client, container_id: str) -> None:
     files = {item.path: item for item in client.containers.files.list(container_id)}
     expected = {b"**Rows:** 3", b"**Columns:** 3", b"- `quantity`: 1"}
-    for name in ("report.md", "plot.png"):
+    for name in ("report.md", "histogram.txt"):
         item = files.get(f"{OUTPUT}/{name}")
-        if not item or not 0 < item.bytes <= 1_000_000:
-            raise ValueError(f"Missing or unexpected {name}.")
-        data = client.containers.files.content.retrieve(
+        if not item:
+            raise ValueError(f"Missing {name}.")
+        # The listing may omit byte counts. Bound what we read directly.
+        with client.containers.files.content.with_streaming_response.retrieve(
             item.id, container_id=container_id
-        ).content
+        ) as stream:
+            data = bytearray()
+            for chunk in stream.iter_bytes(chunk_size=4096):
+                if len(data) + len(chunk) > 65536:
+                    raise ValueError(f"Oversized {name}.")
+                data.extend(chunk)
+        data = bytes(data)
         if name == "report.md" and not expected.issubset(
             {line.strip() for line in data.splitlines()}
         ):
             raise ValueError(f"Unexpected contents of {name}.")
-        if name == "plot.png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        if name == "histogram.txt" and data.splitlines() != [
+            b"quantity",
+            b"2 | # (1)",
+            b"3 | # (1)",
+        ]:
             raise ValueError(f"Unexpected contents of {name}.")
 
 

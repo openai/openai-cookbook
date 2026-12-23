@@ -662,7 +662,7 @@
       "examples/csv_insights_skill/requirements.txt"
     ],
     "tests": [
-      "examples/csv_insights_skill/test_skills_in_api.py"
+      "examples/test_skills_in_api.py"
     ]
   },
   {

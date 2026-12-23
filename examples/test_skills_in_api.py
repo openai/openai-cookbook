@@ -1,16 +1,22 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["openai==3.76.1", "pandas==3.1.2"]
+# ///
+
 """Run the actual CSV script and check the hosted flow without an API key."""
 
 import io
+import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 from zipfile import ZipFile
 
-import demo
-import run
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from csv_insights_skill import demo, run  # noqa: E402
 
 
 class CsvSkillTests(unittest.TestCase):
@@ -28,7 +34,10 @@ class CsvSkillTests(unittest.TestCase):
         report = (self.output / "report.md").read_text(encoding="utf-8")
         for line in ("**Rows:** 3", "**Columns:** 3", "- `quantity`: 1", "mean"):
             self.assertIn(line, report)
-        self.assertTrue((self.output / "plot.png").read_bytes().startswith(b"\x89PNG"))
+        self.assertEqual(
+            (self.output / "histogram.txt").read_bytes().splitlines(),
+            [b"quantity", b"2 | # (1)", b"3 | # (1)"],
+        )
 
     def test_refuses_stale_output(self):
         self.output.mkdir()
@@ -42,11 +51,19 @@ class CsvSkillTests(unittest.TestCase):
     def test_empty_numeric_column_has_no_histogram(self):
         self.run_skill(b"quantity,category\n,books\n,games\n")
         self.assertTrue((self.output / "report.md").exists())
-        self.assertFalse((self.output / "plot.png").exists())
+        self.assertFalse((self.output / "histogram.txt").exists())
 
     def test_uses_next_numeric_column_when_first_is_empty(self):
         self.run_skill(b"quantity,price\n,12\n,15\n")
-        self.assertTrue((self.output / "plot.png").is_file())
+        self.assertTrue((self.output / "histogram.txt").is_file())
+
+    def test_groups_more_than_ten_values(self):
+        self.run_skill(b"quantity\n" + b"".join(f"{i}\n".encode() for i in range(11)))
+        lines = (self.output / "histogram.txt").read_text().splitlines()
+        self.assertEqual(len(lines), 11)
+        self.assertEqual(
+            sum(int(line.rsplit("(", 1)[1][:-1]) for line in lines[1:]), 11
+        )
 
     def test_exact_bundle(self):
         with ZipFile(io.BytesIO(demo.bundle(demo.ROOT))) as archive:
@@ -74,7 +91,7 @@ class CsvSkillTests(unittest.TestCase):
 
     def test_only_explicit_live_flag_can_create_a_client(self):
         with (
-            patch("demo.OpenAI") as client,
+            patch.object(demo, "OpenAI") as client,
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
@@ -102,21 +119,30 @@ class HostedTests(unittest.TestCase):
         )
         self.data = {
             "report.md": b"**Rows:** 3  \n**Columns:** 3\n- `quantity`: 1",
-            "plot.png": b"\x89PNG\r\n\x1a\nexample",
+            "histogram.txt": b"quantity\n2 | # (1)\n3 | # (1)\n",
         }
         client.containers.files.list.return_value = [
-            SimpleNamespace(id=name, path=f"{demo.OUTPUT}/{name}", bytes=len(data))
+            SimpleNamespace(id=name, path=f"{demo.OUTPUT}/{name}", bytes=None)
             for name, data in self.data.items()
         ]
-        client.containers.files.content.retrieve.side_effect = lambda name, **kwargs: (
-            SimpleNamespace(content=self.data[name])
+
+        def retrieve(name, **kwargs):
+            return nullcontext(
+                SimpleNamespace(iter_bytes=lambda chunk_size: [self.data[name]])
+            )
+
+        client.containers.files.content.with_streaming_response.retrieve.side_effect = (
+            retrieve
         )
 
     def test_version_retry_mount_and_cleanup(self):
         client = self.client
         lookup = client.skills.versions.retrieve
         lookup.side_effect = [FileNotFoundError(), lookup.return_value]
-        with patch("demo.NotFoundError", FileNotFoundError), patch("demo.time.sleep"):
+        with (
+            patch.object(demo, "NotFoundError", FileNotFoundError),
+            patch.object(demo.time, "sleep"),
+        ):
             demo.hosted(client, b"zip")
         self.assertEqual(lookup.call_args_list, [call("2", skill_id="sk1")] * 2)
         opts = client.containers.create.call_args.kwargs
@@ -150,7 +176,8 @@ class HostedTests(unittest.TestCase):
     def test_bad_artifacts_fail(self):
         for name, data in [
             ("report.md", b"**Rows:** 30\n**Columns:** 3\n- `quantity`: 1"),
-            ("plot.png", b"bad"),
+            ("histogram.txt", b"quantity\n2 | # (1)\n3 | # (2)"),
+            ("report.md", b"x" * 65537),
         ]:
             with (
                 self.subTest(name=name),
@@ -166,3 +193,7 @@ class HostedTests(unittest.TestCase):
         self.client.skills.delete.assert_called_once_with("sk1")
         self.assertIn("ct1", errors.getvalue())
         self.assertNotIn("private", errors.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

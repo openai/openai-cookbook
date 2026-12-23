@@ -1,7 +1,6 @@
 import argparse
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pandas as pd
 
 
@@ -28,21 +27,20 @@ def write_report(df: pd.DataFrame, outpath: Path) -> None:
     outpath.write_text("\n".join(lines), encoding="utf-8")
 
 
-def make_plot(df: pd.DataFrame, outpath: Path) -> None:
+def write_histogram(df: pd.DataFrame, outpath: Path) -> None:
     numeric = df.select_dtypes(include="number").dropna(axis="columns", how="all")
     if numeric.empty:
         return
 
-    # Plot the first numeric column that has observations.
-    col = numeric.columns[0]
-    plt.figure()
-    df[col].dropna().hist(bins=30)
-    plt.title(f"Histogram: {col}")
-    plt.xlabel(col)
-    plt.ylabel("Count")
-    plt.tight_layout()
-    plt.savefig(outpath)
-    plt.close()
+    values = numeric.iloc[:, 0].dropna()
+    # Group continuous data into at most ten intervals. Keep small sets exact.
+    bins = 10 if values.nunique() > 10 else None
+    counts = values.value_counts(bins=bins).sort_index()
+    lines = [str(values.name)]
+    for label, count in counts.items():
+        value = int(label) if isinstance(label, float) and label.is_integer() else label
+        lines.append(f"{value} | {'#' * min(count, 40)} ({count})")
+    outpath.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main(argv=None) -> None:
@@ -59,7 +57,7 @@ def main(argv=None) -> None:
         parser.error("Choose a new or empty output directory.")
 
     write_report(df, outdir / "report.md")
-    make_plot(df, outdir / "plot.png")
+    write_histogram(df, outdir / "histogram.txt")
 
 
 if __name__ == "__main__":

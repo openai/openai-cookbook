@@ -27,6 +27,11 @@ for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b
   run_script "examples/agents_api/sandboxes/$provider/application_managed/test_${provider}_lifecycle.py"
 done
 
+echo "Testing the Agents SDK deployment manager"
+for suite in test_timeline test_run_errors; do
+  run_uv --with pydantic python "examples/agents_sdk/deployment_manager/tests/$suite.py" -v
+done
+
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py
 

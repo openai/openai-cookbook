@@ -6,6 +6,7 @@ import {
   Boxes,
   ChevronRight,
   Check,
+  CircleAlert,
   Copy,
   Download,
   ExternalLink,
@@ -1994,7 +1995,7 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
                     >
                       <span aria-hidden="true" />
                       <strong>{item.timeLabel}</strong>
-                      <em>Run ID {runId(item.session)} · {item.session.event_count} events</em>
+                      <em>Run ID {runId(item.session)} · {runCounts(item.session)}</em>
                     </button>
                   ))}
                 </div>
@@ -2020,6 +2021,12 @@ function RunsPanel({
   onSelectSession,
 }) {
   const [collapsedTraceNodes, setCollapsedTraceNodes] = useState(() => new Set());
+  const [errorsOnly, setErrorsOnly] = useState(false);
+  const errorSessions = sessions.filter((session) => session.error_count);
+  // Keep the open run listed even when it has no errors, so the picker matches the timeline.
+  const visibleSessions = errorsOnly
+    ? sessions.filter((session) => session.error_count || session.id === selectedSession?.id)
+    : sessions;
   const traceId = findTraceId(selectedSession, allEvents);
   const traceUrl = traceId ? `https://platform.openai.com/traces/trace?trace_id=${encodeURIComponent(traceId)}` : "";
   const canExportTrace = Boolean(selectedSession && traceEventsForExport(selectedSession, allEvents).length);
@@ -2045,6 +2052,11 @@ function RunsPanel({
     setCollapsedTraceNodes(new Set());
   }, [selectedSession?.id]);
 
+  function toggleErrorsOnly() {
+    setErrorsOnly(!errorsOnly);
+    if (!errorsOnly && !selectedSession?.error_count) onSelectSession(errorSessions[0].id);
+  }
+
   function toggleTraceNode(nodeId) {
     setCollapsedTraceNodes((collapsed) => {
       const next = new Set(collapsed);
@@ -2062,9 +2074,20 @@ function RunsPanel({
       <div className="panel-head">
         <div className="run-selector-block">
           <p className="eyebrow">{eyebrow}</p>
-          <SessionSelect sessions={sessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
+          <SessionSelect sessions={visibleSessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
         </div>
         <div className="trace-head-actions">
+          <button
+            type="button"
+            className="ghost trace-icon-button errors-toggle"
+            aria-pressed={errorsOnly}
+            disabled={!errorsOnly && !errorSessions.length}
+            title={`Runs with errors: ${errorSessions.length}`}
+            onClick={toggleErrorsOnly}
+          >
+            <CircleAlert aria-hidden="true" size={15} strokeWidth={1.8} />
+            Errors only
+          </button>
           <button
             type="button"
             className="ghost trace-icon-button"
@@ -2087,7 +2110,7 @@ function RunsPanel({
           )}
         </div>
       </div>
-      <SessionLanes sessions={sessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
+      <SessionLanes sessions={visibleSessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
       <dl className="run-overview">
         {overviewItems.map(([label, value]) => (
           <div key={label}>
@@ -2435,7 +2458,7 @@ function SessionLanes({ sessions, selectedSession, onSelectSession }) {
           <span>{session.deployment_name || session.deployment_id}</span>
           <strong>Run ID {runId(session)}</strong>
           <em>{session.project_name || session.project_id}</em>
-          <small>{session.status} · {session.event_count} events</small>
+          <small className={session.error_count ? "has-errors" : ""}>{session.status} · {runCounts(session)}</small>
         </button>
       ))}
     </div>
@@ -2711,6 +2734,13 @@ function runId(session) {
 
 function titleCase(value) {
   return value.slice(0, 1).toUpperCase() + value.slice(1);
+}
+
+function runCounts(session) {
+  const events = `${session.event_count} events`;
+  if (!session.error_count) return events;
+  // Errors come first because narrow run cards cut off the end of this line.
+  return `${session.error_count} error${session.error_count === 1 ? "" : "s"} · ${events}`;
 }
 
 function sessionTitle(session) {

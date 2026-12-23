@@ -81,6 +81,15 @@ def _research_runs(project: Project, deployment: Deployment) -> list[dict[str, A
     return [item for item in payload if isinstance(item, dict) and item.get("id")]
 
 
+def _error_count(events: list[TimelineEvent]) -> int:
+    return sum(event.level == "error" for event in events)
+
+
+def _run_event_level(payload: dict[str, Any]) -> str:
+    status = str(payload.get("status") or "").lower()
+    return "error" if status in {"error", "failed"} else "info"
+
+
 def list_sessions(
     project: Project, deployment: Deployment, trace_store: TraceStore | None = None
 ) -> list[SessionInfo]:
@@ -125,6 +134,9 @@ def list_sessions(
                 event_count=captured_session.event_count
                 if captured_session
                 else len(timeline_events),
+                error_count=captured_session.error_count
+                if captured_session
+                else _error_count(timeline_events),
                 trace_id=trace_id,
                 trace_url=trace_url,
                 started_at=updated,
@@ -138,6 +150,15 @@ def list_sessions(
             used_captured_sessions.add(run_id)
         events = run.get("events", [])
         event_count = len(events) if isinstance(events, list) else 0
+        error_count = (
+            sum(
+                _run_event_level(event) == "error"
+                for event in events
+                if isinstance(event, dict)
+            )
+            if isinstance(events, list)
+            else 0
+        )
         if run.get("trace_id"):
             event_count += 1
         results.append(
@@ -152,6 +173,9 @@ def list_sessions(
                 event_count=captured_session.event_count
                 if captured_session
                 else event_count,
+                error_count=captured_session.error_count
+                if captured_session
+                else error_count,
                 trace_id=captured_session.trace_id
                 if captured_session
                 else str(run.get("trace_id"))
@@ -234,9 +258,7 @@ def timeline_for_session(
                             source="agent",
                             type=label.lower(),
                             message=str(payload.get("message") or label),
-                            level="error"
-                            if status.lower() in {"error", "failed"}
-                            else "info",
+                            level=_run_event_level(payload),
                             metadata={
                                 "status": status,
                                 "query": run.get("query"),
@@ -310,6 +332,7 @@ def _captured_trace_sessions(
             expense_id=key,
             status="completed" if trace.get("ended_at") else "running",
             event_count=len(events),
+            error_count=_error_count(events),
             trace_id=trace_id,
             trace_url=_platform_trace_url(trace_id),
             started_at=started_at,

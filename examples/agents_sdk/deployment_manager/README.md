@@ -114,6 +114,22 @@ links via `?trace_id=...`, and JSON export.
 This means local tracing keeps working without bind-mounting trace files into app
 containers and without fetching spans from the OpenAI Platform dashboard API.
 
+### Find runs with errors
+
+Each run shows how many of its events recorded an error. Select **Errors only**
+to list only the runs that have at least one. The filter keeps the run you have
+open in the list.
+
+The count doesn't change the run status. An agent that recovers from a failed
+tool call still has an error. A traced run that stops on max turns or a guardrail
+still sends `trace_end`, so it can show `completed` with an error.
+
+Run the offline tests from this directory:
+
+```bash
+uv run --no-project --with pydantic python tests/test_run_errors.py
+```
+
 ## Make Targets
 
 ```bash

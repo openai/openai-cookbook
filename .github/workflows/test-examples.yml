@@ -29,6 +29,7 @@ on:
       - 'examples/csv_insights_skill/**'
       - 'examples/skills_in_api.ipynb'
       - 'examples/test_skills_in_api.py'
+      - 'examples/partners/macro_evals_for_agentic_systems/**'
       - 'images/3C_insurance_form.png'
       - 'images/NotRealCorp_chart.png'
       - 'LICENSE'

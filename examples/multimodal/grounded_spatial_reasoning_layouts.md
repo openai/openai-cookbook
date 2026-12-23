@@ -58,7 +58,7 @@ The [original GPT-5.5 case study](https://github.com/openai/openai-cookbook/blob
 
 The model received an empty plan, a planning brief, and a catalog of furniture dimensions. The furnished reference stayed out of the prompt. The model wrote a layout specification with zones, placements, assumptions, dimensions in inches, and rotations in 90-degree steps. Promptfoo evaluated the saved specification. A render helped reviewers see why a check failed.
 
-![Trace viewer highlighting a failed placement in the office plan](images/grounded_spatial_failed_run_viewer.png)
+![Failed validity check with grounding score 0.775 and reference similarity 0.3962](images/grounded_spatial_failed_run_viewer.png)
 
 The team tracked three signals separately.
 

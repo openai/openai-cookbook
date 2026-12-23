@@ -31,6 +31,7 @@ on:
       - 'examples/test_skills_in_api.py'
       - 'images/3C_insurance_form.png'
       - 'images/NotRealCorp_chart.png'
+      - 'examples/agent_optimization/**'
       - 'LICENSE'
 
 permissions:

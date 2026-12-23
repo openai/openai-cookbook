@@ -1,14 +1,21 @@
 [
   {
-    "entry": "examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb",
+    "entry": "examples/agent_optimization/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/cost-optimization",
-    "source": "examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agent_optimization/compare.py",
+    "models": [
+      "gpt-6.3-astra",
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agent_optimization/requirements.txt"
+    ],
+    "tests": [
+      "examples/agent_optimization/test_support.py"
+    ]
   },
   {
     "entry": "examples/agents_api/apps/data_analyst/README.md",

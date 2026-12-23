@@ -1,8 +1,8 @@
 # Find recurring handoff patterns in agent traces
 
-An electric vehicle order reaches a human reviewer after a buildability check. Is that escalation a sign of a bad decision? In one group of 75 simulated orders, the same handoff appeared in all 58 that failed a check. It also appeared in all 17 that passed.
+A buildability agent sends an electric vehicle order to an escalation agent. Is that handoff a sign of a bad decision? In one group of 75 simulated orders, the same handoff appeared in all 58 that failed a check. It also appeared in all 17 that passed.
 
-That comparison changes what to investigate. Start with the decisions the agents made around the handoff. Removing the escalation could also break the orders that passed.
+Start by inspecting the decisions around the handoff. The simulation can approve reviews automatically, so a handoff to the escalation agent doesn't establish that a human reviewed the order.
 
 In this macro evaluation, you'll group runs by how agents passed work to one another. Then you'll use saved Promptfoo grades to decide which group deserves a closer look. The example runs offline. You can also compare the local grouping with one built from OpenAI embeddings.
 
@@ -25,7 +25,7 @@ The command prints a JSON report. Start with `runner_errors` and `population`. T
 | Orders that failed at least one saved check | 539 |
 | Orders that passed every saved check | 453 |
 
-The 539 failures describe the 992 graded traces. Track runner reliability separately. Each order counts once even if multiple checks failed. The saved grades measure the simulation under its original rubric. They don't establish that every flagged order was a business error.
+The 539 failures describe the 992 graded traces. Track runner reliability separately. Each failing order counts once. In this dataset, 109 orders failed more than one check. The saved grades measure the simulation under its original rubric. They don't establish that every flagged order was a business error.
 
 ## Group the traces without using the answers
 
@@ -54,7 +54,7 @@ In `top_pattern`, start with `failed_checks`. In the first group, 51 orders fail
 
 For the handoff from `BuildabilityValidationAgent` to `HumanEscalationAgent`, the counts were 58 and 75. That means all 17 passing orders also took that path. The handoff alone doesn't distinguish a bad decision from a good one.
 
-Read `examples` to compare a failed run with a passing run when both exist. The script prefers the same scenario for the passing control. Each window shows up to three handoffs before the first warning or error, or the final three if neither occurred. The window describes timing. It doesn't show which event caused the failure.
+Read `examples` to compare a failed run with a passing run when both exist. The script prefers the same scenario for the passing control. Each window shows up to three handoffs before the first warning or error status event, or the final three if neither status appeared. The script ignores span events. The window describes timing. It doesn't show which event caused the failure.
 
 For a follow-up, open the matching `trace_bundles/<run_id>.json` members in the archive. Compare the tradeoffs that the two orders presented, the decision the policy required, and the final recommendation. Review the original grading rationale in `data/eval_labels.jsonl`. Turn a confirmed mistake and its passing control into a regression pair.
 
@@ -68,7 +68,7 @@ uv run --no-env-file --python 3.14 --with-requirements requirements.txt python e
 
 This run sends 273 distinct descriptions of handoff counts from the bundled simulation to `text-embedding-3-small` in five batches. It sends no raw event payloads, run IDs, scenarios, or grades. The script restores all repeated orders before clustering. See [embeddings](https://developers.openai.com/api/docs/guides/embeddings) for how OpenAI represents text as vectors.
 
-Compare the number of unassigned traces, the scenarios in the leading group, and the failures it captures. Numeric cluster IDs are local to a run. If the two methods point to different problems, inspect examples from both before prioritizing a fix.
+One live run used 80,704 input tokens and found 18 groups. It left 171 orders unassigned. The leading group still had 58 failing orders out of 75. That makes the local run a good starting point for this dataset. Compare the number of unassigned traces, the scenarios in the leading group, and the failures it captures. Numeric cluster IDs are local to a run. If the two methods point to different problems, inspect examples from both before prioritizing a fix.
 
 See the [README](https://github.com/openai/openai-cookbook/blob/main/examples/partners/macro_evals_for_agentic_systems/README.md) for tests and [evaluation best practices](https://developers.openai.com/api/docs/guides/evaluation-best-practices) for designing a regression suite. The [original notebook](https://github.com/openai/openai-cookbook/blob/5c77c7f651af51a26ed07eb867a2a7f0e3490140/examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.ipynb) preserves the earlier interactive plots, broader trace documents, and graph analysis.
 

@@ -418,7 +418,7 @@
 - title: Find recurring handoff patterns in agent traces
   path: examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.md
   slug: macro-evals-for-agentic-systems
-  description: Cluster handoffs from synthetic agent traces, rank groups by failed checks, and compare a failure with a passing control.
+  description: Cluster handoffs from synthetic agent traces, rank groups by the number of failing orders, and compare a failure with a passing control.
   date: 2026-05-19
   authors:
     - shikhar-cyber

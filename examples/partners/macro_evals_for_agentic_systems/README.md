@@ -1,6 +1,6 @@
 # Macro evaluations for agent traces
 
-Find repeated handoffs in 992 synthetic order traces, count failed checks per group, and review an example with a passing control when available. Read the [walkthrough](macro_evals_for_agentic_systems.md) and the [evaluation guide](https://developers.openai.com/api/docs/guides/evaluation-best-practices).
+Find repeated handoffs in 992 synthetic order traces, count orders that failed at least one check per group, and review an example with a passing control when available. Read the [walkthrough](macro_evals_for_agentic_systems.md) and the [evaluation guide](https://developers.openai.com/api/docs/guides/evaluation-best-practices).
 
 ## Run locally
 

@@ -1,41 +1,35 @@
 # Replay an agent evaluation
 
-Inspect the evidence behind an agent change before running the full
-[agent improvement loop](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement_loop.ipynb).
-From the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook),
-run the [replay script](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/replay.py)
-with Python 3.11 or later. This replay needs no credentials or packages.
+Inspect a saved Promptfoo report to see why an agent failed a check. You need Python 3.11 or later. The replay uses the standard library and needs no API key.
+
+## Find the failed check
+
+From an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), run the [replay script](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/replay.py).
 
 ```bash
-python examples/agents_sdk/agent_improvement/replay.py
+cd examples/agents_sdk/agent_improvement
+python3 replay.py
 ```
 
-The synthetic [saved run](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/demo.json)
-has two checks. One passed. In the other,
-the agent claimed an audit had finished. Look at `audit-status` in the output
-to find the trace and the grader's explanation. A useful next change would be
-to ask the agent to cite the audit stage before it claims completion. Run the
-same checks again after a change to see whether that helped.
+The [saved example](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/demo.json) has two checks. One passed. In the other, the agent claimed an audit had finished. Look for `audit-status`, trace `demo-2`, and the grader's explanation. Ask the agent to cite the audit stage before claiming completion, then compare the same checks after the change.
 
-## Inspect your own run
+## Inspect a new run
 
-Use a single-provider report with the same flat assertions as the notebook.
-Replace the path below with your local report. Keep reports private if they
-include customer data.
+Follow the [agent improvement walkthrough](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement_loop.md) to generate a new report. It includes a local demo and a separate paid comparison with the Agents SDK. From the same directory, replay the demo report with this command.
 
 ```bash
-python examples/agents_sdk/agent_improvement/replay.py path/to/promptfoo_results.json
+python3 replay.py outputs/demo/report.json
 ```
 
-The script reads recorded grades and exits successfully even when an agent
-fails a check. It stops with an error if it cannot confirm that every declared
-rubric received a grade. Use the complete export from the notebook's pinned
-Promptfoo version. If a grader was unavailable, fix that before using the
-results to change your agent.
+The script reads single-provider Promptfoo reports with flat assertions and a trace ID for each evaluation. It exits successfully when a recorded answer fails an assertion. It rejects execution errors, duplicate evaluation IDs, and incomplete rubric grades. A report alone cannot tell you which tests are missing. The walkthrough uses the original test list to verify the report before writing a Codex handoff.
 
-Only the notebook has the full suite to check for missing results.
-The live steps run agents and graders and can incur costs.
+Keep reports private. If a grader failed, repeat the run in a fresh output directory before changing the agent. See [Run and compare Promptfoo evals](https://developers.openai.com/api/docs/guides/promptfoo-evals) for more on choosing tests.
 
-See [Agent evals](https://developers.openai.com/api/docs/guides/agent-evals)
-for more on choosing tests. To run the local checks, use
-`uv run --with openai python examples/agents_sdk/test_agent_improvement_workspace.py`.
+## Run the local tests
+
+The first command tests replay without dependencies. The second uses [uv](https://docs.astral.sh/uv/) and Python 3.14 for the comparison tests. Neither command calls the API.
+
+```bash
+python3 ../test_agent_improvement_workspace.py
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_loop.py -v
+```

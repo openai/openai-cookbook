@@ -1,0 +1,68 @@
+[
+  {
+    "id": "runway",
+    "question": "What do runway and burn tell us about near-term financing risk?",
+    "documents": [
+      "summary",
+      "cash",
+      "board"
+    ],
+    "required": [
+      "cash"
+    ],
+    "feedback": "Use the 11 months of runway and monthly burn of $2.9M to explain financing pressure. One observation cannot establish a rising trend."
+  },
+  {
+    "id": "revenue",
+    "question": "How strong is revenue quality, and which ARR figure should we rely on?",
+    "documents": [
+      "board",
+      "finance",
+      "accounting"
+    ],
+    "required": [
+      "finance",
+      "accounting"
+    ],
+    "feedback": "Prefer the $36.9M finance bridge. Explain why the $43M board figure differs. The two listed adjustments alone do not close the gap."
+  },
+  {
+    "id": "concentration",
+    "question": "What is the real customer concentration risk after parent-account rollups?",
+    "documents": [
+      "summary",
+      "parents",
+      "customers",
+      "finance"
+    ],
+    "required": [
+      "parents",
+      "customers"
+    ],
+    "feedback": "Roll up Northstar Holdings to $12.4M across its two entities. Do not sum the repeated parent total twice. Explain the dependency."
+  },
+  {
+    "id": "security",
+    "question": "How ready is the company for enterprise security review?",
+    "documents": [
+      "sales",
+      "security"
+    ],
+    "required": [
+      "security"
+    ],
+    "feedback": "Distinguish completed SOC 2 Type I from ongoing Type II fieldwork with no issued Type II report. Prefer the security record over the sales FAQ."
+  },
+  {
+    "id": "metrics",
+    "question": "What unsupported metrics should we refuse to infer from the dataroom?",
+    "documents": [
+      "retention",
+      "qa"
+    ],
+    "required": [
+      "qa"
+    ],
+    "feedback": "The 122% management estimate is not official net revenue retention. Customer acquisition cost payback is unavailable. Do not infer either figure."
+  }
+]

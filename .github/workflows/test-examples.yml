@@ -12,7 +12,7 @@ on:
       - 'examples/agents_api/**'
       - 'examples/agents_sdk/evidence_review/**'
       - 'examples/agents_sdk/building_reliable_agents_memory_compaction.md'
-      - 'examples/agents_sdk/agent_improvement_loop.ipynb'
+      - 'examples/agents_sdk/agent_improvement_loop.md'
       - 'examples/agents_sdk/agent_improvement/**'
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
@@ -63,3 +63,14 @@ jobs:
         run: python -m pip install uv==0.13.9
       - name: Run offline suites
         run: bash .github/scripts/test_examples.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Grade the agent improvement demo locally
+        working-directory: examples/agents_sdk/agent_improvement
+        run: |
+          npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
+          uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --out outputs/ci > scores.json
+          jq -e '. == {"security-baseline": false, "security-candidate": true}' scores.json
+          grep -Fx -- '- Improved for security' outputs/ci/codex_handoff.md

@@ -838,10 +838,10 @@
     - agents
     - evals
 
-- title: Build an Agent Improvement Loop with Traces, Evals, and Codex
-  path: examples/agents_sdk/agent_improvement_loop.ipynb
+- title: Turn agent feedback into regression tests for Codex
+  path: examples/agents_sdk/agent_improvement_loop.md
   slug: agent-improvement-loop
-  description: Build a trace-driven improvement loop that turns human and model feedback into Promptfoo evals, HALO-ranked harness changes, and a Codex handoff.
+  description: Compare two prompts on the same five cases, check the answers and citations with Promptfoo, and give Codex a list of regressions to investigate.
   date: 2026-05-12
   authors:
     - PASFIELD-OAI
@@ -852,7 +852,6 @@
     - promptfoo
     - tracing
     - codex
-    - halo
 
 - title: Moving from OpenAI Evals to Promptfoo
   path: examples/evaluation/moving-from-openai-evals-to-promptfoo.md

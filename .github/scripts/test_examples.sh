@@ -52,7 +52,15 @@ run_if_present() {
   fi
 }
 
-run_if_present examples/agents_sdk/test_agent_improvement_workspace.py --with openai
+run_if_present examples/agents_sdk/test_agent_improvement_workspace.py
+
+(
+  cd examples/agents_sdk/agent_improvement
+  test -f test_loop.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_loop.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 *.py ../test_agent_improvement_workspace.py
+  run_uv --with ruff==0.17.8 ruff format --check *.py ../test_agent_improvement_workspace.py
+)
 
 (
   cd examples/agents_sdk/evidence_review

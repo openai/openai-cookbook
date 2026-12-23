@@ -279,15 +279,24 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/agent_improvement_loop.ipynb",
+    "entry": "examples/agents_sdk/agent_improvement_loop.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/agent-evals",
-    "source": "examples/agents_sdk/agent_improvement_loop.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/api/docs/guides/promptfoo-evals",
+    "source": "examples/agents_sdk/agent_improvement/improve.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/agent_improvement/requirements.txt",
+      "examples/agents_sdk/agent_improvement/package.json",
+      "examples/agents_sdk/agent_improvement/package-lock.json"
+    ],
+    "tests": [
+      "examples/agents_sdk/agent_improvement/test_loop.py",
+      "examples/agents_sdk/test_agent_improvement_workspace.py"
+    ]
   },
   {
     "entry": "examples/agents_sdk/evidence_review/README.md",

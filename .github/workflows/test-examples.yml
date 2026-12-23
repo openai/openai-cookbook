@@ -18,6 +18,7 @@ on:
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
       - 'examples/audio/audio_understanding_voice_tuning/**'
       - 'examples/chatgpt/daily_usage_limits/**'
+      - 'examples/evaluation/**'
       - 'examples/chatgpt/workspace_agents/**'
       - 'examples/codex/Build_iterative_repair_loops_with_Codex.md'
       - 'examples/codex/iterative_repair/**'
@@ -74,3 +75,8 @@ jobs:
           uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --out outputs/ci > scores.json
           jq -e '. == {"security-baseline": false, "security-candidate": true}' scores.json
           grep -Fx -- '- Improved for security' outputs/ci/codex_handoff.md
+      - name: Replay the saved evaluation with the same Promptfoo install
+        working-directory: examples/evaluation/promptfoo_migration
+        run: |
+          python verify.py > replay.txt
+          grep -Fx 'Replay matched all 3 saved grades (2 passed).' replay.txt

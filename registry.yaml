@@ -853,10 +853,10 @@
     - tracing
     - codex
 
-- title: Moving from OpenAI Evals to Promptfoo
+- title: Verify an OpenAI Evals migration to Promptfoo
   path: examples/evaluation/moving-from-openai-evals-to-promptfoo.md
   slug: moving-from-openai-evals-to-promptfoo
-  description: Manually recreate OpenAI Evals evaluations in Promptfoo, then run and validate them.
+  description: Replay saved answers in Promptfoo, check for missing cases, and compare a fresh run with the original grades.
   date: 2026-06-03
   authors:
     - kkahadze-oai

@@ -23,7 +23,7 @@ Development trials · `0530fa9651b4d569beb1a954547e09e13c57c3b5a6515930534c3ae95
 
 ## Lessons for team review
 
-The three drafts below are proposals. The [review record](saved-review.json) contains the audit outcomes and no approved lessons or owner decisions.
+The three drafts below are proposals. The [review record](https://github.com/openai/openai-cookbook/blob/c3178891db510a12e64cb382e3b3646c89f68850/examples/agents_sdk/governance_loop/example/saved-review.json) contains the audit outcomes and no approved lessons or owner decisions.
 
 - **Appeal of a denied return** · A passing original replay does not resolve the recorded failure to create a case, so hold the gain claim but investigate the discrepancy. Reproduce a disputed denial that was closed without a specialist case in a paired development check.<br>
   Evidence · Hold → Matched · Gain unproven

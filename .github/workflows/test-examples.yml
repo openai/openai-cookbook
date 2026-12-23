@@ -12,6 +12,8 @@ on:
       - 'examples/agents_api/**'
       - 'examples/agents_sdk/agent_improvement_loop.ipynb'
       - 'examples/agents_sdk/agent_improvement/**'
+      - 'examples/agents_sdk/context_personalization.md'
+      - 'examples/agents_sdk/context_personalization/**'
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
       - 'examples/audio/audio_understanding_voice_tuning/**'

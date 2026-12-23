@@ -728,10 +728,10 @@
     - webrtc
     - websockets
 
-- title: Context Engineering for Personalization - State Management with Long-Term Memory Notes
-  path: examples/agents_sdk/context_personalization.ipynb
+- title: Context engineering for personalization with a travel agent
+  path: examples/agents_sdk/context_personalization.md
   slug: context-personalization
-  description: Cookbook to build personalized agents with long-term memory state using the Agents SDK.
+  description: Use the Agents SDK to remember confirmed preferences across trips in one process, override them for one trip and clear the profile.
   date: 2026-01-05
   authors:
     - emreokcular

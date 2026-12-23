@@ -19,7 +19,7 @@ run_script() {
   run_uv --script "$1" -v
 }
 
-for app in document_review github_issues sev_bot slack_bot; do
+for app in data_analyst document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
 

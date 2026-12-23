@@ -62,7 +62,7 @@ The two chart prompts use fictional data. Verify the labels and the relative hei
 | Quarterly revenue | Q1 $42M, Q2 $51M, Q3 $63M, Q4 $78M |
 | Regional pipeline | North America 46%, Europe 29%, APAC 25% |
 
-Q4 revenue is about 86% higher than Q1. The regional figures describe shares at a point in time. They don't show whether each region grew. Use a native chart linked to the data if you need editable values or reliable numeric precision.
+Q4 revenue is about 86% higher than Q1. A bar chart with a zero baseline should show the fourth bar at about 1.86 times the height of the first. Check the proportions even if all four labels are correct. The regional figures describe shares at a point in time. They don't show whether each region grew. Use a native chart linked to the data if you need editable values or reliable numeric precision.
 
 ![Historical board slide with two charts over a navy gradient](images/transparent-image-assets/enterprise-chart-slide.png)
 

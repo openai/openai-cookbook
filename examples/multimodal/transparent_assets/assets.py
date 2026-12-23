@@ -23,9 +23,8 @@ BUNDLED = HERE.parent / "images" / "transparent-image-assets"
 
 def inspect_png(data: bytes, size: str | None = None) -> float:
     """Return the percentage of fully transparent pixels for this exercise."""
-    reader = png.Reader(bytes=data)
     try:
-        width, height, rows, info = reader.read()
+        width, height, rows, info = png.Reader(bytes=data).read()
         if (
             info["planes"] != 4
             or info["bitdepth"] != 8
@@ -56,7 +55,7 @@ def inspect_png(data: bytes, size: str | None = None) -> float:
             alpha = row[3::4]
             clear += alpha.count(0)
             visible += sum(value >= 128 for value in alpha)
-    except (png.Error, zlib.error) as exc:
+    except (EOFError, png.Error, zlib.error) as exc:
         raise ValueError("Invalid PNG.") from exc
     pixels = width * height
     if min(clear, visible) < 0.01 * pixels:

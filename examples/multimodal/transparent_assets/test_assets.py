@@ -62,7 +62,7 @@ class PngTests(unittest.TestCase):
         data = fixture(visible=5000)
         with self.assertRaises(ValueError):
             assets.inspect_png(data, "1024x1024")
-        for broken in (data[:60], b"invalid"):
+        for broken in (b"", data[:60], b"invalid"):
             with self.assertRaises((OSError, SyntaxError, ValueError)):
                 assets.inspect_png(broken)
 
@@ -227,6 +227,15 @@ class GalleryTests(unittest.TestCase):
             self.cli("--generate", "design-sticker")
         self.assertNotIn("sensitive", str(caught.exception))
         self.assertFalse(list(self.root.rglob("index.html")))
+
+    def test_empty_png_reports_partial_folder_before_spending(self):
+        (assets.BUNDLED / "design-sticker.png").write_bytes(b"")
+        with self.assertRaisesRegex(SystemExit, "Inspect partial files") as caught:
+            self.cli("--generate", "garden-candle")
+        (directory,) = self.root.iterdir()
+        self.assertIn(str(directory), str(caught.exception))
+        self.assertFalse((directory / "index.html").exists())
+        self.client.assert_not_called()
 
     def test_missing_asset_prevents_spending(self):
         with (

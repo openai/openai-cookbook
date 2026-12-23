@@ -398,6 +398,23 @@
     ]
   },
   {
+    "entry": "examples/audio/speaker_aware_meeting_intelligence/sample/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/audio-understanding",
+    "source": "examples/audio/speaker_aware_meeting_intelligence/sample/brief.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/audio/speaker_aware_meeting_intelligence/sample/requirements.txt"
+    ],
+    "tests": [
+      "examples/audio/speaker_aware_meeting_intelligence/sample/test_brief.py"
+    ]
+  },
+  {
     "entry": "examples/audio/duplex_voice_agent_evaluation/README.md",
     "owner": null,
     "stage": "candidate",

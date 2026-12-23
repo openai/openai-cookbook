@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
+      - 'examples/audio/speaker_aware_meeting_intelligence/**'
       - 'examples/audio/diarization/**'
       - 'examples/agents_api/**'
       - 'examples/agents_sdk/agent_improvement_loop.ipynb'

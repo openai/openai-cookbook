@@ -30,6 +30,7 @@ on:
       - 'examples/skills_in_api.ipynb'
       - 'examples/test_skills_in_api.py'
       - 'images/3C_insurance_form.png'
+      - 'examples/agents_sdk/migrate-from-claude-agent-sdk/**'
       - 'images/NotRealCorp_chart.png'
       - 'LICENSE'
 

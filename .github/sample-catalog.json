@@ -312,6 +312,23 @@
     "tests": null
   },
   {
+    "entry": "examples/agents_sdk/migrate-from-claude-agent-sdk/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/guardrails-approvals",
+    "source": "examples/agents_sdk/migrate-from-claude-agent-sdk/flight_migration.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/test_flight_migration.py"
+    ]
+  },
+  {
     "entry": "examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb",
     "owner": null,
     "stage": "candidate",

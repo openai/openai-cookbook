@@ -28,6 +28,15 @@ for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b
 done
 
 run_script examples/test_skills_in_api.py
+
+(
+  cd examples/agents_sdk/migrate-from-claude-agent-sdk
+  test -f test_flight_migration.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_flight_migration.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 run_script examples/multimodal/test_transparent_image_assets.py
 
 # Discovery puts the example's own modules on the import path. Guard against

@@ -504,7 +504,7 @@
 - title: Migrate from the Claude Agent SDK to the OpenAI Agents SDK
   path: examples/agents_sdk/migrate-from-claude-agent-sdk/README.md
   slug: migrate-from-claude-agent-sdk
-  description: Learn how to migrate Claude Agent SDK applications to the OpenAI Agents SDK, including tool mapping, guardrails, handoffs, approvals, and sandbox boundaries.
+  description: Migrate a flight advisor's tools and policy checks, compare two known decisions, and pause a checked-bag request for human approval.
   date: 2026-05-07
   authors:
     - anshgupta-oai

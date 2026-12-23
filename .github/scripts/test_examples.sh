@@ -67,6 +67,7 @@ test_codex_example() (
 
 test_codex_example goals test_checkout.py
 test_codex_example workflow_review test_review_plan.py
+test_codex_example reporting_parity test_report.py
 
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
   --with-requirements examples/decisions/product_content_review/requirements.txt

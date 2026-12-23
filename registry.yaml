@@ -757,7 +757,7 @@
 - title: Modernizing your Codebase with Codex
   path: examples/codex/code_modernization.md
   slug: code-modernization
-  description: Cookbook to modernize legacy codebases using the OpenAI Codex CLI.
+  description: Find a rounding error with Codex, compare a new reporting job with a fixed reference, and plan a COBOL migration around parity tests.
   date: 2025-11-19
   authors:
     - derrickchoi-openai

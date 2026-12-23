@@ -529,6 +529,21 @@
     ]
   },
   {
+    "entry": "examples/codex/reporting_parity/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/reporting_parity/report.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/reporting_parity/test_report.py"
+    ]
+  },
+  {
     "entry": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
     "owner": null,
     "stage": "candidate",

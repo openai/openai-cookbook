@@ -1,16 +1,5 @@
 [
   {
-    "entry": "examples/How_to_count_tokens_with_tiktoken.ipynb",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/token-counting",
-    "source": "examples/How_to_count_tokens_with_tiktoken.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
-  },
-  {
     "entry": "examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb",
     "owner": null,
     "stage": "candidate",

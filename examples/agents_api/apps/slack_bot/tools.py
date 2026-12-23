@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 # shortcut: stop after 2,000 members, because users.list allows about 20 calls a
 # minute. Cache the member list to search a larger workspace.
 MAX_MEMBER_PAGES = 10
+MAX_TEAMMATES = 20
 
 
 def define_tool(
@@ -95,11 +96,11 @@ def slack_handlers(
                         }
                     )
             cursor = (response.get("response_metadata") or {}).get("next_cursor")
-            if not cursor or len(matches) >= 20:
+            if not cursor or len(matches) >= MAX_TEAMMATES:
                 break
         return {
-            "users": matches[:20],
-            "truncated": bool(cursor) or len(matches) > 20,
+            "users": matches[:MAX_TEAMMATES],
+            "truncated": bool(cursor) or len(matches) > MAX_TEAMMATES,
         }
 
     async def list_slack_files(_arguments: dict[str, Any]) -> dict[str, Any]:

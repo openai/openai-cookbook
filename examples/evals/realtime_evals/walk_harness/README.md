@@ -28,25 +28,25 @@ manually (VAD off), and records responses, tool calls, and latency metrics.
 
 1) Install ffmpeg (required for mu-law WAV encoding):
 
-```
+```bash
 brew install ffmpeg
 ```
 
 2) Generate audio assets:
 
-```
+```bash
 python walk_harness/generate_audio.py
 ```
 
 3) Run the eval harness:
 
-```
+```bash
 python walk_harness/run_realtime_evals.py
 ```
 
 4) Quick smoke test:
 
-```
+```bash
 python walk_harness/run_realtime_evals.py --max-examples 2
 ```
 

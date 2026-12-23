@@ -21,6 +21,8 @@ on:
       - 'examples/codex/data/docs/**'
       - 'examples/codex/goals/**'
       - 'examples/codex/using_goals_in_codex.md'
+      - 'examples/codex/workflow_review/**'
+      - 'examples/codex/iterating-development-workflows-with-codex.md'
       - 'examples/codex/test_iterative_repair.py'
       - 'examples/decisions/**'
       - 'examples/multimodal/document_and_multimodal_understanding_tips.ipynb'

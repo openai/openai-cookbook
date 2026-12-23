@@ -39,7 +39,7 @@ result = client.images.generate(
 )
 ```
 
-The runner decodes the response, verifies the PNG and checks that a new image has the requested dimensions. Some bundled images use older sizes. A file with an alpha channel can still be completely opaque. For this exercise, at least 1% of pixels must be fully transparent and at least 1% must have an alpha value of 128 or more out of 255. These thresholds reject images with too little clear space or too little visible artwork. They can't tell whether an edge looks natural.
+The runner decodes the response and checks for a non-interlaced, 8-bit RGBA PNG with the requested dimensions. Some bundled images use older sizes. A file with an alpha channel can still be completely opaque. For this exercise, at least 1% of pixels must be fully transparent and at least 1% must have an alpha value of 128 or more out of 255. These thresholds reject images with too little clear space or too little visible artwork. They can't tell whether an edge looks natural.
 
 ## Check the four layouts
 

@@ -4,12 +4,12 @@ import argparse
 import base64
 import os
 import sys
-from io import BytesIO
+import zlib
 from pathlib import Path
 from tempfile import mkdtemp
 
+import png
 from openai import OpenAI, OpenAIError
-from PIL import Image
 
 if sys.flags.safe_path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -23,24 +23,45 @@ BUNDLED = HERE.parent / "images" / "transparent-image-assets"
 
 def inspect_png(data: bytes, size: str | None = None) -> float:
     """Return the percentage of fully transparent pixels for this exercise."""
-    with Image.open(BytesIO(data), formats=("PNG",)) as image:
+    reader = png.Reader(bytes=data)
+    try:
+        width, height, rows, info = reader.read()
         if (
-            image.mode != "RGBA"
-            or image.is_animated
-            or max(image.size) > 2048
-            or (size and f"{image.width}x{image.height}" != size)
+            info["planes"] != 4
+            or info["bitdepth"] != 8
+            or info["interlace"]
+            or not 0 < width <= 2048
+            or not 0 < height <= 2048
+            or (size is not None and f"{width}x{height}" != size)
         ):
             raise ValueError(
-                "Expected a single RGBA PNG with the requested dimensions."
+                "Expected a non-interlaced 8-bit RGBA PNG of the requested size."
             )
-        image.verify()
-    # Reopen after verify() to check the actual pixels as well as the PNG chunks.
-    with Image.open(BytesIO(data), formats=("PNG",)) as image:
-        alpha = image.getchannel("A").histogram()
-        pixels = image.width * image.height
-        if alpha[0] < 0.01 * pixels or sum(alpha[128:]) < 0.01 * pixels:
-            raise ValueError("Expected both clear background and visible artwork.")
-        return 100 * alpha[0] / pixels
+        # PyPNG can read the first frame of an animation. Require a static file
+        # and bound the decompressed input before decoding its rows.
+        decoder = zlib.decompressobj()
+        remaining = height * (1 + width * 4)
+        for kind, payload in png.Reader(bytes=data).chunks():
+            if kind == b"acTL":
+                raise ValueError("Expected a single image.")
+            if kind == b"IDAT":
+                remaining -= len(decoder.decompress(payload, remaining + 1))
+                if remaining < 0 or decoder.unused_data:
+                    raise ValueError("Too much pixel data.")
+        if remaining or not decoder.eof:
+            raise ValueError("Incomplete pixel data.")
+
+        clear = visible = 0
+        for row in rows:
+            alpha = row[3::4]
+            clear += alpha.count(0)
+            visible += sum(value >= 128 for value in alpha)
+    except (png.Error, zlib.error) as exc:
+        raise ValueError("Invalid PNG.") from exc
+    pixels = width * height
+    if min(clear, visible) < 0.01 * pixels:
+        raise ValueError("Expected both clear background and visible artwork.")
+    return 100 * clear / pixels
 
 
 def generate(client: OpenAI, name: str) -> bytes:
@@ -113,8 +134,6 @@ def run(names: list[str]) -> Path:
         OSError,
         ValueError,
         OpenAIError,
-        Image.DecompressionBombError,
-        SyntaxError,
     ) as error:
         # Preserve earlier successful generations if a later request failed.
         raise RuntimeError(
@@ -130,6 +149,7 @@ def main():
         "--generate",
         choices=tuple(ASSETS),
         nargs="+",
+        action="extend",
         default=[],
         metavar="NAME",
         help="Make one paid request per selected asset. Choose from "

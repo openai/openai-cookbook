@@ -13,11 +13,15 @@ uv run --no-env-file --python 3.14 --with-requirements requirements.txt python a
 
 The first run installs [the dependencies](requirements.txt). After setup, the default command uses only the bundled files. It ignores `RUN_IMAGE_GENERATION` and needs no API key. Open the printed `index.html` path in your browser.
 
-Look for two garments with the same print and twelve pairs of images on cream and navy. Each pair uses one PNG. The percentage counts pixels with an alpha value of zero. [assets.py](assets.py) checks PNG structure, RGBA mode, dimensions and the alpha histogram. [preview.html](preview.html) supplies the backgrounds and positions the print with CSS.
+Look for two garments with the same print and twelve pairs of images on cream and navy. Each pair uses one PNG. The percentage counts pixels with an alpha value of zero. [assets.py](assets.py) uses PyPNG to check the PNG structure, RGBA channels, dimensions and pixel opacity. [preview.html](preview.html) supplies the backgrounds and positions the print with CSS.
 
 ## Try the Image API
 
-Set `OPENAI_API_KEY` in your shell for a project with access to `gpt-image-2.6-flare`. Keep the key out of files and command history. The example sends only text prompts and generation options. It doesn't upload existing images.
+See the [Image API guide](https://developers.openai.com/api/docs/guides/image-generation) for the supported request options. Set `OPENAI_API_KEY` in your shell for a project with access to `gpt-image-2.6-flare`. Keep the key out of files and command history. The example sends only text prompts and generation options. It doesn't upload existing images.
+
+Every run creates a new `png-review-*` directory under the current directory. It contains the PNG files and, after a successful run, `index.html`. The files are local and the sample never replaces a bundled image. You can delete the generated directory after review.
+
+If a request or image check fails, inspect the partial directory before retrying. A request may have been billed. The runner disables SDK retries and keeps earlier validated PNGs. A rerun uses a fresh directory and requests each selected name again. It won't reuse partial results.
 
 The command below makes **four paid image requests** at high quality, one per name. For one request, keep only `merchandise-design` after `--generate`. See [prompts.py](prompts.py) or use `--help` for the full set of names.
 
@@ -26,10 +30,6 @@ uv run --no-env-file --python 3.14 --with-requirements requirements.txt python a
 ```
 
 Open the new path. Check that exactly the chosen cards show the model name. The remaining cards say **Bundled**. Both shirts should use the print from the new folder. Check chart text against the fictional values in the prompt before sharing.
-
-Every run creates a new `png-review-*` directory under the current directory. It contains the PNG files and, after a successful run, `index.html`. The files are local and the sample never replaces a bundled image. You can delete the generated directory after review.
-
-If a request or image check fails, inspect the partial directory before retrying. A request may have been billed. The runner disables SDK retries and keeps earlier validated PNGs. A rerun uses a fresh directory and requests each selected name again. It won't reuse partial results.
 
 ## Test and maintain the sample
 

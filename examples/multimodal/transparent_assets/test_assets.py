@@ -5,6 +5,7 @@ import io
 import os
 import sys
 import unittest
+import zlib
 from contextlib import chdir, redirect_stderr, redirect_stdout
 from html.parser import HTMLParser
 from pathlib import Path
@@ -12,19 +13,21 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from PIL import Image
+import png
 
 import assets
 from prompts import ASSETS
 
 
-def fixture(mode="RGBA", color=(10, 10, 10, 0), visible=0):
-    # Synthetic test pixels. No image requests in this suite.
-    image = Image.new(mode, (100, 100), color)
-    if visible:
-        image.putdata([(0, 0, 0, 255)] * visible + [color] * (10_000 - visible))
+def fixture(visible=0, *, rgba=True):
+    # Synthetic bytes for tests, independent of the bundled files.
     buffer = io.BytesIO()
-    image.save(buffer, "PNG")
+    pixels = (
+        ([0, 0, 0, 255] * visible + [0, 0, 0, 0] * (10_000 - visible))
+        if rgba
+        else [255] * 30_000
+    )
+    png.Writer(100, 100, greyscale=False, alpha=rgba).write_array(buffer, pixels)
     return buffer.getvalue()
 
 
@@ -40,16 +43,16 @@ class Sources(HTMLParser):
 
 class PngTests(unittest.TestCase):
     def test_requires_visible_artwork_and_background(self):
-        for png in [
-            fixture("RGB", "white"),
+        for data in [
+            fixture(rgba=False),
             fixture(),
-            fixture(color=(0, 0, 0, 255)),
+            fixture(visible=10_000),
             fixture(visible=1),
             fixture(visible=9999),
             fixture(visible=99),
         ]:
             with self.assertRaises(ValueError):
-                assets.inspect_png(png)
+                assets.inspect_png(data)
 
     def test_threshold_is_inclusive(self):
         self.assertEqual(assets.inspect_png(fixture(visible=100)), 99)
@@ -62,6 +65,18 @@ class PngTests(unittest.TestCase):
         for broken in (data[:60], b"invalid"):
             with self.assertRaises((OSError, SyntaxError, ValueError)):
                 assets.inspect_png(broken)
+
+    def test_rejects_animation_and_wrong_amounts_of_pixel_data(self):
+        header, *_, end = png.Reader(bytes=fixture(visible=5000)).chunks()
+        for kind, payload in [
+            (b"acTL", b"\0" * 8),
+            (b"IDAT", zlib.compress(b"\0" * 50_000)),
+            (b"IDAT", zlib.compress(b"\0" * 10)),
+        ]:
+            buffer = io.BytesIO()
+            png.write_chunks(buffer, [header, (kind, payload), end])
+            with self.assertRaises(ValueError):
+                assets.inspect_png(buffer.getvalue())
 
     def test_rejects_invalid_base64_and_missing_images(self):
         client = Mock()
@@ -103,6 +118,12 @@ class GalleryTests(unittest.TestCase):
             )
         )
         self.client = self.enterContext(patch("assets.OpenAI"))
+        self.real_bundle = assets.BUNDLED
+        local = Path(self.enterContext(TemporaryDirectory()))
+        image = fixture(visible=2500)
+        for name in ASSETS:
+            (local / f"{name}.png").write_bytes(image)
+        self.enterContext(patch.object(assets, "BUNDLED", local))
         self.generate = self.client.return_value.__enter__.return_value.images.generate
 
     def cli(self, *flags):
@@ -123,6 +144,7 @@ class GalleryTests(unittest.TestCase):
             self.assertTrue((page.parent / name).is_file())
 
     def test_bundled_cli_ignores_old_generation_flag(self):
+        self.enterContext(patch.object(assets, "BUNDLED", self.real_bundle))
         page = self.cli()
         self.client.assert_not_called()
         self.check_gallery(page)
@@ -132,6 +154,15 @@ class GalleryTests(unittest.TestCase):
             self.assertEqual(
                 (page.parent / png).read_bytes(), (assets.BUNDLED / png).read_bytes()
             )
+
+    def test_repeated_generate_flags_keep_every_name(self):
+        names = ["merchandise-design", "design-sticker"]
+        with patch.object(assets, "run", return_value="index.html") as run:
+            self.cli("--generate", names[0], "--generate", names[1])
+        run.assert_called_once_with(names)
+        with self.assertRaisesRegex(SystemExit, "at most once"):
+            self.cli("--generate", names[0], "--generate", names[0])
+        self.client.assert_not_called()
 
     def test_live_preview_uses_returned_png(self):
         # Use a small deterministic stub for the one paid response.

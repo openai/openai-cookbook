@@ -19,14 +19,6 @@ run_script() {
   run_uv --script "$1" -v
 }
 
-for app in document_review github_issues sev_bot slack_bot; do
-  run_script "examples/agents_api/apps/$app/test_$app.py"
-done
-
-for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b modal oci vercel; do
-  run_script "examples/agents_api/sandboxes/$provider/application_managed/test_${provider}_lifecycle.py"
-done
-
 (
   cd examples/gpt-5/personalities
   test -f test_compare.py
@@ -34,6 +26,14 @@ done
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_uv --with ruff==0.17.8 ruff format --check .
 )
+
+for app in document_review github_issues sev_bot slack_bot; do
+  run_script "examples/agents_api/apps/$app/test_$app.py"
+done
+
+for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b modal oci vercel; do
+  run_script "examples/agents_api/sandboxes/$provider/application_managed/test_${provider}_lifecycle.py"
+done
 
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py

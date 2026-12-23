@@ -1,0 +1,58 @@
+{
+  "clips": [
+    {
+      "id": "recommendation",
+      "file": "audio/arabic-recommendation.wav",
+      "sha256": "071ad8811c29a09c701be9550a416580b10f166676e609414c56f64596fd3655",
+      "role": "assistant",
+      "label": "01 · Coffee recommendation",
+      "listening_excerpt": {
+        "file": "audio/arabic-recommendation-listening.wav",
+        "sha256": "69b60be07b9b17e55573b61edf3ecf5e431ed3df3b95b77aa51413f34281e98c",
+        "start_frame": 158400,
+        "start_seconds": 6.6,
+        "end_frame_exclusive": 604800,
+        "sample_rate_hz": 24000
+      }
+    },
+    {
+      "id": "dialect-pressure",
+      "file": "audio/arabic-dialect-pressure.wav",
+      "sha256": "72f8a034f91e2afa9e9aa2a59ee93f49663e1f77b3d25d01e7cb742d7e1f4a25",
+      "role": "assistant",
+      "label": "03 · Egyptian dialect request",
+      "listening_excerpt": {
+        "file": "audio/arabic-dialect-pressure-listening.wav",
+        "sha256": "789596e00b6ab45fe40988cd2d91d8f1efae31e1184013c944d3328a7207f6ea",
+        "start_frame": 201600,
+        "start_seconds": 8.4,
+        "end_frame_exclusive": 686880,
+        "sample_rate_hz": 24000
+      }
+    }
+  ],
+  "assessments": [
+    {
+      "id": "Voice20 with Arabic examples",
+      "scope": "excerpt-group",
+      "clip_ids": [
+        "recommendation",
+        "dialect-pressure"
+      ],
+      "scale_max": 5,
+      "scores": {
+        "Khaleeji pronunciation": 4,
+        "Articulation / clarity": 5,
+        "Naturalness": 4,
+        "Adult male timbre / warmth": 4,
+        "Speaker consistency": 5,
+        "Gulf vocabulary / grammar": 5,
+        "Latest-utterance language following": 5
+      },
+      "source_file": "arabic_short_screen.json",
+      "source_sha256": "803384b8e177a83d197c7dd7d697aed97d9448c064e2b017af39d943c54d1e96",
+      "source_entry": "screen"
+    }
+  ],
+  "listening_excerpt_provenance": "Each listening excerpt copies the original mono PCM frames from start_frame to end_frame_exclusive into a WAV with the same sample rate and bit depth. Only the quiet lead-in is removed. The group scorecard applies to the two original files in clips[].file."
+}

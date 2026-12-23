@@ -1,0 +1,144 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "openai>=3.72.0",
+#     "aiohttp>=3.14.5",
+#     "docker>=7.2.0",
+#     "python-dotenv>=1.2.4",
+#     "slack-sdk>=3.50.0",
+#     "slack-bolt>=1.31.1",
+# ]
+# ///
+
+"""Run offline with uv run test_slack_bot.py from this directory."""
+
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+from examples.agents_api.apps.slack_bot import agent
+
+
+class ThreadTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        client = MagicMock()
+        self.sessions = client.beta.agents.sessions
+        self.session = SimpleNamespace(
+            id="session",
+            status="idle",
+            environment=SimpleNamespace(
+                type="self_hosted",
+                id="env",
+                remote_url="https://example.invalid",
+            ),
+        )
+        self.sessions.create = AsyncMock(return_value=self.session)
+        self.sessions.delete = AsyncMock()
+        self.sessions.stream = MagicMock()
+        self.events = self.sessions.stream.return_value.__aenter__.return_value
+        self.executor = self.enterContext(patch.object(agent, "start_executor"))
+        self.bot = agent.SlackBot(client, AsyncMock())
+        self.bot.connections.get = AsyncMock(return_value=(None, []))
+        self.addAsyncCleanup(self.bot.close)
+
+    async def ask(self):
+        return await self.bot.answer(
+            "Help", thread_id="T:C:1", team_id="T", channel_id="C"
+        )
+
+    async def test_reply_and_follow_up_reuse_one_session(self):
+        self.sessions.retrieve = AsyncMock(return_value=self.session)
+        self.events.__aiter__.return_value = [
+            SimpleNamespace(type="agent.session.turn.output_text.delta", delta="Hello"),
+            SimpleNamespace(type="agent.session.turn.output_text.delta", delta="!"),
+            SimpleNamespace(type="agent.session.idle"),
+        ]
+        self.assertEqual(await self.ask(), "Hello!")
+        self.assertEqual(await self.ask(), "Hello!")
+        self.sessions.create.assert_awaited_once()
+        self.sessions.retrieve.assert_awaited_once_with("session")
+        self.executor.assert_called_once()
+        handlers = self.sessions.stream.call_args.kwargs["tool_handlers"]
+        self.bot.slack.conversations_history.return_value = {
+            "messages": [{"text": "hello"}]
+        }
+        result = await handlers["read_slack_channel"]({})
+        self.assertEqual(result["messages"][0]["text"], "hello")
+        self.bot.slack.conversations_history.assert_awaited_once_with(
+            channel="C", limit=20
+        )
+
+    async def test_missing_session_between_replies_gets_replaced(self):
+        self.bot.sessions["T:C:1"] = "missing"
+        stale = self.bot.sandboxes["T:C:1"] = MagicMock()
+        missing = agent.NotFoundError(
+            "gone", response=MagicMock(status_code=404), body=None
+        )
+        self.sessions.retrieve = AsyncMock(side_effect=missing)
+        self.events.__aiter__.return_value = [
+            SimpleNamespace(type="agent.session.turn.output_text.done", text="new"),
+            SimpleNamespace(type="agent.session.idle"),
+        ]
+        self.assertEqual(await self.ask(), "new")
+        stale.remove.assert_called_once_with(force=True)
+        self.sessions.create.assert_awaited_once()
+        self.assertEqual(self.bot.sessions["T:C:1"], "session")
+
+    async def test_expiry_during_shutdown_does_not_skip_remaining_threads(self):
+        self.bot.sessions.update({"a": "one", "b": "two", "c": "three"})
+
+        async def delete(session_id):
+            if session_id == "one":
+                self.bot.sessions.pop("b")
+
+        self.sessions.delete.side_effect = delete
+        await self.bot.close()
+        self.sessions.delete.assert_any_await("three")
+        self.assertFalse(self.bot.sessions)
+
+    async def test_cancel_drops_partial_reply(self):
+        self.events.__aiter__.return_value = [
+            SimpleNamespace(
+                type="agent.session.turn.output_text.delta", delta="partial"
+            ),
+            SimpleNamespace(type="agent.session.turn.cancelled"),
+        ]
+        self.assertEqual(await self.ask(), "Request cancelled.")
+        self.assertFalse(self.bot.active)
+
+    async def test_executor_failure_deletes_new_session(self):
+        self.executor.side_effect = RuntimeError("Docker unavailable")
+        with self.assertRaisesRegex(RuntimeError, "Docker unavailable"):
+            await self.ask()
+        self.sessions.delete.assert_awaited_once_with("session")
+        self.sessions.stream.assert_not_called()
+        self.assertFalse(self.bot.sessions)
+
+    async def test_expired_session_drops_partial_reply(self):
+        self.events.__aiter__.return_value = [
+            SimpleNamespace(
+                type="agent.session.turn.output_text.delta", delta="partial"
+            ),
+            SimpleNamespace(type="agent.session.expired"),
+        ]
+        with self.assertRaisesRegex(RuntimeError, "session expired"):
+            await self.ask()
+        self.assertFalse(self.bot.active)
+        self.assertNotIn("T:C:1", self.bot.sessions)
+        self.assertIn("T:C:1", self.bot.expired_threads)
+        self.sessions.delete.assert_awaited_once_with("session")
+        self.executor.return_value.remove.assert_called_once_with(force=True)
+        self.events.__aiter__.return_value = [
+            SimpleNamespace(type="agent.session.turn.output_text.done", text="retry"),
+            SimpleNamespace(type="agent.session.idle"),
+        ]
+        self.assertEqual(await self.ask(), "retry")
+        self.assertEqual(self.sessions.create.await_count, 2)
+        self.assertFalse(self.bot.expired_threads)
+
+
+if __name__ == "__main__":
+    unittest.main()

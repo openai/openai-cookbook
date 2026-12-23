@@ -1,0 +1,1384 @@
+{
+  "label": "AMI IS1009a · 179–659 s of the original recording",
+  "duration_seconds": 480,
+  "segments": [
+    {
+      "speaker": "FIO089",
+      "start": 9.060000000000002,
+      "end": 9.340000000000003,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 16.039999999999992,
+      "end": 16.27000000000001,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 16.560000000000002,
+      "end": 16.819999999999993,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 17.379999999999995,
+      "end": 23.400000000000006,
+      "text": "All right Here is what the functional design is supposed to achieve Um"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 24.78,
+      "end": 39.19999999999999,
+      "text": "That is it's gonna be individual work and then at the meeting we'll discuss what uh we have come up with The same goes for the conceptual design there will be individual work whic and then discussion afterwards"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 40.44,
+      "end": 43.120000000000005,
+      "text": "Detailed design same thing basically"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 41.46000000000001,
+      "end": 42.49000000000001,
+      "text": "Mm 'kay so"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 43.75999999999999,
+      "end": 47.44999999999999,
+      "text": "Three different types of design that we're gonna be concerned with okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 46.97999999999999,
+      "end": 48.27000000000001,
+      "text": "Mm-hmm Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 57.110000000000014,
+      "end": 59.379999999999995,
+      "text": "Functional conception"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 62.00999999999999,
+      "end": 63.5,
+      "text": "and detailed"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 64.94,
+      "end": 66.44999999999999,
+      "text": "I can't write with this thing"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 69.32,
+      "end": 72.03999999999999,
+      "text": "Maybe we should redesign it"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 72.80000000000001,
+      "end": 73.69999999999999,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 73.78999999999999,
+      "end": 75.69,
+      "text": "After we've finished the remote control we'll get to that"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 76.24000000000001,
+      "end": 78.74000000000001,
+      "text": "Yeah okay All right"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 81.01999999999998,
+      "end": 93.51999999999998,
+      "text": "Then tool training try out the white board participant can draw their favourite animal Does anybody want to go and see how the white board works So that in case we have to in the next meeting present something on the white board"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 95.68,
+      "end": 96.94999999999999,
+      "text": "You wanna go Eileen and"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 97.23000000000002,
+      "end": 99.88999999999999,
+      "text": "Okay I'll see what I can do See if I r"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 98.58999999999997,
+      "end": 100.86000000000001,
+      "text": "Whether you without hanging yourself"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 101.07999999999998,
+      "end": 106.50999999999999,
+      "text": "See if I remember how to draw a kitty cat or a rabbit or something"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 109.10000000000002,
+      "end": 112.14999999999998,
+      "text": "And remember you have to press so it works Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 111.06,
+      "end": 118.75,
+      "text": "So that it will record okay Um uh um traditional kitty cat"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 129.92000000000002,
+      "end": 131.64999999999998,
+      "text": "Fat a fat cat"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 132.19,
+      "end": 139.45,
+      "text": "I've a very fat cat And it likes to sit like that Okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 138.63,
+      "end": 139.04000000000002,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 141.52999999999997,
+      "end": 148.5,
+      "text": "And you're Francine right Would you like s like just to see um how it feels so that you have a little idea"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 143.23000000000002,
+      "end": 146.07999999999998,
+      "text": "Yes I'm Francina Yes sure"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 149.76999999999998,
+      "end": 153.82,
+      "text": "Am I supposed to wipe off that or okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 150.04000000000002,
+      "end": 150.26999999999998,
+      "text": "In"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 151.22000000000003,
+      "end": 152.52999999999997,
+      "text": "No no No that's okay"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 152.57999999999998,
+      "end": 154.36,
+      "text": "No Okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 154.57,
+      "end": 156.49,
+      "text": "I don't know we'll get to that later"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 157.01999999999998,
+      "end": 157.43,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 158.47000000000003,
+      "end": 160.63,
+      "text": "What should I draw"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 168.67000000000002,
+      "end": 169.31,
+      "text": "Snake"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 168.99,
+      "end": 170.77999999999997,
+      "text": "I'm going to draw a snake"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 176.86,
+      "end": 179.95,
+      "text": "How does it look like"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 178.32,
+      "end": 179.06,
+      "text": "Uh okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 179.57999999999998,
+      "end": 181.45,
+      "text": "Okay Okay"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 180.99,
+      "end": 185.82,
+      "text": "I hope the kitty cat is hungry 'cause I don't like snakes"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 188.25,
+      "end": 196.93,
+      "text": "Here's the project finance uh which of course we all have to think about when we design this thing Um selling price is supposed to be twenty five Euro"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 198.25,
+      "end": 207.08999999999997,
+      "text": "Uh profit aim for the company is fifty million Euro the market range unlimited meaning international"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 198.48000000000002,
+      "end": 198.93,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 207.52999999999997,
+      "end": 208.01999999999998,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 208.39999999999998,
+      "end": 214.64,
+      "text": "and the production cost should not exceed hopefully should be less than twelve fifty Euro"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 216.23000000000002,
+      "end": 219.51,
+      "text": "Mm 'kay that should keep everybody on their toes and challenged"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 219.76,
+      "end": 220.29000000000002,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 221.24,
+      "end": 221.93,
+      "text": "Profit"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 223.86,
+      "end": 227.48000000000002,
+      "text": "Um is fifty mm"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 224.81,
+      "end": 233.67000000000002,
+      "text": "So these are all things of course to remember with the budget and when you design to materials cost etcetera"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 240.16000000000003,
+      "end": 248.57999999999998,
+      "text": "Now uh the discussion I guess is um does anyone of you have experience with remote control"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 241.14,
+      "end": 241.45999999999998,
+      "text": "Oops"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 249.69,
+      "end": 252.54000000000002,
+      "text": "Yeah of course using remote control Yeah"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 249.95,
+      "end": 255.99,
+      "text": "I exp I s 'cause we we use 'em we use 'em right everyday And um"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 250.73000000000002,
+      "end": 251.10000000000002,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 257.56,
+      "end": 270.23,
+      "text": "now having used a remote control for years does anybody already have like an idea like things you didn't like with it things you would like to change things you would like to improve with this thing ye any first ideas"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 271.37,
+      "end": 281.58,
+      "text": "Would you like it to be smaller bigger have more have more buttons on it or maybe clearly better marked buttons you know things like that"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 272.06,
+      "end": 272.37,
+      "text": "Uh"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 274.94,
+      "end": 275.36,
+      "text": "Yeah I"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 280.86,
+      "end": 282.8,
+      "text": "Yeah Yeah"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 282.46,
+      "end": 307.73,
+      "text": "Yes I I feel that all the remote should be very compact Yeah those which we get here nowadays it's very long And um and it should have multi-purpose Like uh the remote control which we use for T_V_ it shou uh it should be used f uh for some other purpose also like controlling the uh temperature inside the house or for air-conditioners or for heating system"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 286.15,
+      "end": 287.45,
+      "text": "Small right Mm-hmm"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 290.29,
+      "end": 290.68,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 302.37,
+      "end": 303.62,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 302.7,
+      "end": 305.34,
+      "text": "Audio player Oh Okay"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 307.72,
+      "end": 316.26,
+      "text": "So it should be a multi-functional uh gadget that would um control all your household uh uh machines basically"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 309.48,
+      "end": 310.46,
+      "text": "Yes exactly"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 310.97,
+      "end": 311.4,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 311.4,
+      "end": 311.46,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 313.57,
+      "end": 313.92,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 314.31,
+      "end": 316.51,
+      "text": "Divides us Yeah Yeah"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 315.72,
+      "end": 316.68,
+      "text": "Yeah Exactly"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 318.24,
+      "end": 323.27,
+      "text": "At um twelve fifty Euros per"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 323.77,
+      "end": 324.46,
+      "text": "Well"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 324.78,
+      "end": 327.75,
+      "text": "Well who knows if we get a really good designer maybe we can do that"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 327.18,
+      "end": 327.79,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 329.17,
+      "end": 334.57000000000005,
+      "text": "We certainly can try to I agree with her that to market something successfully it should do some more things"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 334.11,
+      "end": 342.07000000000005,
+      "text": "It should be something new it should be s it it should do something different than than just what we have Now of course the other thing to think there is maybe the design"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 338.36,
+      "end": 338.76,
+      "text": "That's right"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 338.79999999999995,
+      "end": 339.74,
+      "text": "Yeah of course"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 339.13,
+      "end": 339.5,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 342.05999999999995,
+      "end": 346.40999999999997,
+      "text": "Yeah design should be yeah it should be different All the almost all the remotes"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 345.22,
+      "end": 359.73,
+      "text": "Like trendy no like f for earlier we saw maybe it should be something trendy you know Maybe it should different colours or materials or you know Um so yeah shapes right you know like kidney shape feels better in your hand or something you know"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 348.83000000000004,
+      "end": 354.04999999999995,
+      "text": "Yeah maybe ten I do yeah colours and al shapes also Yeah"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 348.9,
+      "end": 349.82000000000005,
+      "text": "Yes exactly"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 351.67999999999995,
+      "end": 353.69000000000005,
+      "text": "Are different shapes Yes"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 358.03,
+      "end": 358.48,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 359.09000000000003,
+      "end": 360.24,
+      "text": "Yeah of course yeah"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 359.53,
+      "end": 372.13,
+      "text": "Yeah okay friendly shape that would help I think another thing that would help is um if it beeps when you clap because I think one of the big things that happens is people lose them They can't find it"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 360.97,
+      "end": 361.33000000000004,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 365.12,
+      "end": 365.57000000000005,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 373.51,
+      "end": 386.64,
+      "text": "That is true because they put a newspaper or they put it behind a plant or we you know whatever And and they suddenly the phone rings and they want to turn the T_V_ off and they say where the hell is my my remote control yeah"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 376.67999999999995,
+      "end": 377.72,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 379.15999999999997,
+      "end": 379.63,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 387.02,
+      "end": 387.78,
+      "text": "So some"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 387.14,
+      "end": 396.78999999999996,
+      "text": "Well or yeah or if it's really if it's really in a dark spot that it gives out a a sound or a signal Yeah Mm-hmm So if lost"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 393.01,
+      "end": 395.66999999999996,
+      "text": "Yeah some beep or something like that so that we can go"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 393.64,
+      "end": 397.76,
+      "text": "Uh so so it's really the beep or or a light should blink"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 394.12,
+      "end": 394.25,
+      "text": "Or a b"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 397.74,
+      "end": 402.45000000000005,
+      "text": "If lost uh signal with b throw signal you know"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 398.03999999999996,
+      "end": 398.78,
+      "text": "Should ha"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 398.05999999999995,
+      "end": 398.37,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 399.58000000000004,
+      "end": 401.15999999999997,
+      "text": "A fluorescent signal yeah"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 401.39,
+      "end": 401.90999999999997,
+      "text": "Mm 'kay"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 402.48,
+      "end": 407.34000000000003,
+      "text": "Yeah maybe it should have a light so that we can we can just recognise where it is Yeah yeah"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 406.67999999999995,
+      "end": 413.53999999999996,
+      "text": "Exactly I mean just that's what I'm saying I'm just saying throw signal meaning just whether it's a beep or whether a light or"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 408.0,
+      "end": 408.95000000000005,
+      "text": "May not be beep"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 411.86,
+      "end": 414.03,
+      "text": "Beep or uh it's a light maybe it's a light"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 413.25,
+      "end": 426.71000000000004,
+      "text": "And do you think a good c c um clue for that is that it would respond to a clap or it would respond to your voice or it would respond what what should you have to do to make it beep or blink"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 426.67999999999995,
+      "end": 458.21000000000004,
+      "text": "Okay my my idea is maybe that the minute it's really hidden in in other words if it's like in a dark spot uh meaning you know like a newspaper is on top a sweater is on top or it it's behind a plant at that moment it's it's like it's like um what you call it a light s sensors you know In in that moment it has a sensor i it it gets a certain darkness it ge has a sensor and it gives out a signal whether that be a light signal or a beep I mean that we can discuss that later you know"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 434.29999999999995,
+      "end": 434.69000000000005,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 438.96000000000004,
+      "end": 439.26,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 446.54999999999995,
+      "end": 447.09000000000003,
+      "text": "Okay so"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 448.78999999999996,
+      "end": 449.0,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 449.28999999999996,
+      "end": 449.66999999999996,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 455.30999999999995,
+      "end": 458.63,
+      "text": "Yeah probably yeah probably it's a yeah yeah"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 459.22,
+      "end": 460.15,
+      "text": "Yeah And uh"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 460.09000000000003,
+      "end": 462.25,
+      "text": "So the light sensor would activate the signal"
+    },
+    {
+      "speaker": "FIE088",
+      "start": 462.29999999999995,
+      "end": 479.44000000000005,
+      "text": "That's right You know there would be right you have to have some kind of sensor and I I think uh voice or clapping it's not specific enough Uh I know there are the lamps and stuff you know you can clap on and off but I think they only work to certain degree and"
+    },
+    {
+      "speaker": "FIO084",
+      "start": 462.80999999999995,
+      "end": 463.12,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 473.90999999999997,
+      "end": 474.24,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FIO087",
+      "start": 474.70000000000005,
+      "end": 475.09000000000003,
+      "text": "Yes"
+    },
+    {
+      "speaker": "FIO089",
+      "start": 479.19000000000005,
+      "end": 480,
+      "text": "But it could be someplace"
+    }
+  ],
+  "diarization_segments": [
+    {
+      "speaker": "FIO089",
+      "start": 9.060000000000002,
+      "end": 9.340000000000003
+    },
+    {
+      "speaker": "FIE088",
+      "start": 16.039999999999992,
+      "end": 16.269999999999982
+    },
+    {
+      "speaker": "FIO089",
+      "start": 16.560000000000002,
+      "end": 16.819999999999993
+    },
+    {
+      "speaker": "FIE088",
+      "start": 17.379999999999995,
+      "end": 23.400000000000006
+    },
+    {
+      "speaker": "FIE088",
+      "start": 24.78,
+      "end": 39.19999999999999
+    },
+    {
+      "speaker": "FIE088",
+      "start": 40.44,
+      "end": 43.120000000000005
+    },
+    {
+      "speaker": "FIO089",
+      "start": 41.46000000000001,
+      "end": 42.49000000000001
+    },
+    {
+      "speaker": "FIO089",
+      "start": 43.75999999999999,
+      "end": 47.44999999999999
+    },
+    {
+      "speaker": "FIE088",
+      "start": 46.97999999999999,
+      "end": 48.26999999999998
+    },
+    {
+      "speaker": "FIO089",
+      "start": 57.110000000000014,
+      "end": 59.380000000000024
+    },
+    {
+      "speaker": "FIO089",
+      "start": 62.00999999999999,
+      "end": 63.5
+    },
+    {
+      "speaker": "FIE088",
+      "start": 64.94,
+      "end": 66.44999999999999
+    },
+    {
+      "speaker": "FIO089",
+      "start": 69.32,
+      "end": 72.03999999999999
+    },
+    {
+      "speaker": "FIE088",
+      "start": 72.80000000000001,
+      "end": 73.70000000000002
+    },
+    {
+      "speaker": "FIO089",
+      "start": 73.78999999999999,
+      "end": 75.69
+    },
+    {
+      "speaker": "FIE088",
+      "start": 76.24000000000001,
+      "end": 78.74000000000001
+    },
+    {
+      "speaker": "FIE088",
+      "start": 81.01999999999998,
+      "end": 93.51999999999998
+    },
+    {
+      "speaker": "FIE088",
+      "start": 95.68,
+      "end": 96.94999999999999
+    },
+    {
+      "speaker": "FIO089",
+      "start": 97.23000000000002,
+      "end": 99.89000000000004
+    },
+    {
+      "speaker": "FIE088",
+      "start": 98.58999999999997,
+      "end": 100.85999999999996
+    },
+    {
+      "speaker": "FIO089",
+      "start": 101.07999999999998,
+      "end": 106.50999999999999
+    },
+    {
+      "speaker": "FIE088",
+      "start": 109.10000000000002,
+      "end": 112.15000000000003
+    },
+    {
+      "speaker": "FIO089",
+      "start": 111.06,
+      "end": 118.75
+    },
+    {
+      "speaker": "FIE088",
+      "start": 129.92000000000002,
+      "end": 131.65000000000003
+    },
+    {
+      "speaker": "FIO089",
+      "start": 132.19,
+      "end": 139.45
+    },
+    {
+      "speaker": "FIE088",
+      "start": 138.63,
+      "end": 139.04000000000002
+    },
+    {
+      "speaker": "FIE088",
+      "start": 141.52999999999997,
+      "end": 148.5
+    },
+    {
+      "speaker": "FIO087",
+      "start": 143.23000000000002,
+      "end": 146.08000000000004
+    },
+    {
+      "speaker": "FIO089",
+      "start": 149.76999999999998,
+      "end": 153.82
+    },
+    {
+      "speaker": "FIE088",
+      "start": 150.04000000000002,
+      "end": 150.27000000000004
+    },
+    {
+      "speaker": "FIE088",
+      "start": 151.22000000000003,
+      "end": 152.53000000000003
+    },
+    {
+      "speaker": "FIO087",
+      "start": 152.57999999999998,
+      "end": 154.35999999999996
+    },
+    {
+      "speaker": "FIE088",
+      "start": 154.57,
+      "end": 156.49
+    },
+    {
+      "speaker": "FIO089",
+      "start": 157.01999999999998,
+      "end": 157.43
+    },
+    {
+      "speaker": "FIO087",
+      "start": 158.47000000000003,
+      "end": 160.63000000000005
+    },
+    {
+      "speaker": "FIO084",
+      "start": 168.67000000000002,
+      "end": 169.31
+    },
+    {
+      "speaker": "FIO087",
+      "start": 168.99,
+      "end": 170.78000000000003
+    },
+    {
+      "speaker": "FIO087",
+      "start": 176.86,
+      "end": 179.95
+    },
+    {
+      "speaker": "FIO089",
+      "start": 178.32,
+      "end": 179.06
+    },
+    {
+      "speaker": "FIE088",
+      "start": 179.57999999999998,
+      "end": 181.45
+    },
+    {
+      "speaker": "FIO089",
+      "start": 180.99,
+      "end": 185.82
+    },
+    {
+      "speaker": "FIE088",
+      "start": 188.25,
+      "end": 196.93
+    },
+    {
+      "speaker": "FIE088",
+      "start": 198.25,
+      "end": 207.08999999999997
+    },
+    {
+      "speaker": "FIO089",
+      "start": 198.48000000000002,
+      "end": 198.93
+    },
+    {
+      "speaker": "FIO089",
+      "start": 207.52999999999997,
+      "end": 208.01999999999998
+    },
+    {
+      "speaker": "FIE088",
+      "start": 208.39999999999998,
+      "end": 214.64
+    },
+    {
+      "speaker": "FIO089",
+      "start": 216.23000000000002,
+      "end": 219.51
+    },
+    {
+      "speaker": "FIE088",
+      "start": 219.76,
+      "end": 220.28999999999996
+    },
+    {
+      "speaker": "FIO089",
+      "start": 221.24,
+      "end": 221.93
+    },
+    {
+      "speaker": "FIO089",
+      "start": 223.86,
+      "end": 227.48000000000002
+    },
+    {
+      "speaker": "FIE088",
+      "start": 224.81,
+      "end": 233.67000000000002
+    },
+    {
+      "speaker": "FIE088",
+      "start": 240.16000000000003,
+      "end": 248.58000000000004
+    },
+    {
+      "speaker": "FIO089",
+      "start": 241.14,
+      "end": 241.45999999999998
+    },
+    {
+      "speaker": "FIO084",
+      "start": 249.69,
+      "end": 252.54000000000002
+    },
+    {
+      "speaker": "FIE088",
+      "start": 249.95,
+      "end": 255.99
+    },
+    {
+      "speaker": "FIO087",
+      "start": 250.73000000000002,
+      "end": 251.10000000000002
+    },
+    {
+      "speaker": "FIE088",
+      "start": 257.56,
+      "end": 270.23
+    },
+    {
+      "speaker": "FIE088",
+      "start": 271.37,
+      "end": 281.58
+    },
+    {
+      "speaker": "FIO084",
+      "start": 272.06,
+      "end": 272.37
+    },
+    {
+      "speaker": "FIO087",
+      "start": 274.94,
+      "end": 275.36
+    },
+    {
+      "speaker": "FIO084",
+      "start": 280.86,
+      "end": 282.8
+    },
+    {
+      "speaker": "FIO087",
+      "start": 282.46,
+      "end": 307.72999999999996
+    },
+    {
+      "speaker": "FIE088",
+      "start": 286.15,
+      "end": 287.45
+    },
+    {
+      "speaker": "FIE088",
+      "start": 290.29,
+      "end": 290.68
+    },
+    {
+      "speaker": "FIE088",
+      "start": 302.37,
+      "end": 303.62
+    },
+    {
+      "speaker": "FIO084",
+      "start": 302.7,
+      "end": 305.34
+    },
+    {
+      "speaker": "FIE088",
+      "start": 307.72,
+      "end": 316.26000000000005
+    },
+    {
+      "speaker": "FIO087",
+      "start": 309.48,
+      "end": 310.46000000000004
+    },
+    {
+      "speaker": "FIO087",
+      "start": 310.97,
+      "end": 311.40000000000003
+    },
+    {
+      "speaker": "FIO084",
+      "start": 311.4,
+      "end": 311.46
+    },
+    {
+      "speaker": "FIO087",
+      "start": 313.57,
+      "end": 313.92
+    },
+    {
+      "speaker": "FIO084",
+      "start": 314.31,
+      "end": 316.51
+    },
+    {
+      "speaker": "FIO087",
+      "start": 315.72,
+      "end": 316.68
+    },
+    {
+      "speaker": "FIO089",
+      "start": 318.24,
+      "end": 323.27
+    },
+    {
+      "speaker": "FIE088",
+      "start": 323.77,
+      "end": 324.46
+    },
+    {
+      "speaker": "FIO089",
+      "start": 324.78,
+      "end": 327.75
+    },
+    {
+      "speaker": "FIO084",
+      "start": 327.18,
+      "end": 327.79
+    },
+    {
+      "speaker": "FIO089",
+      "start": 329.17,
+      "end": 334.57000000000005
+    },
+    {
+      "speaker": "FIE088",
+      "start": 334.11,
+      "end": 342.07000000000005
+    },
+    {
+      "speaker": "FIO089",
+      "start": 338.36,
+      "end": 338.76
+    },
+    {
+      "speaker": "FIO084",
+      "start": 338.79999999999995,
+      "end": 339.74
+    },
+    {
+      "speaker": "FIO087",
+      "start": 339.13,
+      "end": 339.5
+    },
+    {
+      "speaker": "FIO087",
+      "start": 342.05999999999995,
+      "end": 346.40999999999997
+    },
+    {
+      "speaker": "FIE088",
+      "start": 345.22,
+      "end": 359.73
+    },
+    {
+      "speaker": "FIO084",
+      "start": 348.83000000000004,
+      "end": 354.05000000000007
+    },
+    {
+      "speaker": "FIO087",
+      "start": 348.9,
+      "end": 349.81999999999994
+    },
+    {
+      "speaker": "FIO087",
+      "start": 351.67999999999995,
+      "end": 353.68999999999994
+    },
+    {
+      "speaker": "FIO087",
+      "start": 358.03,
+      "end": 358.48
+    },
+    {
+      "speaker": "FIO084",
+      "start": 359.09000000000003,
+      "end": 360.24
+    },
+    {
+      "speaker": "FIO089",
+      "start": 359.53,
+      "end": 372.13
+    },
+    {
+      "speaker": "FIE088",
+      "start": 360.97,
+      "end": 361.33000000000004
+    },
+    {
+      "speaker": "FIE088",
+      "start": 365.12,
+      "end": 365.57000000000005
+    },
+    {
+      "speaker": "FIE088",
+      "start": 373.51,
+      "end": 386.64
+    },
+    {
+      "speaker": "FIO084",
+      "start": 376.67999999999995,
+      "end": 377.7199999999999
+    },
+    {
+      "speaker": "FIO089",
+      "start": 379.15999999999997,
+      "end": 379.63
+    },
+    {
+      "speaker": "FIO089",
+      "start": 387.02,
+      "end": 387.78
+    },
+    {
+      "speaker": "FIE088",
+      "start": 387.14,
+      "end": 396.78999999999996
+    },
+    {
+      "speaker": "FIO084",
+      "start": 393.01,
+      "end": 395.66999999999996
+    },
+    {
+      "speaker": "FIO089",
+      "start": 393.64,
+      "end": 397.76
+    },
+    {
+      "speaker": "FIO087",
+      "start": 394.12,
+      "end": 394.25
+    },
+    {
+      "speaker": "FIE088",
+      "start": 397.74,
+      "end": 402.45000000000005
+    },
+    {
+      "speaker": "FIO087",
+      "start": 398.03999999999996,
+      "end": 398.78
+    },
+    {
+      "speaker": "FIO084",
+      "start": 398.05999999999995,
+      "end": 398.3699999999999
+    },
+    {
+      "speaker": "FIO087",
+      "start": 399.58000000000004,
+      "end": 401.1600000000001
+    },
+    {
+      "speaker": "FIO089",
+      "start": 401.39,
+      "end": 401.90999999999997
+    },
+    {
+      "speaker": "FIO084",
+      "start": 402.48,
+      "end": 407.34000000000003
+    },
+    {
+      "speaker": "FIE088",
+      "start": 406.67999999999995,
+      "end": 413.53999999999996
+    },
+    {
+      "speaker": "FIO084",
+      "start": 408.0,
+      "end": 408.95000000000005
+    },
+    {
+      "speaker": "FIO084",
+      "start": 411.86,
+      "end": 414.03
+    },
+    {
+      "speaker": "FIO089",
+      "start": 413.25,
+      "end": 426.71000000000004
+    },
+    {
+      "speaker": "FIE088",
+      "start": 426.67999999999995,
+      "end": 458.2099999999999
+    },
+    {
+      "speaker": "FIO089",
+      "start": 434.29999999999995,
+      "end": 434.68999999999994
+    },
+    {
+      "speaker": "FIO089",
+      "start": 438.96000000000004,
+      "end": 439.26
+    },
+    {
+      "speaker": "FIO089",
+      "start": 446.54999999999995,
+      "end": 447.0899999999999
+    },
+    {
+      "speaker": "FIO087",
+      "start": 448.78999999999996,
+      "end": 449.0
+    },
+    {
+      "speaker": "FIO089",
+      "start": 449.28999999999996,
+      "end": 449.66999999999996
+    },
+    {
+      "speaker": "FIO084",
+      "start": 455.30999999999995,
+      "end": 458.63
+    },
+    {
+      "speaker": "FIO087",
+      "start": 459.22,
+      "end": 460.15
+    },
+    {
+      "speaker": "FIO089",
+      "start": 460.09000000000003,
+      "end": 462.25
+    },
+    {
+      "speaker": "FIE088",
+      "start": 462.29999999999995,
+      "end": 479.43999999999994
+    },
+    {
+      "speaker": "FIO084",
+      "start": 462.80999999999995,
+      "end": 463.1199999999999
+    },
+    {
+      "speaker": "FIO089",
+      "start": 473.90999999999997,
+      "end": 474.24
+    },
+    {
+      "speaker": "FIO087",
+      "start": 474.70000000000005,
+      "end": 475.09000000000003
+    },
+    {
+      "speaker": "FIO089",
+      "start": 479.19000000000005,
+      "end": 480
+    }
+  ],
+  "source": {
+    "kind": "AMI human word and utterance XML plus supplied reference RTTM",
+    "meeting": "IS1009a",
+    "original_start_seconds": 179,
+    "original_end_seconds": 659,
+    "annotations_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d",
+    "rttm_sha256": "ba38d35ca567f3f1e061d90fdc33579ce60d2060fc8664eaeb77d2e0fcd88b01",
+    "uem_sha256": "afdc9548c0178876108b7ac88b0464ace094fab910c5e8661c135837b81514c6",
+    "untimed_lexical_words_in_whole_meeting_excluded": 0,
+    "boundary_words": "Words intersecting the requested span are retained in full.",
+    "scoring_span": "Full cropped span, verified inside the supplied corpus UEM region."
+  }
+}

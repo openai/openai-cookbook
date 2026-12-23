@@ -46,14 +46,18 @@ _OPENER = urllib.request.build_opener(_RejectRedirects())
 def load_demo_messages():
     """Load the fixed ten public customer-support examples bundled with this demo."""
     path = Path(__file__).with_name("customer_requests.json")
-    cases = json.loads(path.read_text(encoding="utf-8"))["messages"]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    cases = data.get("messages") if isinstance(data, dict) else None
     if not isinstance(cases, list) or len(cases) != 10:
         raise ValueError("The demo requires exactly ten customer-support examples")
     if any(not isinstance(case, dict) or not isinstance(case.get("message"), str)
-           or not case["message"].strip() or case.get("source_label") not in SOURCE_TO_ROUTE
+           or not case["message"].strip()
+           or not isinstance(case.get("id"), str) or not case["id"].strip()
+           or not isinstance(case.get("source_label"), str)
+           or case["source_label"] not in SOURCE_TO_ROUTE
            for case in cases):
         raise ValueError("Invalid bundled customer-support example")
-    if len({case.get("id") for case in cases}) != 10:
+    if len({case["id"] for case in cases}) != 10:
         raise ValueError("Customer-support example IDs must be unique")
     return cases
 

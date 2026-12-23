@@ -9,6 +9,7 @@ on:
     paths:
       - 'examples/agents_sdk/security_scanners/**'
       - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
+      - 'examples/partners/harness_aware_plugin_evals/**'
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
       - 'examples/agents_api/**'
@@ -28,7 +29,6 @@ on:
       - 'examples/multimodal/images/**'
       - 'examples/multimodal/test_document_understanding.py'
       - 'examples/multimodal/transparent_assets/**'
-      - 'examples/partners/harness_aware_plugin_evals/**'
       - 'examples/csv_insights_skill/**'
       - 'examples/skills_in_api.ipynb'
       - 'examples/test_skills_in_api.py'

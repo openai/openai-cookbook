@@ -143,6 +143,29 @@ class GradingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 codex_trace([{**item, **change}], "Done")
 
+    def test_preamble_is_not_an_answer_after_a_tool_call(self):
+        preamble = {"type": "agent_message", "text": "Looking up this series"}
+        lookup = self.trace.calls[0]
+        item = {
+            "type": "mcp_tool_call",
+            "server": "bls-mcp",
+            "tool": "resolve",
+            "status": "completed",
+            "arguments": lookup["arguments"],
+            "result": {"structured_content": lookup["result"]},
+        }
+        events = [{"type": "item.completed", "item": x} for x in (preamble, item)]
+        done = {"type": "turn.completed"}
+        with self.assertRaisesRegex(RuntimeError, "Missing final"):
+            parse_events([*events, done])
+        answer = {"type": "agent_message", "text": "One match"}
+        self.assertEqual(
+            parse_events(
+                [*events, {"type": "item.completed", "item": answer}, done]
+            ).answer,
+            "One match",
+        )
+
     def test_codex_requires_completed_turn_and_final_answer(self):
         event = {
             "type": "item.completed",

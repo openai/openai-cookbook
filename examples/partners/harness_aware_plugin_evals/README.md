@@ -40,3 +40,7 @@ CI runs the offline tests above, including two real stdio sessions, and checks t
 uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
 ```
+
+## Maintenance
+
+Use this example with the [plugin guide](https://developers.openai.com/plugins/build/plugins) to diagnose why a working resolver can still produce an incorrect tool call. This candidate awaits an agreed maintainer and review date. Rerun the offline suite and paid comparison after a model, SDK, CLI or tool change. Compare failures by case before updating the example.

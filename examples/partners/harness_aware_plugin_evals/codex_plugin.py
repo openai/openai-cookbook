@@ -109,11 +109,17 @@ def parse_events(events: list[dict]) -> Trace:
     ):
         raise RuntimeError("Incomplete Codex turn.")
     items = [event["item"] for event in events if event["type"] == "item.completed"]
-    answers = [
-        item["text"]
-        for item in items
-        if item["type"] == "agent_message" and item.get("phase") != "commentary"
-    ]
-    if not answers or not answers[-1].strip():
+    # Older clients may omit phase even for a progress message.
+    # Only a message after the last tool call can finish the answer.
+    answer = ""
+    for item in items:
+        if item["type"] == "mcp_tool_call":
+            answer = ""
+        elif item["type"] == "agent_message" and item.get("phase") in (
+            None,
+            "final_answer",
+        ):
+            answer = item["text"]
+    if not answer.strip():
         raise RuntimeError("Missing final Codex message.")
-    return codex_trace(items, answers[-1])
+    return codex_trace(items, answer)

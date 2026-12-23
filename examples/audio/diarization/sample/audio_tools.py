@@ -177,20 +177,24 @@ class AudioTools:
                 capture_output=True,
             )
             audio = output.read_bytes()
-        self.replays += 1
-        self.target_replays += int(source == "target")
-        self.replay_seconds += end - start
-        relative = f"replays/{self.replays:03d}.wav"
+        playback_seconds = duration(audio)
+        if playback_seconds <= 0:
+            raise ValueError("Replay produced no audio. Try a longer span.")
+        relative = f"replays/{self.replays + 1:03d}.wav"
         path = self.out / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(audio)
+        # Only a saved clip can satisfy the required target replay.
+        self.replays += 1
+        self.target_replays += int(source == "target")
+        self.replay_seconds += end - start
         return {
             "source": source,
             "start": start,
             "end": end,
             "gain_db": gain_db,
             "speed": speed,
-            "playback_seconds": duration(audio),
+            "playback_seconds": playback_seconds,
             "sha256": digest(audio),
             "file": relative,
             "clock": "source_time = start + playback_time * speed",

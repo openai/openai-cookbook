@@ -138,6 +138,24 @@ class HarnessTests(unittest.TestCase):
                 with self.assertRaises(EntitiesForbidden):
                     read_xml(archive, "bad.xml")
 
+    def test_failed_save_cannot_satisfy_target_replay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = AudioTools(excerpt(), {}, ["replay"], folder)
+            blocker = Path(folder) / "replays"
+            blocker.touch()
+            with self.assertRaises(FileExistsError):
+                tools.execute("replay_audio", REPLAY)
+            self.assertEqual(tools.calls, 1)
+            self.assertEqual(tools.target_replays, 0)
+            self.assertEqual(tools.replays, 0)
+            self.assertEqual(tools.replay_seconds, 0)
+            blocker.unlink()
+            saved, clip = tools.execute("replay_audio", REPLAY)
+            self.assertEqual(saved["file"], "replays/001.wav")
+            self.assertEqual((Path(folder) / saved["file"]).read_bytes(), clip)
+            self.assertEqual(tools.target_replays, 1)
+            self.assertEqual(tools.calls, 2)
+
     def test_real_replay_bytes_reach_next_request(self):
         final = [{**ROWS[0], "speaker": "S2"}]
         api = FakeAPI([response(ROWS), response(call=REPLAY), response(final)])

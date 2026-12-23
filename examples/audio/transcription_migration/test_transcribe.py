@@ -46,6 +46,25 @@ def stream_of(*events):
     return stream
 
 
+def comparison_client():
+    client = MagicMock()
+    client.__aenter__.return_value = client
+    file_stream = stream_of(
+        event("transcript.text.delta", delta="draft"),
+        event("transcript.text.done", text="final", languages=[]),
+    )
+    client.audio.transcriptions.create = AsyncMock(
+        side_effect=[
+            Record(text="final", languages=[Record(code="en")]),
+            file_stream,
+        ]
+    )
+    live = connection_for("gpt-live-transcribe", "a")
+    committed = connection_for("gpt-transcribe", "b")
+    client.realtime.connect.side_effect = [live, committed]
+    return client, file_stream, live, committed
+
+
 class CommandTests(unittest.TestCase):
     def test_public_recording(self):
         wav, pcm = demo.read_recording()
@@ -102,21 +121,7 @@ class CommandTests(unittest.TestCase):
 class TranscriptionTests(unittest.IsolatedAsyncioTestCase):
     async def test_four_paths_share_audio_and_keep_final_text(self):
         wav, pcm = demo.read_recording()
-        client = MagicMock()
-        client.__aenter__.return_value = client
-        file_stream = stream_of(
-            event("transcript.text.delta", delta="draft"),
-            event("transcript.text.done", text="final", languages=[]),
-        )
-        client.audio.transcriptions.create = AsyncMock(
-            side_effect=[
-                Record(text="final", languages=[Record(code="en")]),
-                file_stream,
-            ]
-        )
-        live = connection_for("gpt-live-transcribe", "a")
-        committed = connection_for("gpt-transcribe", "b")
-        client.realtime.connect.side_effect = [live, committed]
+        client, file_stream, live, committed = comparison_client()
         with (
             patch.object(demo, "AsyncOpenAI", return_value=client),
             patch("asyncio.sleep", new_callable=AsyncMock) as pause,
@@ -242,6 +247,41 @@ class TranscriptionTests(unittest.IsolatedAsyncioTestCase):
         ):
             await demo.run(b"wav", b"pcm")
         client.__aexit__.assert_awaited_once()
+
+    async def test_committed_turn_timeout_cancels_receive_before_closing(self):
+        client, _, live, committed = comparison_client()
+        receive = committed.recv
+        deadline = asyncio.timeout(None)
+        cleanup = []
+
+        async def withhold_completion():
+            message = await receive()
+            if message.type != TRANSCRIPT + "completed":
+                return message
+            # Expire the real deadline only after the commit was acknowledged.
+            deadline.reschedule(asyncio.get_running_loop().time())
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cleanup.append("cancelled")
+                raise
+
+        committed.recv = withhold_completion
+        committed.__aexit__.side_effect = lambda *_: cleanup.append("connection")
+        client.__aexit__.side_effect = lambda *_: cleanup.append("client")
+        with (
+            patch.object(demo, "AsyncOpenAI", return_value=client),
+            patch("asyncio.sleep", new_callable=AsyncMock),
+            patch("asyncio.timeout", return_value=deadline) as timeout,
+            self.assertRaises(TimeoutError),
+        ):
+            await asyncio.wait_for(demo.run(b"wav", b"pcm"), timeout=5)
+
+        timeout.assert_called_once_with(90)
+        self.assertTrue(deadline.expired())
+        live.__aexit__.assert_awaited_once()
+        committed.input_audio_buffer.commit.assert_awaited_once_with()
+        self.assertEqual(cleanup, ["cancelled", "connection", "client"])
 
     def test_empty_transcript_is_not_a_success_for_this_clip(self):
         with self.assertRaises(ValueError):

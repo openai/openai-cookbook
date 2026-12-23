@@ -10,6 +10,8 @@ on:
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
       - 'examples/agents_api/**'
+      - 'examples/agents_sdk/evidence_review/**'
+      - 'examples/agents_sdk/building_reliable_agents_memory_compaction.md'
       - 'examples/agents_sdk/agent_improvement_loop.ipynb'
       - 'examples/agents_sdk/agent_improvement/**'
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'

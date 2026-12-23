@@ -290,15 +290,21 @@
     "tests": null
   },
   {
-    "entry": "examples/agents_sdk/building_reliable_agents_memory_compaction.ipynb",
+    "entry": "examples/agents_sdk/evidence_review/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
-    "source": "examples/agents_sdk/building_reliable_agents_memory_compaction.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/evidence_review/evidence_review.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/evidence_review/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/evidence_review/test_evidence_review.py"
+    ]
   },
   {
     "entry": "examples/agents_sdk/context_personalization.ipynb",

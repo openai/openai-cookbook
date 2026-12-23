@@ -53,6 +53,15 @@ run_if_present() {
 }
 
 run_if_present examples/agents_sdk/test_agent_improvement_workspace.py --with openai
+
+(
+  cd examples/agents_sdk/evidence_review
+  test -f test_evidence_review.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_evidence_review.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 run_if_present examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py
 run_if_present examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py
 run_if_present examples/codex/test_iterative_repair.py

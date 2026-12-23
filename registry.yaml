@@ -812,10 +812,10 @@
   tags:
     - chatgpt
 
-- title: Building Reliable Agents with Memory and Compaction
-  path: examples/agents_sdk/building_reliable_agents_memory_compaction.ipynb
+- title: Use memory and compaction to review evidence across agent runs
+  path: examples/agents_sdk/building_reliable_agents_memory_compaction.md
   slug: building-reliable-agents-memory-compaction
-  description: Cookbook for building evidence review agent that uses compaction and memory from Agents SDK.
+  description: Use a saved preference and an Agents SDK compaction checkpoint to draft a memo with verifiable citations across three batches of synthetic evidence.
   date: 2026-05-01
   authors:
     - PASFIELD-OAI

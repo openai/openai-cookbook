@@ -36,6 +36,9 @@ on:
       - 'images/3C_insurance_form.png'
       - 'images/NotRealCorp_chart.png'
       - 'LICENSE'
+      - 'articles/per_run_spending_controller_responses_api.md'
+      - 'examples/responses/run_budget/**'
+      - 'images/per_run_spending_controller/**'
 
 permissions:
   contents: read

@@ -646,6 +646,23 @@
     ]
   },
   {
+    "entry": "examples/responses/run_budget/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/spend-limits",
+    "source": "examples/responses/run_budget/controller.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/responses/run_budget/requirements.txt"
+    ],
+    "tests": [
+      "examples/responses/run_budget/test_controller.py"
+    ]
+  },
+  {
     "entry": "examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb",
     "owner": null,
     "stage": "candidate",

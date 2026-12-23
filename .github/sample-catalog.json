@@ -553,13 +553,18 @@
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/image-prompting",
-    "source": null,
-    "models": null,
+    "guide": "https://developers.openai.com/api/docs/guides/image-generation",
+    "source": "examples/evals/imagegen_evals/generation_harness/run_imagegen_evals.py",
+    "models": [
+      "gpt-image-2.6-sunburst",
+      "gpt-6.1-terra"
+    ],
     "dependencies": [
       "examples/evals/imagegen_evals/requirements.txt"
     ],
-    "tests": null
+    "tests": [
+      "examples/evals/imagegen_evals/test_image_evals.py"
+    ]
   },
   {
     "entry": "examples/evals/realtime_evals/README.md",

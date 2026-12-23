@@ -777,9 +777,9 @@
     - prompt-personalities
 
 - title: Image Evals for Image Generation and Editing Use Cases
-  path: examples/multimodal/image_evals.ipynb
+  path: examples/multimodal/image_evals.md
   slug: image-evals
-  description: Cookbook to build image evals for image generation and editing use cases.
+  description: Grade generated images and edits with four Python examples that check layout, text and preservation of reference details.
   date: 2026-01-29
   authors:
     - emreokcular

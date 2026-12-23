@@ -41,6 +41,14 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   run_uv --with-requirements requirements.txt python -m unittest discover -s tests -v
 )
 
+(
+  cd examples/evals/imagegen_evals
+  test -f test_image_evals.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 # These tests arrive in separate changes. Once a suite reaches main, deleting
 # it from a pull request must fail. The first parent is the base of the PR.
 run_if_present() {

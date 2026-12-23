@@ -38,6 +38,14 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 2})
         self.assertFalse(self.scan(".md", f"Historical example {code}"))
 
+    def test_crlf_markdown_fences(self):
+        code = f'model="{self.model}"'
+        text = f"```python\r\n{code}\r\n```\r\nHistorical example {code}"
+        self.assertEqual(self.scan(".md", text), {self.model: 1})
+        cell = {"cell_type": "markdown", "source": text.splitlines(keepends=True)}
+        notebook = {"cells": [cell]}
+        self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 1})
+
     def test_only_increases_count(self):
         code = f'model="{self.model}"\n'
         old = self.scan(".py", code)

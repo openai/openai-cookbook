@@ -17,7 +17,7 @@ MODEL = re.compile(
     r"""["']([\w.-]+)["']""",
     re.IGNORECASE,
 )
-FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.M | re.S)
+FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*\r?$", re.M | re.S)
 
 
 def code_blocks(suffix, text):

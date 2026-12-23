@@ -631,15 +631,22 @@
     ]
   },
   {
-    "entry": "examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb",
+    "entry": "examples/partners/harness_aware_plugin_evals/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/plugins/deploy/connect-chatgpt",
-    "source": "examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/plugins/build/plugins",
+    "source": "examples/partners/harness_aware_plugin_evals/evaluate.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/partners/harness_aware_plugin_evals/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/harness_aware_plugin_evals/tests/test_grading.py",
+      "examples/partners/harness_aware_plugin_evals/tests/test_provider.py"
+    ]
   },
   {
     "entry": "examples/skills_in_api.ipynb",

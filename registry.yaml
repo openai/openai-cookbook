@@ -689,10 +689,10 @@
     - functions
     - responses
 
-- title: How to use the Usage API and Cost API to monitor your OpenAI usage
-  path: examples/completions_usage_api.ipynb
+- title: Monitor project usage and costs with the Admin API
+  path: examples/completions_usage_api.md
   slug: completions-usage-api
-  description: Cookbook to fetch and visualize Completions Usage and cost data via API.
+  description: Compare two days of completions usage and project costs, follow page cursors, and reconcile daily USD amounts with line items.
   date: 2025-01-14
   authors:
     - MW-OAI

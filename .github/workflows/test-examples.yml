@@ -22,6 +22,8 @@ on:
       - 'examples/codex/test_iterative_repair.py'
       - 'examples/codex/prompting/**'
       - 'examples/gpt-5/codex_prompting_guide.md'
+      - 'examples/completions_usage_api/**'
+      - 'examples/completions_usage_api.md'
       - 'examples/decisions/**'
       - 'examples/multimodal/document_and_multimodal_understanding_tips.ipynb'
       - 'examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb'

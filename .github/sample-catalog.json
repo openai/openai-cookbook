@@ -527,15 +527,19 @@
     ]
   },
   {
-    "entry": "examples/completions_usage_api.ipynb",
+    "entry": "examples/completions_usage_api/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage",
-    "source": "examples/completions_usage_api.ipynb",
+    "guide": "https://developers.openai.com/api/docs/guides/admin-apis",
+    "source": "examples/completions_usage_api/report.py",
     "models": null,
-    "dependencies": null,
-    "tests": null
+    "dependencies": [
+      "examples/completions_usage_api/requirements.txt"
+    ],
+    "tests": [
+      "examples/completions_usage_api/tests/test_completions_usage_api.py"
+    ]
   },
   {
     "entry": "examples/decisions/customer_request_routing.ipynb",

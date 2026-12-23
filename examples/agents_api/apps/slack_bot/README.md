@@ -27,7 +27,7 @@ From the repository root:
 
 ```bash
 cp examples/agents_api/apps/slack_bot/.env.example examples/agents_api/apps/slack_bot/.env
-docker build -t agent-api-sandbox:latest examples/agents_api/sandboxes/application_managed/docker
+docker build -t agent-api-sandbox:latest examples/agents_api/sandboxes/docker/application_managed
 ```
 
 Set `OPENAI_API_KEY` and `OPENAI_EXECUTOR_API_KEY` in `examples/agents_api/apps/slack_bot/.env`. Use keys with the same owner, organization, and project. Only the executor key enters the sandbox. It needs `api.agents.environments.connect` and IP restrictions that allow the sandbox's outbound network. The application loads this file automatically.
@@ -156,7 +156,7 @@ Delegate complex investigations when helpful.
 
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-sol",
+        "model": "gpt-6.2-sol",
         "instructions": instructions,
         "reasoning": {"effort": "medium"},
         "multi_agent": {"enabled": True, "max_concurrent_subagents": 3},

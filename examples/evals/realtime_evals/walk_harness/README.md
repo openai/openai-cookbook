@@ -26,6 +26,8 @@ manually (VAD off), and records responses, tool calls, and latency metrics.
 
 ## How to run
 
+> **Note:** Run the harness commands below from `examples/evals/realtime_evals` (the parent directory of `walk_harness`).
+
 1) Install ffmpeg (required for mu-law WAV encoding):
 
 ```bash

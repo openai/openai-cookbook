@@ -4,6 +4,18 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Building Guardrails with GPT-Live
+  path: examples/gpt_live_guardrails/gpt_live_guardrails.ipynb
+  slug: gpt-live-guardrails
+  description: Compare prompting with input and output guardrails for a GPT-Live cooking assistant, including safety checks, audio buffering, and audio quality checks.
+  date: '2026-12-18'
+  authors:
+    - yixin-jiang-oai
+  tags:
+    - guardrails
+    - audio
+    - speech
+
 - title: Migrate from Claude Managed Agents to the OpenAI Agents API
   path: examples/agents_api/migrate-from-claude-managed-agents/README.md
   slug: migrate-from-claude-managed-agents

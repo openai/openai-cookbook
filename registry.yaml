@@ -4,7 +4,7 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
-- title: Building Guardrails with GPT-Live
+- title: Building Guardrails for GPT-Live Voice Agents
   path: examples/gpt_live_guardrails/gpt_live_guardrails.ipynb
   slug: gpt-live-guardrails
   description: Compare prompting with input and output guardrails for a GPT-Live cooking assistant, including safety checks, audio buffering, and audio quality checks.

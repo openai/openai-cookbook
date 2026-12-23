@@ -1,4 +1,4 @@
-# Building Guardrails with GPT-Live
+# Building Guardrails for GPT-Live Voice Agents
 
 Use [gpt_live_guardrails.ipynb](gpt_live_guardrails.ipynb) to compare a cooking
 assistant that relies on prompting alone with three application-side guardrail

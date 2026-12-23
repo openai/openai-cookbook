@@ -1,11 +1,13 @@
 """Send recorded audio to an audio understanding model, then review the draft with audio tools."""
 
 import argparse
+import io
 import json
 import os
 from pathlib import Path
 import sys
 import time
+import wave
 
 from openai import OpenAI
 
@@ -208,13 +210,19 @@ def run_window(client, target, examples, known_ids, out, options):
 
 
 def run_recording(client, audio, out, options):
+    with wave.open(io.BytesIO(audio)) as wav:
+        total_frames = wav.getnframes()
+        sample_rate = wav.getframerate()
+    frames_per_window = options.window_seconds * sample_rate
+    if frames_per_window < 1:
+        raise ValueError("Each window must span at least one audio frame.")
+
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
-    length = duration(audio)
     metadata = {
         "requested_model": options.model,
         "audio_sha256": digest(audio),
-        "duration_seconds": length,
+        "duration_seconds": total_frames / sample_rate,
         "window_seconds": options.window_seconds,
         "enabled_tools": options.tools,
         "limits_per_window": {
@@ -230,9 +238,12 @@ def run_recording(client, audio, out, options):
     }
     save_json(out / "run.json", metadata)
     anchors, known_ids, segments, windows = {}, set(), [], []
-    start, index = 0, 0
-    while start < length:
-        end = min(start + options.window_seconds, length)
+    start_frame, index = 0, 0
+    while start_frame < total_frames:
+        # Round each absolute boundary once so fractional windows don't drift.
+        end_frame = min(round((index + 1) * frames_per_window), total_frames)
+        start = start_frame / sample_rate
+        end = end_frame / sample_rate
         folder = out / f"window-{index:03d}"
         folder.mkdir()
         target = clip_audio(audio, start, end)
@@ -241,7 +252,7 @@ def run_recording(client, audio, out, options):
             folder / "input.json",
             {
                 "start_in_recording": start,
-                "duration_seconds": end - start,
+                "duration_seconds": (end_frame - start_frame) / sample_rate,
                 "target_sha256": digest(target),
                 "speaker_examples_in_recording": anchors,
             },
@@ -296,7 +307,7 @@ def run_recording(client, audio, out, options):
             out / "transcript.json",
             {**metadata, "status": "running", "windows": windows, "segments": segments},
         )
-        start, index = end, index + 1
+        start_frame, index = end_frame, index + 1
     result = {
         **metadata,
         "status": "complete",

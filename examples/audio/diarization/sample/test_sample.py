@@ -164,6 +164,26 @@ class HarnessTests(unittest.TestCase):
             texts = [x.get("text", "") for x in api.requests[3]["input"][0]["content"]]
             self.assertTrue(any("Voice example for S1" in text for text in texts))
 
+    def test_fractional_windows_stop_at_the_last_audio_frame(self):
+        api = FakeAPI([response(ROWS), response(call=REPLAY), response(ROWS)] * 3)
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "run"
+            result = run_recording(api, tone(7.2), out, options(window_seconds=2.4))
+            saved = json.loads((out / "transcript.json").read_text())
+            self.assertEqual(saved["status"], "complete")
+            self.assertEqual([w["end"] for w in result["windows"]], [2.4, 4.8, 7.2])
+            self.assertEqual(len(api.requests), 9)
+            self.assertFalse((out / "window-003").exists())
+
+    def test_rejects_windows_shorter_than_one_frame(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "run"
+            with self.assertRaisesRegex(ValueError, "one audio frame"):
+                run_recording(
+                    FakeAPI([]), tone(), out, options(window_seconds=0.75 / 16000)
+                )
+            self.assertFalse(out.exists())
+
     def test_rejects_invalid_tool_arguments_and_preserves_overlap(self):
         with tempfile.TemporaryDirectory() as folder:
             tools = AudioTools(tone(), {}, ["replay"], folder)

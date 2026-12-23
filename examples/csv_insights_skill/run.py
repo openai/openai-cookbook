@@ -23,7 +23,7 @@ def write_report(df: pd.DataFrame, outpath: Path) -> None:
     numeric = df.select_dtypes(include="number")
     if not numeric.empty:
         lines.append("\n## Numeric summary (describe)\n")
-        lines.append(numeric.describe().to_markdown())
+        lines.append("```text\n" + numeric.describe().to_string() + "\n```")
 
     outpath.write_text("\n".join(lines), encoding="utf-8")
 
@@ -45,11 +45,11 @@ def make_plot(df: pd.DataFrame, outpath: Path) -> None:
     plt.close()
 
 
-def main() -> None:
+def main(argv=None) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True, help="Path to input CSV")
     parser.add_argument("--outdir", required=True, help="Directory for outputs")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     inpath = Path(args.input)
     outdir = Path(args.outdir)

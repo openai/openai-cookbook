@@ -6,8 +6,8 @@ description: Summarize a CSV, compute basic statistics, and produce a Markdown r
 # CSV insights
 
 Use this skill to summarize a local CSV file and count missing values.
-Run the script from the directory containing this file. It needs pandas,
-matplotlib, and tabulate. If any are missing, report the missing package
+Run the script from the directory containing this file. It needs pandas and
+matplotlib. If either is missing, report the missing package
 and ask before installing anything.
 
 Use the requested input and a new or empty output directory. For example,

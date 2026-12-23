@@ -790,10 +790,10 @@
     - vision
     - images
 
-- title: Skills in OpenAI API
-  path: examples/skills_in_api.ipynb
+- title: Run a CSV analysis skill with hosted shell
+  path: examples/skills_in_api.md
   slug: skills-in-api
-  description: Cookbook for building skills with the OpenAI API.
+  description: Package a Python script as a skill, mount a specific version, and check a CSV report and histogram.
   date: 2026-02-10
   authors:
     - emreokcular

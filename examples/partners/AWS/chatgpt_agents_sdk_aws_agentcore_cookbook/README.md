@@ -135,7 +135,7 @@ The keys are not interchangeable:
 Install:
 
 - [Git](https://git-scm.com/downloads)
-- Node.js 24 or newer, including npm
+- Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, including npm
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 - AWS CLI v2
 - `curl`

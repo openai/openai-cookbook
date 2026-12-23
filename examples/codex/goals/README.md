@@ -25,10 +25,11 @@ example numbers below.
 
 This step uses your Codex allowance or incurs API charges. Use a signed-in
 [Codex CLI](https://developers.openai.com/codex/cli) with `/goal` available.
-The exercise works with the CLI's configured model. We tested it with
-`gpt-6.3-astra`. No tools or file access are necessary for the calculation.
+The command selects the tested model,
+`gpt-6.3-astra`. If it's unavailable, omit `-m gpt-6.3-astra` to use your
+configured model. No tools or file access are necessary for the calculation.
 
-1. In a second terminal, start `codex --sandbox read-only` in an empty directory.
+1. In a second terminal, start `codex --sandbox read-only -m gpt-6.3-astra` in an empty directory.
 2. Type `/goal ` and paste the text **after** the printed `/goal ` prefix. Submit once.
 3. Wait for the final line of five integers. The first number is the worker count.
    The next four are p95 values for 2, 4, 6, and 8 workers, in that order.
@@ -36,7 +37,8 @@ The exercise works with the CLI's configured model. We tested it with
    a goal leaves the conversation history in place.
 
 If you already use a [Codex app-server client](https://developers.openai.com/codex/app-server#manage-a-thread-goal),
-you can run the same exercise in a fresh read-only thread. Set the objective
+you can run the same exercise in a fresh read-only thread with
+`gpt-6.3-astra`. Set the objective
 without the slash command using `thread/goal/set`, read it with `thread/goal/get`,
 and activate it if paused. Check for a started turn before sending the objective
 with `turn/start` so you don't submit it twice. Verify the final answer as below

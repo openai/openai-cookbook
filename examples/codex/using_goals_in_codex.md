@@ -35,7 +35,7 @@ Each row contains 20 request times. The goal specifies the nearest-rank definiti
 
 ### Ask Codex to choose
 
-This step uses your Codex allowance or incurs API charges. In a second terminal, start a signed-in Codex CLI in an empty directory with `codex --sandbox read-only`. Enter `/goal` followed by a space and the objective printed by the script. Include the measurements and use the `/goal` prefix only once.
+This step uses your Codex allowance or incurs API charges. In a second terminal, start a signed-in Codex CLI in an empty directory with `codex --sandbox read-only -m gpt-6.3-astra`. If the model is unavailable, omit `-m gpt-6.3-astra` to use your configured model. Enter `/goal` followed by a space and the objective printed by the script. Include the measurements and use the `/goal` prefix only once.
 
 The goal asks for the recommended worker count followed by the four p95 measurements. Asking for the measurements lets you tell a calculation error from a decision that ignores a constraint.
 

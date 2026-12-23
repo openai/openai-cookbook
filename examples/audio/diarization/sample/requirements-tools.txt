@@ -1,0 +1,10 @@
+-r requirements.txt
+numpy==2.2.6
+torch==2.5.1
+torchaudio==2.5.1
+silero-vad==6.2.0
+speechbrain==1.0.3
+huggingface-hub==0.36.0
+num2words==0.5.14
+soundfile==0.13.1
+PySocks==1.7.1

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["boto3>=1.43.34"]
+# dependencies = ["boto3>=1.44.22"]
 # ///
 """Build a Codex MicroVM image in AWS."""
 

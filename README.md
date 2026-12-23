@@ -1,9 +1,5 @@
-<a href="https://cookbook.openai.com" target="_blank">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="/images/openai-cookbook-white.png" style="max-width: 100%; width: 400px; margin-bottom: 20px">
-    <img alt="OpenAI Cookbook Logo" src="/images/openai-cookbook.png" width="400px">
-  </picture>
-</a>
+<a href="https://cookbook.openai.com/#gh-dark-mode-only"><img alt="OpenAI Cookbook Logo" src="/images/openai-cookbook-white.png" width="400"></a>
+<a href="https://cookbook.openai.com/#gh-light-mode-only"><img alt="OpenAI Cookbook Logo" src="/images/openai-cookbook.png" width="400"></a>
 
 <h3></h3>
  
@@ -14,6 +10,12 @@ Example code and guides for accomplishing common tasks with the [OpenAI API](htt
 Most code examples are written in Python, though the concepts can be applied in any language.
 
 For other useful tools, guides and courses, check out these [related resources from around the web](https://cookbook.openai.com/related_resources).
+
+## Archived recipes
+
+Browse the [Cookbook archive](https://developers.openai.com/cookbook/archive) for historical examples. They may use outdated models, APIs, or dependencies.
+
+For the original code and data, open the [repository snapshot](https://github.com/openai/openai-cookbook/tree/c57984af4a98bdca7fc46ac461f32e184ee98ad9) or find a recipe by title in its [registry](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/registry.yaml). To fix an old GitHub link, replace `main` in the URL with `c57984af4a98bdca7fc46ac461f32e184ee98ad9`.
 
 ## License
 

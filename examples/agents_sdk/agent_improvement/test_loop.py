@@ -118,6 +118,7 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(argv, ["/usr/bin/node", __file__, "--version"])
         opts = command.call_args.kwargs
         self.assertFalse(opts.get("shell"))
+        self.assertEqual(opts["encoding"], "utf-8")
         for key in ("OPENAI_API_KEY", "NODE_OPTIONS", "PROMPTFOO_API_KEY"):
             self.assertNotIn(key, opts["env"])
         self.assertEqual(opts["env"]["PROMPTFOO_DISABLE_TELEMETRY"], "true")

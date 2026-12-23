@@ -191,8 +191,8 @@ def compare(live: bool) -> None:
             raise SystemExit("Review failing live cases before accepting this run.")
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "--live", action="store_true", help="Also run paid Responses requests."
     )
@@ -218,3 +218,7 @@ if __name__ == "__main__":
         raise SystemExit(
             "Incomplete comparison. Check the locked install, coverage and provider access."
         ) from None
+
+
+if __name__ == "__main__":
+    main()

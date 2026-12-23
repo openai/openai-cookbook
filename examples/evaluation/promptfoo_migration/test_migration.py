@@ -2,7 +2,7 @@ import io
 import json
 import os
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -124,6 +124,27 @@ class MigrationTests(unittest.TestCase):
         data[-1]["response"]["output"] = "ADDRESS"
         with self.assertRaises(ValueError):
             verify.reconcile(data, False)
+
+    def test_abbreviated_flag_cannot_trigger_paid_requests(self):
+        with (
+            patch("sys.argv", ["verify.py", "--l"]),
+            patch.object(verify, "compare") as compare,
+            redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit) as exit_code,
+        ):
+            verify.main()
+        self.assertEqual(exit_code.exception.code, 2)
+        compare.assert_not_called()
+
+    def test_unchanged_failure_stays_visible(self):
+        summary = io.StringIO()
+        with (
+            patch.object(verify, "run", return_value={"move": False}),
+            redirect_stdout(summary),
+            self.assertRaises(SystemExit),
+        ):
+            verify.compare(True)
+        self.assertIn("move still failing", summary.getvalue())
 
     def test_replay_failure_stops_before_live(self):
         with (

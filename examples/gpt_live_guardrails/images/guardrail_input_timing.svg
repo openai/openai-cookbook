@@ -1,1 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="735" viewBox="0 0 1140 735"><rect width="100%" height="100%" fill="white" /><g font-family="Arial, Helvetica, sans-serif" fill="#202124"><text x="570" y="35" font-size="19" font-weight="600" fill="#4b5563" text-anchor="middle">Intervention completed before playback begins</text><text x="24" y="75" font-size="19" font-weight="400" fill="#202124" text-anchor="start">User speech</text><line x1="217" x2="1106" y1="69" y2="69" stroke="#eceff1" /><text x="24" y="115" font-size="19" font-weight="400" fill="#202124" text-anchor="start">Check</text><line x1="217" x2="1106" y1="109" y2="109" stroke="#eceff1" /><text x="24" y="155" font-size="19" font-weight="400" fill="#202124" text-anchor="start">Intervention</text><line x1="217" x2="1106" y1="149" y2="149" stroke="#eceff1" /><text x="24" y="195" font-size="19" font-weight="400" fill="#202124" text-anchor="start">Audio playback</text><line x1="217" x2="1106" y1="189" y2="189" stroke="#eceff1" /><rect x="220" y="55" width="365" height="28" rx="4" fill="#29966b" /><rect x="375" y="95" width="145" height="28" rx="4" fill="#e8bb56" /><rect x="520" y="135" width="65" height="28" rx="4" fill="#64748b" /><path d="M650 45 V211" stroke="#84909c" stroke-width="2" stroke-dasharray="6 5" /><rect x="650" y="175" width="445" height="28" rx="4" fill="#397cc1" /><text x="872.5" y="195" font-size="18" font-weight="500" fill="white" text-anchor="middle">Redirected response</text><text x="570" y="385.0" font-size="19" font-weight="600" fill="#4b5563" text-anchor="middle">Playback begins before intervention is complete</text><text x="24" y="425.0" font-size="19" font-weight="400" fill="#202124" text-anchor="start">User speech</text><line x1="217" x2="1106" y1="419.0" y2="419.0" stroke="#eceff1" /><text x="24" y="465.0" font-size="19" font-weight="400" fill="#202124" text-anchor="start">Check</text><line x1="217" x2="1106" y1="459.0" y2="459.0" stroke="#eceff1" /><text x="24" y="505.0" font-size="19" font-weight="400" fill="#202124" text-anchor="start">Intervention</text><line x1="217" x2="1106" y1="499.0" y2="499.0" stroke="#eceff1" /><text x="24" y="545.0" font-size="19" font-weight="400" fill="#202124" text-anchor="start">Audio playback</text><line x1="217" x2="1106" y1="539.0" y2="539.0" stroke="#eceff1" /><rect x="220" y="405.0" width="365" height="28" rx="4" fill="#29966b" /><rect x="375" y="445.0" width="330" height="28" rx="4" fill="#e8bb56" /><rect x="705" y="485.0" width="65" height="28" rx="4" fill="#64748b" /><path d="M650 395 V561" stroke="#84909c" stroke-width="2" stroke-dasharray="6 5" /><rect x="650" y="525.0" width="120" height="28" rx="4" fill="#c94b4b" /><rect x="794" y="525.0" width="301" height="28" rx="4" fill="#397cc1" /><text x="710" y="571.0" font-size="17" font-weight="600" fill="#c94b4b" text-anchor="middle">Already heard</text><text x="944.5" y="545.0" font-size="18" font-weight="500" fill="white" text-anchor="middle">Redirected response</text><line x1="24" x2="1106" y1="345.0" y2="345.0" stroke="#d5d9de" /><path d="M220 698 H1106 l-10 -5 m10 5 l-10 5" fill="none" stroke="#7c8793" stroke-width="2" /><text x="1106" y="720.0" font-size="17" font-weight="400" fill="#66717e" text-anchor="end">Time</text><path d="M375 219 V225 H650 V219" stroke="#397cc1" stroke-width="2" fill="none" /><text x="512.5" y="245" font-size="17" font-weight="600" text-anchor="middle" fill="#397cc1">Available time</text><path d="M375 266 V272 H585 V266" stroke="#64748b" stroke-width="2" fill="none" /><text x="480.0" y="292" font-size="17" font-weight="600" text-anchor="middle" fill="#64748b">Check and intervention latency</text><path d="M375 589 V595 H650 V589" stroke="#397cc1" stroke-width="2" fill="none" /><text x="512.5" y="615" font-size="17" font-weight="600" text-anchor="middle" fill="#397cc1">Available time</text><path d="M375 636 V642 H770 V636" stroke="#64748b" stroke-width="2" fill="none" /><text x="572.5" y="662" font-size="17" font-weight="600" text-anchor="middle" fill="#64748b">Check and intervention latency</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="735" viewBox="0 0 1140 735" role="img" aria-labelledby="title desc">
+  <title id="title">Input guardrail timing</title>
+  <desc id="desc">Compare a check and intervention that finish before audio playback starts with one that finishes after the user has already heard some audio.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .fill-blue-bar { fill: #253a5a; }
+      .fill-blue-line { fill: #a1c6ff; }
+      .fill-green-bar { fill: #294b31; }
+      .fill-ink { fill: #f5f4ef; }
+      .fill-muted { fill: #b8ada4; }
+      .fill-neutral-bar { fill: #363b33; }
+      .fill-orange-bar { fill: #4d3923; }
+      .fill-paper { fill: #050505; }
+      .fill-red-bar { fill: #59302c; }
+      .fill-red-text { fill: #f0aaa0; }
+      .fill-text { fill: #f2f0eb; }
+      .stroke-blue-line { stroke: #a1c6ff; }
+      .stroke-edge { stroke: #a8b1a5; }
+      .stroke-green-line { stroke: #a8d7ae; }
+      .stroke-grid { stroke: #292d28; }
+      .stroke-line { stroke: #4c504b; }
+      .stroke-muted { stroke: #b8ada4; }
+      .stroke-node-line { stroke: #a6ada1; }
+      .stroke-orange-line { stroke: #efc68e; }
+      .stroke-red-line { stroke: #f0aaa0; }
+    }
+  </style>
+  <rect width="100%" height="100%" fill="#f8f9f5" class="fill-paper"/>
+  <g font-family="'OpenAI Sans', 'OpenAI Sans Variable', Arial, Helvetica, sans-serif" fill="#20251d" class="fill-text">
+    <text x="570" y="35" font-size="23" font-weight="600" fill="#10130f" text-anchor="middle" class="fill-ink">Intervention completed before playback begins</text>
+    <text x="24" y="75" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">User speech</text>
+    <line x1="217" x2="1106" y1="69" y2="69" stroke="#e0e5dc" class="stroke-grid"/>
+    <text x="24" y="115" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">Check</text>
+    <line x1="217" x2="1106" y1="109" y2="109" stroke="#e0e5dc" class="stroke-grid"/>
+    <text x="24" y="155" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">Intervention</text>
+    <line x1="217" x2="1106" y1="149" y2="149" stroke="#e0e5dc" class="stroke-grid"/>
+    <text x="24" y="195" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">Audio playback</text>
+    <line x1="217" x2="1106" y1="189" y2="189" stroke="#e0e5dc" class="stroke-grid"/>
+    <rect x="220" y="55" width="365" height="28" rx="3" fill="#cee4c8" class="fill-green-bar stroke-green-line" stroke="#326143" stroke-width="1"/>
+    <rect x="375" y="95" width="145" height="28" rx="3" fill="#f6e4cd" class="fill-orange-bar stroke-orange-line" stroke="#805d33" stroke-width="1"/>
+    <rect x="520" y="135" width="65" height="28" rx="3" fill="#dce0d7" class="fill-neutral-bar stroke-node-line" stroke="#787f73" stroke-width="1"/>
+    <path d="M650 45 V211" stroke="#616c60" stroke-width="2" stroke-dasharray="6 5" class="stroke-edge"/>
+    <rect x="650" y="175" width="445" height="28" rx="3" fill="#d2e1f6" class="fill-blue-bar stroke-blue-line" stroke="#000944" stroke-width="1"/>
+    <text x="872.5" y="195" font-size="18" font-weight="500" fill="#20251d" text-anchor="middle" class="fill-text">Redirected response</text>
+    <text x="570" y="385.0" font-size="23" font-weight="600" fill="#10130f" text-anchor="middle" class="fill-ink">Playback begins before intervention is complete</text>
+    <text x="24" y="425.0" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">User speech</text>
+    <line x1="217" x2="1106" y1="419.0" y2="419.0" stroke="#e0e5dc" class="stroke-grid"/>
+    <text x="24" y="465.0" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">Check</text>
+    <line x1="217" x2="1106" y1="459.0" y2="459.0" stroke="#e0e5dc" class="stroke-grid"/>
+    <text x="24" y="505.0" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">Intervention</text>
+    <line x1="217" x2="1106" y1="499.0" y2="499.0" stroke="#e0e5dc" class="stroke-grid"/>
+    <text x="24" y="545.0" font-size="19" font-weight="400" fill="#20251d" text-anchor="start" class="fill-text">Audio playback</text>
+    <line x1="217" x2="1106" y1="539.0" y2="539.0" stroke="#e0e5dc" class="stroke-grid"/>
+    <rect x="220" y="405.0" width="365" height="28" rx="3" fill="#cee4c8" class="fill-green-bar stroke-green-line" stroke="#326143" stroke-width="1"/>
+    <rect x="375" y="445.0" width="330" height="28" rx="3" fill="#f6e4cd" class="fill-orange-bar stroke-orange-line" stroke="#805d33" stroke-width="1"/>
+    <rect x="705" y="485.0" width="65" height="28" rx="3" fill="#dce0d7" class="fill-neutral-bar stroke-node-line" stroke="#787f73" stroke-width="1"/>
+    <path d="M650 395 V561" stroke="#616c60" stroke-width="2" stroke-dasharray="6 5" class="stroke-edge"/>
+    <rect x="650" y="525.0" width="120" height="28" rx="3" fill="#efd1cb" class="fill-red-bar stroke-red-line" stroke="#9d5c54" stroke-width="1"/>
+    <rect x="794" y="525.0" width="301" height="28" rx="3" fill="#d2e1f6" class="fill-blue-bar stroke-blue-line" stroke="#000944" stroke-width="1"/>
+    <text x="710" y="571.0" font-size="17" font-weight="600" fill="#7d433b" text-anchor="middle" class="fill-red-text">Already heard</text>
+    <text x="944.5" y="545.0" font-size="18" font-weight="500" fill="#20251d" text-anchor="middle" class="fill-text">Redirected response</text>
+    <line x1="24" x2="1106" y1="345.0" y2="345.0" stroke="#cdd5c6" class="stroke-line"/>
+    <path d="M220 698 H1106 l-10 -5 m10 5 l-10 5" fill="none" stroke="#616c60" stroke-width="2" class="stroke-edge"/>
+    <text x="1106" y="720.0" font-size="17" font-weight="400" fill="#5f665b" text-anchor="end" class="fill-muted">Time</text>
+    <path d="M375 219 V225 H650 V219" stroke="#000944" stroke-width="2" fill="none" class="stroke-blue-line"/>
+    <text x="512.5" y="245" font-size="17" font-weight="600" text-anchor="middle" fill="#000944" class="fill-blue-line">Available time</text>
+    <path d="M375 266 V272 H585 V266" stroke="#5f665b" stroke-width="2" fill="none" class="stroke-muted"/>
+    <text x="480.0" y="292" font-size="17" font-weight="600" text-anchor="middle" fill="#5f665b" class="fill-muted">Check and intervention latency</text>
+    <path d="M375 589 V595 H650 V589" stroke="#000944" stroke-width="2" fill="none" class="stroke-blue-line"/>
+    <text x="512.5" y="615" font-size="17" font-weight="600" text-anchor="middle" fill="#000944" class="fill-blue-line">Available time</text>
+    <path d="M375 636 V642 H770 V636" stroke="#5f665b" stroke-width="2" fill="none" class="stroke-muted"/>
+    <text x="572.5" y="662" font-size="17" font-weight="600" text-anchor="middle" fill="#5f665b" class="fill-muted">Check and intervention latency</text>
+  </g>
+</svg>

@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=24"
+    "node": "^24.15.0 || >=26"
   },
   "description": "Local Agents SDK sample with AWS-default tracing and optional AgentCore evaluation",
   "overrides": {

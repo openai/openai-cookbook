@@ -205,6 +205,44 @@ class CommandTests(unittest.TestCase):
             self.assertNotIn("private case", errors.getvalue())
             self.assertFalse((self.root / str(i) / "review.json").exists())
 
+    def test_missing_document_before_payment(self):
+        data = app.load_documents()
+        del data["ACME-B3-001"]
+        (self.root / "documents.json").write_text(json.dumps(data), encoding="utf-8")
+        saved = self.root / "preference.json"
+        saved.write_text('{"layout":"chronological"}', encoding="utf-8")
+        errors = io.StringIO()
+        with (
+            patch.object(app, "HERE", self.root),
+            redirect_stderr(errors),
+            self.assertRaises(SystemExit),
+        ):
+            app.main(
+                [
+                    "review",
+                    "--live",
+                    "--preference",
+                    str(saved),
+                    "--out",
+                    str(self.root / "case"),
+                ]
+            )
+        self.assertIn("Restore all five documents", errors.getvalue())
+        self.assertFalse((self.root / "case/review.json").exists())
+
+    def test_api_error_keeps_body_private(self):
+        errors = io.StringIO()
+        with (
+            patch.object(
+                app, "AsyncOpenAI", side_effect=app.OpenAIError("private body")
+            ),
+            redirect_stderr(errors),
+            self.assertRaises(SystemExit),
+        ):
+            app.main(["remember", "--live", "--out", str(self.root / "live")])
+        self.assertIn("Agent request failed", errors.getvalue())
+        self.assertNotIn("private body", errors.getvalue())
+
     def test_existing_output_directory(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             app.main(["remember", "--live", "--out", str(self.root)])

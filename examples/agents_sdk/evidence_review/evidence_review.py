@@ -29,6 +29,19 @@ Explain how the clarification changes the initial interpretation. Distinguish
 what was pending at release from what is known about subsequent review."""
 
 
+SOURCES = {
+    "policy": "ACME-B1-001",
+    "initial_note": "ACME-B1-002",
+    "clarification": "ACME-B2-002",
+    "open_question": "ACME-B2-001",
+    "next_step": "ACME-B3-001",
+}
+
+
+class ReviewError(ValueError):
+    """A local check with a safe explanation for the reader."""
+
+
 class Preference(BaseModel):
     model_config = ConfigDict(extra="forbid")
     layout: Literal["questions_first", "chronological"]
@@ -51,7 +64,16 @@ class Memo(BaseModel):
 
 
 def load_documents() -> dict[str, str]:
-    return json.loads((HERE / "documents.json").read_text(encoding="utf-8"))
+    documents = json.loads((HERE / "documents.json").read_text(encoding="utf-8"))
+    if (
+        not isinstance(documents, dict)
+        or documents.keys() != set(SOURCES.values())
+        or any(
+            not isinstance(text, str) or not text.strip() for text in documents.values()
+        )
+    ):
+        raise ReviewError("Restore all five documents before starting a review.")
+    return documents
 
 
 async def ask(client, instructions, text, *, output=str, session=None):
@@ -78,7 +100,7 @@ async def ask(client, instructions, text, *, output=str, session=None):
         not isinstance(result.final_output, output)
         or not str(result.final_output).strip()
     ):
-        raise ValueError("No usable review output.")
+        raise ReviewError("No usable review output.")
     return result.final_output
 
 
@@ -119,7 +141,7 @@ async def review_batches(
             row.get("type") == "compaction" and row.get("encrypted_content")
             for row in after
         ):
-            raise ValueError("Missing compaction checkpoint.")
+            raise ReviewError("Missing compaction checkpoint.")
         memo = await ask(
             client, instructions + "\n" + FINAL, batch(3), output=Memo, session=session
         )
@@ -128,14 +150,7 @@ async def review_batches(
 
 def checked_memo(memo: Memo, documents: dict[str, str], preference: Preference) -> dict:
     """Score this specific teaching fixture before writing the review copy."""
-    expected = {
-        "policy": "ACME-B1-001",
-        "initial_note": "ACME-B1-002",
-        "clarification": "ACME-B2-002",
-        "open_question": "ACME-B2-001",
-        "next_step": "ACME-B3-001",
-    }
-    for name, source in expected.items():
+    for name, source in SOURCES.items():
         finding = getattr(memo, name)
         if (
             finding.source != source
@@ -143,13 +158,15 @@ def checked_memo(memo: Memo, documents: dict[str, str], preference: Preference) 
             or not finding.quote.strip()
             or finding.quote not in documents[source]
         ):
-            raise ValueError(f"Check the source and exact quote for {name}.")
+            raise ReviewError(f"Check the source and exact quote for {name}.")
     if (
         memo.finance_approval_at_release != "pending"
         or memo.subsequent_review != "unknown"
     ):
-        raise ValueError("Review the evidence for the approval and follow-up statuses.")
-    order = list(expected)
+        raise ReviewError(
+            "Review the evidence for the approval and follow-up statuses."
+        )
+    order = list(SOURCES)
     if preference.layout == "questions_first":
         order.remove("open_question")
         order.insert(0, "open_question")
@@ -177,7 +194,7 @@ async def run(args):
         return "preference.json", preference.model_dump()
 
     if not args.preference.is_file() or args.preference.stat().st_size > 1024:
-        raise ValueError("Expected a small local preference file.")
+        raise ReviewError("Expected a small local preference file.")
     preference = Preference.model_validate_json(args.preference.read_bytes())
     documents = load_documents()
     if args.live:
@@ -213,10 +230,12 @@ def main(argv=None):
         name, result = asyncio.run(run(args))
         with (args.out / name).open("x", encoding="utf-8") as handle:
             handle.write(json.dumps(result, indent=2) + "\n")
-    except (OSError, ValueError, AgentsException, OpenAIError):
-        parser.error(
-            "Check the inputs, API access and evidence. Retry with a fresh output folder."
-        )
+    except ReviewError as exc:
+        parser.error(str(exc))
+    except (AgentsException, OpenAIError):
+        parser.error("Agent request failed. Check model access and API credentials.")
+    except (OSError, ValueError):
+        parser.error("Check input files and choose a fresh, writable output folder.")
     print(f"Inspect {name} before reuse.")
 
 

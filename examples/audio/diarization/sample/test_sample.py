@@ -1,33 +1,29 @@
-"""Offline integration checks with synthetic audio and scripted API responses."""
+"""Offline integration checks with an AMI recording and scripted API responses."""
 
 import base64
 import copy
-import io
 import json
-import math
-from pathlib import Path
-import struct
 import tempfile
-from types import SimpleNamespace
 import unittest
-import wave
+from pathlib import Path
+from types import SimpleNamespace
 
 from audio_tools import AudioTools
-from common import duration, next_anchors, validate_segments
+from common import (
+    clip_audio,
+    digest,
+    duration,
+    next_anchors,
+    normalize_audio,
+    validate_segments,
+)
 from diarize import run_recording
 
+AMI_CLIP = Path(__file__).resolve().parent / "samples/ami/IS1009a-06m59s-07m15s.wav"
 
-def tone(seconds=3):
-    output = io.BytesIO()
-    with wave.open(output, "wb") as wav:
-        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
-        wav.writeframes(
-            b"".join(
-                struct.pack("<h", int(2000 * math.sin(i * 2 * math.pi * 220 / 16000)))
-                for i in range(round(seconds * 16000))
-            )
-        )
-    return output.getvalue()
+
+def excerpt(seconds=3):
+    return clip_audio(AMI_CLIP.read_bytes(), 0, seconds)
 
 
 class Item(SimpleNamespace):
@@ -111,12 +107,43 @@ def options(**changes):
 
 
 class HarnessTests(unittest.TestCase):
+    def test_bundled_clip(self):
+        inventory = json.loads(
+            AMI_CLIP.with_name("manifest.json").read_text(encoding="utf-8")
+        )
+        (entry,) = [row for row in inventory["files"] if row["id"] == AMI_CLIP.stem]
+        self.assertEqual(digest(AMI_CLIP.read_bytes()), entry["audio_sha256"])
+        reference = AMI_CLIP.with_suffix(".reference.json")
+        self.assertEqual(digest(reference.read_bytes()), entry["reference_sha256"])
+        self.assertEqual(duration(normalize_audio(AMI_CLIP)), 16)
+
+    def test_reject_playlists(self):
+        with self.assertRaises(ValueError):
+            normalize_audio(AMI_CLIP.with_name("manifest.json"))
+
+    def test_unsafe_xml_rejected(self):
+        from zipfile import ZipFile
+
+        from defusedxml.common import EntitiesForbidden
+
+        from prepare_ami import read_xml
+
+        with tempfile.TemporaryDirectory() as temp:
+            with ZipFile(Path(temp) / "fixture.zip", "w") as archive:
+                archive.writestr("safe.xml", "<meeting/>")
+                archive.writestr(
+                    "bad.xml", '<!DOCTYPE m [<!ENTITY sample "unused">]><m>&sample;</m>'
+                )
+                self.assertEqual(read_xml(archive, "safe.xml").tag, "meeting")
+                with self.assertRaises(EntitiesForbidden):
+                    read_xml(archive, "bad.xml")
+
     def test_real_replay_bytes_reach_next_request(self):
         final = [{**ROWS[0], "speaker": "S2"}]
         api = FakeAPI([response(ROWS), response(call=REPLAY), response(final)])
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "run"
-            result = run_recording(api, tone(), out, options())
+            result = run_recording(api, excerpt(), out, options())
             self.assertEqual(result["status"], "complete")
             self.assertEqual(
                 json.loads((out / "window-000/draft.json").read_text())["segments"],
@@ -141,7 +168,7 @@ class HarnessTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "run"
-            result = run_recording(api, tone(), out, options())
+            result = run_recording(api, excerpt(), out, options())
             self.assertEqual(result["status"], "partial")
             self.assertEqual(result["segments"], ROWS)
             self.assertFalse((out / "window-000/final.json").exists())
@@ -149,7 +176,7 @@ class HarnessTests(unittest.TestCase):
     def test_budget_does_not_mark_a_tool_request_as_final(self):
         api = FakeAPI([response(ROWS), response(call=REPLAY), response(call=REPLAY)])
         with tempfile.TemporaryDirectory() as folder:
-            result = run_recording(api, tone(), Path(folder) / "run", options())
+            result = run_recording(api, excerpt(), Path(folder) / "run", options())
             self.assertEqual(result["status"], "partial")
             self.assertEqual(len(api.requests), 3)
 
@@ -157,7 +184,7 @@ class HarnessTests(unittest.TestCase):
         api = FakeAPI([response(ROWS), response(call=REPLAY), response(ROWS)] * 2)
         with tempfile.TemporaryDirectory() as folder:
             result = run_recording(
-                api, tone(4), Path(folder) / "run", options(window_seconds=2)
+                api, excerpt(4), Path(folder) / "run", options(window_seconds=2)
             )
             self.assertEqual(result["status"], "complete")
             self.assertAlmostEqual(result["segments"][1]["start"], 2.1)
@@ -166,7 +193,7 @@ class HarnessTests(unittest.TestCase):
 
     def test_rejects_invalid_tool_arguments_and_preserves_overlap(self):
         with tempfile.TemporaryDirectory() as folder:
-            tools = AudioTools(tone(), {}, ["replay"], folder)
+            tools = AudioTools(excerpt(), {}, ["replay"], folder)
             for bad in [
                 {**REPLAY, "source": "../../secret"},
                 {**REPLAY, "start": -1},
@@ -193,7 +220,7 @@ class HarnessTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as folder:
             result = run_recording(
-                api, tone(4), Path(folder) / "run", options(window_seconds=2)
+                api, excerpt(4), Path(folder) / "run", options(window_seconds=2)
             )
             self.assertEqual(result["status"], "partial")
             self.assertEqual(
@@ -203,7 +230,7 @@ class HarnessTests(unittest.TestCase):
 
     def test_replay_speed_uses_source_seconds_for_budget(self):
         with tempfile.TemporaryDirectory() as folder:
-            tools = AudioTools(tone(), {}, ["replay"], folder, max_replay_seconds=2)
+            tools = AudioTools(excerpt(), {}, ["replay"], folder, max_replay_seconds=2)
             result, audio = tools.execute(
                 "replay_audio", {**REPLAY, "start": 0, "end": 2, "speed": 0.8}
             )

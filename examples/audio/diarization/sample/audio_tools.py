@@ -5,8 +5,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from common import check_span, clip_audio, digest, duration, number, validate_segments
-
+from common import (
+    check_span,
+    clip_audio,
+    digest,
+    duration,
+    ffmpeg,
+    number,
+    validate_segments,
+)
 
 SEGMENT_SCHEMA = {
     "type": "object",
@@ -144,11 +151,15 @@ class AudioTools:
             source_path.write_bytes(raw)
             subprocess.run(
                 [
-                    "ffmpeg",
+                    ffmpeg(),
                     "-nostdin",
                     "-v",
                     "error",
                     "-y",
+                    "-protocol_whitelist",
+                    "file",
+                    "-f",
+                    "wav",
                     "-i",
                     str(source_path),
                     "-af",

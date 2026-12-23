@@ -1,2 +1,1 @@
-openai==2.54.0
-httpx[socks]==0.28.1
+openai==3.76.1

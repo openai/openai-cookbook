@@ -4,12 +4,22 @@ import argparse
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
-import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
+
+from defusedxml import ElementTree as ET
 
 NS = "{http://nite.sourceforge.net/}"
+
+
+def read_xml(archive, name):
+    """Read one local annotation member without extracting files or expanding entities."""
+    with archive.open(name) as member:
+        data = member.read(16 * 1024 * 1024 + 1)
+    if len(data) > 16 * 1024 * 1024:
+        raise ValueError("Annotation member exceeds 16 MiB.")
+    return ET.fromstring(data)
 
 
 def prepare(annotations, rttm, meeting_id, start, end, uem):
@@ -35,14 +45,12 @@ def prepare(annotations, rttm, meeting_id, start, end, uem):
     with zipfile.ZipFile(annotations) as archive:
         meeting = next(
             m
-            for m in ET.fromstring(archive.read("corpusResources/meetings.xml"))
+            for m in read_xml(archive, "corpusResources/meetings.xml")
             if m.get("observation") == meeting_id
         )
         for speaker in meeting:
             agent, label = speaker.get("nxt_agent"), speaker.get("global_name")
-            nodes = list(
-                ET.fromstring(archive.read(f"words/{meeting_id}.{agent}.words.xml"))
-            )
+            nodes = list(read_xml(archive, f"words/{meeting_id}.{agent}.words.xml"))
             positions = {w.get(NS + "id"): i for i, w in enumerate(nodes)}
             timed = {}
             for i, w in enumerate(nodes):
@@ -60,9 +68,7 @@ def prepare(annotations, rttm, meeting_id, start, end, uem):
                         "text": w.text.strip(),
                     }
             used = set()
-            segments = ET.fromstring(
-                archive.read(f"segments/{meeting_id}.{agent}.segments.xml")
-            )
+            segments = read_xml(archive, f"segments/{meeting_id}.{agent}.segments.xml")
             for segment in segments:
                 indexes = []
                 for child in segment:

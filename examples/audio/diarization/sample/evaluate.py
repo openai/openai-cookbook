@@ -2,15 +2,15 @@
 
 import argparse
 import hashlib
-from importlib.metadata import version
 import json
 import math
-from pathlib import Path
 import sys
 import unicodedata
+from importlib.metadata import version
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import duration, normalize_audio, save_json
+from common import duration, normalize_audio, save_json  # noqa: E402
 
 
 def read(path):
@@ -321,7 +321,7 @@ def main():
     }
     if audio is not None:
         result["audio_sha256"] = hashlib.sha256(audio).hexdigest()
-    args.out.mkdir(parents=True)
+    args.out.mkdir(mode=0o700, parents=True)
     if audio is not None:
         (args.out / "audio.wav").write_bytes(audio)
     save_json(args.out / "metrics.json", result)

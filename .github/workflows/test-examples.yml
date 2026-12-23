@@ -9,6 +9,7 @@ on:
     paths:
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
+      - 'examples/audio/diarization/**'
       - 'examples/agents_api/**'
       - 'examples/agents_sdk/agent_improvement_loop.ipynb'
       - 'examples/agents_sdk/agent_improvement/**'
@@ -51,5 +52,11 @@ jobs:
           python-version: '3.14'
       - name: Install uv
         run: python -m pip install uv==0.13.9
+      - name: Check for FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
       - name: Run offline suites
         run: bash .github/scripts/test_examples.sh

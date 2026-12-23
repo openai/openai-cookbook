@@ -23,6 +23,15 @@ for app in document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
 
+(
+  cd examples/audio/diarization/sample
+  test -f test_sample.py
+  test -f test_evaluate.py
+  run_uv --with-requirements requirements.txt --with-requirements requirements-eval.txt python -m unittest discover -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I --target-version py312 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b modal oci vercel; do
   run_script "examples/agents_api/sandboxes/$provider/application_managed/test_${provider}_lifecycle.py"
 done

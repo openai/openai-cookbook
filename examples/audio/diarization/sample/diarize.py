@@ -3,17 +3,17 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 
 from openai import OpenAI
 
 # Resolve this app's helpers even when a launcher omits the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from audio_tools import AudioTools, check_dependencies
-from common import (
+from audio_tools import AudioTools, check_dependencies  # noqa: E402
+from common import (  # noqa: E402
     audio_item,
     clip_audio,
     digest,
@@ -26,7 +26,6 @@ from common import (
     text_item,
     validate_segments,
 )
-
 
 PROMPT = """Transcribe and diarize TARGET using your hearing. Return only JSON:
 {"segments": [{"speaker": "S1", "start": 0.0, "end": 1.2, "text": "..."}]}.
@@ -209,7 +208,7 @@ def run_window(client, target, examples, known_ids, out, options):
 
 def run_recording(client, audio, out, options):
     out = Path(out)
-    out.mkdir(parents=True, exist_ok=False)
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
     length = duration(audio)
     metadata = {
         "requested_model": options.model,
@@ -307,15 +306,17 @@ def run_recording(client, audio, out, options):
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("audio", help="Local WAV, MP3, M4A, or FLAC file")
     parser.add_argument(
         "--out",
         default="outputs/run",
         help="New output directory; existing directories are not overwritten",
     )
-    parser.add_argument("--model", default=os.environ.get("OPENAI_AUDIO_MODEL"))
+    parser.add_argument(
+        "--model", default=os.environ.get("OPENAI_AUDIO_MODEL", "gpt-6.3-astra")
+    )
     parser.add_argument(
         "--tools",
         default="replay",
@@ -330,11 +331,11 @@ def main():
     parser.add_argument(
         "--reasoning-effort", choices=["low", "medium", "high"], default="medium"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     args.tools = list(dict.fromkeys(args.tools.split(",")))
-    if not args.model or not os.environ.get("OPENAI_API_KEY"):
+    if not args.model.strip() or not os.environ.get("OPENAI_API_KEY", "").strip():
         parser.error(
-            "Set OPENAI_API_KEY and OPENAI_AUDIO_MODEL to an enabled audio understanding model."
+            "Set OPENAI_API_KEY and choose a model with audio input and tool support."
         )
     if "replay" not in args.tools or set(args.tools) - {
         "replay",
@@ -343,9 +344,9 @@ def main():
         "align",
     }:
         parser.error("Use replay and, optionally, vad,speakers,align.")
-    if not 0 < args.window_seconds <= 240 or args.max_calls < 3:
+    if not 1 <= args.window_seconds <= 240 or args.max_calls < 3:
         parser.error(
-            "Use windows of 0–240 seconds and at least 3 model calls per window."
+            "Use windows of 1–240 seconds and at least 3 model calls per window."
         )
     if (
         not 1 <= args.max_tool_calls <= 100

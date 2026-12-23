@@ -26,6 +26,8 @@ on:
       - 'examples/multimodal/images/**'
       - 'examples/multimodal/test_document_understanding.py'
       - 'examples/multimodal/test_transparent_image_assets.py'
+      - 'examples/gpt-5/personalities/**'
+      - 'examples/gpt-5/prompt_personalities.md'
       - 'examples/csv_insights_skill/**'
       - 'examples/skills_in_api.ipynb'
       - 'examples/test_skills_in_api.py'

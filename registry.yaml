@@ -765,15 +765,16 @@
     - codex
 
 - title: Prompt Personalities
-  path: examples/gpt-5/prompt_personalities.ipynb
+  path: examples/gpt-5/prompt_personalities.md
   slug: prompt-personalities
-  description: Cookbook to shape agent personality via instruction prompts for tone and style.
+  description: Compare four styles of instructions on one Responses API question and check whether the facts stay consistent.
   date: 2026-01-05
   authors:
     - msingh-openai
     - kathylau-oai
   tags:
-    - gpt-5
+    - prompting
+    - responses
     - prompt-personalities
 
 - title: Image Evals for Image Generation and Editing Use Cases

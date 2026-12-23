@@ -586,6 +586,23 @@
     ]
   },
   {
+    "entry": "examples/gpt-5/personalities/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/prompt-engineering",
+    "source": "examples/gpt-5/personalities/compare.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/gpt-5/personalities/requirements.txt"
+    ],
+    "tests": [
+      "examples/gpt-5/personalities/test_compare.py"
+    ]
+  },
+  {
     "entry": "examples/gpt-5/apply_patch.py",
     "owner": null,
     "stage": "candidate",

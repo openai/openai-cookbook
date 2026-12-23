@@ -203,7 +203,9 @@ class TraceStore:
         group_id = _string_or_none(payload.get("group_id"))
         run_id = _run_id(payload)
         started_at = _string_or_none(payload.get("started_at"))
-        ended_at = _string_or_none(payload.get("ended_at"))
+        # A finished span carries its own ended_at. It does not end the trace.
+        is_span = payload.get("object") == "trace.span"
+        ended_at = None if is_span else _string_or_none(payload.get("ended_at"))
         if event_type == "trace_start":
             started_at = started_at or received_at
         if event_type == "trace_end":

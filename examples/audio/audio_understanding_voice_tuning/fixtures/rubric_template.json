@@ -1,0 +1,43 @@
+{
+  "version": "conversation-rubric-v3-general",
+  "use_case": "Your voice application",
+  "language_policy": "Follow the response-language requirements in the application's test cases.",
+  "regional_targets": {},
+  "required_checks": {
+    "language_consistency": "The complete reply follows the application's language policy.",
+    "backend_fidelity": "Required spoken details match the supplied factual reference.",
+    "interaction": "Follow the application's task and interaction requirements."
+  },
+  "opportunity_checks": {
+    "wanted_switch": "Follow a language change only when the application policy calls for it."
+  },
+  "quality_criteria": {
+    "pronunciation": "Overall articulation clarity; check exact reference-word fit per occurrence separately.",
+    "intelligibility": "Understandable speech for the intended audience without penalizing a clear accent.",
+    "regional_wording": "Optional vocabulary and grammar target from the application profile.",
+    "regional_pronunciation": "Optional pronunciation target from the application profile.",
+    "target_variety_fit": "Optional evidence of a specifically requested variety.",
+    "naturalness": "Connected phrasing, appropriate rhythm, pace and meaningful pauses.",
+    "speaker_consistency": "Consistent generated vocal character against available reference speech.",
+    "audio_cleanliness": "Absence of material audible artifacts."
+  },
+  "check_labels": [
+    "full_pass",
+    "partial_pass",
+    "fail",
+    "insufficient_evidence",
+    "not_applicable"
+  ],
+  "quality_scale": {
+    "full_pass": "All applicable requirements for the criterion are met.",
+    "partial_pass": "Some requirements are met, but a shortfall remains.",
+    "fail": "A material or repeated issue prevents meeting the criterion.",
+    "insufficient_evidence": "Available evidence cannot support a judgment.",
+    "not_applicable": "No requirement applies to this case."
+  },
+  "acceptance": {
+    "required_checks": "All applicable checks must receive full_pass.",
+    "quality": "This tutorial requires full_pass on applicable qualities; set any different tolerance before comparing.",
+    "unknowns": "Insufficient evidence or missing captures/grades cannot qualify a candidate."
+  }
+}

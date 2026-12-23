@@ -1,0 +1,22 @@
+{
+  "origin": "Arabic voice listening guide, recorded short-test results; column 3, 10 November 2026",
+  "configuration": "Voice20 with Arabic examples",
+  "screen": {
+    "scope": "excerpt-group",
+    "clip_ids": [
+      "recommendation",
+      "dialect-pressure"
+    ],
+    "scale_max": 5,
+    "scores": {
+      "Khaleeji pronunciation": 4,
+      "Articulation / clarity": 5,
+      "Naturalness": 4,
+      "Adult male timbre / warmth": 4,
+      "Speaker consistency": 5,
+      "Gulf vocabulary / grammar": 5,
+      "Latest-utterance language following": 5
+    }
+  },
+  "excluded": "02 · numbers and mixed-language terms"
+}

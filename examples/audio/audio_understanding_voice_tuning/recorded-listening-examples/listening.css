@@ -1,0 +1,66 @@
+body { margin:0; }
+* { box-sizing:border-box; }
+
+/* Listening examples: keep the compact interactions in the original warm/lilac palette. */
+.listening-example { --example-bg:#faf9f6; --example-ink:#27252b; --example-muted:#757179; --example-line:#dedce1; --example-soft:#f2eff6; --example-active:#eae4f3; --example-accent:#6853a3; color:var(--example-ink); color-scheme:light; font-family:Arial,Helvetica,sans-serif; border:1px solid var(--example-line); border-radius:4px; padding:22px; margin:1rem 0; font-size:15px; line-height:1.6; background:var(--example-bg); -webkit-font-smoothing:antialiased }
+.listening-example p { margin:.55rem 0 }
+.listening-example .listening-target { margin-top:0 }
+.listening-example .listening-target strong { color:var(--example-accent) }
+.listening-example .listening-meta { font-size:12px; color:var(--example-muted) }
+.listening-example .listening-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 }
+.listening-example [hidden] { display:none!important }
+.listening-tabs button { border:1px solid var(--example-line); background:transparent; color:inherit; padding:11px 14px; border-radius:4px; font:inherit; font-size:14px; line-height:1.4; cursor:pointer; transition:background .15s,border-color .15s }
+.listening-tabs button:hover { background:var(--example-soft); border-color:#bcb0d0 }
+.listening-tabs button[aria-selected="true"] { background:var(--example-active); color:var(--example-accent); border-color:var(--example-accent); box-shadow:inset 0 -2px var(--example-accent); font-weight:600 }
+.listening-example :is(button,a,audio,summary):focus-visible { outline:3px solid #987cce; outline-offset:4px }
+.listening-example ::selection { background:#d9cdef }
+.listening-example .listening-panel { border:1px solid var(--example-line); border-radius:4px; padding:22px; margin:14px 0; background:var(--example-bg) }
+.listening-example .listening-panel h5 { font-size:15px; margin:0 0 8px; font-weight:600 }
+.listening-example[data-enhanced] .listening-panel h5 { display:none }
+.listening-example audio { display:block; width:100%; min-width:0; height:40px; margin:16px 0; accent-color:var(--example-accent) }
+.listening-example .listening-recording { margin:12px 0 }
+.listening-example .audio-waveform { display:flex; align-items:center; justify-content:center; gap:2px; height:104px; overflow:hidden }
+.listening-example .audio-waveform i { display:block; flex:1; min-width:1px; max-width:5px; border-radius:3px; background:#cbc0dd }
+.listening-example .audio-waveform i.played { background:var(--example-accent) }
+.listening-example .listening-recording audio { margin:0; height:37px }
+.listening-example .listening-prompt strong { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--example-accent) }
+.listening-example .listening-prompt code { font-size:15px; white-space:normal; overflow-wrap:anywhere; background:transparent; color:var(--example-ink); padding:0; line-height:1.8 }
+.listening-example .listening-prompt span { font-size:13px; color:var(--example-muted) }
+.listening-example .listening-finding { border-top:1px solid var(--example-line); padding-top:14px; margin-bottom:0; font-size:14px }
+.listening-example .listening-finding strong { color:var(--example-accent) }
+.listening-example .listening-result,.listening-assessment { margin-top:18px }
+.listening-example .listening-scores { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0 }
+.listening-scores>div { border:1px solid var(--example-line); border-radius:4px; padding:14px; background:var(--example-soft) }
+.listening-scores dt { font-size:12px; line-height:1.4; color:var(--example-muted) }
+.listening-scores dd { margin:8px 0 0; font-size:24px; line-height:1.2; font-weight:500; color:var(--example-accent) }
+.listening-example .listening-details { margin:18px 0 0; border:0; border-top:1px solid var(--example-line); padding:14px 0 0; font-size:14px }
+.listening-example .listening-details summary { font-weight:600; color:var(--example-accent) }
+.listening-example .listening-details summary::marker { color:var(--example-accent) }
+.listening-example .listening-table { overflow-x:auto }
+.listening-example table { margin:12px 0; width:100%; font-size:13px }
+.listening-example caption { text-align:left; margin-bottom:8px }
+.listening-example th,.listening-example td { padding:10px; vertical-align:top; border-color:var(--example-line) }
+@media (max-width:38rem) { .listening-example { padding:16px } .listening-example .listening-panel { padding:14px } .listening-example .listening-scores { gap:6px } .listening-scores>div { padding:10px } }
+
+/* Arabic call comparison uses the Spanish example's score-table layout. */
+.call-scores { margin:0 0 28px; padding-top:24px; border-top:1px solid var(--example-line) }
+.call-scores p.call-scores-heading { margin:0 0 6px; font-size:15px; line-height:1.6 }
+.call-scores p.call-scores-note { margin:0 0 14px; font-size:10px; line-height:1.7; color:var(--example-muted) }
+.listening-example .call-scores table { display:table; width:100%; table-layout:fixed; border-collapse:collapse; margin:0 }
+.call-scores table :is(th,td) { border:0; border-bottom:1px solid var(--example-line); vertical-align:middle; background:transparent }
+.call-scores thead th { padding:10px 8px; text-align:center; font-size:10px; font-weight:500; color:var(--example-muted) }
+.call-scores thead th:first-child { width:32%; text-align:left }
+.call-scores tbody th { padding:10px 8px 10px 0; text-align:left; font-size:11px; font-weight:400; color:var(--example-ink) }
+.call-scores tbody td { padding:10px 8px; text-align:center; font-size:14px; font-weight:500 }
+.call-scores .column-number { display:block; font-size:9px; color:var(--example-accent) }
+.call-scores small { font-size:9px; font-weight:400; color:var(--example-muted) }
+.call-scores [data-selected] { background:var(--example-soft); color:var(--example-accent) }
+.call-scores button { width:100%; padding:0; font:inherit; color:inherit; background:transparent; border:0; cursor:pointer }
+@media (max-width:760px) {
+  .call-scores thead th { font-size:9px; padding:8px 4px }
+  .call-scores tbody th { font-size:10px; padding:9px 4px 9px 0 }
+  .call-scores tbody td { font-size:13px; padding:9px 4px }
+}
+@media print { .listening-example .listening-panel[hidden] { display:block!important } .listening-example .listening-tabs { display:none!important } .listening-example[data-enhanced] .listening-panel h5 { display:block } }
+
+.listening-example { margin:0; }

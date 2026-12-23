@@ -51,7 +51,7 @@ Use the root `Makefile` for common checks. Run `make install` first to create `.
 
 Run:
 
-```
+```bash
 uv run python crawl_harness/run_realtime_evals.py
 ```
 
@@ -66,7 +66,7 @@ uv run python crawl_harness/run_realtime_evals.py
 
 Run:
 
-```
+```bash
 uv run python walk_harness/generate_audio.py
 uv run python walk_harness/run_realtime_evals.py
 ```
@@ -82,7 +82,7 @@ uv run python walk_harness/run_realtime_evals.py
 
 Run:
 
-```
+```bash
 uv run python run_harness/run_realtime_evals.py
 ```
 

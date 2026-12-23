@@ -528,7 +528,7 @@
   tags:
     - images
     - vision
-    - gpt-5.4
+    - responses
 
 - title: Realtime Eval Guide
   path: examples/Realtime_eval_guide.ipynb

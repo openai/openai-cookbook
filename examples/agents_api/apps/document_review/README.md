@@ -1,6 +1,6 @@
 # Bulk invoice and contract review
 
-Mount a folder of invoices and contracts alongside a reusable accounts-payable policy skill. A `gpt-5.6-luna` agent delegates each document to a specialist subagent, applies the discovered skill, writes individual reports plus a consolidated summary, and leaves every approval to a person.
+Mount a folder of invoices and contracts alongside a reusable accounts-payable policy skill. A `gpt-6-luna` agent delegates each document to a specialist subagent, applies the discovered skill, writes individual reports plus a consolidated summary, and leaves every approval to a person.
 
 ## Why use the Agents API?
 
@@ -61,6 +61,8 @@ the extracted amounts match the source document and review the recommendation.
 
 Use an empty output folder for each run and unique document stems, such as `invoice-104.txt` and `contract-208.txt`. The names `summary` and `review-activity` are reserved.
 
+The example ignores case and normalizes Unicode to NFC when comparing stems. It rejects `café.txt` and `café.pdf` in the same batch even if one filename uses a separate combining accent. Both reports could otherwise point to the same `café.json` file on macOS.
+
 ## Follow the implementation
 
 The excerpts below follow [agent.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/document_review/agent.py) and [sandbox.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/document_review/sandbox.py).
@@ -85,7 +87,7 @@ Never approve a payment or sign a contract.
 """
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-luna",
+        "model": "gpt-6-luna",
         "instructions": instructions,
         "reasoning": {"effort": "high"},
         "multi_agent": {"enabled": True, "max_concurrent_subagents": 4},

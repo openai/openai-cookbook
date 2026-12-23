@@ -1,0 +1,2 @@
+jiwer==4.0.0
+pyannote.metrics==4.0.0

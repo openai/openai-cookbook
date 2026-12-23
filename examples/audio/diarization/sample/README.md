@@ -8,7 +8,7 @@ windows, carrying voice examples forward to help preserve speaker labels.
 This sample adapts the audio handling, prompts, speaker examples, and acoustic
 checks from an executed AMI diarization harness. The API loop is a small Python
 application using function calls. See [PROVENANCE.md](PROVENANCE.md) for the
-changes and [VALIDATION.md](VALIDATION.md) for what has been tested.
+changes and [VALIDATION.md](VALIDATION.md) for the original benchmark checks.
 
 Start with [diarize.py](diarize.py) for the review loop and [audio_tools.py](audio_tools.py) for the tool definitions. [evaluate.py](evaluate.py) scores the draft and final transcripts against a reference. To try the evaluator without API access, [run the offline demo](#run-offline-first).
 
@@ -82,7 +82,7 @@ an acoustic tool's output. Alignment preserves words and speaker labels; it
 cannot repair missing words or resolve overlapping voices. Speaker similarities
 are not identity probabilities, and voice examples can carry a wrong label.
 
-These tools run on CPU. The first speaker-comparison or alignment call downloads
+These optional tools run on CPU. The pinned PyTorch build on Apple silicon requires macOS 14 or later. The first speaker-comparison or alignment call downloads
 public model weights; allow several minutes and roughly 1 GB for the weights,
 in addition to the installed dependencies.
 The cache is `.cache/` beside the source files. Set `AUDIO_TOOL_CACHE` to use

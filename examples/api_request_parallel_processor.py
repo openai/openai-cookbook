@@ -367,12 +367,13 @@ class APIRequest:
 
 
 def api_endpoint_from_url(request_url):
-    """Extract the API endpoint from the request URL."""
-    match = re.search("^https://[^/]+/v\\d+/(.+)$", request_url)
+    """Extract the API endpoint without query parameters or fragments."""
+    endpoint_url = re.split(r"[?#]", request_url, maxsplit=1)[0]
+    match = re.fullmatch(r"https://[^/]+/v\d+/(.+)", endpoint_url)
     if match is None:
         # for Azure OpenAI deployment urls
-        match = re.search(
-            r"^https://[^/]+/openai/deployments/[^/]+/(.+?)(\?|$)", request_url
+        match = re.fullmatch(
+            r"https://[^/]+/openai/deployments/[^/]+/(.+)", endpoint_url
         )
     return match[1]
 

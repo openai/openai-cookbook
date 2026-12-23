@@ -544,15 +544,19 @@
     ]
   },
   {
-    "entry": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
+    "entry": "examples/codex/iterative_repair/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": null,
-    "source": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/iterative_repair/repair.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/test_iterative_repair.py"
+    ]
   },
   {
     "entry": "examples/completions_usage_api.ipynb",

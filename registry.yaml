@@ -827,9 +827,9 @@
     - compaction
 
 - title: Build iterative repair loops with Codex
-  path: examples/codex/Build_iterative_repair_loops_with_Codex.ipynb
+  path: examples/codex/Build_iterative_repair_loops_with_Codex.md
   slug: build-iterative-repair-loops-with-codex
-  description: A Codex cookbook showing how to use review, repair, and validation loops to improve technical documentation artifacts.
+  description: Use Codex to select reviewed fixes for three stale Python examples, check the results locally, and retry only the examples that still fail.
   date: 2026-05-11
   authors:
     - shreekant-openai

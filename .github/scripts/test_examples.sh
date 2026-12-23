@@ -69,6 +69,12 @@ test_codex_example goals test_checkout.py
 test_codex_example workflow_review test_review_plan.py
 test_codex_example reporting_parity test_report.py
 
+(
+  cd examples/codex/iterative_repair
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 . ../test_iterative_repair.py
+  run_uv --with ruff==0.17.8 ruff format --check . ../test_iterative_repair.py
+)
+
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
   --with-requirements examples/decisions/product_content_review/requirements.txt
 run_if_present examples/multimodal/test_document_understanding.py \

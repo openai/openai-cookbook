@@ -1,13 +1,13 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "aiohttp",
-#     "docker",
-#     "fastapi",
-#     "python-dotenv",
-#     "slack-sdk",
-#     "uvicorn",
+#     "openai>=3.72.0",
+#     "aiohttp>=3.14.5",
+#     "docker>=7.2.0",
+#     "fastapi>=0.167.0",
+#     "python-dotenv>=1.2.4",
+#     "slack-sdk>=3.50.0",
+#     "uvicorn>=0.56.0",
 # ]
 # ///
 

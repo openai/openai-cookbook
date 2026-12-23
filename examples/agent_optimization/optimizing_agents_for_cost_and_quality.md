@@ -45,7 +45,7 @@ The first two configurations require 20 drafts in total. The route adds five. Co
 
 ## Account for cache writes
 
-For each request, subtract cache reads and writes from total input before pricing ordinary input. The example uses standard short-context rates and the default 30-minute write lifetime. A write has its own price. Charging the same tokens as ordinary input as well would overstate cost.
+For each request, subtract cache reads and writes from total input before pricing ordinary input. The example uses standard short-context rates and the default 30-minute write lifetime. The recorded run had no cache reads or writes. A write has its own price. Charging the same tokens as ordinary input as well would overstate cost.
 
 ```python
 ordinary = usage.inputs - usage.cached - usage.written
@@ -65,6 +65,6 @@ uv run --no-env-file --python 3.14 --with-requirements requirements.txt python c
 
 Open `outputs/live/summary.json`. Pick a ticket from `failed_tickets`, look up its label in `reviews.jsonl`, and compare the draft in `qa.jsonl` with the evidence. If every reply passed, inspect a sensitive case like `T-005` anyway. Confirm the reply asks for verification without claiming that the account has changed.
 
-The example runs the grader synchronously so you can inspect the comparison immediately. It also writes the same grading tasks in [Batch](https://developers.openai.com/api/docs/guides/batch) format without uploading them. If grading can wait, run it separately. Submitting the exported tasks again would incur another charge.
+The example runs the grader synchronously so you can inspect the comparison immediately. It also writes the same grading tasks in [Batch](https://developers.openai.com/api/docs/guides/batch) format without uploading them. To defer grading in your own application, replace the synchronous grading call with a Batch submission and match the returned results by `custom_id`. This script has already paid for grading. Submitting its exported tasks would incur another charge.
 
 See the [README and tests](https://github.com/openai/openai-cookbook/blob/main/examples/agent_optimization/README.md) for local checks. Repeat the comparison with representative cases and a held-out set before changing a production route.

@@ -293,6 +293,9 @@ def _captured_trace_sessions(
         if not trace_id:
             continue
         key = _captured_trace_session_key(trace)
+        # Traces arrive newest first. Keep the one the timeline opens.
+        if key in sessions:
+            continue
         events = _timeline_events_for_captured_trace(key, trace)
         updated_at = str(
             trace.get("ended_at") or _latest_trace_recorded_at(trace) or ""

@@ -38,13 +38,17 @@ CHECKS = {
     },
     "campaign": {
         "campaign_product": (
-            "Check the bag color and front pocket configuration against the approved campaign "
-            "and catalog. Allow the changes in campaign_requirements.allowed_changes."
+            "Judge only the backpack. Compare its body color and front pocket count "
+            "and shape with the catalog. Ignore all campaign text, including any "
+            "disclosure, and the changes in campaign_requirements.allowed_changes."
         ),
         "campaign_disclosure": (
-            "Is campaign_requirements.required_disclosure visible verbatim? "
-            "Missing or different wording is mismatch. For blurred or unreadable text, "
-            "return insufficient_evidence. Never infer text from the reference."
+            "Inspect the disclosure area in the candidate first. A blurred strip or "
+            "obscured line where the disclosure belongs means insufficient_evidence. "
+            "A clearly blank area with no disclosure anywhere means mismatch. "
+            "For legible text, match only the exact words in "
+            "campaign_requirements.required_disclosure. Different wording is mismatch. "
+            "Never infer text from the reference."
         ),
     },
 }

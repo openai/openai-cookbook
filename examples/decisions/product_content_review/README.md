@@ -1,6 +1,6 @@
 # Review listings and campaigns with the Decisions API
 
-Use the [Decisions guide](https://developers.openai.com/api/docs/guides/decisions) and [walkthrough](product_content_review.md) to compare a submitted image with a fictional retailer's catalog or campaign. The application sends every case to a person or requests more evidence. It has no publishing credentials.
+Use the [Decisions guide](https://developers.openai.com/api/docs/guides/decisions) and [walkthrough](product_content_review.md) to compare a submitted image with a fictional retailer's catalog or campaign. The script prints a recommended next step. You handle follow-up. It never contacts a reviewer or supplier and never publishes an image.
 
 ## Run the nine cases offline
 

@@ -59,7 +59,7 @@ Check the `source` field to confirm you're reading fixture results. Use these ca
 | 08 | Disclosure blurred | Request evidence |
 | 09 | Different pockets and disclosure | Inspect both mismatches |
 
-The application first checks for any mismatch. If it finds one, it flags the case for inspection. Otherwise, it requires exactly one match per expected question before sending the case to routine editor review. A refusal, duplicate, missing answer or unclear detail prevents routine advancement. No path publishes an asset.
+The script recommends inspection if either answer indicates a mismatch. Otherwise, it recommends routine editor review only when each expected question has exactly one matching answer. A refusal, duplicate, missing answer or unclear detail prevents routine advancement. The script prints its recommendation. It never contacts anyone or publishes an asset.
 
 ## Compare live answers with the examples
 
@@ -76,4 +76,4 @@ payload = request(data, case, hashes)
 response = client.decisions.create(**payload)
 ```
 
-Look for `"source": "model"` in the JSON output. Compare the answer names, choices, confidence values, and actions with the table. For any disagreement, compare the [submitted images](https://github.com/openai/openai-cookbook/tree/main/examples/decisions/product_content_review/images) with the reference. Confidence alone can't tell you whether the disclosure is legible. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/README.md) explains the commands and the [tests](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/test_product_content_review.py) show how malformed results affect routing.
+Look for `"source": "model"` in the JSON output. Compare the recommended actions with the table. Compare the named choices with the offline output. Only live results include model confidence values. For any disagreement, compare the [submitted images](https://github.com/openai/openai-cookbook/tree/main/examples/decisions/product_content_review/images) with the reference. For example, the model can flag a blurred disclosure as missing. Inspect the text region before asking for a correction. A confidence value alone can't tell you whether the text is legible. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/README.md) explains the commands and the [tests](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/test_product_content_review.py) show how malformed results affect routing.

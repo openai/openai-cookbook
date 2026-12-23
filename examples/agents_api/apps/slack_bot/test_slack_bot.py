@@ -20,6 +20,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from examples.agents_api.apps.slack_bot import agent
+from examples.agents_api.apps.slack_bot.tools import slack_handlers
 
 
 class ThreadTests(unittest.IsolatedAsyncioTestCase):
@@ -138,6 +139,51 @@ class ThreadTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.ask(), "retry")
         self.assertEqual(self.sessions.create.await_count, 2)
         self.assertFalse(self.bot.expired_threads)
+
+
+class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.slack = AsyncMock()
+        self.find = slack_handlers(self.slack, "C")["find_teammate"]
+
+    async def test_matches_real_name_when_display_name_is_set(self):
+        self.slack.users_list.return_value = {
+            "members": [
+                {
+                    "id": "U1",
+                    "name": "asmith",
+                    "real_name": "Alice Smith",
+                    "profile": {"display_name": "ace"},
+                }
+            ]
+        }
+        expected = [{"id": "U1", "name": "ace"}]
+        for query in ("Alice Smith", "ace", "asmith"):
+            with self.subTest(query=query):
+                result = await self.find({"query": query})
+                self.assertEqual(result["users"], expected)
+
+    async def test_follows_cursor_past_an_empty_page(self):
+        self.slack.users_list.side_effect = [
+            {"members": [], "response_metadata": {"next_cursor": "page2"}},
+            {
+                "members": [{"id": "U2", "name": "bjones", "real_name": "Bob Jones"}],
+                "response_metadata": {"next_cursor": ""},
+            },
+        ]
+        result = await self.find({"query": "Bob"})
+        self.assertEqual(result["users"], [{"id": "U2", "name": "Bob Jones"}])
+        self.assertEqual(self.slack.users_list.await_args.kwargs["cursor"], "page2")
+
+    async def test_reports_when_the_page_limit_stops_the_search(self):
+        self.slack.users_list.return_value = {
+            "members": [],
+            "response_metadata": {"next_cursor": "more"},
+        }
+        self.assertEqual(
+            await self.find({"query": "Bob"}), {"users": [], "truncated": True}
+        )
+        self.assertEqual(self.slack.users_list.await_count, 10)
 
 
 if __name__ == "__main__":

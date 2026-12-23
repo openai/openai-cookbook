@@ -10,6 +10,10 @@ from slack_sdk.web.async_client import AsyncWebClient
 if TYPE_CHECKING:
     from openai.lib.streaming.agents import AsyncToolHandler
 
+# shortcut: stop after 2,000 members, because users.list allows about 20 calls a
+# minute. Cache the member list to search a larger workspace.
+MAX_MEMBER_PAGES = 10
+
 
 def define_tool(
     name: str, description: str, *fields: str
@@ -72,20 +76,31 @@ def slack_handlers(
 
     async def find_teammate(arguments: dict[str, Any]) -> dict[str, Any]:
         query = str(arguments["query"]).casefold()
-        response = await slack.users_list(limit=200)
-        members: list[dict[str, Any]] = response.get("members", [])
         matches: list[dict[str, Any]] = []
-        for member in members:
-            if member.get("deleted") or member.get("is_bot"):
-                continue
-            profile = member.get("profile", {})
-            name = str(profile.get("display_name") or member.get("real_name") or "")
-            if (
-                query in name.casefold()
-                or query in str(member.get("name", "")).casefold()
-            ):
-                matches.append({"id": str(member.get("id", "")), "name": name})
-        return {"users": matches[:20]}
+        cursor: str | None = None
+        for _ in range(MAX_MEMBER_PAGES):
+            response = await slack.users_list(limit=200, cursor=cursor)
+            members: list[dict[str, Any]] = response.get("members", [])
+            for member in members:
+                if member.get("deleted") or member.get("is_bot"):
+                    continue
+                display_name = str(member.get("profile", {}).get("display_name") or "")
+                real_name = str(member.get("real_name") or "")
+                names = (display_name, real_name, str(member.get("name", "")))
+                if any(query in name.casefold() for name in names):
+                    matches.append(
+                        {
+                            "id": str(member.get("id", "")),
+                            "name": display_name or real_name,
+                        }
+                    )
+            cursor = (response.get("response_metadata") or {}).get("next_cursor")
+            if not cursor or len(matches) >= 20:
+                break
+        return {
+            "users": matches[:20],
+            "truncated": bool(cursor) or len(matches) > 20,
+        }
 
     async def list_slack_files(_arguments: dict[str, Any]) -> dict[str, Any]:
         response = await slack.files_list(channel=channel_id, count=20)

@@ -448,9 +448,9 @@
     - evals
 
 - title: Using Goals in Codex
-  path: examples/codex/using_goals_in_codex.ipynb
+  path: examples/codex/using_goals_in_codex.md
   slug: using-goals-in-codex
-  description: Use Goals in Codex to keep long-running work moving toward a persistent, evidence-checked outcome across turns.
+  description: Set a measurable goal in Codex, verify a latency benchmark with Python, and use the results to steer the next turn.
   date: 2026-05-09
   authors:
     - rajpathak-openai

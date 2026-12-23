@@ -19,6 +19,8 @@ on:
       - 'examples/chatgpt/workspace_agents/**'
       - 'examples/codex/Build_iterative_repair_loops_with_Codex.ipynb'
       - 'examples/codex/data/docs/**'
+      - 'examples/codex/goals/**'
+      - 'examples/codex/using_goals_in_codex.md'
       - 'examples/codex/test_iterative_repair.py'
       - 'examples/decisions/**'
       - 'examples/multimodal/document_and_multimodal_understanding_tips.ipynb'

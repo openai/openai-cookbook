@@ -156,7 +156,7 @@ Delegate complex investigations when helpful.
 
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-sol",
+        "model": "gpt-6.2-sol",
         "instructions": instructions,
         "reasoning": {"effort": "medium"},
         "multi_agent": {"enabled": True, "max_concurrent_subagents": 3},

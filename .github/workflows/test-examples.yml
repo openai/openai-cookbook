@@ -23,6 +23,8 @@ on:
       - 'examples/decisions/**'
       - 'examples/multimodal/document_and_multimodal_understanding_tips.ipynb'
       - 'examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb'
+      - 'examples/multimodal/floorplan/**'
+      - 'examples/multimodal/grounded_spatial_reasoning_layouts.md'
       - 'examples/multimodal/images/**'
       - 'examples/multimodal/test_document_understanding.py'
       - 'examples/multimodal/test_transparent_image_assets.py'

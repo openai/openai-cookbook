@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["boto3>=1.43.34"]
+# dependencies = ["boto3>=1.44.22"]
 # ///
 """Create an execution role that reads one existing Secrets Manager secret."""
 

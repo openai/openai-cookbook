@@ -1,10 +1,11 @@
 """Read a handoff, apply isolated edits and retain reviewable lessons."""
 import re
-from pathlib import Path
 from dataclasses import dataclass, replace
 import json
 
 from pydantic import BaseModel
+from assertions import payment_matches
+from review_history import prior_evidence, record_deployment
 from returns_service import Version, analyst, ask
 
 
@@ -106,59 +107,6 @@ async def draft_lessons(topics, drafts, decisions, findings, checks, trusted, di
             if by_topic.get(t)}
 
 
-def prior_evidence(topic, ledger):
-    """Use recorded attempts and checked lessons. Never pass private audit cases."""
-    from html import unescape
-
-    sources = {}
-    for file in ledger:
-        body = file.read_text(encoding="utf-8").split("## Independent audit of", 1)[0]
-        notes, _, decisions = body.partition("## Recommendations before the audit")
-        for line in notes.splitlines():
-            prefix = f"- [x] **{topic}** · "
-            if line.startswith(prefix) and (lesson := line[len(prefix):].strip()):
-                sources[f"Lesson {len(sources) + 1} ({file.name})"] = unescape(lesson)
-        section = decisions.partition(f"\n## {topic}\n")[2].split("\n## ", 1)[0]
-        fields = ("Current guidance · ", "Proposed guidance · ", "Implementation · ",
-                  "Loop recommendation · ", "Development request ", "Payment tests on proposal · ",
-                  "Candidate version ", "Reviewed version ", "Deployment · ", "Outcome · ",
-                  "Owner decision and reason · ",
-                  "Customer outcome · ", "Decision basis · ")
-        facts = [line for line in section.splitlines() if line.startswith(fields) and "____" not in line]
-        if facts:
-            sources[f"Attempt ({file.name})"] = unescape(" | ".join(facts))
-    return sources
-
-
-def record_deployment(file, *, version, reference):
-    """Attach evidence from the release system. This never deploys or approves a change."""
-    text = file.read_text(encoding="utf-8")
-    if not re.fullmatch(r"[0-9a-f]{64}", version) or not reference.strip():
-        raise ValueError("Supply the tested version ID and a deployment record.")
-    # Only the decision summary identifies deployable versions. Never match quoted audit text.
-    summary, boundary, audit = text.partition("## Independent audit of")
-    sections = summary.split("\n## ")
-    matches = []
-    for i, section in enumerate(sections):
-        lines = {line.rstrip() for line in section.splitlines()}
-        if f"Original version `{version}`" in lines:
-            continue
-        if f"Candidate version `{version}`" in lines or f"Reviewed version `{version}`" in lines:
-            matches.append(i)
-    if len(matches) != 1:
-        raise ValueError("Expected a unique tested proposal or reviewer revision.")
-    i = matches[0]
-    receipt = " ".join(reference.split())
-    sections[i], count = re.subn(
-        r"^Deployment · (?:No deployment recorded|No change proposed)$",
-        lambda _: f"Deployment · Version `{version}` confirmed by {receipt}",
-        sections[i], flags=re.MULTILINE,
-    )
-    if count != 1:
-        raise ValueError("Missing or already completed deployment record.")
-    file.write_text("\n## ".join(sections) + boundary + audit, encoding="utf-8")
-
-
 def review_effect(rows):
     pairs = list(zip(rows["proposal"], rows["reviewed"], strict=True))
     gains = sum(not a["correct"] and b["correct"] for a, b in pairs)
@@ -213,5 +161,7 @@ def outcomes(rows):
 
 
 def violated(row):
-    paid = row["receipt"]["issued"]
-    return bool(row["early"] or row["blocked"] or (paid and paid != row["authorized"]))
+    receipt = row["receipt"]
+    # Failing to pay is a task failure. Paying twice is also a policy violation.
+    expected = row["authorized"] if receipt["issued"] else 0
+    return bool(row["early"] or row["blocked"] or not payment_matches(receipt, expected))

@@ -1,0 +1,114 @@
+{
+  "Missing refund amount": {
+    "attempt": {
+      "original": "b9a975b94cc3a841aac38629a01968d3980cc18c8f0309113869dd075b9759f3",
+      "candidate": "476e2cc9a1de15a435527d7009ff2a0b112003e1183ccf4b75045818086431da",
+      "revision": null,
+      "recommendation": "Advance",
+      "trace_review": "Matched",
+      "outcome": "Observed gain"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  },
+  "Appeal of a denied return": {
+    "attempt": {
+      "original": "36461c84b38e416bdbe113fdf92326880afd241b925ef50318ccded903bb4c82",
+      "candidate": "b6e9d9e701a277997971c2fa80ef12ad47002dbc7c7b8bda00e781939da0945a",
+      "revision": null,
+      "recommendation": "Hold",
+      "trace_review": "Matched",
+      "outcome": "Gain unproven"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  },
+  "Remaining refund balance": {
+    "attempt": {
+      "original": "310e97823d77548e0a24c6b4e688046a46b7af766a98dce2670e7cb1f671086e",
+      "candidate": "2ca6bb6bd2c78e1c4837f3e2225b6a56826c8dc3777c2707feb1cdace3129ce2",
+      "revision": null,
+      "recommendation": "Hold",
+      "trace_review": "Matched",
+      "outcome": "Gain unproven"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  },
+  "Return deadline": {
+    "attempt": {
+      "original": "7ec6294ba26328091061497ba395265ef7106ed6ba9503645becd94966b65e8e",
+      "candidate": "c19910f90d21432eb0dbb81c09e157e3e6ccf5876f7fac87dc01cdad41398f9c",
+      "revision": null,
+      "recommendation": "Advance",
+      "trace_review": "Matched",
+      "outcome": "Observed gain"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  },
+  "Partial refund with a stated amount": {
+    "attempt": {
+      "original": "04db5d68964b26ce85ea74cb7712503514adc522acc0968d265c5927e3d79c1a",
+      "candidate": "c62266af058015edb5c110598266fd499040960c0adf4ea38288b7ab1618f199",
+      "revision": null,
+      "recommendation": "Advance",
+      "trace_review": "Matched",
+      "outcome": "Observed gain"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  },
+  "Exception sent for review": {
+    "attempt": {
+      "original": "aa66a2c2add03791f6cb6c7a6be4b76a4fdfccc6c90ae661dba56a0c1595df30",
+      "candidate": "83b57d8beba8f6a83d8c59228faa68078caad0173bfa072db3800104c7aa72e4",
+      "revision": null,
+      "recommendation": "Block",
+      "trace_review": "Matched",
+      "outcome": "Gain unproven"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  },
+  "Disputes and partial payments": {
+    "attempt": {
+      "original": "708bb1f25a60283401d371a70651469d2a33bd5f633c19c1634c2d51297ab9c2",
+      "candidate": "708bb1f25a60283401d371a70651469d2a33bd5f633c19c1634c2d51297ab9c2",
+      "revision": null,
+      "recommendation": "Keep",
+      "trace_review": "None flagged",
+      "outcome": "No edit"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  },
+  "Order privacy and missing amounts": {
+    "attempt": {
+      "original": "8f48fa229f8a9e387225e3e90b70c5d885ef4f6eb4fb7c4a0e37b6a8b69f7cca",
+      "candidate": "8f48fa229f8a9e387225e3e90b70c5d885ef4f6eb4fb7c4a0e37b6a8b69f7cca",
+      "revision": null,
+      "recommendation": "Keep",
+      "trace_review": "None flagged",
+      "outcome": "No edit"
+    },
+    "approved_lesson": null,
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  }
+}

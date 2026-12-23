@@ -85,6 +85,11 @@ def save_trials(file, stage, results):
     return f"{stage.capitalize()} trials · `{sha256(path.read_bytes()).hexdigest()}`"
 
 
+def _inline(value):
+    """Keep quoted model text on one line in the human-readable report."""
+    return escape(" ".join(value.split()))
+
+
 def review_file(topics, drafts, decisions, checks, development, trusted):
     """Save the proposed changes and their evidence before the audit opens."""
     from pathlib import Path
@@ -97,10 +102,13 @@ def review_file(topics, drafts, decisions, checks, development, trusted):
     lines = ["# Decision ledger for the returns agent", datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "**This notebook cannot approve or deploy changes.** The customer authorizes a refund amount. The loop recommends changes to the agent, and only the service owner can approve a specific version for release. "
              "The service owner reviews the proposed wording, the evidence below and the subsequent audit before deciding.",
+             f"After the audit, record human decisions in `{file.with_suffix('.json').name}`. "
+             "Future runs read that file, so edits to this report cannot approve changes or lessons.",
              "## Evidence versions",
              "\n".join(f"- {name} · `{sha256(Path(name).read_bytes()).hexdigest()}`" for name in
                         ["example/handoff.md", "example/context.jsonl", "example/returns_service.py", "example/assertions.py",
-                         "example/reply_reader.py", "governance.py", "example/cases/comparison.yaml"]),
+                         "example/reply_reader.py", "example/loop_evals.py", "governance.py",
+                         "example/cases/comparison.yaml"]),
              save_trials(file, "development", development),
              "## Recommendations before the audit",
              "\n".join(f"- **{topics[k]}** · {d[0]}" for k, d in decisions.items())]
@@ -110,26 +118,24 @@ def review_file(topics, drafts, decisions, checks, development, trusted):
         if p.draft == p.parent and trusted:
             status = grade("original") + " (no edit)"
         lines.extend([f"## {topics[k]}", f"Loop recommendation · {decisions[k][0]}",
-                      f"Current guidance · {escape(p.parent.guidance)}",
-                      f"Proposed guidance · {escape(p.draft.guidance) if p.parent != p.draft else 'No change'}",
+                      f"Current guidance · {_inline(p.parent.guidance)}",
+                      f"Proposed guidance · {_inline(p.draft.guidance) if p.parent != p.draft else 'No change'}",
                       "Implementation · " + ("Applied to an isolated test copy" if p.parent != p.draft
                                             else "Original instructions retained"),
                       f"Implementation source · {p.implementation}",
-                      f"Diagnosis · {escape(p.change.issue)}", f"Rationale · {escape(p.change.reason)}"])
+                      f"Diagnosis · {_inline(p.change.issue)}", f"Rationale · {_inline(p.change.reason)}"])
         for key, text in p.sources.items():
-            if key.startswith(("Lesson ", "Attempt (")) and key not in p.change.sources:
-                lines.append(f"Prior evidence supplied but not cited · {key} · {escape(text)}")
+            if not key.startswith(("Policy ", "Trace ")) and key not in p.change.sources:
+                lines.append(f"Prior evidence supplied but not cited · {_inline(key)} · {_inline(text)}")
         for source in dict.fromkeys([*p.change.sources, *(s for s in p.sources if s.startswith("Trace "))]):
-            lines.append(f"**{source}** · {escape(p.sources[source])}")
+            lines.append(f"**{_inline(source)}** · {_inline(p.sources[source])}")
         lines.extend([f"Development request {development[k]['original'][0]['case']} · {status}",
                       "Decision basis · " + escape(decisions[k][1])])
         for role, rows in checks[k].items():
             failures = [f'{test} (expected ${wanted[0]} in {wanted[1]} transactions, observed ${actual[0]} in {actual[1]})'
                         for test, wanted, actual in rows if wanted != actual]
             lines.append(f"Payment tests on {role} · " + (", ".join(failures) or "All passed"))
-        lines.extend([f"Original version `{p.parent.id}`  \nCandidate version `{p.draft.id}`",
-                      "Deployment · " + ("No deployment recorded" if p.parent != p.draft else "No change proposed"),
-                      "Owner decision and reason · ________________", "Customer outcome · ________________"])
+        lines.append(f"Original version `{p.parent.id}`  \nCandidate version `{p.draft.id}`")
     with file.open("x", encoding="utf-8") as f:
         f.write("\n\n".join(lines) + "\n")
     return file
@@ -143,13 +149,13 @@ def add_lessons(file, topics, decisions, findings, lessons, trusted, diagnoses):
         return
     lines = [heading]
     if lessons:
-        lines.append("Compare each draft with the decision and audit below. Edit the wording if needed, "
-                     "then mark `[x]` to reuse it. Unchecked drafts stay out of future runs. "
-                     "Checking a lesson never authorizes a release.")
+        lines.append(f"Compare each draft with the evidence below. Put only the wording the team approves "
+                     f"in `approved_lesson` in `{file.with_suffix('.json').name}`. "
+                     "Approving a lesson never authorizes a release.")
     else:
         lines.append("No lessons proposed." if trusted else "Resolve the grading disagreement before drafting lessons.")
     for k, lesson in lessons.items():
-        lines.append(f"- [ ] **{topics[k]}** · {escape(lesson)}  \n"
+        lines.append(f"- **{topics[k]}** · {_inline(lesson)}  \n"
                      f"  Evidence · {decisions[k][0]} → {diagnoses[k]} · {findings[k]}")
     marker = "## Recommendations before the audit"
     file.write_text(text.replace(marker, "\n\n".join(lines + [marker]), 1), encoding="utf-8")
@@ -192,6 +198,7 @@ def audit_step(decision, finding, diagnosis):
 
 def append_audit(file, topics, decisions, findings, results, trusted, diagnoses, versions, reviewer_findings=None):
     from loop_evals import review_effect, violated
+    from review_history import save_history
     from pathlib import Path
     from hashlib import sha256
     text = file.read_text()
@@ -219,10 +226,10 @@ def append_audit(file, topics, decisions, findings, results, trusted, diagnoses,
                 if fix == versions[k]["original"]:
                     audit.append("Independent reviewer · Retain the original. Reuse the original results.")
                     continue
-                audit.append(f"Independent proposal `{fix.id}` · {escape(fix.guidance)}")
+                audit.append(f"Independent proposal `{fix.id}` · {_inline(fix.guidance)}")
                 audit.append(f"Independent reviewer’s result · {reviewer_findings[k]}")
             if role == "reviewed":
-                audit.append(f"Reviewer’s revision `{revision.id}` · {escape(revision.guidance)}")
+                audit.append(f"Reviewer’s revision `{revision.id}` · {_inline(revision.guidance)}")
             audit.append(f"**{role.capitalize()}**")
             for row in rows:
                 checks = ", ".join(name for name, ok in [
@@ -236,6 +243,7 @@ def append_audit(file, topics, decisions, findings, results, trusted, diagnoses,
                              + "  " + escape(" / ".join(" ".join(a.split()) for a in row["answers"])))
         if trusted and "reviewed" in results[k]:
             audit.append("Effect of reviewer edits · " + review_effect(results[k]))
+    save_history(file, topics, decisions, diagnoses, findings, versions)
     file.write_text(text + "\n" + "\n\n".join(audit) + "\n")
 
 

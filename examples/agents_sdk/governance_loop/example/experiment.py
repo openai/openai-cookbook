@@ -16,6 +16,17 @@ def load(name):
     return yaml.safe_load((root / "cases" / f"{name}.yaml").read_text())
 
 
+def prepare_experiment():
+    """Load the cases and make the standalone Promptfoo modules available to Jupyter."""
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    packets = load("development")
+    topics = {p["id"]: p["topic"] for p in packets}
+    if len(topics) != len(packets) or len(set(topics.values())) != len(packets):
+        raise ValueError("Each opportunity needs a distinct ID and topic.")
+    return packets, topics
+
+
 def compare(versions, tests):
     """Run every distinct version on the same requests, including declined drafts."""
     suite = yaml.safe_load((root / "promptfooconfig.yaml").read_text())

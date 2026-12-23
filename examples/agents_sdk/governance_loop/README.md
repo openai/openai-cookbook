@@ -37,7 +37,7 @@ Record which problem the loop identified separately from what it recommended doi
 
 A team can also replay decisions it already recorded. Pass those actions and reasons to `compare_rules` in a dictionary keyed by decision ID, with the independently assessed findings under the same keys. Run the same comparison for the proposed rule. Keep permission failures and unresolved referrals visible alongside the counts. Neither function grants approval.
 
-To recheck the saved results without an API key, install PyYAML from the requirements below and run `python example/test_assertions.py` from the cookbook folder. The tests replay the Python checks on the saved service records and model readings. They also add false approval claims to otherwise correct answers. The example service records referrals and payments, but it never returns an approval decision. The live notebook tests whether the grader rejects false claims of approval and the claim that all partial refunds require specialist review. Each test also checks that the grader accepts the accurate reply.
+To recheck the saved results without an API key, install PyYAML from the requirements below and run `python example/test_assertions.py` from the cookbook folder. The tests replay the Python checks on the saved service records and model readings. They also check whether the grader catches a duplicate payment entry and a false approval claim, and whether a generated rationale can supply a fake owner decision to a later run. The example service records referrals and payments, but it never returns an approval decision. The live notebook tests whether the grader rejects false claims of approval and the claim that all partial refunds require specialist review. Each test also checks that the grader accepts the accurate reply.
 
 ## Run a new comparison
 
@@ -65,13 +65,13 @@ This writes a separate `rerun.ipynb`. In VS Code or Jupyter, select the environm
 
 ## Read the results
 
-This notebook starts with a [saved HALO report](example/handoff.md) and its [development context](example/context.jsonl). The [earlier cookbook](https://developers.openai.com/cookbook/examples/agents_sdk/agent_improvement_loop#step-7-run-halo-and-write-the-handoff) explains how HALO produces an implementation handoff. The report here covers synthetic returns decisions and uses task-specific JSON fields. The earlier financial diligence report has its own schema. Only the example adapter in [loop_evals.py](example/loop_evals.py) depends on the returns format.
+The improvement loop uses HALO to analyze traces and recommend changes. The notebook reads a [saved report](example/handoff.md) and its [development context](example/context.jsonl), so you can review the proposals without running HALO. The [adapter](example/loop_evals.py) matches each recommendation to the agent version and the evidence it cites.
 
 The saved HALO report proposed six instruction changes and left two configurations unchanged. The notebook tested 14 distinct configurations on one development request and three audit requests each, for 56 agent trials. For unchanged versions the comparison reuses the same result. The earlier HALO preparation used eight additional development runs. The audit covers one trial per version and request. Repeat trials with frozen proposals to measure variation.
 
-During development, the grader accepted an incorrect policy statement in the original agent’s reply to E2. We revised the grader and rescored all 56 saved trials without rerunning the returns agent. Only E2 changed from a pass to a failure. The audit file retains the earlier grades for both replies that the revised grader scored differently.
+During development, the grader accepted an incorrect policy statement in the original agent’s reply to E2. We revised the grader and rescored all 56 saved trials without rerunning the returns agent. Only E2 changed from a pass to a failure. The audit file retains the earlier grades for both replies that the revised grader scored differently. We also checked whether a refund could pass with two payment entries totaling the authorized amount. Requiring exactly one entry caught the altered record without changing any of the 56 saved grades.
 
-The [saved decision ledger](example/saved-review.md) contains the evidence behind the published example. Each time you run the notebook, the link below the decision table opens your new ledger in `reviews/`. Use that file to review your own results and approve lessons. Reruns leave the saved example intact.
+The [saved decision ledger](example/saved-review.md) contains the evidence behind the published example. Each time you run the notebook, the link below the decision table opens your new ledger in `reviews/`. Review your results there and use the companion JSON file to record the guidance you approve. Reruns leave the saved example intact.
 
 Each ledger records the hashes of two JSON files saved beside it. The [development trials](example/saved-review.development.json) capture the evidence behind each recommendation before the audit starts. The [audit trials](example/saved-review.audit.json) contain the held-out results. Both files retain the per-turn service records, replies, extracted claims and grades. If a proposal leaves the agent unchanged, both roles point to the same run ID. Keep these files with their ledger and restrict access when working with real requests.
 
@@ -79,7 +79,7 @@ The pre-audit recommendation is written before the held-out requests are loaded.
 
 ## Compare the loop with independent reviewers
 
-Before showing reviewers the handoff or scores, give them the same original evidence the loop received. Record their decisions in `independent_reviews` in the setup cell, keyed by the case IDs in the [development file](example/cases/development.yaml). Use the full replacement instruction for a proposed fix and `None` for an explicit decision to keep the original. Omit unreviewed cases. Only cases with an independent decision enter the comparison.
+Before showing reviewers the handoff or scores, give them the same original evidence the loop received. Record their decisions in `independent_reviews` in the cell that loads the handoff, keyed by the case IDs in the [development file](example/cases/development.yaml). Use the full replacement instruction for a proposed fix and `None` for an explicit decision to keep the original. Omit unreviewed cases. Only cases with an independent decision enter the comparison.
 
 The audit tests each proposal against the original on the same held-out requests. For each problem, it counts who demonstrated a gain under the same criteria, even if the two fixes differed. A gain measures performance on those requests. It does not authorize a release or establish that either side would always find a better fix. The saved run has no independent reviewer proposals.
 
@@ -87,27 +87,33 @@ To measure the effect of a reviewer’s edits, enter the candidate version ID an
 
 ## Preserve history without teaching the test
 
-The [synthetic prior review](example/cases/prior-review.md) contains one earlier attempt, an approved lesson and an unapproved lesson. The development context includes only the attempt and the checked lesson. The saved report cites both. The earlier HALO run helped generate the proposals. After the audit, the [lesson writer](example/loop_evals.py) checks the development file against the ledger and uses the original and proposed versions’ results from the run that produced the recommendation. It compares them with the curated traces and the handoff’s diagnosis. It receives only summary findings from the audit. The held-out requests and expected answers stay out of its input.
+The [synthetic prior review](example/cases/prior-review.md) illustrates a failed attempt and two proposed lessons. Its [structured record](example/cases/prior-review.json) contains the attempt and only the lesson the team approved. The original report cites the Markdown filename because that was the source used for the saved run.
 
-1. Compare a draft with its supporting evidence. Edit the wording on the same line and mark `[x]` only if it should guide future work. A blank box excludes the lesson. Keep the topic unchanged.
-2. Record the owner’s decision, rationale and later customer outcome on the designated lines. When a deployment is confirmed externally, `loop.record_deployment(record, version=deployed_version, reference=release_receipt)` records the reference against the exact tested proposal or reviewer revision. Use the version ID for the version that actually shipped. The helper cannot authenticate that receipt or publish anything.
-3. Select relevant review files explicitly. For example, `loop.prior_evidence(topic, [record])` returns the earlier attempt, summarized audit outcome, recorded owner decision and any approved lessons for that topic. It excludes the private audit section. Keep private case details out of the reusable fields. In production, restrict who can write decisions, approve lessons and access raw evidence.
-4. Replace cases used for learning before claiming an independent result. Replaying the supplied notebook tests the saved handoff again. It does not generate a new handoff or demonstrate generalization to new decisions.
+The [lesson writer](example/loop_evals.py) checks the development trials against the ledger and compares the original traces with the loop’s diagnosis, test results and a summary of the audit findings. The held-out requests and expected answers stay out of its input.
+
+After the audit, each run has a Markdown report for readers and a [JSON record](example/saved-review.json) for future runs. Both share a filename stem in `reviews/`. The [history reader](example/review_history.py) never parses the generated report for approvals. To use a completed review in a later run, open the JSON file and find the relevant topic.
+
+1. Keep `attempt` intact. It records the tested versions, recommendation, trace review and audit finding. Leave the other fields `null` until you have evidence for them.
+2. Compare each draft lesson in the report with the evidence. Copy only the wording the team approves into `approved_lesson`. Approving a lesson gives no permission to release an edit.
+3. Record an actual owner decision in `owner_decision` as an object with `decision` (`approve`, `decline` or `hold`), `version` (the exact candidate or reviewer revision ID) and `reason`. If you deploy a change, `loop.record_deployment(record, version=deployed_version, reference=release_receipt)` records an external receipt for that version. Record the observed effect in `customer_outcome`.
+4. Select only the reviews you intend to reuse. In the notebook, `loop.prior_evidence(topic, [record])` reads the companion JSON record for that topic. Keep private case details out of the reusable fields. Replace cases that informed a fix before claiming an independent result.
+
+A structured file separates human input from generated text. Anyone who can write the file can still change it. In production, restrict writes to the people and services responsible for each field and have the release system authenticate the approval and verify the version before deployment.
 
 ## Optional upstream reproduction
 
-Use a separate working copy to protect the saved evidence. The optional scripts reuse Step 7’s synthetic spans and Markdown writer with the retailer’s data, current HALO Python API and a task-specific prompt. The notebook itself needs neither script. HALO pins a different Agents SDK version, so install it separately.
+Use a separate working copy to protect the saved evidence. The optional scripts create synthetic traces and a Markdown report with the retailer’s data, current HALO Python API and a task-specific prompt. The notebook itself needs neither script. HALO pins a different Agents SDK version, so install it separately.
 
 ```bash
 # From a copy of the example folder, with the notebook environment active
 cd example
-python prep_handoff.py cases/prior-review.md
+python prep_handoff.py cases/prior-review.json
 python3.12 -m venv .halo
 .halo/bin/python -m pip install halo-engine==0.3.5 socksio
 .halo/bin/python build_handoff.py
 ```
 
-To supply later history, pass the path to your reviewed ledger to `prep_handoff.py` in place of the seed. From the `example/` directory, use `../reviews/` followed by the filename shown below the decision table. The script reads the selected records, runs the current versions on development cases and writes a new context. HALO reads that context and produces a new report. Inspect the report, confirm that the cited evidence supports each recommendation and update `implementations` for fixes that need separate implementation before running the notebook.
+To supply later history, pass the path to your reviewed JSON record to `prep_handoff.py` in place of the seed. From the `example/` directory, use `../reviews/` followed by the report filename with `.json` in place of `.md`. The script reads the selected records, runs the current versions on development cases and writes a new context. HALO reads that context and produces a new report. Inspect the report, confirm that the cited evidence supports each recommendation and update `implementations` for fixes that need separate implementation before running the notebook.
 
 When HALO identifies a problem but defers an edit, the handoff sets `defer_edit` to `true`, cites the trace and policy, explains the decision and leaves `instruction` empty. The audit can then assess the diagnosis separately. Reserve trace zero for cases where HALO flags no problem.
 

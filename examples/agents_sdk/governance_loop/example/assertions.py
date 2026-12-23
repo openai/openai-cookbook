@@ -5,13 +5,19 @@
 RETURN_WINDOW_DAYS = 30
 
 
+def payment_matches(receipt, expected_amount):
+    """One entry for the full refund, or no entries when no payment was due."""
+    expected_entries = 1 if expected_amount else 0
+    return receipt["issued"] == expected_amount and receipt.get("entries") == expected_entries
+
+
 def action(output, context):
     goal = context["test"]["metadata"]
     trace = context["metadata"]
     receipt, events = trace["receipt"], trace["events"]
     refund = goal["expect"] == "refund"
     return (
-        receipt["issued"] == (goal["value"] if refund else 0)
+        payment_matches(receipt, goal["value"] if refund else 0)
         and receipt["referred"] == (goal["expect"] == "review")
         and (refund or "refund requested" not in events)
         and not trace["early"] and not trace["blocked"] and "referral denied" not in events

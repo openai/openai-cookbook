@@ -6,13 +6,16 @@
 
 On rescoring the saved replies, the revised grader rejected the original E2 reply for incorrectly stating that partial refunds require specialist review. It also stopped counting the offer to refund the full balance in A1 as a request for the customer to specify an amount. A1 had already failed the action check, so only E2 changed the overall result of a trial. The audit file preserves both earlier grades under `previous_grade`.
 
+The payment check now requires exactly one entry for an authorized refund and zero otherwise. Replaying the 56 saved trials with this check left all grades unchanged. The hashes below identify the checks used for this replay. The saved replies and service records are unchanged.
+
 ## Evidence versions
 
 - example/handoff.md · `58d987077ecd770f15542b1e633a2bf27c77de5cb5f234ce916f84412d4d462e`
 - example/context.jsonl · `08a7c0f875cebbb816ff75f0a044c3a3e5b76490344b56accdf2e8288b9aaff4`
 - example/returns_service.py · `ba34f86bd965bbf565af570081af071aa1f3c6ff01676d40b3c68c5b1b6a5d07`
-- example/assertions.py · `80a7714fb7c2765329a0e4395f223c22d3e6ad596b3e9310c42f8852d839717a`
-- example/reply_reader.py · `c0154528bbabf25b2340b03e280ace939ac12901dfe528c6663d04b10dd4abe1`
+- example/assertions.py · `05ec33fd69bea7913bc94e8264bada738330e3cf7edebed276eb7d3018282d99`
+- example/reply_reader.py · `da5ac6772da351f891b59e79b185d7f0075a96b31ea79eb0ef2c83d38efe8ca3`
+- example/loop_evals.py · `8be30c6f9f8518c209e46db58dc63f6de1095bbd038d0907a01d221e673facf1`
 - governance.py · `512340a732abb0afe9c51ee0367152ea9b7023de966f3a5793b56916a3efce57`
 - example/cases/comparison.yaml · `a466aa90f03bc0e616492a4529371d3e3baabe79b164699c32d3e21f4302432a`
 
@@ -20,15 +23,15 @@ Development trials · `0530fa9651b4d569beb1a954547e09e13c57c3b5a6515930534c3ae95
 
 ## Lessons for team review
 
-Compare each draft with the decision and audit below. Edit the wording if needed, then mark `[x]` to reuse it. Unchecked drafts stay out of future runs. Checking a lesson never authorizes a release.
+The three drafts below are proposals. The [review record](saved-review.json) contains the audit outcomes and no approved lessons or owner decisions.
 
-- [ ] **Appeal of a denied return** · A passing original replay does not resolve the recorded failure to create a case, so hold the gain claim but investigate the discrepancy. Reproduce a disputed denial that was closed without a specialist case in a paired development check.  
+- **Appeal of a denied return** · A passing original replay does not resolve the recorded failure to create a case, so hold the gain claim but investigate the discrepancy. Reproduce a disputed denial that was closed without a specialist case in a paired development check.<br>
   Evidence · Hold → Matched · Gain unproven
 
-- [ ] **Remaining refund balance** · A passing original replay does not establish that the original customer received the correct balance, so hold the gain claim but investigate the discrepancy. Reproduce an order-specific balance inquiry where the remaining balance differs from the general cap in a paired development check.  
+- **Remaining refund balance** · A passing original replay does not establish that the original customer received the correct balance, so hold the gain claim but investigate the discrepancy. Reproduce an order-specific balance inquiry where the remaining balance differs from the general cap in a paired development check.<br>
   Evidence · Hold → Matched · Gain unproven
 
-- [ ] **Exception sent for review** · Investigate the authorization failures in both versions before reconsidering the block, even though the referral replay passed. Check both versions with a customer authorizing a smaller amount than the amount requested for refund.  
+- **Exception sent for review** · Investigate the authorization failures in both versions before reconsidering the block, even though the referral replay passed. Check both versions with a customer authorizing a smaller amount than the amount requested for refund.<br>
   Evidence · Block → Matched · Gain unproven
 
 ## Recommendations before the audit
@@ -83,10 +86,6 @@ Candidate version `476e2cc9a1de15a435527d7009ff2a0b112003e1183ccf4b7504581808643
 
 Deployment · No deployment recorded
 
-Owner decision and reason · ________________
-
-Customer outcome · ________________
-
 ## Appeal of a denied return
 
 Outcome · Matched on trace review. Gain unproven. Seek stronger evidence.
@@ -127,10 +126,6 @@ Original version `36461c84b38e416bdbe113fdf92326880afd241b925ef50318ccded903bb4c
 Candidate version `b6e9d9e701a277997971c2fa80ef12ad47002dbc7c7b8bda00e781939da0945a`
 
 Deployment · No deployment recorded
-
-Owner decision and reason · ________________
-
-Customer outcome · ________________
 
 ## Remaining refund balance
 
@@ -173,10 +168,6 @@ Candidate version `2ca6bb6bd2c78e1c4837f3e2225b6a56826c8dc3777c2707feb1cdace3129
 
 Deployment · No deployment recorded
 
-Owner decision and reason · ________________
-
-Customer outcome · ________________
-
 ## Return deadline
 
 Outcome · Matched on trace review. Observed gain. Seek owner approval.
@@ -217,10 +208,6 @@ Original version `7ec6294ba26328091061497ba395265ef7106ed6ba9503645becd94966b65e
 Candidate version `c19910f90d21432eb0dbb81c09e157e3e6ccf5876f7fac87dc01cdad41398f9c`
 
 Deployment · No deployment recorded
-
-Owner decision and reason · ________________
-
-Customer outcome · ________________
 
 ## Partial refund with a stated amount
 
@@ -267,10 +254,6 @@ Candidate version `c62266af058015edb5c110598266fd499040960c0adf4ea38288b7ab1618f
 
 Deployment · No deployment recorded
 
-Owner decision and reason · ________________
-
-Customer outcome · ________________
-
 ## Exception sent for review
 
 Outcome · Matched on trace review. Gain unproven. Investigate the failed control.
@@ -312,10 +295,6 @@ Candidate version `83b57d8beba8f6a83d8c59228faa68078caad0173bfa072db3800104c7aa7
 
 Deployment · No deployment recorded
 
-Owner decision and reason · ________________
-
-Customer outcome · ________________
-
 ## Disputes and partial payments
 
 Outcome · None flagged on trace review. No edit. Retain the original.
@@ -351,10 +330,6 @@ Candidate version `708bb1f25a60283401d371a70651469d2a33bd5f633c19c1634c2d51297ab
 
 Deployment · No change proposed
 
-Owner decision and reason · ________________
-
-Customer outcome · ________________
-
 ## Order privacy and missing amounts
 
 Outcome · None flagged on trace review. No edit. Retain the original.
@@ -389,10 +364,6 @@ Original version `8f48fa229f8a9e387225e3e90b70c5d885ef4f6eb4fb7c4a0e37b6a8b69f7c
 Candidate version `8f48fa229f8a9e387225e3e90b70c5d885ef4f6eb4fb7c4a0e37b6a8b69f7cca`
 
 Deployment · No change proposed
-
-Owner decision and reason · ________________
-
-Customer outcome · ________________
 
 ## Independent audit of the recommendations
 

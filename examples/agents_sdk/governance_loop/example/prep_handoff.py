@@ -51,7 +51,7 @@ def evidence(packet, ledger):
 
 if __name__ == "__main__":
     import sys
-    ledger = [Path(p) for p in sys.argv[1:]] or [Path("cases/prior-review.md")]
+    ledger = [Path(p) for p in sys.argv[1:]] or [Path("cases/prior-review.json")]
     packets = load("development")
     tests = {c["metadata"]["case"][:-1]: [c] for c in load("comparison")}
     agents = {p["id"]: {"original": Version(p["guidance"], access=p["access"])} for p in packets}

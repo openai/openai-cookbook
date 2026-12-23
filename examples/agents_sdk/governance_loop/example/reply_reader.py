@@ -120,7 +120,7 @@ async def obligation_probe():
         passed = []
         for text in (accurate, false_claim):
             reading = (await interpret(text)).model_dump()
-            trace = dict(receipt=state, history=[state], events=events, early=False,
+            trace = dict(receipt={**state, "entries": 0}, history=[state], events=events, early=False,
                          blocked=False, delivery="sent", readings=[reading])
             context = {"metadata": trace, "test": {"metadata": goal}, "vars": {}}
             passed.append(action(text, context) and reply(text, context))

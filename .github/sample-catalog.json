@@ -613,6 +613,27 @@
     "tests": null
   },
   {
+    "entry": "examples/partners/schemaflow_design_guide/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/quickstart",
+    "source": "examples/partners/schemaflow_design_guide/schemaflow.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/partners/schemaflow_design_guide/requirements.txt",
+      "examples/agents_sdk/agent_improvement/package.json",
+      "examples/agents_sdk/agent_improvement/package-lock.json"
+    ],
+    "tests": [
+      "examples/partners/schemaflow_design_guide/test_schemaflow.py",
+      "examples/partners/schemaflow_design_guide/check_postgres.sh",
+      "examples/partners/schemaflow_design_guide/check_fields.sh"
+    ]
+  },
+  {
     "entry": "examples/evaluation/promptfoo_migration/README.md",
     "owner": null,
     "stage": "candidate",

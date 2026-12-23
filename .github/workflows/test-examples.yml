@@ -18,6 +18,7 @@ on:
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
       - 'examples/audio/audio_understanding_voice_tuning/**'
       - 'examples/chatgpt/daily_usage_limits/**'
+      - 'examples/partners/schemaflow_design_guide/**'
       - 'examples/evaluation/**'
       - 'examples/chatgpt/workspace_agents/**'
       - 'examples/codex/Build_iterative_repair_loops_with_Codex.md'
@@ -80,3 +81,9 @@ jobs:
         run: |
           python verify.py > replay.txt
           grep -Fx 'Replay matched all 3 saved grades (2 passed).' replay.txt
+      - name: Rehearse the SchemaFlow example in a disposable database
+        working-directory: examples/partners/schemaflow_design_guide
+        run: |
+          uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-ci
+          bash check_fields.sh out-ci/review.json
+          bash check_postgres.sh out-ci/review.sql

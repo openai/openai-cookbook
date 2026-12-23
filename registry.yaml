@@ -379,10 +379,10 @@
     - api
     - workspace-agents
 
-- title: "SchemaFlow: Agentic Database Change Impact Analysis, SQL Generation, and Eval Guardrails"
-  path: examples/partners/schemaflow_design_guide/schemaflow_cookbook.ipynb
+- title: Rehearse a database change with the OpenAI Agents SDK
+  path: examples/partners/schemaflow_design_guide/schemaflow_cookbook.md
   slug: schemaflow-design-guide
-  description: Build a staged SchemaFlow pipeline with the OpenAI Agents SDK for database change parsing, impact analysis, rollout planning, SQL generation, guardrails, artifacts, optional File Search grounding, and Promptfoo evals.
+  description: Use typed agent outputs and a retrieved specification to select a reviewed PostgreSQL script, test a backfill, and verify rollback.
   date: 2026-06-05
   authors:
     - shikhar-cyber
@@ -395,7 +395,6 @@
     - agents-sdk
     - agents
     - evals
-    - tracing
     - promptfoo
     - RAG
     - structured-outputs

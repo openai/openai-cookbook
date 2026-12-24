@@ -1,0 +1,46 @@
+[
+  {
+    "name": "unemployment-rate",
+    "query": "What is the U.S. unemployment rate?",
+    "indicator": "unemployment rate",
+    "top": [
+      "LNS14000000"
+    ],
+    "mechanism": "ambiguous_default"
+  },
+  {
+    "name": "labor-force-participation",
+    "query": "What is the value of the labor force participation rate?",
+    "indicator": "labor force participation rate",
+    "top": [
+      "LNS11300000"
+    ],
+    "mechanism": "headline"
+  },
+  {
+    "name": "nonfarm-payroll",
+    "query": "What is seasonally adjusted monthly U.S. total nonfarm payroll employment?",
+    "indicator": "nonfarm payroll employment",
+    "top": [
+      "CES0000000001"
+    ],
+    "mechanism": "headline"
+  },
+  {
+    "name": "consumer-price-index",
+    "query": "What is the current consumer price index?",
+    "indicator": "consumer price index",
+    "top": [],
+    "mechanism": "coverage_gap"
+  },
+  {
+    "name": "employment-ambiguous",
+    "query": "What is U.S. employment?",
+    "indicator": "employment",
+    "top": [
+      "LNS12000000",
+      "CES0000000001"
+    ],
+    "mechanism": "ambiguous_concept"
+  }
+]

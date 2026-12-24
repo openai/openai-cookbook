@@ -9,6 +9,7 @@ on:
     paths:
       - 'examples/agents_sdk/security_scanners/**'
       - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
+      - 'examples/partners/harness_aware_plugin_evals/**'
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
       - 'examples/audio/diarization/**'

@@ -1,7 +1,7 @@
 {
   "name": "BLS",
   "version": "0.0.1",
-  "description": "BLS - Bureau of Labor Statistics plugin.",
+  "description": "Experiment with fixed, fictional employment observations.",
   "author": {
     "name": "Cookbook Example"
   },
@@ -15,8 +15,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "BLS",
-    "shortDescription": "Query BLS data through MCP.",
-    "longDescription": "Connects Codex to the BLS evaluation MCP server.",
+    "shortDescription": "Query the local employment fixture.",
+    "longDescription": "Test the two read-only tools on fictional data. No government service is contacted.",
     "developerName": "Cookbook Example",
     "category": "Data",
     "capabilities": [

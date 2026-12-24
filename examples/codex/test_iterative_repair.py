@@ -1,178 +1,208 @@
-"""Exercise the repair loop without executing Codex or generated notebooks."""
+"""Run the same local checks as the paid repair loop, with scripted decisions."""
 
 import io
 import json
 import os
+import subprocess
+import sys
 import unittest
-from contextlib import chdir, redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from subprocess import CompletedProcess
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-ROOT = Path(__file__).resolve().parent
-NOTEBOOK = ROOT / "Build_iterative_repair_loops_with_Codex.ipynb"
-CLI = "tools with spaces/codex"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "iterative_repair"))
+import repair  # noqa: E402
+from cases import CASES, build_script  # noqa: E402
+
+PASS = dict.fromkeys(repair.RUBRIC, True) | {"remaining": []}
 
 
-def fake_command(args, **kwargs):
-    if args[0] == "jupyter":
-        return CompletedProcess(args, 0, "", "")
-    if args[0] != CLI:
-        raise AssertionError(args)
-    answer = Path(args[args.index("--output-last-message") + 1])
-    schema = Path(args[args.index("--output-schema") + 1])
-    fields = json.loads(schema.read_text(encoding="utf-8"))["properties"]
-    if "findings" in fields:
-        result = {"findings": []}
-    elif "changes_made" in fields:
-        # A model's reported path must never select what the runner executes.
-        result = {"updated_artifact_path": "/wrong/path.ipynb"}
-    else:
-        names = ["api_modernization", "setup_reproducibility", "artifact_integrity"]
-        result = {
-            "cases": [{"name": name, "passed": True} for name in names],
-            "overall_passed": True,
-            "remaining_delta": [],
-        }
-    answer.write_text(json.dumps(result), encoding="utf-8")
-    return CompletedProcess(args, 0, "", "")
-
-
-def run_loop():
-    scope = {}
-    with (
-        chdir(ROOT),
-        patch.dict(
-            os.environ,
-            {
-                "OPENAI_API_KEY": "test",
-                "CODEX_API_KEY": "test-cli",
-                "RUN_CODEX_REPAIRS": "1",
-                "REPAIR_MODEL": "test-model",
-            },
-        ),
-        patch("shutil.which", return_value=CLI),
-        patch("subprocess.run", side_effect=fake_command) as run,
-        redirect_stdout(io.StringIO()),
-    ):
-        for cell in json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]:
-            if cell["cell_type"] == "code":
-                # Execute only the checked-in orchestration cells.
-                exec("".join(cell["source"]), scope)  # noqa: S102
-    return scope, run
+def choose(edit):
+    return {"finding": "An outdated example.", "edit": edit}
 
 
 class RepairTests(unittest.TestCase):
     def setUp(self):
-        temp = TemporaryDirectory(prefix="repair tests ")
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
-        self.enterContext(patch.dict(os.environ, {"CODEX_REPAIR_RUNS_DIR": temp.name}))
+        directory = TemporaryDirectory(prefix="repair tests ")
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name) / "results"
 
     def test_repair_only_unfinished_cases(self):
-        scope, run = run_loop()
-        self.assertEqual(
-            [
-                sum(row["validation"]["passed"] for row in results.values())
-                for results in scope["history"].values()
-            ],
-            [1, 2, 3],
+        replies = Mock(
+            side_effect=[
+                choose("query_points"),
+                PASS,
+                choose("eval_requests"),
+                choose("chat_model"),
+                choose("score_locally"),
+                PASS,
+                choose("responses_tool"),
+                choose("show_retrieval"),
+                PASS,
+            ]
         )
-        executions = [
-            call for call in run.call_args_list if call.args[0][0] == "jupyter"
-        ]
-        self.assertEqual(len(executions), 6)
-        for call in run.call_args_list:
-            env = call.kwargs["env"]
-            self.assertNotIn("OPENAI_API_KEY", env)
-            if call.args[0][0] == CLI:
-                self.assertEqual(env["CODEX_API_KEY"], "test-cli")
-            else:
-                self.assertNotIn("CODEX_API_KEY", env)
-        for call in executions:
-            self.assertEqual(call.args[0][-1], "updated.ipynb")
-            self.assertIn("--ExecutePreprocessor.force_raise_errors=True", call.args[0])
-            self.assertTrue(call.kwargs["cwd"].is_relative_to(self.root.resolve()))
-            self.assertTrue((call.kwargs["cwd"] / "record.json").is_file())
-
-    def test_helper_preserves_walkthrough_artifacts(self):
-        scope, _ = run_loop()
-        first = next(iter(scope["history"][1].values()))
-        original = Path(first["repair"]["updated_artifact_path"])
-        original.write_text("saved edits", encoding="utf-8")
+        progress = io.StringIO()
         with (
-            patch("subprocess.run", side_effect=fake_command),
-            redirect_stdout(io.StringIO()),
+            redirect_stdout(progress),
+            patch("subprocess.run", wraps=subprocess.run) as launch,
         ):
-            fresh = scope["repair_until_done"](max_iterations=1)
-        self.assertEqual(original.read_text(encoding="utf-8"), "saved edits")
-        for item in fresh[1].values():
-            path = Path(item["repair"]["updated_artifact_path"])
-            self.assertFalse(path.is_relative_to(scope["RUNS_DIR"]))
-            self.assertTrue(path.is_file())
+            self.assertTrue(repair.run(self.root, replies))
+        self.assertEqual(
+            progress.getvalue().splitlines(),
+            [f"Pass {n}: {n}/3 passed" for n in (1, 2, 3)],
+        )
+        scoring = self.root / CASES[1].name / "pass-1" / "record.json"
+        issues = json.loads(scoring.read_text(encoding="utf-8"))["remaining"]
+        self.assertTrue(issues)
+        self.assertIn(
+            f"Previous checks: {json.dumps(issues)}\n",
+            replies.call_args_list[4].args[0],
+        )
+        self.assertEqual(launch.call_count, 6)
+        for call in launch.call_args_list:
+            self.assertEqual(call.kwargs["env"], {})
+            self.assertEqual(call.args[0], [sys.executable, "-I", "-S", "-"])
+        for case in CASES:
+            attempts = sorted((self.root / case.name).glob("pass-*"))
+            self.assertEqual(len(attempts), len(case.edits))
+            last = attempts[-1]
+            record = json.loads((last / "record.json").read_text(encoding="utf-8"))
+            self.assertTrue(record["passed"])
+            self.assertEqual(record["output"], case.expected)
+            self.assertEqual(
+                (last / "example.py").read_text(encoding="utf-8"),
+                build_script(case, case.edits),
+            )
 
-    def test_no_code_or_skipped_code_cannot_pass_validation(self):
-        scope, _ = run_loop()
-        path = self.root / "example.ipynb"
-        skip = {
-            "cell_type": "code",
-            "source": ["print(42)"],
-            "metadata": {"tags": ["skip-execution"]},
-        }
-        for cells in ([], [skip]):
-            path.write_text(json.dumps({"cells": cells}), encoding="utf-8")
-            with self.subTest(cells=cells), patch("subprocess.run") as run:
-                result = scope["execute_notebook"](path)
-                self.assertEqual(result["status"], "failed")
-                run.assert_not_called()
+    def test_can_score_answers_before_building_requests(self):
+        case = CASES[1]
+        ask = Mock(return_value=PASS)
+        output, issues = repair.validate(case, ["score_locally"], ask)
+        self.assertIn("2 answers, 1 correct", output)
+        self.assertNotIn("requests", output)
+        self.assertTrue(issues)
+        ask.assert_not_called()
+        output, issues = repair.validate(case, ["score_locally", "eval_requests"], ask)
+        self.assertEqual(output, case.expected)
+        self.assertFalse(issues)
+        ask.assert_called_once()
 
-    def test_missing_reply_cannot_reuse_a_stale_answer(self):
-        scope, _ = run_loop()
-        (self.root / "answer.json").write_text('{"findings":[]}', encoding="utf-8")
-        with (
-            patch("subprocess.run", return_value=CompletedProcess([], 0, "", "")),
-            self.assertRaisesRegex(RuntimeError, "no answer"),
-        ):
-            scope["run_codex_json"]("review", scope["review_schema"], self.root)
+    def test_unknown_or_cross_case_patch_cannot_run(self):
+        with patch("subprocess.run") as launch:
+            with self.assertRaises(ValueError):
+                repair.run(self.root, Mock(return_value=choose("../../other")))
+            with self.assertRaises(ValueError):
+                build_script(CASES[0], ["chat_model"])
+            launch.assert_not_called()
 
-    def test_outstanding_repairs_prevent_an_early_pass(self):
-        scope, _ = run_loop()
-        path = scope["NOTEBOOKS"][0]
-        judgment = {
-            "overall_passed": True,
-            "cases": [dict(case, passed=True) for case in scope["VALIDATION_CASES"]],
-            "remaining_delta": ["Fix setup instructions."],
-        }
-        with (
-            patch.dict(scope, {"run_codex_json": Mock(return_value=judgment)}),
-            patch("subprocess.run", side_effect=fake_command),
-        ):
-            result = scope["evaluate_notebook"](path, path, self.root, 3)
-        self.assertFalse(result["passed"])
-        self.assertEqual(result["remaining_delta"], judgment["remaining_delta"])
+    def test_bad_suggestions_stop_at_budget(self):
+        ask = Mock(return_value=choose("chat_model"))
+        with redirect_stdout(io.StringIO()):
+            self.assertFalse(repair.run(self.root, ask, limit=2))
+        self.assertEqual(ask.call_count, 6)
+        for record in self.root.glob("*/*/record.json"):
+            self.assertFalse(json.loads(record.read_text(encoding="utf-8"))["passed"])
 
-    def test_incomplete_or_contradictory_judgments_fail(self):
-        scope, _ = run_loop()
-        path = ROOT / scope["NOTEBOOKS"][0]
-        cases = [
-            dict(case, passed=True, feedback="retry")
-            for case in scope["VALIDATION_CASES"]
-        ]
-        for results in (
-            [],
-            cases[1:] + [cases[1]],
-            [dict(cases[0], passed=False), *cases[1:]],
-        ):
-            judgment = {"overall_passed": True, "cases": results, "remaining_delta": []}
+    def test_judge_cannot_override_failed_execution_or_output(self):
+        ask = Mock(return_value=PASS)
+        case = CASES[0]
+        for status, output in [(1, case.expected), (0, "")]:
             with (
-                self.subTest(results=results),
-                patch.dict(scope, {"run_codex_json": Mock(return_value=judgment)}),
-                patch("subprocess.run", side_effect=fake_command),
+                self.subTest(status=status),
+                patch(
+                    "subprocess.run",
+                    return_value=subprocess.CompletedProcess([], status, output, ""),
+                ),
             ):
-                result = scope["evaluate_notebook"](path, path, self.root, 3)
-                self.assertFalse(result["passed"])
-                self.assertTrue(result["remaining_delta"])
+                _, issues = repair.validate(case, case.edits, ask)
+                self.assertTrue(issues)
+        ask.assert_not_called()
+
+    def test_incomplete_contradictory_or_negative_judgment_cannot_pass(self):
+        case = CASES[0]
+        for judgment in (
+            {"remaining": []},
+            PASS | {"local_setup": 1},
+            PASS | {"lesson_preserved": False},
+            PASS | {"remaining": ["Fix setup."]},
+        ):
+            with self.subTest(judgment=judgment):
+                _, issues = repair.validate(
+                    case, case.edits, Mock(return_value=judgment)
+                )
+                self.assertTrue(issues)
+
+    def test_rejected_final_edit_is_saved_for_human_review(self):
+        ask = Mock(
+            side_effect=[
+                choose("query_points"),
+                PASS | {"remaining": ["Recheck setup."]},
+            ]
+        )
+        with self.assertRaisesRegex(RuntimeError, "record.json"):
+            repair.run(self.root, ask)
+        self.assertEqual(ask.call_count, 2)
+        record = next(self.root.glob("*/*/record.json"))
+        self.assertFalse(json.loads(record.read_text(encoding="utf-8"))["passed"])
+
+    def test_changed_fixture_never_executes(self):
+        with (
+            patch.object(Path, "read_text", return_value='{"cells": []}'),
+            patch("subprocess.run") as launch,
+        ):
+            with self.assertRaisesRegex(ValueError, "changed fixture"):
+                repair.run(self.root, Mock())
+            launch.assert_not_called()
+
+    def test_live_opt_in_and_fresh_directory(self):
+        ask = Mock()
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            repair.main(["--out", str(self.root)])
+        self.assertFalse(self.root.exists())
+        self.root.mkdir()
+        with self.assertRaises(FileExistsError):
+            repair.run(self.root, ask)
+        ask.assert_not_called()
+
+    def test_only_codex_gets_its_key_and_no_stale_answer(self):
+        def command(argv, **kwargs):
+            self.assertEqual(argv[0], str(self.root / "tools with spaces" / "codex"))
+            self.assertIn("read-only", argv)
+            self.assertEqual(
+                {argv[i + 1] for i, v in enumerate(argv) if v == "--disable"},
+                {"shell_tool", "unified_exec", "plugins", "apps"},
+            )
+            self.assertEqual(kwargs["env"]["CODEX_API_KEY"], "test-cli")
+            self.assertNotIn("OPENAI_API_KEY", kwargs["env"])
+            self.assertNotIn("OTHER_SECRET", kwargs["env"])
+            self.assertNotIn("test-cli", argv)
+            if kwargs["input"] == "first":
+                (kwargs["cwd"] / "answer.json").write_text(
+                    json.dumps(choose("query_points")), encoding="utf-8"
+                )
+            return subprocess.CompletedProcess(argv, 0)
+
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "CODEX_API_KEY": "test-cli",
+                    "OPENAI_API_KEY": "test-api",
+                    "OTHER_SECRET": "test-other",
+                },
+            ),
+            patch(
+                "shutil.which",
+                return_value=str(self.root / "tools with spaces" / "codex"),
+            ),
+            patch("subprocess.run", side_effect=command),
+        ):
+            self.assertEqual(
+                repair.ask_codex("first", repair.REVIEW), choose("query_points")
+            )
+            with self.assertRaisesRegex(RuntimeError, "no answer"):
+                repair.ask_codex("second", repair.REVIEW)
 
 
 if __name__ == "__main__":

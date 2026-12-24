@@ -12,6 +12,22 @@ export MPLBACKEND=Agg
 run_uv() {
   uv run --no-env-file --python 3.14 "$@"
 }
+# Exercise all 992 synthetic traces without calling the embeddings API.
+(
+  cd examples/partners/macro_evals_for_agentic_systems
+  test -f test_macro.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_macro.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
+  cd examples/agent_optimization
+  test -f test_support.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_support.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
 
 # Each executable test script declares its own dependencies.
 run_script() {
@@ -75,12 +91,27 @@ run_script examples/test_skills_in_api.py
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
-run_script examples/multimodal/test_transparent_image_assets.py
+(
+  cd examples/multimodal/transparent_assets
+  test -f test_assets.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_assets.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 # Exercise both local scanners without fetching the training repository.
 (
   cd examples/agents_sdk/security_scanners
   test -f test_review.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_review.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
+  cd examples/agents_sdk/session_memory
+  test -f test_session_memory.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_session_memory.py -v
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_uv --with ruff==0.17.8 ruff format --check .
 )
@@ -145,13 +176,16 @@ run_if_present examples/chatgpt/daily_usage_limits/scripts/test_package_starter.
 run_if_present examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py
 run_if_present examples/codex/test_iterative_repair.py
 
-(
-  cd examples/codex/goals
-  test -f test_checkout.py
-  run_uv python -m unittest discover -s . -p test_checkout.py -v
+test_codex_example() (
+  cd "examples/codex/$1"
+  test -f "$2"
+  run_uv python -m unittest discover -s . -p "$2" -v
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_uv --with ruff==0.17.8 ruff format --check .
 )
+
+test_codex_example goals test_checkout.py
+test_codex_example workflow_review test_review_plan.py
 
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
   --with-requirements examples/decisions/product_content_review/requirements.txt
@@ -170,6 +204,12 @@ run_if_present examples/multimodal/test_document_understanding.py \
   cd examples/completions_usage_api
   test -f tests/test_completions_usage_api.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s tests -p test_completions_usage_api.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
+  cd examples/decisions/product_content_review
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_uv --with ruff==0.17.8 ruff format --check .
 )

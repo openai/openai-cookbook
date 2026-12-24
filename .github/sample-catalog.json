@@ -1,14 +1,21 @@
 [
   {
-    "entry": "examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb",
+    "entry": "examples/agent_optimization/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/cost-optimization",
-    "source": "examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agent_optimization/compare.py",
+    "models": [
+      "gpt-6.3-astra",
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agent_optimization/requirements.txt"
+    ],
+    "tests": [
+      "examples/agent_optimization/test_support.py"
+    ]
   },
   {
     "entry": "examples/agents_api/apps/data_analyst/README.md",
@@ -363,15 +370,21 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/session_memory.ipynb",
+    "entry": "examples/agents_sdk/session_memory.md",
     "owner": null,
     "stage": "candidate",
-    "review_by": null,
+    "review_by": "2027-01-22",
     "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
-    "source": "examples/agents_sdk/session_memory.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/session_memory/session_memory.py",
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/session_memory/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/session_memory/test_session_memory.py"
+    ]
   },
   {
     "entry": "examples/api_request_parallel_processor.py",
@@ -561,6 +574,21 @@
     ]
   },
   {
+    "entry": "examples/codex/workflow_review/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/workflow_review/review_plan.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/workflow_review/test_review_plan.py"
+    ]
+  },
+  {
     "entry": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
     "owner": null,
     "stage": "candidate",
@@ -619,17 +647,21 @@
     ]
   },
   {
-    "entry": "examples/decisions/product_content_review/product_content_review.ipynb",
+    "entry": "examples/decisions/product_content_review/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/decisions",
-    "source": "examples/decisions/product_content_review/product_content_review.ipynb",
-    "models": null,
+    "source": "examples/decisions/product_content_review/review.py",
+    "models": [
+      "gpt-6-luna"
+    ],
     "dependencies": [
       "examples/decisions/product_content_review/requirements.txt"
     ],
-    "tests": null
+    "tests": [
+      "examples/decisions/product_content_review/test_product_content_review.py"
+    ]
   },
   {
     "entry": "examples/evals/imagegen_evals/README.md",
@@ -730,16 +762,20 @@
     "tests": null
   },
   {
-    "entry": "examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb",
+    "entry": "examples/multimodal/transparent_assets/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/image-generation",
-    "source": "examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb",
-    "models": null,
-    "dependencies": null,
+    "source": "examples/multimodal/transparent_assets/assets.py",
+    "models": [
+      "gpt-image-2.6-flare"
+    ],
+    "dependencies": [
+      "examples/multimodal/transparent_assets/requirements.txt"
+    ],
     "tests": [
-      "examples/multimodal/test_transparent_image_assets.py"
+      "examples/multimodal/transparent_assets/test_assets.py"
     ]
   },
   {
@@ -768,6 +804,23 @@
     ],
     "tests": [
       "examples/test_skills_in_api.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/macro_evals_for_agentic_systems/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+    "source": "examples/partners/macro_evals_for_agentic_systems/evaluate.py",
+    "models": [
+      "text-embedding-3-small"
+    ],
+    "dependencies": [
+      "examples/partners/macro_evals_for_agentic_systems/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/macro_evals_for_agentic_systems/test_macro.py"
     ]
   },
   {

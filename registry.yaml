@@ -228,10 +228,10 @@
     - sharepoint
     - security
 
-- title: Generate Transparent Image Assets for Campaigns and Presentations
-  path: examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb
+- title: Generate and check transparent PNG assets
+  path: examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.md
   slug: transparent-image-assets-for-campaigns-and-presentations
-  description: Generate reusable transparent PNG assets for seasonal ecommerce campaigns and branded PowerPoint presentations.
+  description: Generate transparent PNGs with GPT-Image-2.6 Flare and check the same assets on light and dark backgrounds before using them in campaigns, slides, templates and merchandise.
   date: 2026-08-20
   authors:
     - the-OAI
@@ -247,7 +247,7 @@
 - title: Iterating Development Workflows with Codex
   path: examples/codex/iterating-development-workflows-with-codex.md
   slug: iterating-development-workflows-with-codex
-  description: Build and improve Codex development workflows using repository harnesses, phased implementation plans, approval gates, reusable skills, and evidence-backed retrospectives.
+  description: Use Codex to correct a proposed project plan, check the file list with Python, and turn repeated mistakes into regression tests.
   date: 2026-08-03
   authors:
     - talaniz-oai
@@ -415,10 +415,10 @@
     - bedrock
 
 
-- title: Macro Evals for Agentic Systems
-  path: examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.ipynb
+- title: Find recurring handoff patterns in agent traces
+  path: examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.md
   slug: macro-evals-for-agentic-systems
-  description: A cookbook showing how to evaluate multi-agent systems by clustering trace-level eval signals into recurring behavior patterns and drilling into high-impact patterns.
+  description: Cluster handoffs from synthetic agent traces, rank groups by the number of failing orders, and compare a failure with a passing control.
   date: 2026-05-19
   authors:
     - shikhar-cyber
@@ -582,8 +582,9 @@
     - guardrails
 
 - title: Context Engineering - Short-Term Memory Management with Sessions
-  path: examples/agents_sdk/session_memory.ipynb
+  path: examples/agents_sdk/session_memory.md
   slug: session-memory
+  description: Compare trimming and summarizing the same conversation with the Agents SDK and an in-memory SQLite session.
   date: 2025-09-09
   authors:
     - emreokcular
@@ -867,10 +868,10 @@
     - evals
     - promptfoo
 
-- title: Optimizing Customer Support Agents for Cost and Quality
-  path: examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb
+- title: Measure cost and quality on the same support tickets
+  path: examples/agent_optimization/optimizing_agents_for_cost_and_quality.md
   slug: optimizing_agents_for_cost_and_quality
-  description: Optimize agents on cost, latency and performance.
+  description: Measure how smaller tool results and model routing affect usage, latency, and the quality of ten support replies.
   date: 2026-09-14
   authors:
     - emreokcular
@@ -896,9 +897,9 @@
     - responses
 
 - title: Catch product and campaign mistakes with the Decisions API
-  path: examples/decisions/product_content_review/product_content_review.ipynb
+  path: examples/decisions/product_content_review/product_content_review.md
   slug: decisions_product_content_review
-  description: Implement notebook-only listing and campaign reviews with catalog JSON, approved reference images, and named Decisions API checks.
+  description: Check nine product and campaign images against catalog records and route mismatches and unclear evidence for human review.
   date: "2026-11-18"
   authors:
     - neusebius-oai

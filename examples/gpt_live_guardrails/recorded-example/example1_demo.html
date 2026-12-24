@@ -1468,6 +1468,9 @@ button.tool-seek:hover { background: var(--signal-wash); }
       var end = Number(row.dataset.end);
       row.classList.toggle("is-active", state.timeMs >= start && state.timeMs <= end);
     });
+    // A redirect and a buffer can start together. Keep the user's choice after a paused seek.
+    var selected = state.scenario.events[state.selectedEvent];
+    if (audio.paused && selected && Math.abs(state.timeMs - selected.timeMs) <= 0.5) return;
     var last = -1;
     state.scenario.events.forEach(function (event, index) { if (event.timeMs <= state.timeMs + 0.5) last = index; });
     if (last >= 0) selectEvent(last);

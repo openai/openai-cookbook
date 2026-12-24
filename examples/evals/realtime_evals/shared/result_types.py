@@ -741,6 +741,7 @@ class RunSimulationResult:
     simulation_id: str
     include_tool_call_columns: bool = False
     include_tool_call_arg_columns: bool = False
+    settings: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(slots=True, frozen=True)

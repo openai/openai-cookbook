@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 import json
 
 from voice.audio import RATE
+from voice.config import LIVE_MODEL
 from delivery import backend
 from delivery.store import Store
 
@@ -23,7 +24,8 @@ def session_start():
         "type": "session.start",
         "event_id": "blossom_start",
         "session": {
-            "model": "gpt-live-1",
+            "model": LIVE_MODEL,
+            "store": False,
             "instructions": (backend.ROOT / "live_prompt.txt").read_text(),
             "audio": {"format": {"type": "audio/pcm", "rate": RATE}, "output": {"voice": "marin"}},
             "delegation": {"type": "client"},

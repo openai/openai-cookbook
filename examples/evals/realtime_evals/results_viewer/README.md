@@ -24,40 +24,29 @@ Note: `run_harness` runs are inspected via the app's **Simulation Viewer**,
 which has a different UI and a different artifact set than the crawl/walk
 viewer.
 
-## Run Locally
+## Run locally
 
-From `examples/evals/realtime_evals/`:
-
-```bash
-uv venv .venv
-source .venv/bin/activate
-uv sync --group dev
-cd results_viewer
-uv run streamlit run app.py
-```
-
-Then open the local URL that Streamlit prints, usually
-`http://localhost:8501`.
-
-If you are using the pip-based install path instead of `uv`, install the dev
-dependencies first so `streamlit` is available:
+In `examples/evals/realtime_evals`, install the development dependencies and start the viewer.
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
-cd results_viewer
-streamlit run app.py
+make install
+make streamlit
 ```
 
-## Expected Data Layout
+Open the printed loopback URL in your browser and stop the server with Ctrl+C. Leave the server bound to your machine. Only open trusted runs. They can reference local files and contain recordings, transcripts, and model inputs.
+
+## Expected files
 
 The viewer expects each saved run directory to contain:
 
 - `summary.json` for aggregate metrics
 - `results.csv` for per-example results
 
-For crawl and walk runs, the app can also display:
+For walk runs, the viewer skips input recordings outside the run directory and `examples/evals/realtime_evals`. Open recordings from the temporary directory in the [walk example](../walk_harness/README.md#generate-one-optional-recording) directly.
 
-- `audio/<example_id>/input.wav`
+For crawl and walk runs, the app can also display the following files.
+
+- The original recording referenced in the walk dataset or `audio/<example_id>/input.wav` for crawl
 - `audio/<example_id>/output.wav`
 - `events/<example_id>.jsonl`
 

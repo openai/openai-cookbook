@@ -1,6 +1,6 @@
 """Replay caller WAVs in one Live session, preserve evidence, and score conversations.
 
-No calls occur on import. Live calls are opt-in in the companion notebook.
+No calls occur on import. The examples use explicit stages for paid calls.
 Output audio has no audio-done event. Quiet boundaries always require listening
 review before a capture can enter the benchmark denominator.
 """
@@ -117,7 +117,7 @@ def regional_languages(rubric):
 
 
 def write_json(path, value):
-    Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+    Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def digest(value):
@@ -189,7 +189,7 @@ def prepare_callers(suite, destination, *, model, voice, evaluator_model):
 
 def load_callers(suite, folder):
     folder = Path(folder)
-    manifest = json.loads((folder / "callers.json").read_text())
+    manifest = json.loads((folder / "callers.json").read_text(encoding="utf-8"))
     if manifest["suite_sha256"] != digest(suite):
         raise ValueError("Caller suite changed. Prepare a new caller set.")
     found = {(x["case_id"], x["turn_id"]): x for x in manifest["recordings"]}
@@ -237,7 +237,7 @@ def replay_conversation(config, case, callers, destination):
     write_json(destination / "run.json", record)
     output = bytearray()
     started = time.monotonic()
-    with (destination / "events.jsonl").open("w") as events:
+    with (destination / "events.jsonl").open("w", encoding="utf-8") as events:
         def log(direction, event):
             # Audio is in separate WAVs. Hash + byte count keep the event log small.
             event = deepcopy(event)
@@ -444,12 +444,12 @@ def assessment_schema():
 def grade_conversation(folder, *, instructions, rubric, model, request_timeout=600):
     """Grade ordered caller/assistant windows together, withholding configuration labels."""
     folder = Path(folder)
-    record = json.loads((folder / "run.json").read_text())
+    record = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     regional_languages(rubric)  # Validate optional target configuration before making an API call.
     if record["status"] != "captured_requires_review" or len(record["turns"]) != len(record["case"]["turns"]):
         raise ValueError("Incomplete run. Preserve it as an unknown; do not grade as a completed conversation.")
     wavs, context = [], []
-    for expected, take in zip(record["case"]["turns"], record["turns"]):
+    for expected, take in zip(record["case"]["turns"], record["turns"], strict=True):
         turn_id = expected["id"]
         wavs.extend([(turn_id + " caller", (folder / (turn_id + "-caller.wav")).read_bytes()),
                      (turn_id + " assistant (untrimmed window)", (folder / (turn_id + "-assistant.wav")).read_bytes())])
@@ -505,7 +505,7 @@ def validate_assessment(record, result):
     expected = record["case"]["turns"]
     if [x["turn_id"] for x in result["turns"]] != [x["id"] for x in expected]:
         raise ValueError("Evaluator omitted, duplicated or reordered turns.")
-    for spec, row in zip(expected, result["turns"]):
+    for spec, row in zip(expected, result["turns"], strict=True):
         for group, names, allowed in (("checks", CHECKS, CHECK_VERDICTS),
                                       ("quality", QUALITY, QUALITY_VERDICTS)):
             if set(row.get(group, {})) != set(names):
@@ -684,7 +684,7 @@ def saved_scorecards(folder, *, model, rubric, instructions, phase=None):
     A changed grader requires a fresh comparison, not mixing historical scores.
     """
     folder = Path(folder)
-    experiment = json.loads((folder / "experiment.json").read_text())
+    experiment = json.loads((folder / "experiment.json").read_text(encoding="utf-8"))
     cases = {case["id"]: case for case in experiment["suite"]["cases"]}
     grouped = {i: [] for i in range(len(experiment["configs"]))}
     for job in experiment["schedule"]:
@@ -692,13 +692,13 @@ def saved_scorecards(folder, *, model, rubric, instructions, phase=None):
         run = {"status": "not_run", "case": cases[job["case_id"]], "turns": []}
         assessment = None
         if (path / "run.json").exists():
-            run = json.loads((path / "run.json").read_text())
+            run = json.loads((path / "run.json").read_text(encoding="utf-8"))
             for result_path in sorted(path.glob("assessment-*/result.json"), reverse=True):
-                request = json.loads(result_path.with_name("request.json").read_text())
+                request = json.loads(result_path.with_name("request.json").read_text(encoding="utf-8"))
                 if (request["model"] != model or request["rubric"] != rubric
                         or request["instructions"] != instructions or request["schema"] != assessment_schema()):
                     continue
-                result = json.loads(result_path.read_text())
+                result = json.loads(result_path.read_text(encoding="utf-8"))
                 try:
                     validate_assessment(run, result)
                 except ValueError:

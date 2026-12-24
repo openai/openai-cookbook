@@ -1,12 +1,9 @@
-# Python 3.11+; local Jupyter kernel with access to microphone and speakers.
-websockets>=15,<17
+# Python 3.11+. The offline walkthrough needs only the standard library.
 aiortc==1.17.2
-httpx>=0.28,<1
-sounddevice>=0.5.5,<0.6
-python-dotenv>=1.2,<2
-jupyterlab>=4.4,<5
-ipykernel>=6.29,<8
-ipywidgets>=8.1,<9
-nbformat>=5.10,<6
+# PyAV 19 has no Python 3.11 wheels.
+av==18.1.1 ; python_version == "3.11"
+av==19.1.0 ; python_version >= "3.12"
+httpx==0.29.0
 pyahocorasick==2.3.1
-regex==2025.11.3
+regex==2026.12.10
+websockets==17.4

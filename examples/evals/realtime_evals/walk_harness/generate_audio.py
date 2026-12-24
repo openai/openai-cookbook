@@ -4,22 +4,30 @@ Requires ffmpeg: `brew install ffmpeg`
 """
 
 import argparse
+import asyncio
+import shutil
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
-import pandas as pd
-from openai import OpenAI
+from openai import AsyncOpenAI
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from crawl_harness.run_realtime_evals import load_dataset
+from shared.realtime_harness_utils import DEFAULT_REALTIME_MODEL, synthesize_caller
+from walk_harness.run_realtime_evals import read_ulaw_wav
+
 DEFAULT_SOURCE_CSV = (
     ROOT_DIR / "crawl_harness" / "data" / "customer_service_synthetic.csv"
 )
-DEFAULT_OUTPUT_DIR = ROOT_DIR / "walk_harness" / "data" / "audio"
-DEFAULT_OUTPUT_CSV = (
-    ROOT_DIR / "walk_harness" / "data" / "customer_service_synthetic.csv"
-)
+DEFAULT_OUTPUT_DIR = ROOT_DIR / ".generated" / "audio"
+DEFAULT_OUTPUT_CSV = ROOT_DIR / ".generated" / "replay.csv"
 
-DEFAULT_TTS_MODEL = "gpt-4o-mini-tts"
+DEFAULT_TTS_MODEL = DEFAULT_REALTIME_MODEL
 DEFAULT_VOICE = "alloy"
 DEFAULT_TTS_SAMPLE_RATE_HZ = 24000
 DEFAULT_TARGET_SAMPLE_RATE_HZ = 8000
@@ -27,18 +35,37 @@ DEFAULT_TARGET_SAMPLE_RATE_HZ = 8000
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         description="Generate G.711 mu-law WAV files for the walk harness. Requires ffmpeg: `brew install ffmpeg`.",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        required=True,
+        help="Allow paid API calls. Use only synthetic or authorized inputs.",
     )
     parser.add_argument("--source-csv", type=Path, default=DEFAULT_SOURCE_CSV)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--output-csv", type=Path, default=DEFAULT_OUTPUT_CSV)
-    parser.add_argument("--tts-model", type=str, default=DEFAULT_TTS_MODEL)
+    parser.add_argument(
+        "--caller-model",
+        "--tts-model",
+        dest="tts_model",
+        default=DEFAULT_TTS_MODEL,
+        help="Realtime model that reads each scripted caller line.",
+    )
     parser.add_argument("--voice", type=str, default=DEFAULT_VOICE)
     parser.add_argument(
-        "--tts-sample-rate-hz", type=int, default=DEFAULT_TTS_SAMPLE_RATE_HZ
+        "--tts-sample-rate-hz",
+        type=int,
+        choices=[DEFAULT_TTS_SAMPLE_RATE_HZ],
+        default=DEFAULT_TTS_SAMPLE_RATE_HZ,
     )
     parser.add_argument(
-        "--target-sample-rate-hz", type=int, default=DEFAULT_TARGET_SAMPLE_RATE_HZ
+        "--target-sample-rate-hz",
+        type=int,
+        choices=[DEFAULT_TARGET_SAMPLE_RATE_HZ],
+        default=DEFAULT_TARGET_SAMPLE_RATE_HZ,
     )
     parser.add_argument(
         "--overwrite",
@@ -48,39 +75,12 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def ensure_dir(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True)
-
-
-def load_dataset(path: Path) -> pd.DataFrame:
-    dataset = pd.read_csv(path)
-    required_columns = {"example_id", "user_text", "gt_tool_call", "gt_tool_call_arg"}
-    missing = required_columns.difference(dataset.columns)
-    if missing:
-        raise ValueError(f"Missing required columns: {sorted(missing)}")
-    return dataset
-
-
-def tts_to_pcm_file(
-    client: OpenAI, text: str, output_path: Path, model: str, voice: str
-) -> None:
-    ensure_dir(output_path.parent)
-    with client.audio.speech.with_streaming_response.create(
-        model=model,
-        voice=voice,
-        input=text,
-        response_format="pcm",
-    ) as response:
-        response.stream_to_file(output_path)
-
-
 def encode_pcm_to_ulaw_wav(
-    input_pcm_path: Path,
+    pcm: bytes,
     output_wav_path: Path,
     input_sample_rate_hz: int,
     target_sample_rate_hz: int,
 ) -> None:
-    ensure_dir(output_wav_path.parent)
     command = [
         "ffmpeg",
         "-hide_banner",
@@ -93,7 +93,7 @@ def encode_pcm_to_ulaw_wav(
         "-ac",
         "1",
         "-i",
-        str(input_pcm_path),
+        "pipe:0",
         "-ar",
         str(target_sample_rate_hz),
         "-ac",
@@ -102,48 +102,59 @@ def encode_pcm_to_ulaw_wav(
         "pcm_mulaw",
         str(output_wav_path),
     ]
-    subprocess.run(command, check=True)
+    subprocess.run(command, input=pcm, check=True, timeout=30)
+
+
+async def generate(args: argparse.Namespace) -> None:
+    dataset = load_dataset(args.source_csv)
+    output_dir = args.output_dir.resolve()
+    manifest = args.output_csv
+    if (
+        manifest.suffix.lower() != ".csv"
+        or manifest.resolve() == args.source_csv.resolve()
+    ):
+        raise ValueError("Use a separate .csv file for replay.")
+    relative_dir = output_dir.relative_to(manifest.parent.resolve())
+    if shutil.which("ffmpeg") is None:
+        raise RuntimeError("Install FFmpeg before generating phone audio.")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    names = [f"{case}.wav" for case in dataset["example_id"]]
+    for target in [manifest, *(output_dir / name for name in names)]:
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise ValueError("Choose a regular output file without links.")
+        if target.exists() and not args.overwrite:
+            raise FileExistsError(
+                "Use fresh output paths or --overwrite to regenerate the set."
+            )
+
+    # Finish every paid call and validate the entire set before replacing a recording.
+    # A nested audio directory may be a separate volume from the manifest.
+    with (
+        tempfile.TemporaryDirectory(dir=output_dir) as staging,
+        tempfile.TemporaryDirectory(dir=manifest.parent) as csv_staging,
+    ):
+        replay = dataset.drop(columns=["expected_keywords"], errors="ignore")
+        replay["audio_path"] = [(relative_dir / name).as_posix() for name in names]
+        staged_manifest = Path(csv_staging) / "replay.csv"
+        replay.to_csv(staged_manifest, index=False)
+
+        async with AsyncOpenAI() as client:
+            for name, text in zip(names, dataset["user_text"], strict=True):
+                pcm = await synthesize_caller(client, text, args.tts_model, args.voice)
+                wav = Path(staging) / name
+                encode_pcm_to_ulaw_wav(
+                    pcm, wav, args.tts_sample_rate_hz, args.target_sample_rate_hz
+                )
+                read_ulaw_wav(wav, args.target_sample_rate_hz)
+
+        for name in names:
+            (Path(staging) / name).replace(output_dir / name)
+        staged_manifest.replace(manifest)
+    print(f"Wrote {len(names)} recordings and {manifest}")
 
 
 def main() -> None:
-    args = parse_args()
-    dataset = load_dataset(args.source_csv)
-
-    ensure_dir(args.output_dir)
-    ensure_dir(args.output_csv.parent)
-
-    client = OpenAI()
-
-    audio_paths: list[str] = []
-    for _, row in dataset.iterrows():
-        example_id = str(row["example_id"]).strip()
-        user_text = str(row["user_text"]).strip()
-        if not example_id:
-            raise ValueError("example_id is empty")
-
-        output_wav_path = args.output_dir / f"{example_id}.wav"
-        audio_paths.append(str(output_wav_path.relative_to(args.output_csv.parent)))
-
-        if output_wav_path.exists() and not args.overwrite:
-            continue
-
-        temp_pcm_path = args.output_dir / f"{example_id}.pcm"
-        tts_to_pcm_file(client, user_text, temp_pcm_path, args.tts_model, args.voice)
-
-        encode_pcm_to_ulaw_wav(
-            temp_pcm_path,
-            output_wav_path,
-            input_sample_rate_hz=args.tts_sample_rate_hz,
-            target_sample_rate_hz=args.target_sample_rate_hz,
-        )
-
-        temp_pcm_path.unlink(missing_ok=True)
-
-    output_dataset = dataset.copy()
-    if "expected_keywords" in output_dataset.columns:
-        output_dataset = output_dataset.drop(columns=["expected_keywords"])
-    output_dataset["audio_path"] = audio_paths
-    output_dataset.to_csv(args.output_csv, index=False)
+    asyncio.run(generate(parse_args()))
 
 
 if __name__ == "__main__":

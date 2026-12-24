@@ -8,12 +8,10 @@
   },
   "description": "Local Agents SDK sample with AWS-default tracing and optional AgentCore evaluation",
   "overrides": {
-    "@hono/node-server": "2.0.11",
     "@opentelemetry/exporter-trace-otlp-http": "0.220.0",
     "adm-zip": "0.6.0",
     "gaxios": "7.3.0",
-    "gcp-metadata": "8.1.2",
-    "sharp": "0.35.3"
+    "gcp-metadata": "8.1.2"
   },
   "scripts": {
     "demo-date": "uv run --locked --env-file ../.env python demo_date.py",

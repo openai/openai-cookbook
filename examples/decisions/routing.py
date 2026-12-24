@@ -2,11 +2,10 @@
 
 import json
 import os
-from pathlib import Path
 import time
 import urllib.error
 import urllib.request
-
+from pathlib import Path
 
 MODEL = "gpt-6-luna"
 API_URL = "https://api.openai.com/v1/decisions"
@@ -25,12 +24,28 @@ QUESTION = {
         "If several topics appear, choose the queue for the main requested action."
     ),
     "choices": [
-        {"value": "card_payment_fees", "description": "An extra fee or charge for making a card payment."},
-        {"value": "account_access", "description": "Cannot access the app because its passcode was forgotten; not a blocked card PIN."},
-        {"value": "transfer_cancellation", "description": "Canceling, stopping, or undoing a bank transfer initiated by the customer."},
-        {"value": "card_delivery", "description": "A new or replacement card has not arrived, or asking where it is."},
+        {
+            "value": "card_payment_fees",
+            "description": "An extra fee or charge for making a card payment.",
+        },
+        {
+            "value": "account_access",
+            "description": "Cannot access the app because its passcode was forgotten. Exclude blocked card PINs.",
+        },
+        {
+            "value": "transfer_cancellation",
+            "description": "Canceling, stopping, or undoing a bank transfer initiated by the customer.",
+        },
+        {
+            "value": "card_delivery",
+            "description": "A new or replacement card has not arrived, or asking where it is.",
+        },
     ],
 }
+
+
+class RoutingError(RuntimeError):
+    """A request diagnostic safe to display without the input, key or response body."""
 
 
 class _RejectRedirects(urllib.request.HTTPRedirectHandler):
@@ -50,12 +65,16 @@ def load_demo_messages():
     cases = data.get("messages") if isinstance(data, dict) else None
     if not isinstance(cases, list) or len(cases) != 10:
         raise ValueError("The demo requires exactly ten customer-support examples")
-    if any(not isinstance(case, dict) or not isinstance(case.get("message"), str)
-           or not case["message"].strip()
-           or not isinstance(case.get("id"), str) or not case["id"].strip()
-           or not isinstance(case.get("source_label"), str)
-           or case["source_label"] not in SOURCE_TO_ROUTE
-           for case in cases):
+    if any(
+        not isinstance(case, dict)
+        or not isinstance(case.get("message"), str)
+        or not case["message"].strip()
+        or not isinstance(case.get("id"), str)
+        or not case["id"].strip()
+        or not isinstance(case.get("source_label"), str)
+        or case["source_label"] not in SOURCE_TO_ROUTE
+        for case in cases
+    ):
         raise ValueError("Invalid bundled customer-support example")
     if len({case["id"] for case in cases}) != 10:
         raise ValueError("Customer-support example IDs must be unique")
@@ -63,7 +82,7 @@ def load_demo_messages():
 
 
 def build_request(message):
-    """Create the Decisions body; the API key is supplied separately in headers."""
+    """Build the Decisions body without credentials."""
     if not isinstance(message, str) or not message.strip():
         raise ValueError("Provide a non-empty customer message")
     return {"model": MODEL, "input": message, "questions": [QUESTION]}
@@ -80,7 +99,10 @@ def parse_prediction(response):
     if not isinstance(answer, dict) or answer.get("type") != "choice":
         return None, None
     allowed_routes = tuple(choice["value"] for choice in QUESTION["choices"])
-    if answer.get("name") != QUESTION["name"] or answer.get("choice") not in allowed_routes:
+    if (
+        answer.get("name") != QUESTION["name"]
+        or answer.get("choice") not in allowed_routes
+    ):
         return None, None
     confidence = answer.get("confidence")
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
@@ -96,11 +118,21 @@ def request_prediction(message, *, api_key=None):
     if api_key is None:
         api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key:
-        raise RuntimeError("Set OPENAI_API_KEY securely before making a live request")
+        raise RoutingError("Set OPENAI_API_KEY securely before making a live request")
+    if (
+        not isinstance(api_key, str)
+        or not api_key.isascii()
+        or not api_key.isprintable()
+        or any(c.isspace() for c in api_key)
+    ):
+        raise RoutingError("Check the format of OPENAI_API_KEY. No requests sent.")
     request = urllib.request.Request(
         API_URL,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
         method="POST",
     )
     start = time.perf_counter()
@@ -108,9 +140,15 @@ def request_prediction(message, *, api_key=None):
         with _OPENER.open(request, timeout=30) as response:
             result = json.load(response)
     except urllib.error.HTTPError as error:
-        raise RuntimeError(f"Decisions request failed with HTTP {error.code}; no automatic retry") from None
+        raise RoutingError(
+            f"Decisions request failed with HTTP {error.code}. No automatic retry"
+        ) from None
     except urllib.error.URLError:
-        raise RuntimeError("Decisions network request failed; no automatic retry") from None
+        raise RoutingError(
+            "Decisions network request failed. No automatic retry"
+        ) from None
     except json.JSONDecodeError:
-        raise RuntimeError("Decisions returned invalid JSON; no automatic retry") from None
+        raise RoutingError(
+            "Decisions returned invalid JSON. No automatic retry"
+        ) from None
     return result, (time.perf_counter() - start) * 1000

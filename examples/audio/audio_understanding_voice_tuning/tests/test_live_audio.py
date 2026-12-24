@@ -10,9 +10,10 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-EXAMPLE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(EXAMPLE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_audio as live
+
+EXAMPLE = Path(__file__).resolve().parents[1]
 
 
 class OptionalClientTests(unittest.TestCase):
@@ -208,7 +209,7 @@ class LiveCaptureTests(unittest.TestCase):
         module.WebSocketTimeoutException = TimeoutError
         module.create_connection.return_value = sock
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test"}), patch.dict(sys.modules, {"websocket": module}), patch.object(
-            live.time, "monotonic", side_effect=lambda: sock.now
+            live.time, "monotonic", side_effect=lambda sock=sock: sock.now
         ):
             raw = live.render_passage("First second", voice="voice_saved", instructions="Read once.", model="gpt-live-1")
         self.assertTrue(sock.closed)
@@ -227,7 +228,7 @@ class LiveCaptureTests(unittest.TestCase):
         events += [output(self.silence)] * 40
         for limit in (75, 300):
             sock = LiveSocket(events)
-            with self.subTest(limit=limit), patch.object(live.time, "monotonic", side_effect=lambda: sock.now):
+            with self.subTest(limit=limit), patch.object(live.time, "monotonic", side_effect=lambda sock=sock: sock.now):
                 if limit == 75:
                     with self.assertRaises(TimeoutError):
                         live._record(sock, TimeoutError, self.session, "Long reading", max_seconds=limit)
@@ -245,13 +246,13 @@ class LiveCaptureTests(unittest.TestCase):
     def test_partial_capture_cannot_complete_on_early_server_close(self):
         self.events += [output(self.speech), {"type": "session.closed", "reason": "close_requested"}]
         sock = LiveSocket(self.events)
-        with patch.object(live.time, "monotonic", side_effect=lambda: sock.now), self.assertRaisesRegex(RuntimeError, "before"):
+        with patch.object(live.time, "monotonic", side_effect=lambda sock=sock: sock.now), self.assertRaisesRegex(RuntimeError, "before"):
             live._record(sock, TimeoutError, self.session, "First second")
 
     def test_missing_acknowledgment_or_speech_times_out(self):
         for events in (self.events[:1] + [output(self.speech)], self.events + [output(self.silence)]):
             sock = LiveSocket(events)
-            with self.subTest(events=len(events)), patch.object(live.time, "monotonic", side_effect=lambda: sock.now), self.assertRaises(TimeoutError):
+            with self.subTest(events=len(events)), patch.object(live.time, "monotonic", side_effect=lambda sock=sock: sock.now), self.assertRaises(TimeoutError):
                 live._record(sock, TimeoutError, self.session, "First second")
             self.assertNotIn("session.close", [ev["type"] for ev in sock.sent])
 
@@ -259,9 +260,9 @@ class LiveCaptureTests(unittest.TestCase):
     def test_original_socket_trace_and_untrimmed_pcm(self):
         archive = Path(os.environ["HINDI_RUN_ARCHIVE"])
         base = archive / "runs/perceptions-direct-v1/personal/person-lakshmi/before"
-        selected = json.loads((base / "live-evidence.json").read_text())
+        selected = json.loads((base / "live-evidence.json").read_text(encoding="utf-8"))
         path = next(p for p in (base / "captures").glob("*/evidence.json")
-                    if json.loads(p.read_text()) == selected)
+                    if json.loads(p.read_text(encoding="utf-8")) == selected)
         with wave.open(str(path.parent / "untrimmed.wav")) as wav:
             pcm = wav.readframes(wav.getnframes())
         offset = 0
@@ -274,7 +275,7 @@ class LiveCaptureTests(unittest.TestCase):
             events.append(event)
         self.assertEqual(offset, len(pcm))
         sock = LiveSocket(events)
-        with patch.object(live.time, "monotonic", side_effect=lambda: sock.now):
+        with patch.object(live.time, "monotonic", side_effect=lambda sock=sock: sock.now):
             passage = selected["request"]["command"]["content"].removeprefix("Read aloud: ")
             result = live._record(sock, TimeoutError, selected["request"]["session"], passage)
         self.assertEqual(result, (path.parent / "audio.wav").read_bytes())

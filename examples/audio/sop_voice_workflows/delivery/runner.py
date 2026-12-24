@@ -7,6 +7,7 @@ import asyncio
 import json
 from pathlib import Path
 import random
+import re
 import sys
 import time
 
@@ -21,7 +22,7 @@ from .backend import (
     digest,
     dispatch_tool,
     http_sender,
-    parse_model,
+    parse_model as parse_model,
     request,
 )
 from .grade import grade
@@ -283,6 +284,21 @@ def token_totals(traces, models):
 async def main(args):
     cases = json.loads((ROOT / args.cases).read_text())
     out = Path(args.out)
+    if len(args.models) != len(set(args.models)):
+        raise ValueError("Choose each model once. Use --repeats to repeat a case.")
+    # A case ID becomes part of the result filename on every supported platform.
+    if not isinstance(cases, list) or any(
+        not isinstance(c, dict)
+        or not isinstance(c.get("id"), str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}", c["id"])
+        for c in cases
+    ):
+        raise ValueError(
+            "Use 1 to 128 ASCII letters, digits, dashes or underscores in case IDs. "
+            "Start with a letter or digit."
+        )
+    if len({case["id"].lower() for case in cases}) != len(cases):
+        raise ValueError("Use unique case IDs, ignoring case")
     ids = (
         {part.strip() for part in args.ids.split(",")}
         if args.ids is not None
@@ -295,7 +311,7 @@ async def main(args):
         supported = [c for c in selected if c["id"].removeprefix("new_") == "status_to_damage"]
         if len(supported) != 1 or (args.ids is not None and len(selected) != 1):
             raise ValueError("--reference only supports the scripted status_to_damage case")
-        out.mkdir(parents=True, exist_ok=False)
+        out.mkdir(mode=0o700, parents=True, exist_ok=False)
         result = await play(supported[0], "reference", reference)
         save(out / "reference.json", result)
         print(json.dumps(result["grade"]))
@@ -307,7 +323,7 @@ async def main(args):
     from functools import partial
     import aiohttp
 
-    out.mkdir(parents=True, exist_ok=False)
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
     pairs = [(n, c) for n in range(1, args.repeats + 1) for c in selected]
     random.Random(1013).shuffle(pairs)
     semaphore = asyncio.Semaphore(args.workers)
@@ -343,8 +359,14 @@ async def main(args):
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--live",
+        action="store_true",
+        help="Run paid API requests. Use --ids to limit the cases.",
+    )
+    mode.add_argument(
         "--reference",
         action="store_true",
         help="Run the scripted broken-lamp case without a model or key.",
@@ -377,4 +399,4 @@ if __name__ == "__main__":
         raise SystemExit(asyncio.run(main(parse_args())))
     except (ValueError, OSError) as exc:
         print(str(exc), file=sys.stderr)
-        raise SystemExit(2)
+        raise SystemExit(2) from None

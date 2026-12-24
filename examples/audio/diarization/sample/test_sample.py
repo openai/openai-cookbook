@@ -157,7 +157,7 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(tools.target_replays, 1)
             self.assertEqual(tools.calls, 2)
 
-    def test_replay_save_failure_stops_only_when_the_tool_budget_runs_out(self):
+    def test_failed_replay_save_requires_budget_for_both_retry_and_review(self):
         write_bytes = Path.write_bytes
         failed = set()
 
@@ -167,18 +167,28 @@ class HarnessTests(unittest.TestCase):
                 raise OSError("Replay save failed")
             return write_bytes(path, data)
 
-        for limit, count, status in ((1, 2, "partial"), (2, 4, "complete")):
+        for limit, model_calls, count, status in (
+            (1, 16, 2, "partial"),
+            (2, 3, 2, "partial"),
+            (2, 16, 4, "complete"),
+        ):
             # With no retries left, simulate a model that keeps requesting
             # the forced replay all the way to the model-call limit.
-            replies = [response(ROWS)] + [response(call=REPLAY)] * 15
-            if limit == 2:
+            replies = [response(ROWS)] + [response(call=REPLAY)] * (model_calls - 1)
+            if status == "complete":
                 replies[3] = response(ROWS)
             api = FakeAPI(replies)
-            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as folder:
+            with (
+                self.subTest(tools=limit, calls=model_calls),
+                tempfile.TemporaryDirectory() as folder,
+            ):
                 out = Path(folder) / "run"
                 with patch.object(Path, "write_bytes", fail_first_save):
                     result = run_recording(
-                        api, excerpt(), out, options(max_tool_calls=limit, max_calls=16)
+                        api,
+                        excerpt(),
+                        out,
+                        options(max_tool_calls=limit, max_calls=model_calls),
                     )
                 saved = out / "window-000/replays/001.wav"
                 self.assertIn(saved, failed)

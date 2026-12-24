@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 from common import (
+    SAMPLE_RATE,
     check_span,
     clip_audio,
     digest,
@@ -100,11 +101,18 @@ class AudioTools:
         self.enabled = enabled
         self.out = Path(out)
         self.calls = self.replays = self.target_replays = 0
-        self.replay_seconds = 0
+        self.replay_frames = 0
         self.max_calls, self.max_replay_seconds = max_calls, max_replay_seconds
         self.acoustic = None
         self.schemas = tool_schemas(enabled, self.sources)
         self.names = {tool["name"] for tool in self.schemas}
+
+    @property
+    def replay_seconds(self):
+        return self.replay_frames / SAMPLE_RATE
+
+    def has_replay_budget(self, frames=1):
+        return (self.replay_frames + frames) / SAMPLE_RATE <= self.max_replay_seconds
 
     def execute(self, name, arguments):
         if self.calls >= self.max_calls:
@@ -140,9 +148,12 @@ class AudioTools:
             or not -12 <= gain_db <= 24
         ):
             raise ValueError("Speed must be 0.5–2 and gain_db must be -12–24.")
-        if self.replay_seconds + end - start > self.max_replay_seconds:
-            raise ValueError("Replayed-audio budget exhausted.")
         raw = clip_audio(self.sources[source], start, end)
+        # Count whole source frames before changing playback speed. Subtracting
+        # decimal timestamps can leave a fraction of a frame in the budget.
+        frames = round(duration(raw) * SAMPLE_RATE)
+        if not self.has_replay_budget(frames):
+            raise ValueError("Replayed-audio budget exhausted.")
         with tempfile.TemporaryDirectory() as folder:
             source_path, output = (
                 Path(folder) / "source.wav",
@@ -167,7 +178,7 @@ class AudioTools:
                     "-ac",
                     "1",
                     "-ar",
-                    "16000",
+                    str(SAMPLE_RATE),
                     "-c:a",
                     "pcm_s16le",
                     str(output),
@@ -187,7 +198,7 @@ class AudioTools:
         # Only a saved clip can satisfy the required target replay.
         self.replays += 1
         self.target_replays += int(source == "target")
-        self.replay_seconds += end - start
+        self.replay_frames += frames
         return {
             "source": source,
             "start": start,

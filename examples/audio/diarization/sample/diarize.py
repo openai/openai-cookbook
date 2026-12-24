@@ -100,7 +100,7 @@ def run_window(client, target, examples, known_ids, out, options):
                 # subsequent model call to review the saved clip.
                 if (
                     tools.calls >= tools.max_calls
-                    or tools.replay_seconds >= tools.max_replay_seconds
+                    or not tools.has_replay_budget()
                     or turn == options.max_calls
                 ):
                     raise RuntimeError(

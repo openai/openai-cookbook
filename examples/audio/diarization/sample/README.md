@@ -104,8 +104,11 @@ outputs/my-recording/
     last-valid.json         Most recent usable candidate
     trace.jsonl             Model calls, usage, tool arguments, and results
     responses/              API responses, including incomplete responses
-    replays/                Audio clips actually returned to the model
+    replays/                Audio clips saved by the replay tool
 ```
+
+A run can stop after saving a clip. To check which clips the model received,
+match their SHA-256 hashes to `replay_hashes_delivered` in `trace.jsonl`.
 
 Check `transcript.json.status` before using the result. `complete` means all
 windows finished; `partial` retains usable drafts or earlier windows after a

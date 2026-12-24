@@ -12,6 +12,8 @@ import tempfile
 import wave
 from pathlib import Path
 
+SAMPLE_RATE = 16_000
+
 
 def save_json(path, value):
     path = Path(path)
@@ -65,7 +67,7 @@ def normalize_audio(path):
                 "-ac",
                 "1",
                 "-ar",
-                "16000",
+                str(SAMPLE_RATE),
                 "-c:a",
                 "pcm_s16le",
                 str(target),

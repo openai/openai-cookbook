@@ -287,9 +287,13 @@ class HarnessTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as folder:
             result = run_recording(
-                api, excerpt(4), Path(folder) / "run", options(window_seconds=2)
+                api,
+                excerpt(4),
+                Path(folder) / "run",
+                options(window_seconds=2, max_calls=4),
             )
             self.assertEqual(result["status"], "partial")
+            self.assertEqual(len(api.requests), 6)
             self.assertEqual(
                 api.requests[-1]["tool_choice"],
                 {"type": "function", "name": "replay_audio"},
@@ -297,7 +301,8 @@ class HarnessTests(unittest.TestCase):
 
     def test_speaker_example_exhausting_audio_budget_preserves_second_draft(self):
         target = {**REPLAY, "start": 0, "end": 1}
-        example = {**target, "source": "S1"}
+        # These endpoints span exactly 16,000 frames, but 1.4 - 0.4 is below 1.
+        example = {**target, "source": "S1", "start": 0.4, "end": 1.4}
         api = FakeAPI(
             [
                 response(ROWS),
@@ -321,6 +326,16 @@ class HarnessTests(unittest.TestCase):
                 [w["status"] for w in result["windows"]], ["complete", "partial"]
             )
             self.assertEqual(len(result["segments"]), 2)
+
+    def test_budget_must_fit_a_whole_source_frame(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = AudioTools(
+                excerpt(), {}, ["replay"], folder, max_replay_seconds=1.00001
+            )
+            tools.execute("replay_audio", {**REPLAY, "start": 0, "end": 1})
+            self.assertFalse(tools.has_replay_budget())
+            with self.assertRaisesRegex(ValueError, "budget exhausted"):
+                tools.execute("replay_audio", {**REPLAY, "start": 0, "end": 0.00006})
 
     def test_replay_speed_uses_source_seconds_for_budget(self):
         with tempfile.TemporaryDirectory() as folder:

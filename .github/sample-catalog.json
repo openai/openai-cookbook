@@ -699,17 +699,17 @@
     "tests": null
   },
   {
-    "entry": "examples/skills_in_api.ipynb",
+    "entry": "examples/csv_insights_skill/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/tools-skills",
-    "source": "examples/skills_in_api.ipynb",
+    "source": "examples/csv_insights_skill/demo.py",
     "models": [
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/skills_in_api.ipynb"
+      "examples/csv_insights_skill/requirements.txt"
     ],
     "tests": [
       "examples/test_skills_in_api.py"

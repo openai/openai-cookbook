@@ -46,6 +46,15 @@ run_script() {
 run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/csv_insights_skill examples/test_skills_in_api.py
 run_uv --with ruff==0.17.8 ruff format --check examples/csv_insights_skill examples/test_skills_in_api.py
 
+(
+  processor=examples/api_request_parallel_processor.py
+  tests=examples/parallel_requests/test_processor.py
+  run_script "$tests"
+  run_uv --script "$processor" --help >/dev/null
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 "$processor" "$tests"
+  run_uv --with ruff==0.17.8 ruff format --check "$processor" "$tests"
+)
+
 run_script examples/gpt_live_guardrails/test_recorded_demos.py
 run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/gpt_live_guardrails/test_recorded_demos.py
 run_uv --with ruff==0.17.8 ruff format --check examples/gpt_live_guardrails/test_recorded_demos.py

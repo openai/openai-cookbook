@@ -408,9 +408,16 @@
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/rate-limits",
     "source": "examples/api_request_parallel_processor.py",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "models": [
+      "text-embedding-3-small"
+    ],
+    "dependencies": [
+      "examples/api_request_parallel_processor.py",
+      "examples/parallel_requests/test_processor.py"
+    ],
+    "tests": [
+      "examples/parallel_requests/test_processor.py"
+    ]
   },
   {
     "entry": "examples/audio/audio_understanding_voice_tuning.ipynb",

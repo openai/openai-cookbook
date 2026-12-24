@@ -98,6 +98,11 @@ class InputTests(unittest.TestCase):
                     row | key, "chat/completions", "stub"
                 )
 
+    def test_completion_suffix_counts_once_per_prompt(self):
+        estimate = processor.num_tokens_consumed_from_request
+        job = {"prompt": ["x", "y"], "max_tokens": 1, "suffix": "z" * 2000}
+        self.assertEqual(estimate(job, "completions", "stub"), 4004)
+
     def test_url_and_credential_selection(self):
         parse = processor.api_endpoint_from_url
         self.assertEqual(
@@ -327,7 +332,12 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_credentials_and_quota_stop_scheduling(self):
         self.input.write_text('{"model":"test","input":"first"}\n' * 3)
-        for status, code in [(401, "invalid_api_key"), (429, "insufficient_quota")]:
+        for status, code in [
+            (401, "invalid_api_key"),
+            (429, "insufficient_quota"),
+            (429, "credit_balance_exhausted"),
+            (429, "project_spend_limit_exceeded"),
+        ]:
             self.post.reset_mock()
             self.post.side_effect = [response(status, {"error": {"code": code}})]
             with (
@@ -335,7 +345,7 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRaisesRegex(ValueError, f"HTTP {status}"),
             ):
                 await self.process(
-                    concurrency=1, save_filepath=self.output.with_suffix(f".{status}")
+                    concurrency=1, save_filepath=self.output.with_suffix(f".{code}")
                 )
             self.post.assert_called_once()
 
@@ -361,8 +371,28 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.results()[0][1]), 2)
         self.assertNotIn("do not log", self.output.read_text())
 
+    async def test_throttle_without_error_code_also_delays_the_next_row(self):
+        now = 100.0
+
+        async def wait(delay):
+            nonlocal now
+            now += delay
+
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 2)
+        self.post.side_effect = [response(429, {}, {"Retry-After": "3"}), response()]
+        with (
+            patch.object(processor, "time", SimpleNamespace(monotonic=lambda: now)),
+            patch.object(processor.asyncio, "sleep", wait),
+            self.assertLogs(level="ERROR"),
+        ):
+            self.assertEqual(await self.process(concurrency=1, max_attempts=1), 1)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(now, 103)
+
     async def test_server_delay_over_limit_does_not_retry_early(self):
-        self.post.side_effect = [response(429, LIMITED, {"Retry-After": "90"})]
+        self.post.side_effect = [
+            response(429, {"error": {"code": "429"}}, {"Retry-After": "90"})
+        ]
         with self.assertRaisesRegex(ValueError, "Defer"):
             await self.process()
         self.assertEqual(self.post.call_count, 1)

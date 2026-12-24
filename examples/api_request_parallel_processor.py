@@ -32,6 +32,16 @@ DEFAULT_URL = "https://api.openai.com/v1/embeddings"
 DEFAULT_ENCODING = "cl100k_base"
 MAX_RETRY_WAIT = 60
 MAX_WORKERS = 64
+# These 429s require account action. Waiting or resending won't help.
+QUOTA_ERRORS = (
+    "insufficient_quota",
+    "billing_not_active",
+    "credit_balance_exhausted",
+    "api_key_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "organization_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+)
 
 
 def api_endpoint_from_url(request_url: str) -> str:
@@ -143,6 +153,12 @@ def num_tokens_consumed_from_request(
     if api_endpoint == "embeddings":
         return count
 
+    suffix = request_json.get("suffix")
+    if suffix is not None:
+        if not isinstance(suffix, str):
+            raise ValueError("Expected a text suffix.")
+        count += size * tokens(suffix)
+
     # Legacy text completions can generate best_of candidates for each prompt.
     candidates = max(
         positive_int(request_json.get("n", 1)),
@@ -237,21 +253,18 @@ async def send(session, url, body, cost, budget, attempts):
             return [*errors, "Unexpected response."]
 
         error = data.get("error") if isinstance(data, dict) else None
-        code = error.get("code") if isinstance(error, dict) else None
-        if status == 401 or (status == 429 and code == "insufficient_quota"):
+        quota = isinstance(error, dict) and (
+            error.get("code") in QUOTA_ERRORS
+            or error.get("type") == "insufficient_quota"
+        )
+        if status == 401 or (status == 429 and quota):
             raise ValueError(
                 f"HTTP {status}. Check your credentials and available quota before resuming."
             )
         errors.append(f"HTTP {status}")
         if headers.get("x-should-retry", "").lower() == "false":
             break
-        if status == 429:
-            if code not in (
-                "rate_limit_exceeded",
-                "slow_down",
-            ):
-                break
-        elif status not in (408, 409) and not 500 <= status < 600:
+        if status not in (408, 409, 429) and not 500 <= status < 600:
             break
 
         delay = retry_delay(headers, attempt)

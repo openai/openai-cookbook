@@ -975,11 +975,24 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/realtime-translation",
-    "source": null,
-    "models": null,
-    "dependencies": [
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package.json"
+    "source": "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/src/server.js",
+    "models": [
+      "gpt-realtime-translate",
+      "gpt-realtime-whisper"
     ],
-    "tests": null
+    "dependencies": [
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package.json",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package-lock.json"
+    ],
+    "tests": [
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-chunks.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-mix.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/browser.mjs",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/capture-options.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/server.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/session.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/translation-smoke.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/scripts/smoke-realtime.mjs"
+    ]
   }
 ]

@@ -1,0 +1,36 @@
+name: Validate browser translation
+
+on:
+  pull_request:
+    paths:
+      - 'examples/voice_solutions/realtime_translation_guide/browser-translation-demo/**'
+      - '.github/workflows/validate-browser-translation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        node: ['22', '24', '26']
+    defaults:
+      run:
+        working-directory: examples/voice_solutions/realtime_translation_guide/browser-translation-demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run verify
+      - name: Exercise tab capture and cancellation in Chromium
+        if: matrix.node == '26'
+        run: |
+          npm run setup:browser
+          npm run test:browser

@@ -77,6 +77,11 @@ check WebRTC playback.
 The defaults are `gpt-realtime-translate` for speech and
 `gpt-realtime-whisper` for input transcription. You can set
 `OPENAI_TRANSLATION_MODEL` and `OPENAI_INPUT_TRANSCRIPTION_MODEL` to
-compatible replacements. Set `SMOKE_TARGET_LANGUAGE` to another supported
-language code, such as `fr`, to test a different target. The smoke test no
-longer synthesizes custom phrases. Unset `SMOKE_PHRASE` if you used it before.
+compatible replacements. For the English recording, choose a non-English
+target. Speech that's already in the target language can produce silence.
+The smoke test defaults to Spanish. Set `SMOKE_TARGET_LANGUAGE` to another
+supported code such as `fr` for French. You can still choose English in the
+browser for a tab playing another language.
+
+The smoke test uses the bundled recording every time. Unset `SMOKE_PHRASE`
+if you used custom phrases in an earlier version.

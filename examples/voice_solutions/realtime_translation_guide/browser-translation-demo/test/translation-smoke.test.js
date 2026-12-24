@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkTranslation, sourceAudio } from "../scripts/translation-smoke.mjs";
+import { checkTranslation, smokeTargetLanguage, sourceAudio } from "../scripts/translation-smoke.mjs";
 import { buildSessionUpdate } from "../src/session.js";
 
 const update = buildSessionUpdate({ targetLanguage: "es" });
 const recording = sourceAudio();
 const speech = recording.subarray(0, 48_000).toString("base64");
+
+test("the bundled English recording requires a different target, unlike the tab picker", () => {
+  assert.equal(smokeTargetLanguage(), "es");
+  assert.equal(smokeTargetLanguage(" FR "), "fr");
+  assert.throws(() => smokeTargetLanguage(" EN "), /non-English/);
+  assert.equal(buildSessionUpdate({ targetLanguage: "en" }).session.audio.output.language, "en");
+});
 
 function start(t) {
   t.mock.timers.enable({ apis: ["setTimeout"] });

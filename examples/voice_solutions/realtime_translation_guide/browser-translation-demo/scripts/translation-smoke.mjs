@@ -1,6 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { PCM16_200MS_CHUNK_BYTES } from "../src/public/audio-chunks.js";
+import { normalizeTargetLanguage } from "../src/session.js";
+
+export function smokeTargetLanguage(value = "es") {
+  const target = normalizeTargetLanguage(value);
+  if (target === "en") {
+    throw new Error("Choose a non-English SMOKE_TARGET_LANGUAGE for the English recording.");
+  }
+  return target;
+}
 
 // Only send the same English recording the source tab plays. This exact WAV
 // has a 4,096-byte header followed by mono 24 kHz signed 16-bit little-endian PCM.

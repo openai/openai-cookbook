@@ -1,6 +1,6 @@
 import { loadEnvFiles } from "../src/server.js";
 import { createClientSecret } from "../src/session.js";
-import { checkTranslation, sourceAudio } from "./translation-smoke.mjs";
+import { checkTranslation, smokeTargetLanguage, sourceAudio } from "./translation-smoke.mjs";
 
 if (!process.argv.includes("--live")) throw new Error("Use npm run smoke for the paid test.");
 loadEnvFiles();
@@ -9,12 +9,13 @@ if (process.env.SMOKE_PHRASE !== undefined) {
   throw new Error("Unset SMOKE_PHRASE. This test only uses the bundled recording.");
 }
 
+const targetLanguage = smokeTargetLanguage(process.env.SMOKE_TARGET_LANGUAGE);
 const audio = sourceAudio();
 let session;
 try {
   session = await createClientSecret({
     apiKey: process.env.OPENAI_API_KEY,
-    targetLanguage: process.env.SMOKE_TARGET_LANGUAGE ?? "es",
+    targetLanguage,
     model: process.env.OPENAI_TRANSLATION_MODEL,
     inputTranscriptionModel: process.env.OPENAI_INPUT_TRANSCRIPTION_MODEL,
   });

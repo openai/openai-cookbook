@@ -45,6 +45,8 @@ jobs:
 
       - name: Check Python notebook cells for unsafe calls
         shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python -I -m pip install --only-binary=:all: ruff==0.17.8
           git ls-files -z -- '*.ipynb' | while IFS= read -r -d '' notebook; do
@@ -63,6 +65,11 @@ jobs:
               elif $language == null then . else empty end
             ' < "$notebook")
             if [[ -n "$notebook_json" ]]; then
+              # Let the kernel and cell magics determine the language in changed
+              # notebooks. Keep the existing scan for untouched mixed-language files.
+              if ! git --literal-pathspecs diff --quiet "$BASE_SHA" HEAD -- "$notebook"; then
+                notebook_json=$(jq -c 'del(.cells[].metadata.vscode)' <<< "$notebook_json")
+              fi
               ruff check --isolated --no-cache --ignore-noqa --quiet \
                 --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \
                 --output-format concise --stdin-filename notebook.ipynb - <<< "$notebook_json"

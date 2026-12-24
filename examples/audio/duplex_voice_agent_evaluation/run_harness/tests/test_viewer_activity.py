@@ -118,6 +118,13 @@ def test_viewer_exports_application_arguments_and_every_final_metric(tmp_path: P
     subprocess.run([node, str(Path(__file__).with_name("viewer_dom_test.cjs")), str(html)], check=True)
 
 
+def test_recorded_example_uses_the_current_viewer_script() -> None:
+    harness = Path(__file__).resolve().parents[1]
+    script = (harness / "visualization/templates/viewer.js").read_text(encoding="utf-8")
+    recording = (harness.parent / "recorded-example/view-results.html").read_text(encoding="utf-8")
+    assert f"<script>{script}</script>" in recording
+
+
 def test_tool_arguments_cannot_escape_embedded_script(tmp_path: Path) -> None:
     results = _run_fixture(tmp_path)
     turns_path = tmp_path / "audio/restaurant_booking_complete/conversation.turns.jsonl"

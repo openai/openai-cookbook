@@ -84,6 +84,15 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 )
 
 (
+  cd examples/audio/duplex_voice_agent_evaluation
+  node --check run_harness/visualization/templates/viewer.js
+  node --check run_harness/tests/viewer_dom_test.cjs
+  run_uv --locked pytest -q run_harness/tests/test_viewer_activity.py run_harness/tests/test_viewer_delegations.py run_harness/tests/test_run_visualization.py
+  run_uv --locked ruff check run_harness/tests/test_viewer_activity.py
+  run_uv --locked ruff format --check run_harness/tests/test_viewer_activity.py
+)
+
+(
   cd examples/evals/imagegen_evals
   test -f test_image_evals.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v

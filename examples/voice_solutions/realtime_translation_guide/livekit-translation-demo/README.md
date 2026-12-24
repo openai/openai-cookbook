@@ -34,8 +34,15 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm dev --hostname 127.0.0.1
 ```
 
-Open the local URL printed by Next.js. Use the same meeting code in two browser
-windows to join the same LiveKit room.
+1. Open the local URL in two browser windows. The demo requests camera and
+   microphone access. Turn off any devices you don't want to share and keep
+   the speaker's microphone on.
+2. Use the same meeting code and different names. Select **Join now** in
+   each window.
+3. In the listener's window, open the **Off** menu and select **Spanish**.
+4. Say a short English phrase into the speaker's microphone. Check that the
+   listener gets Spanish captions and translated audio. Use headphones to
+   avoid feedback.
 
 ## Validation
 

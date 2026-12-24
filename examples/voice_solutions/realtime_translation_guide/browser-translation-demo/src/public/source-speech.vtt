@@ -1,0 +1,16 @@
+WEBVTT
+
+00:00.000 --> 00:04.500
+Hello, this is a real browser tab audio file
+for translation testing.
+
+00:04.500 --> 00:08.150
+The app should capture this audio from the tab
+and stream it to the model.
+
+00:08.150 --> 00:12.050
+If everything is working, you should hear
+these sentences in Spanish.
+
+00:12.050 --> 00:14.926
+This local audio file makes the test repeatable.

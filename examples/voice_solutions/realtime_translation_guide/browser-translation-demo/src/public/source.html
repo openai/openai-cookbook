@@ -41,7 +41,10 @@
           the translation app with tab audio enabled. This page uses a real
           audio element so Chrome tab capture receives media audio.
         </p>
-        <audio id="sourceAudio" src="/source-speech.wav" controls loop preload="auto"></audio>
+        <audio id="sourceAudio" src="/source-speech.wav" controls loop preload="auto">
+          <track kind="captions" src="/source-speech.vtt" srclang="en" label="English" default />
+        </audio>
+        <p id="caption"></p>
         <div class="source-actions">
           <button id="playButton" type="button">Play looping audio file</button>
           <button id="stopSourceButton" type="button" class="secondary">Stop</button>
@@ -55,6 +58,12 @@
       const playButton = document.querySelector("#playButton");
       const stopSourceButton = document.querySelector("#stopSourceButton");
       const lineText = document.querySelector("#lineText");
+      const caption = document.querySelector("#caption");
+      const english = sourceAudio.textTracks[0];
+      english.mode = "hidden";
+      english.addEventListener("cuechange", () => {
+        caption.textContent = english.activeCues?.[0]?.text ?? "";
+      });
 
       playButton.addEventListener("click", async () => {
         await sourceAudio.play();

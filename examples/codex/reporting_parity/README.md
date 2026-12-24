@@ -20,6 +20,8 @@ python3 -m unittest discover -s . -p test_report.py -v
 
 The script compares identifiers and formatted decimal strings. `row` rounds each amount before adding it. `account` adds first. Both policies round to the nearest hundredth. `even` breaks ties toward the even digit and `away` breaks ties away from zero. This exercise assumes small, valid decimal inputs and one result per account. It doesn't reproduce the external COBOL program.
 
+Check how the legacy report prints zero before adapting this example. For one account with a single amount of `-0.004`, `row` prints `0.00` and `account` prints `-0.00` under either tie rule. The amounts are equal, but the checker flags the different strings. Match the legacy report's signed-zero convention when you format the new report.
+
 ## Run the live diagnosis
 
 Inspect `python3 report.py --prompt` before sending the synthetic data. Use Bash with a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli) and access to `gpt-6.3-astra`. From the example directory, run this command. It consumes your allowance or incurs charges.

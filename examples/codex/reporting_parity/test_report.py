@@ -38,6 +38,21 @@ class ParityTests(unittest.TestCase):
         issues = report.differences(actual)
         self.assertEqual([item.split(":")[0] for item in issues], ["0001", "0004", "1"])
 
+    def test_signed_zero_preserves_the_legacy_format(self):
+        rows = (("0001", "-0.004"),)
+        with patch.object(report, "REFERENCE", {"0001": "0.00"}):
+            for ties in ("even", "away"):
+                with self.subTest(ties=ties):
+                    by_row = report.report(rows, stage="row", ties=ties)
+                    by_account = report.report(rows, stage="account", ties=ties)
+                    self.assertEqual(by_row, {"0001": "0.00"})
+                    self.assertEqual(by_account, {"0001": "-0.00"})
+                    self.assertEqual(report.differences(by_row), [])
+                    self.assertEqual(
+                        report.differences(by_account),
+                        ["0001: expected 0.00, got -0.00"],
+                    )
+
     def test_input_order_preserves_totals(self):
         actual = report.report(reversed(report.ROWS), stage="account", ties="away")
         self.assertEqual(actual, report.REFERENCE)

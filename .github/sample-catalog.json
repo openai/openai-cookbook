@@ -348,15 +348,22 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb",
+    "entry": "examples/agents_sdk/sandboxed-code-migration/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/agents/sandboxes",
-    "source": "examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/sandboxed-code-migration/src/run_migration_agent.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/sandboxed-code-migration/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/sandboxed-code-migration/tests/test_migration_fixture.py",
+      "examples/agents_sdk/sandboxed-code-migration/tests/test_artifacts.py"
+    ]
   },
   {
     "entry": "examples/agents_sdk/security_scanners/README.md",

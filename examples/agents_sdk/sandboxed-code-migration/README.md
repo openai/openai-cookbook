@@ -1,16 +1,16 @@
 # Migrate two Python services with a sandbox agent
 
-The agent moves two small fixtures from Chat Completions to the Responses API.
-It works on copies inside separate Docker containers. You get a patch, a test
-report and an audit log for each service. Your checkout stays unchanged.
+Move two example services from Chat Completions to the Responses API.
+The [runner](src/run_migration_agent.py) sends each service to a separate
+[sandbox](https://developers.openai.com/api/docs/guides/agents/sandboxes).
+The [walkthrough](sandboxed_code_migration_agent.md) explains how to set up
+the agent and review the patches.
 
-The [walkthrough](sandboxed_code_migration_agent.ipynb) uses the same
-[Python runner](src/run_migration_agent.py) as the command line.
+## Check the examples offline
 
-## Check the fixtures offline
-
-Use Python 3.10 or newer. From this directory, run the following commands in a
-virtual environment. The tests need neither Docker nor an API key.
+Use Python 3.10 or newer in a fresh virtual environment. Run these commands
+from this directory. The tests use the bundled services and need no Docker
+daemon or API key.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -18,29 +18,36 @@ python -m pytest -q tests
 python -m ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
 ```
 
-## Run the migration
+## Run a paid migration
 
-Start a local Docker daemon and set `OPENAI_API_KEY` in the host environment.
-This step sends the bundled fixtures to the model and incurs API charges.
-The default model is `gpt-6.3-astra`. Use `--model` to change it.
+Start Docker and set `OPENAI_API_KEY` on the host. The host calls
+`gpt-6.3-astra` by default. API usage costs money. Keep secrets out of the
+service directories. Model requests can include their contents and the
+results of commands. The runner deletes each sandbox after use. It leaves
+your original files in place and saves the proposed changes and audit logs
+locally. Keep those logs private.
 
 ```bash
-docker pull python:3.14-slim
-python src/run_migration_agent.py --backend docker
-python evals.py
+docker pull python:3.14-slim &&
+  python src/run_migration_agent.py --backend docker &&
+  python evals.py
 ```
 
-Open `outputs/batch_summary.json` to find the two result directories. Each
-contains `migration.patch`, `migration_report.md`, `migration_result.json` and
-`migration_audit.jsonl`. The evaluator checks the returned files and reported
-test results. Review each patch and rerun the tests before using it. A new run
-replaces results for the same task, so use `--output-dir` on both commands to
-keep runs separate.
+Expect two service directories under `outputs/` and one `batch_summary.json`.
+The [checker](evals.py) looks for three explicit passes per service and
+reconstructs each patch in memory. It never executes the returned code.
+Review the patch and rerun the tests in a new isolated sandbox before use.
 
-The host sends model requests. Docker runs the fixture tests with networking
-disabled. Use the bundled fixtures and keep secrets out of them. Audit logs can
-include tool input and output. Keep them private.
+To run just the support service, use a fresh output directory.
 
-To try a single service, add `--task support_reply_service` to the runner.
-See the walkthrough for the optional Cloudflare setup. E2B requires a separate
-provider installation and is outside the default environment.
+```bash
+python src/run_migration_agent.py --backend docker --task support_reply_service --output-dir outputs/support-run &&
+  python evals.py --output-dir outputs/support-run
+```
+
+Choose a new `--output-dir` for each run, including retries after interruption.
+Batch summaries include absolute paths, so check a campaign in its original
+location. To check a copied service directory, point the checker directly at
+that directory and keep its name. Older bundles with free-form test summaries
+cannot satisfy the explicit status checks. Keep those results separately.
+See the walkthrough for optional providers and tracing.

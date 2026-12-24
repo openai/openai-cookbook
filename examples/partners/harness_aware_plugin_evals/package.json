@@ -2,8 +2,8 @@
   "name": "standalone-bls-mcp-eval",
   "private": true,
   "devDependencies": {
-    "@openai/codex": "^0.144.0",
-    "@openai/codex-sdk": "^0.144.0",
-    "promptfoo": "^0.121.17"
+    "@openai/codex": "^0.172.0",
+    "@openai/codex-sdk": "^0.172.0",
+    "promptfoo": "^0.128.0"
   }
 }

@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 from fractions import Fraction
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -169,6 +170,61 @@ class BudgetTests(unittest.TestCase):
         with self.assertRaises(c.UncertainCharge):
             c._send(self.client, 28, self.budget)
         self.create.assert_called_once()
+
+    def test_timeout_preserves_other_in_flight_settlement(self):
+        self.reply.usage.output_tokens = 20
+        self.reply.usage.total_tokens = 48
+        for timeout_first in (True, False):
+            with self.subTest(timeout_first=timeout_first):
+                self.check_overlap(timeout_first)
+
+    def check_overlap(self, timeout_first):
+        budget = c.RunBudget(3 * self.ceiling)
+        known = Fraction("0.001024")
+        started, release = Event(), Event()
+        waiting = Mock(max_retries=0)
+        immediate = Mock(max_retries=0)
+
+        def delayed_response(**kwargs):
+            started.set()
+            self.assertTrue(release.wait(timeout=10))
+            if not timeout_first:
+                raise TimeoutError("simulated timeout")
+            return self.reply
+
+        waiting.responses.create.side_effect = delayed_response
+        immediate.responses.create.return_value = self.reply
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(c._send, waiting, 28, budget)
+            try:
+                self.assertTrue(started.wait(timeout=10))
+                if timeout_first:
+                    immediate.responses.create.side_effect = TimeoutError
+                    with self.assertRaises(TimeoutError):
+                        c._send(immediate, 28, budget)
+                    self.assertTrue(budget.blocked)
+                    self.assertEqual(budget.pending, 2 * self.ceiling)
+                else:
+                    self.assertEqual(c._send(immediate, 28, budget), "Friday")
+                    self.assertEqual(budget.spent, known)
+                    self.assertEqual(budget.pending, self.ceiling)
+            finally:
+                release.set()
+            if timeout_first:
+                self.assertEqual(future.result(timeout=10), "Friday")
+            else:
+                with self.assertRaisesRegex(TimeoutError, "simulated timeout"):
+                    future.result(timeout=10)
+
+        self.assertTrue(budget.blocked)
+        self.assertEqual(budget.spent, known)
+        self.assertEqual(budget.pending, self.ceiling)
+        self.assertLess(budget.spent + budget.pending + self.ceiling, budget.maximum)
+        with self.assertRaises(c.UncertainCharge):
+            c._send(self.client, 28, budget)
+        self.create.assert_not_called()
+        waiting.responses.create.assert_called_once()
+        immediate.responses.create.assert_called_once()
 
     def test_incomplete_records_known_cost_and_blocks(self):
         self.reply.status = "incomplete"

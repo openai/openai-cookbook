@@ -67,16 +67,9 @@ The offline client reports 1,200 input tokens, including 400 cached tokens and 5
 
 ![The first answer costs $0.01. The second reservation of $0.0146 exceeds the remaining $0.01.](../images/per_run_spending_controller/support_ticket.svg)
 
-From the root of a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/), run the offline example without credentials.
+The first draft leaves $0.01. The controller needs another $0.0146 reservation for a second draft, so it blocks the request before calling the API.
 
-```bash
-cd examples/responses/run_budget
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python controller.py
-```
-
-Check the JSON output. The first draft costs `"0.01"`, `pending_usd` returns to `"0"`, and `second_request` is `"blocked"`. You can inspect the [tests](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/test_controller.py) to see how the controller handles concurrent requests and timeouts.
-
-For a live run, follow the [README](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/README.md) to check the current rates and set `OPENAI_API_KEY`. The live example counts the input and sets the budget to the maximum cost of one draft. It makes one paid generation. The second attempt uses the same reservation size and fails the budget check.
+[Run the support ticket example](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/README.md) to reproduce the calculation offline or try one paid generation. The [tests](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/test_controller.py) show what happens when one of two concurrent requests times out.
 
 ## Limits and other costs
 

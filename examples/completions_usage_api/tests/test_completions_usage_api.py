@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import report  # noqa: E402
 
 
-def page(offset, rows=None, **overrides):
-    start = offset * report.DAY
+def page(offset, rows=None, *, since=0, **overrides):
+    start = since + offset * report.DAY
     bucket = {
         "start_time": start,
         "end_time": start + report.DAY,
@@ -76,6 +77,64 @@ class ReportTests(unittest.TestCase):
             report.summarize(usage, {k: [] for k in usage})["requests_by_model"],
             {"example": 2},
         )
+
+    def test_cli_paginates_independently_over_two_complete_utc_days(self):
+        start = int(datetime(2028, 2, 28, tzinfo=UTC).timestamp())
+        end = int(datetime(2028, 3, 1, tzinfo=UTC).timestamp())
+        project = "proj_test"
+        usage = {
+            "project_id": project,
+            "model": "example",
+            "num_model_requests": 1,
+            "input_tokens": 3,
+            "output_tokens": 4,
+        }
+        charge = {"project_id": project, "amount": {"currency": "usd", "value": 0.2}}
+        credit = {"project_id": project, "amount": {"currency": "usd", "value": -0.05}}
+        api = self.sdk.return_value.__enter__.return_value.admin.organization.usage.with_raw_response
+        for now, repeat in [(end, False), (end + report.DAY - 1, False), (end, True)]:
+            api.reset_mock()
+            api.completions.side_effect = [
+                page(0, [usage], since=start, next_page="usage-next"),
+                page(1, [usage, usage], since=start),
+            ]
+            api.costs.side_effect = [
+                page(0, [charge], since=start, next_page="costs-next"),
+                page(1, [credit], since=start - report.DAY if repeat else start),
+            ]
+            with (
+                self.subTest(now=now, repeat=repeat),
+                patch.dict("os.environ", OPENAI_ADMIN_KEY="example"),
+                patch.object(report, "datetime", wraps=datetime) as clock,
+                redirect_stdout(io.StringIO()) as out,
+                redirect_stderr(io.StringIO()) as err,
+            ):
+                clock.now.return_value = datetime.fromtimestamp(now, UTC)
+                args = ["--live", "--project-id", project]
+                if repeat:
+                    with self.assertRaises(SystemExit) as stop:
+                        report.main(args)
+                    self.assertEqual(stop.exception.code, 2)
+                    self.assertIn("No report produced", err.getvalue())
+                    self.assertEqual(out.getvalue(), "")
+                else:
+                    report.main(args)
+                    data = json.loads(out.getvalue())
+                    self.assertEqual(list(data["days"]), ["2028-02-28", "2028-02-29"])
+                    self.assertEqual(data["requests_by_model"], {"example": 3})
+                    self.assertEqual(data["total_usd"], "0.15")
+                clock.now.assert_called_once_with(UTC)
+                for fetch, cursor in [
+                    (api.completions, "usage-next"),
+                    (api.costs, "costs-next"),
+                ]:
+                    self.assertEqual(fetch.call_count, 2)
+                    first, second = fetch.call_args_list
+                    self.assertEqual(first.kwargs["start_time"], start)
+                    self.assertEqual(first.kwargs["end_time"], end)
+                    self.assertEqual(first.kwargs["project_ids"], [project])
+                    self.assertNotIn("page", first.kwargs)
+                    self.assertEqual(second.kwargs, first.kwargs | {"page": cursor})
 
     def test_failed_second_page(self):
         for status in (429, 500):

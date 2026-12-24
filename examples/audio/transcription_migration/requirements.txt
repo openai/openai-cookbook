@@ -1,0 +1,1 @@
+openai[realtime]==3.75.0

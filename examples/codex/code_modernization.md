@@ -1,360 +1,163 @@
-# Modernizing your Codebase with Codex
+# Modernizing your codebase with Codex
 
-## Introduction
+A reporting job has been rewritten. It runs successfully, the grand total looks plausible, and individual accounts are off by a cent. How do you find the rule that changed?
 
-Codex is trained to read and reason about large, complex codebases, plan work alongside engineers, and produce high-quality changes. Code modernization has quickly become one of its most common and valuable uses. In this setup, engineers focus on architecture and business rules while Codex handles the heavy lifting: translating legacy patterns, proposing safe refactors, and keeping documentation and tests in sync as the system evolves.
+In this walkthrough, you'll use Codex to diagnose a small reporting discrepancy. Then you'll use the same approach to plan a migration in a COBOL repository. The executable example uses synthetic data. You can run it without a mainframe, a database, or access to a production system.
 
-This cookbook shows how to use **OpenAI's Codex CLI** to modernize a legacy repository in a way that is:
+## Run a parity check
 
-* Understandable to new engineers
-* Auditable for architects and risk teams
-* Repeatable as a pattern across other systems
+A parity check feeds the same input to two implementations and compares the observable results. If you can't run the legacy implementation locally, start with a reviewed snapshot of its output. Keep that reference separate from the new implementation.
 
-We’ll use a COBOL-based [investment portfolio system](https://github.com/sentientsergio/COBOL-Legacy-Benchmark-Suite/) as the running example and choose a single pilot flow to focus on. You can substitute any legacy stack (eg. Java monolith, PL/SQL) where you have legacy programs, orchestration (jobs, schedulers, scripts), or shared data sources.
+### Reproduce the failure
 
----
+From a Cookbook checkout, run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/codex/reporting_parity/report.py) with Python 3.14. It uses the standard library.
 
-## High Level Overview
-
-We’ve broken it down into 5 different phases that revolve around an executive plan (ExecPlan in short), which is a design document that the agent can follow to deliver the system change.
-
-<img src="../../images/code-modernization-phases.png" alt="Code Modernization Phases" width="700"/>
-
-We will create 4 types of documents for the pilot flow we choose:
-
-* **pilot_execplan.md** - ExecPlan that orchestrates the pilot that answers: what’s in scope, why it matters, what steps we’ll take, and how we’ll know we’re done.
-* **pilot_overview.md** - Which legacy programs (COBOL in our example), orchestration jobs (JCL here), and data sources are involved, how data flows between them, and what the business flow actually does.
-* **pilot_design.md** - Target shape of the system: the service/module that will own this flow, the new data model, and the public APIs or batch entry points.
-* **pilot_validation.md** - Defines how we’ll prove parity: key scenarios, shared input datasets, how to run legacy vs modern side-by-side, and what “matching outputs” means in practice.
-
-These 4 files help lay out what code is being changed, what the new system should look like, and exactly how to check that behavior hasn’t regressed.
-
----
-
-## Phase 0 - Set up AGENTS and PLANS
-
-**Goal**: Give Codex a lightweight contract for how planning works in this repo, without overwhelming people with process.
-
-We’re taking inspiration from the [Using PLANS.md for multi-hour problem solving](https://cookbook.openai.com/articles/codex_exec_plans) cookbook to create an AGENTS.md and PLANS.md file that will be placed in a .agent folder.
-
-* AGENTS.md: If you haven’t created an AGENTS.md for your repository yet, I suggest using the /init command. Once generated, reference the add a section in your AGENTS.md to instruct the agent to reference the PLANS.md. 
-* PLANS.md: Use the example provided in the cookbook as a starting point
-
-These explain what an ExecPlan is, when to create or update one, where it lives, and what sections every plan must have.
-
-### Where Codex CLI helps
-If you want Codex to tighten AGENTS or PLANS for your specific repo, you can run:
-
-```md
-Please read the directory structure and refine .agent/AGENTS.md and .agent/PLANS.md so they are a clear, opinionated standard for how we plan COBOL modernization work here. Keep the ExecPlan skeleton but add one or two concrete examples.
+```bash
+cd examples/codex/reporting_parity
+python3 report.py
 ```
 
----
+The draft rounds each input to the nearest hundredth before adding it to the account total. For exact ties, it rounds to the even digit. The script should exit with status 1 and print three differences.
 
-## Phase 1 - Pick a pilot and create the first ExecPlan
-
-**Goal**: Align on one realistic but bounded pilot flow and capture the plan for Phase 1 in a single ExecPlan file.
-
-**Key artifact**: pilot_execplan.md
-
-### 1.1 Choose pilot flow
-If you don’t have a flow in mind to pilot with, you can ask Codex to propose. Example prompt from the repository root:
-
-```md
-Look through this repository and propose one or two candidate pilot flows for modernization that are realistic but bounded.
-For each candidate, list:
-- COBOL programs and copybooks involved
-- JCL members involved
-- The business scenario in plain language
-- End with a clear recommendation for which flow we should use as the first pilot
+```text
+0001: expected 1.01, got 1.00
+0002: expected -1.01, got -1.00
+0003: expected 0.01, got 0.00
 ```
 
-In this case, we’ll choose a reporting flow as the pilot.
+The first two discrepancies cancel out if you only compare the sum. The third comes from two amounts of `0.004`. Rounding them individually loses both fractions. Adding them first gives `0.008`, which rounds to `0.01`. A fourth account already matches and should stay unchanged.
 
-<img src="../../images/pilot-candidate.png" alt="Pilot Candidate Flow" width="700"/>
+### Ask Codex to identify the rule
 
-### 1.2 Ask Codex to create the pilot ExecPlan
+Run `python3 report.py --prompt` to inspect the task and the synthetic records. It asks Codex to decide **when to round** and **how to break ties**. The checker accepts only those two choices and applies them to the original rows. It never runs model-generated code.
 
-```md
-Create pilot_execplan.md following .agent/PLANS.md. Scope it to the daily reporting flow. The plan should cover four outcomes for this one flow:
-- Inventory and diagrams
-- Modernization Technical Report content
-- Target design and spec
-- Test plan for parity
-Use the ExecPlan skeleton and fill it in with concrete references to the actual COBOL and JCL files.
+Use Bash and a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli). From the same directory, run the following command. It uses your Codex allowance or incurs API charges.
+
+```bash
+(
+  set -o pipefail
+  scratch=$(mktemp -d) || exit 1
+  trap 'rmdir "$scratch"' EXIT
+  python3 report.py --prompt |
+    codex exec --ephemeral --sandbox read-only --ignore-user-config \
+      --cd "$scratch" --skip-git-repo-check -m gpt-6.3-astra - |
+    python3 report.py --check
+)
 ```
 
-This plan is now your “home base” for all pilot work. 
+[`codex exec`](https://developers.openai.com/codex/non-interactive-mode) runs in an empty temporary directory with a read-only sandbox. It reads the prompt from standard input and sends the answer to the checker. If the tested model is unavailable, choose one you can access. See the [README](https://github.com/openai/openai-cookbook/blob/main/examples/codex/reporting_parity/README.md) for setup and tests.
 
----
+### Verify the result independently
 
-## Phase 2 - Inventory and discovery
+The matching rule is `account away`. Sum by account first. Round to the nearest hundredth, resolving exact ties away from zero. That turns `1.005` into `1.01` and `-1.005` into `-1.01`.
 
-**Goal**: Capture what the pilot flow actually does today: programs, jobs, data flows, and business rules. Engineers can reason about the change without reading every line of legacy code.
+You can verify this locally without Codex.
 
-**Key artifact**: pilot_reporting_overview.md
-
-**Where engineers can focus**:
-
-* Confirm which jobs truly run in production
-* Fill in gaps Codex cannot infer from code (SLAs, operational context, owners)
-* Sanity check diagrams and descriptions
-
-### 2.1 Ask Codex to draft the overview
-```md
-Create or update pilot_reporting_overview.md with two top-level sections: “Inventory for the pilot” and “Modernization Technical Report for the pilot”.
-Use pilot_execplan.md to identify the pilot flow.
-
-In the inventory section, include:
-1. The COBOL programs and copybooks involved, grouped as batch, online, and utilities if applicable
-2. The JCL jobs and steps that call these programs
-3. The data sets or tables they read and write
-4. A simple text diagram that shows the sequence of jobs and data flows
-
-In the modernization technical report section, describe:
-1. The business scenario for this flow in plain language
-2. Detailed behavior of each COBOL program in the flow
-3. The data model for the key files and tables, including field names and meanings
-4. Known technical risks such as date handling, rounding, special error codes, or tricky conditions
+```bash
+printf 'account away\n' | python3 report.py --check
 ```
 
-This document will be helpful for engineers to understand the shape and behavior of the pilot without reading all the code.
+Expect `All 4 accounts match with rule: account away`. Try `row away` as a control. It fixes both ties but leaves account `0003` wrong. The [tests](https://github.com/openai/openai-cookbook/blob/main/examples/codex/reporting_parity/test_report.py) check all four combinations, missing and extra accounts, and changes in formatting.
 
-Example of the flow diagram in pilot_reporting_overview.md
+This rule matches the synthetic reference. A real migration needs evidence from the original program for the actual input ranges, precision, encodings and error behavior.
 
-<img src="../../images/pilot-flow-diagram.png" alt="Pilot Flow Diagram" width="700"/>
+## Apply the method to a COBOL pilot
 
-### 2.2 Update the ExecPlan
+The [COBOL benchmark suite](https://github.com/sentientsergio/COBOL-Legacy-Benchmark-Suite) provides an example of a larger reporting flow. It is independent of the Python exercise. The job [`RPTPOS.jcl`](https://github.com/sentientsergio/COBOL-Legacy-Benchmark-Suite/blob/c4d72b4ab04e348f7046f1ce6f2dceb0ffb7dbf5/src/jcl/batch/RPTPOS.jcl) names [`RPTPOS00`](https://github.com/sentientsergio/COBOL-Legacy-Benchmark-Suite/blob/c4d72b4ab04e348f7046f1ce6f2dceb0ffb7dbf5/src/programs/batch/RPTPOS00.cbl) as the program for `STEP01`. That's a starting point for tracing the flow. It doesn't tell you how a particular production scheduler runs it.
 
-Once the overview exists, ask Codex to keep the plan aligned
+Use an execution plan (ExecPlan) to keep the pilot small enough to verify. Begin with read-only discovery in a trusted checkout. Review local scripts, tool permissions and data handling before allowing writes or running jobs. In the prompts below, adapt the paths to your project.
 
-```md
-Update pilot_execplan.md to reflect the new pilot_reporting_overview.md file.
-- In Progress, mark the inventory and MTR sections as drafted.
-- Add any notable findings to Surprises and discoveries and Decision log.
-- Keep the ExecPlan readable for someone new to the repo.
+![Five phases of a modernization pilot, from selecting the flow to sharing the verified approach.](../../images/code-modernization-phases.png)
+
+| File | Question it answers |
+| --- | --- |
+| `pilot_execplan.md` | What's in scope, who reviews it, and how do we know it's done? |
+| `pilot_reporting_overview.md` | Which jobs, programs, copybooks and data sources determine today's behavior? |
+| `pilot_reporting_design.md` | Which interface, records and business rules must the replacement preserve? |
+| `pilot_reporting_validation.md` | Which inputs and outputs will we compare, and what did the checks show? |
+
+### Set up repository instructions
+
+Place shared [`AGENTS.md` instructions](https://developers.openai.com/codex/agent-configuration/agents-md) at the repository root. The interactive CLI's `/init` command can help draft them. Review the result and point Codex to the planning convention you use. For example, the following entry refers to an optional `.agent/PLANS.md` file.
+
+```markdown
+For reporting migrations, read .agent/PLANS.md before proposing an execution plan.
+Use synthetic or approved test data. Never run production jobs.
+Keep the reference outputs unchanged when fixing a mismatch.
 ```
 
-At the end of Phase 2, you’ll have a single pilot overview doc that plays the role of both system inventory report and modernization technical report.
+The [archived execution plan example](https://developers.openai.com/cookbook/articles/codex_exec_plans) shows a longer template. For a small change, keep only the sections that help a reviewer make a decision.
 
----
+### 1. Pick one flow
 
-## Phase 3 - Design, spec, and validation plan
+Look for a job with known inputs, observable outputs and a safe way to reproduce both. Ask Codex to trace what it can establish from the repository.
 
-**Goal**
-
-* Decide what the modern version of the pilot flow should look like 
-* Describe the target service and data model
-* Define how to prove parity through tests and parallel runs. 
-
-By the end of this phase, we’ll have decided what we’re building and how we’ll prove it works.
-
-**Key artifacts**
-
-* pilot_reporting_design.md
-* pilot_reporting_validation.md
-* modern/openapi/pilot.yaml
-* modern/tests/pilot_parity_test.py
-
-### 3.1 Target design document
-
-```md
-Based on pilot_reporting_overview.md, draft pilot_reporting_design.md with these sections:
-
-# Target service design
-- Which service or module will own this pilot flow in the modern architecture.
-- Whether it will be implemented as a batch job, REST API, event listener, or a combination.
-- How it fits into the broader domain model.
-
-# Target data model
-- Proposed database tables and columns that replace the current files or DB2 tables.
-- Keys, relationships, and any derived fields.
-- Notes about how legacy encodings such as packed decimals or EBCDIC fields will be represented.
-
-# API design overview
-- The main operations users or systems will call.
-- A short description of each endpoint or event.
-- A pointer to modern/openapi/pilot.yaml where the full schema will live.
+```text
+Inspect the reporting jobs without running them or editing files. Propose
+two bounded migration candidates. For each, identify the JCL step, program,
+copybooks, inputs, outputs, and any dependencies you can't verify. Link to
+the source for each claim. Recommend the flow with the clearest parity test.
 ```
 
-### 3.2 API specification
+![An example candidate reporting flow and the scope proposed for the pilot.](../../images/pilot-candidate.png)
 
-We capture the pilot flow’s external behavior in an OpenAPI file so the modern system has a clear, language-agnostic contract. This spec becomes the anchor for implementation, test generation, and future integrations, and it gives Codex something concrete to scaffold code and tests from.
+After selecting the flow, ask Codex to draft `pilot_execplan.md`. Name the owner of the decision, the exact outputs to compare and the conditions that would stop the pilot. Record any missing access or undocumented behavior.
 
-```md
-Using pilot_reporting_design.md, draft an OpenAPI file at modern/openapi/pilot.yaml that describes the external API for this pilot. Include:
-- Paths and operations for the main endpoints or admin hooks
-- Request and response schemas for each operation
-- Field types and constraints, aligning with the target data model
+### 2. Trace the current behavior
+
+```text
+Draft pilot_reporting_overview.md for the selected flow. Trace the job
+from each input through its program and copybooks to each output. Diagram
+the read and write steps. Cite the fields that control signs, precision,
+rounding, sorting, rejected rows and return codes. List assumptions and
+questions separately from evidence in the repository.
 ```
 
-Example output:
+![Example diagram tracing a reporting job through programs and data files.](../../images/pilot-flow-diagram.png)
 
-<img src="../../images/pilot-yaml.png" alt="Pilot Yaml" width="700"/>
+Have an operator confirm which job steps run, how files arrive and what happens on a retry. Check whether a repeated run overwrites a report, appends duplicate rows or triggers another system.
 
-### 3.3 Validation and test plan
+### 3. Define the contract and tests
 
-```md
-Create or update pilot_reporting_validation.md with three sections:
+Capture the external behavior before choosing the new architecture. A batch replacement may need a file layout and a return-code table. If you're adding an HTTP service, document the request and response schemas in `modern/openapi/pilot.yaml`.
 
-# Test plan
-- Key scenarios, including at least one happy path and a couple of edge cases.
-- Inputs and outputs to capture for each scenario.
+![Example OpenAPI specification for a reporting interface.](../../images/pilot-yaml.png)
 
-# Parity and comparison strategy
-- How you will run the legacy COBOL flow and the modern implementation on the same input data.
-- What outputs will be compared (files, tables, logs).
-- How differences will be detected and triaged.
-
-# Test scaffolding
-- Notes about the test file modern/tests/pilot_parity_test.py, including how to run it.
-- What needs to be filled in once the modern implementation exists.
+```text
+Using the approved overview, draft pilot_reporting_design.md and
+pilot_reporting_validation.md. Map each legacy field to its replacement.
+Specify input encoding, scale, sign, output order and error behavior.
+For each contract rule, include a normal case and a boundary case. Name
+the reference data source and a comparison command. Flag unknown commands.
 ```
 
-Then ask Codex to scaffold the tests:
+Build a failing test in `modern/tests/pilot_parity_test.py` before implementing the replacement. Include a negative control, such as a changed sign or a missing account, to prove that the comparison catches the discrepancy. If no trusted reference is available, record the gap and leave the comparison unverified.
 
-```md
-Using pilot_reporting_validation.md, create an initial test file at modern/tests/pilot_parity_test.py.
+### 4. Implement and compare
 
-Include placeholder assertions and comments that reference the scenarios in the test plan, but do not assume the modern implementation is present yet.
+Run both paths against the same approved test data in isolated environments. Redirect writes to separate test destinations. Disable downstream notifications and external side effects. If the original job can't run safely, compare against a reviewed snapshot and record its source revision.
+
+```text
+Implement the smallest part of the approved design that can pass the
+first parity test. Keep the fixtures and comparison rules fixed. On failure,
+trace one mismatched record through both implementations. Explain the first
+point of divergence and propose a focused fix. Rerun the negative control
+and report any cases you couldn't exercise.
 ```
 
-### 3.4 Update the ExecPlan
+Compare identifiers and record counts before totals. If records can repeat, compare their multiplicity too. Check formatting and ordering when downstream consumers depend on them. Only normalize a difference if the contract allows it. Record the commands, revisions, outcomes and remaining gaps in the validation document.
 
-```md
-Update pilot_execplan.md so that Plan of work, Concrete steps, and Validation and acceptance explicitly reference:
-1. pilot_reporting_overview.md
-2. pilot_reporting_design.md
-3. pilot_reporting_validation.md
-4. modern/openapi/pilot.yaml
-5. modern/tests/pilot_parity_test.py
+### 5. Reuse what the pilot proved
+
+Update `pilot_execplan.md` with the evidence, decisions and unresolved risks. Ask the reviewer whether the migration is ready for another pilot. A passing fixture alone doesn't establish production readiness.
+
+```text
+Extract a reusable execution plan template from the verified pilot.
+Keep the discovery prompts, comparison procedure and stopping conditions.
+Replace project-specific names with placeholders. Identify which checks
+need a new reference before another team can reuse them.
 ```
 
-At the end of Phase 3, you’ll have a clear design, a machine readable spec, and a test plan/scaffolding that describes how you will prove parity.
+![A possible project layout for the plan, reporting documents, implementation and parity tests.](../../images/pilot-folder-structure.png)
 
----
-
-## Phase 4 - Implement and compare
-
-**Goal:** Implement the modern pilot, run it in parallel with the COBOL version, and show that outputs match for the planned scenarios.
-
-**Key artifacts**
-
-* Code under modern/<stack>/pilot (for example modern/java/pilot)
-* Completed tests in modern/tests/pilot_parity_test.py
-* Updated sections in pilot_reporting_validation.md that describe the actual parallel run steps
-
-### 4.1 Generate a first draft of the modern code
-
-```md
-Using pilot_reporting_design.md and the COBOL programs listed in pilot_reporting_overview.md, generate initial implementation code under modern/<stack>/pilot that:
-- Defines domain models and database entities for the key records and tables.
-- Implements the core business logic in service classes, preserving behavior from COBOL paragraphs.
-- Adds comments that reference the original COBOL paragraphs and copybooks.
-- Treat this as a first draft for engineers to review.
-```
-
-You can run this several times, focusing on different modules.
-
-### 4.2 Wire up the parity tests
-
-```md
-Extend modern/tests/pilot_parity_test.py so that it:
-- Invokes the legacy pilot flow using whatever wrapper or command we have for COBOL (for example a script that runs the JCL in a test harness).
-- Invokes the new implementation through its API or batch entry point.
-- Compares the outputs according to the “Parity and comparison strategy” in pilot_reporting_validation.md.
-```
-
-### 4.3 Document the parallel run steps
-
-Rather than a separate parallel_run_pilot.md, reuse the validation doc:
-
-```md
-Update the Parity and comparison strategy section in pilot_reporting_validation.md so that it includes a clear, ordered list of commands to:
-- Prepare or load the input data set
-- Run the COBOL pilot flow on that data
-- Run the modern pilot flow on the same data
-- Compare outputs and interpret the results
-- Include precise paths for outputs and a short description of what success looks like
-```
-
-### 4.4 (If needed) Use Codex for iterative fixes
-
-As tests fail or behavior differs, work in short loops:
-
-```md
-Here is a failing test from modern/tests/pilot_parity_test.py and the relevant COBOL and modern code. Explain why the outputs differ and propose the smallest change to the modern implementation that will align it with the COBOL behavior. Show the updated code and any test adjustments.
-```
-
-Each time you complete a meaningful chunk of work, ask Codex to update the ExecPlan:
-
-```md
-Update pilot_execplan.md so that Progress, Decision log, and Outcomes reflect the latest code, tests, and validation results for the pilot.
-```
-
-You’ll see that the ExecPlan “progress” and “outcomes” section will be updated with something along the lines of:
-
-```md
-Progress  
-- [x] Inventory and diagrams drafted (`pilot_reporting_overview.md` plus supporting notes in `system-architecture.md`).  
-- [x] Modernization technical report drafted (`pilot_reporting_overview.md` MTR section).  
-- [x] Target design spec drafted (`pilot_reporting_design.md` and `modern/openapi/pilot.yaml`).  
-- [x] Parity test plan and scaffolding documented (`pilot_reporting_validation.md` and `modern/tests/pilot_parity_test.py`).
-
-Outcomes  
-- `pilot_reporting_overview.md`, `pilot_reporting_design.md`, and `pilot_reporting_validation.md` now provide an end-to-end narrative (inventory, design, validation).  
-- `modern/openapi/pilot.yaml` describes the API surface, and `modern/python/pilot/{models,repositories,services}.py` hold the draft implementation.  
-- `modern/tests/pilot_parity_test.py` exercises the parity flow using placeholders and helpers aligned with the validation strategy.  
-- Remaining work is limited to updating the operations test appendix and wiring the services to the real runtime.
-```
-
----
-
-## Phase 5 - Turn the pilot into a scalable motion
-
-**Goal:** Provide reusable templates for other flows and a short guide to using Codex in this repo.
-
-**Key artifacts**
-
-* template_modernization_execplan.md
-* how_to_use_codex_for_cobol_modernization.md
-
-### 6.1 Template ExecPlan
-
-```md
-Look at the pilot files we created:
-1. pilot_reporting_overview.md
-2. pilot_reporting_design.md
-3. pilot_reporting_validation.md
-4. pilot_execplan.md
-
-Create template_modernization_execplan.md that a team can copy when modernizing another flow. It should:
-1. Follow .agent/PLANS.md
-2. Include placeholders for “Overview”, “Inventory”, “Modernization Technical Report”, “Target design”, and “Validation plan”
-3. Assume a similar pattern: overview doc, design doc, validation doc, OpenAPI spec, and tests.
-```
-
-### 6.2 How-to guide
-
-```md
-Using the same pilot files, write how_to_use_codex_for_cobol_modernization.md that:
-1. Explains the phases at a high level (Pick a pilot, Inventory and discover, Design and spec, Implement and validate, Factory pattern).
-2. For each phase, lists where coding agents helps and points to the relevant files and example prompts.
-```
-
----
-
-## Wrap up
-
-If you follow the steps in this cookbook for any pilot, you should end up with a folder layout that looks roughly like this: ExecPlan, three pilot docs, an OpenAPI spec, a pilot module, and a parity test. You can further organize the markdown files in additional pilot and template subfolders for more structure.
-
-<img src="../../images/pilot-folder-structure.png" alt="Pilot Folder Structure" width="700"/>
-
-You’ll notice that there isn’t a runnable entry point in modern/python/pilot yet since the modules (models.py, repositories.py, services.py) are first‑draft building blocks to start. You have two options if you want to experiment locally, you can
-
-* Use an interactive shell or small script
-* Create your own runner (e.g. modern/python/pilot/main.py) that wires the repositories and services together
-
-While this cookbook uses a COBOL pilot flow as the running example, the same pattern shows up in very different kinds of refactors. For example, one customer used Codex to migrate a large monorepo by feeding it hundreds of Jira tickets, having Codex flag higher-risk work, surface cross-cutting dependencies, and draft the code changes, with a separate validator reviewing and merging.
-
-Modernizing COBOL repositories is just one popular case, but the same approach applies to any legacy stack or large-scale migration: turn “modernize our codebase” into a series of small, testable steps (an ExecPlan, a handful of docs, and a parity-first implementation). Codex handles the grind of understanding old patterns, generating candidate migrations, and tightening parity, while you and your team stay focused on architecture and trade-offs, making modernization faster, safer, and repeatable across every system you decide to bring forward.
+The [original walkthrough](https://github.com/openai/openai-cookbook/blob/3e4ad91342e3c558d0156b7102ef1695cc6bfc82/examples/codex/code_modernization.md) includes more prompts for design documents, API specifications and handoff. For the executable example, return to the [reporting README](https://github.com/openai/openai-cookbook/blob/main/examples/codex/reporting_parity/README.md).

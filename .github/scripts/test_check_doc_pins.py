@@ -200,14 +200,13 @@ class TestPins(unittest.TestCase):
         self.assertEqual((code, queries), (1, [("old", "1.2")]))
 
     def test_uv_program_argument_does_not_mask_a_new_install(self):
-        prior = {
-            "examples/demo.md": fence("uv run -- python app.py --with sample==1.0")
-        }
-        posts = {
-            "examples/demo.md": fence("uv run --with sample==1.0 -- python app.py")
-        }
-        code, _, queries = self.run_scan(changed=True, prior=prior, posts=posts)
-        self.assertEqual((code, queries), (1, [("sample", "1.0")]))
+        for program in ("-- python app.py", "python app.py", "script.py"):
+            for option in ("--with sample==1.0", "--with=sample==1.0", "-wsample==1.0"):
+                prefix = "uv run --no-env-file --project demo -p 3.14"
+                prior = {"examples/demo.md": fence(f"{prefix} {program} {option}")}
+                posts = {"examples/demo.md": fence(f"{prefix} {option} {program}")}
+                code, _, queries = self.run_scan(changed=True, prior=prior, posts=posts)
+                self.assertEqual((code, queries), (1, [("sample", "1.0")]))
 
     def test_changed_healthy_pin_passes_and_unavailable_data_fails(self):
         self.assertEqual(self.run_scan(changed=True, lookup=lambda *a: [])[0], 0)

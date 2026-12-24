@@ -20,7 +20,6 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from http.client import HTTPException, HTTPSConnection
-from itertools import pairwise
 from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
@@ -38,9 +37,25 @@ PIP = re.compile(
     r"(?:\S+[/\\])?pip[\d.]*(?:\.exe)?\s+install\s+"
 )
 UV_RUN = re.compile(r"^uv\s+run\s+")
+# Value-taking flags in the CI version of uv run. A separate option value
+# is not the program name. Other flags can use --option=value.
+UV_VALUES = frozenset(
+    """
+    --extra --no-extra --group --no-group --only-group --no-editable-package
+    --env-file --with-editable --with-requirements --package --python-platform
+    --index --default-index -i --index-url --extra-index-url -f --find-links
+    --index-strategy --keyring-provider -P --upgrade-package --upgrade-group
+    --resolution --prerelease --prerelease-package --fork-strategy --exclude-newer
+    --exclude-newer-package --no-sources-package --reinstall-package --link-mode
+    -C --config-setting --config-settings-package --no-build-isolation-package
+    --no-build-package --no-binary-package --cache-dir --refresh-package
+    -p --python --color --tls-ca-store --allow-insecure-host --directory
+    --project --config-file
+""".split()
+)
 
 
-def arguments(command, *, uv_options=False):
+def arguments(command):
     # Ignore later commands and comments, but keep '#' inside a URL.
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
     lexer.whitespace_split = True
@@ -48,21 +63,31 @@ def arguments(command, *, uv_options=False):
     for word in lexer:
         if word.startswith(("#", ";", "&", "|")):
             break
-        if uv_options and word == "--":
-            break
         yield word
+
+
+def uv_requirements(command):
+    words = arguments(command)
+    for word in words:
+        # Arguments after the command belong to the program, even without --.
+        if word in {"-", "--"} or not word.startswith("-"):
+            break
+        if word in {"--with", "-w"}:
+            yield next(words, "")
+        elif word.startswith("--with="):
+            yield word.removeprefix("--with=")
+        elif word.startswith("-w"):
+            yield word[2:].removeprefix("=")
+        elif word in UV_VALUES:
+            next(words, None)
 
 
 def candidates(line):
     line = line.strip().lstrip("$%!").lstrip()
     if match := PIP.match(line):
         return arguments(line[match.end() :])
-    if UV_RUN.match(line):
-        return [
-            word.removeprefix("--with=")
-            for prev, word in pairwise(arguments(line, uv_options=True))
-            if prev in {"--with", "-w"} or word.startswith("--with=")
-        ]
+    if match := UV_RUN.match(line):
+        return uv_requirements(line[match.end() :])
     # A Python list may be unpacked into a pip call in a later cell.
     if match := re.fullmatch(r"""(?:"([^"]+)"|'([^']+)'),?\s*(?:#.*)?""", line):
         return [match[1] or match[2]]

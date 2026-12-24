@@ -617,17 +617,21 @@
     ]
   },
   {
-    "entry": "examples/decisions/product_content_review/product_content_review.ipynb",
+    "entry": "examples/decisions/product_content_review/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/decisions",
-    "source": "examples/decisions/product_content_review/product_content_review.ipynb",
-    "models": null,
+    "source": "examples/decisions/product_content_review/review.py",
+    "models": [
+      "gpt-6-luna"
+    ],
     "dependencies": [
       "examples/decisions/product_content_review/requirements.txt"
     ],
-    "tests": null
+    "tests": [
+      "examples/decisions/product_content_review/test_product_content_review.py"
+    ]
   },
   {
     "entry": "examples/evals/imagegen_evals/README.md",

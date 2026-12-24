@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
+    <title>Transparent PNG review</title>
+    <style>
+      * { box-sizing: border-box }
+      body { color: #18261f; background: #fcfbf7; margin: 0; font: 1rem/1.5 system-ui, sans-serif }
+      main { max-width: 78rem; margin: 0 auto; padding: clamp(1rem, 4vw, 3rem) }
+      h1, h2, h3, p, figure { margin: 0 }
+      h1 { max-width: 18ch; font: normal clamp(2.6rem, 6vw, 5.6rem)/1 Georgia, serif; letter-spacing: -.04em }
+      h2 { font: normal 1.9rem/1.2 Georgia, serif }
+      h3 { font-weight: 600; font-size: 1.12rem }
+      p { max-width: 60ch; color: #536158; margin: .7rem 0 1.4rem }
+      header, section { border-bottom: 1px solid #c3cdc4; padding-bottom: 1.5rem; margin-bottom: 2rem }
+      .grid { display: grid; gap: 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)) }
+      .pair { display: grid; grid-template-columns: 1fr 1fr }
+      .pair img { width: 100%; aspect-ratio: 4/5; padding: 5%; object-fit: contain; background: #f1e8d5 }
+      .pair img + img { background: #13233b }
+      article p, figcaption { margin: .25rem 0 .8rem; color: #485950; font-size: .9rem }
+      .garment { position: relative; background: #c8d5cd }
+      .garment img { width: 100%; display: block }
+      .garment .print { position: absolute; top: 27%; left: 34%; width: 32%; height: 32%; object-fit: contain }
+      figcaption { margin-top: .6rem }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Transparent PNG review</h1>
+        <p>Compare the edges on cream and navy. Look for halos, stray pixels and
+          missing detail. The clear percentage counts pixels with zero opacity.</p>
+      </header>
+      <section>
+        <h2>One print on two garments</h2>
+        <p>Both mockups use the same artwork. Check the position against the neckline and seams before printing.</p>
+        <div class="grid">
+          <figure>
+            <div class="garment">
+              <img src="merchandise-blank-tshirt.png" alt="Ivory T-shirt">
+              <img class="print" src="merchandise-design.png" alt="Outdoor design over the chest">
+            </div>
+            <figcaption>Ivory T-shirt</figcaption>
+          </figure>
+          <figure>
+            <div class="garment">
+              <img src="merchandise-blank-sweatshirt.png" alt="Green sweatshirt">
+              <img class="print" src="merchandise-design.png" alt="Same outdoor design over the chest">
+            </div>
+            <figcaption>Green sweatshirt</figcaption>
+          </figure>
+        </div>
+      </section>
+      <h2>Individual assets</h2>
+      <p>Model labels identify new images. Bundled images are historical examples. Check every chart label against the original data.</p>
+      <div class="grid">
+        <!-- cards -->
+      </div>
+    </main>
+  </body>
+</html>

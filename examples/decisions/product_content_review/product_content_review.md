@@ -1,0 +1,79 @@
+# Catch product and campaign mistakes with the Decisions API
+
+A retailer asks suppliers for a photo of a navy backpack with one large zippered front pocket. The wrong color calls for a correction. A cropped photo calls for another view. If you ask only whether the product matches, you lose the difference.
+
+Use the [Decisions API](https://developers.openai.com/api/docs/guides/decisions) to ask two focused questions per image. Then use application code to decide what a person should review. This walkthrough covers four listing photos and five campaign assets for a fictional product.
+
+## Start with a catalog record
+
+![Approved navy backpack with a single front pocket](images/backpack_reference.png)
+
+The [catalog and cases](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/cases.json) specify the product color, front pocket configuration, approved images, and allowed campaign changes. In [review.py](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/review.py), each request puts the reference image and the relevant record in the shared `input`. Each question includes the submitted image and one criterion in `instructions`.
+
+The model sees the approved reference separately from the submission. It never receives the case title or expected answers. For a listing, the two checks are `listing_color` and `listing_detail`. Each accepts three choices.
+
+| Choice | How to use it |
+| --- | --- |
+| `match` | The submitted image shows the required feature. |
+| `mismatch` | The visible feature contradicts the catalog. |
+| `insufficient_evidence` | The image hides the feature or makes it too hard to judge. |
+
+## Compare the listing photos
+
+![Submitted backpack in burgundy](images/listing_burgundy.png)
+
+Case 02 changes the bag color. The front pocket can still match. Keeping the checks separate tells the editor which detail to investigate.
+
+![Cropped listing that hides the front pocket](images/listing_cropped.png)
+
+In case 04 the front pocket falls outside the frame. The reference shows how the pocket should look, but it cannot establish what the cropped submission contains. Request a clearer image.
+
+## Check the campaign against its own requirements
+
+![Approved weekend campaign with a disclosure](images/backpack_campaign.png)
+
+For campaign assets, switch to the approved creative and the campaign requirements. Ask `campaign_product` whether the color and front pockets still match. Ask `campaign_disclosure` whether the words “Illustrative product image” are visible. This is a fictional editorial requirement.
+
+A different headline, background, or layout is allowed. A missing disclosure on an otherwise legible image is a mismatch. A blurred disclosure needs better evidence. Check both against the candidate, even when the reference is perfectly clear.
+
+## Run the routing policy offline
+
+From a Cookbook checkout with [uv](https://docs.astral.sh/uv/) and Python 3.14, build all nine requests and exercise the routing policy with fixed labels. You don't need a key.
+
+```bash
+cd examples/decisions/product_content_review
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py
+```
+
+Check the `source` field to confirm you're reading fixture results. Use these cases to assess both false alarms and missed issues.
+
+| Case | What changed | Expected next step |
+| --- | --- | --- |
+| 01 | Approved listing | Editor review |
+| 02 | Burgundy bag | Inspect the color mismatch |
+| 03 | Two front pockets | Inspect the pocket mismatch |
+| 04 | Cropped front | Request evidence |
+| 05 | Allowed layout and background changes | Editor review |
+| 06 | Different bag color in the campaign | Inspect the product mismatch |
+| 07 | Disclosure removed | Inspect the disclosure mismatch |
+| 08 | Disclosure blurred | Request evidence |
+| 09 | Different pockets and disclosure | Inspect both mismatches |
+
+The script recommends inspection if either answer indicates a mismatch. Otherwise, it recommends routine editor review only when each expected question has exactly one matching answer. A refusal, duplicate, missing answer or unclear detail prevents routine advancement. The script prints its recommendation. It never contacts anyone or publishes an asset.
+
+## Compare live answers with the examples
+
+Set `OPENAI_API_KEY` in your environment for a project with access to the Decisions API. The live command sends nine paid requests to `gpt-6-luna` using the bundled fictional records and [verified images](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/images/provenance.json). It creates no remote files to remove. Repeating the command makes another set of requests.
+
+```bash
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --live
+```
+
+Here's how the live branch sends a case. The `request` function builds the shared evidence and two named questions from the records and verified PNGs.
+
+```python
+payload = request(data, case, hashes)
+response = client.decisions.create(**payload)
+```
+
+Look for `"source": "model"` in the JSON output. Compare the recommended actions with the table. Compare the named choices with the offline output. Only live results include model confidence values. For any disagreement, compare the [submitted images](https://github.com/openai/openai-cookbook/tree/main/examples/decisions/product_content_review/images) with the reference. For example, the model can flag a blurred disclosure as missing. Inspect the text region before asking for a correction. A confidence value alone can't tell you whether the text is legible. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/README.md) explains the commands and the [tests](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/test_product_content_review.py) show how malformed results affect routing.

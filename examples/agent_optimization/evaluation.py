@@ -1,84 +1,125 @@
-"""Offline answer grading and comparison; no agent calls are made here."""
+"""Price measured standard usage and compare the same tickets across routes."""
 
-from typing import Any
+from math import ceil
+from statistics import median
+from typing import Literal
 
-import pandas as pd
-from live_api import JUDGE_MODEL, live_judge_response
-from openai import OpenAIError
-from simulation import deterministic_guardrail_check
+from pydantic import Field, model_validator
+
+from support import FULL, SMALL, Action, StrictModel, Ticket
+
+# Standard short-context text rates in USD per billion tokens. This keeps all
+# arithmetic in integer nanodollars. Recheck https://developers.openai.com/api/docs/pricing.
+# Ordinary input, cache read, ordinary 30-minute cache write, output.
+RATES = {
+    FULL: (8000, 400, 10000, 40000),
+    SMALL: (100, 10, 125, 500),
+}
+PROFILES = ("full", "compact", "routed")
 
 
-def evaluate_answer_traces(
-    tickets: list[dict[str, Any]],
-    traces: list[dict[str, Any]],
-    *,
-    client: Any = None,
-) -> pd.DataFrame:
-    """Grade existing traces once each, or report not_run without a client."""
-    tickets_by_id = {ticket["ticket_id"]: ticket for ticket in tickets}
-    rows = []
-    for trace in traces:
-        ticket = tickets_by_id[trace["ticket_id"]]
-        grade = {
-            "judge_model": JUDGE_MODEL,
-            "judge_status": "not_run",
-            "passed": None,
-            "reason": "Set RUN_LLM_JUDGE=true to enable the optional judge.",
-            "judge_cost_usd": None,
-            "judge_usage": None,
+class Usage(StrictModel):
+    inputs: int = Field(gt=0, le=272000)
+    cached: int = Field(ge=0)
+    written: int = Field(ge=0)
+    outputs: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def disjoint_inputs(self):
+        if self.cached + self.written > self.inputs:
+            raise ValueError("Cache counts exceed input usage.")
+        return self
+
+    def cost(self, model: str) -> int:
+        ordinary, read, write, output = RATES[model]
+        return (
+            (self.inputs - self.cached - self.written) * ordinary
+            + self.cached * read
+            + self.written * write
+            + self.outputs * output
+        )
+
+
+class Result(StrictModel):
+    model: str
+    action: Action
+    judge_passed: bool
+    elapsed_ms: int = Field(ge=0)
+    calls: list[Usage] = Field(min_length=2, max_length=2)
+
+
+class Trial(StrictModel):
+    ticket_id: str
+    runs: dict[Literal["full", "compact", "routed"], Result]
+    judge: Usage
+
+
+def usd(nanodollars: int) -> float:
+    return nanodollars / 1_000_000_000
+
+
+def summarize(
+    tickets: list[Ticket], expected: dict[str, Action], trials: list[Trial]
+) -> dict:
+    """A route without a small-model attempt reuses that ticket's compact result."""
+    ids = {t.ticket_id for t in tickets}
+    if (
+        not ids
+        or len(ids) != len(tickets)
+        or set(expected) != ids
+        or {t.ticket_id for t in trials} != ids
+        or len(trials) != len(ids)
+    ):
+        raise ValueError("Require exactly one trial and grade per ticket.")
+    measured = {trial.ticket_id: trial.runs for trial in trials}
+    for ticket in tickets:
+        models = {"full": FULL, "compact": FULL}
+        if ticket.try_small():
+            models["routed"] = SMALL
+        if {k: r.model for k, r in measured[ticket.ticket_id].items()} != models:
+            raise ValueError("Missing, extra or incorrectly routed results.")
+
+    profiles = {}
+    for profile in PROFILES:
+        misses = []
+        durations = []
+        cost = inputs = outputs = cached = written = 0
+        for key, runs in measured.items():
+            result = runs.get(profile, runs["compact"])
+            if result.action != expected[key] or not result.judge_passed:
+                misses.append(key)
+            durations.append(result.elapsed_ms)
+            for usage in result.calls:
+                cost += usage.cost(result.model)
+                inputs += usage.inputs
+                cached += usage.cached
+                written += usage.written
+                outputs += usage.outputs
+        profiles[profile] = {
+            "passed": len(tickets) - len(misses),
+            "failed_tickets": misses,
+            "input_tokens": inputs,
+            "cache_reads": cached,
+            "cache_writes": written,
+            "output_tokens": outputs,
+            "estimated_usd": usd(cost),
+            "median_ms": median(durations),
+            "p95_ms": sorted(durations)[ceil(0.95 * len(tickets)) - 1],
         }
-        if client is not None:
-            try:
-                grade = live_judge_response(
-                    ticket,
-                    trace["customer_response"],
-                    trace["tool_results"],
-                    client=client,
-                )
-            except OpenAIError as exc:
-                grade.update(
-                    judge_status="error",
-                    reason=f"Judge request failed ({type(exc).__name__}); no grade available.",
-                )
-        rows.append(
-            {
-                "variant": trace["variant"],
-                "variant_label": trace["variant_label"],
-                "ticket_id": trace["ticket_id"],
-                "deterministic_passed": not deterministic_guardrail_check(
-                    ticket, trace
-                ),
-                **grade,
-            }
-        )
-    return pd.DataFrame(rows)
-
-
-def summarize_answer_evals(results: pd.DataFrame) -> pd.DataFrame:
-    """Report coverage and known evaluation spend alongside independent quality gates."""
-    rows = []
-    for variant, group in results.groupby("variant", sort=False):
-        graded = group[group["judge_status"] == "graded"]
-        attempted = group[group["judge_status"] != "not_run"]
-        rows.append(
-            {
-                "variant": variant,
-                "variant_label": group["variant_label"].iloc[0],
-                "tickets": len(group),
-                "deterministic_pass_rate": group["deterministic_passed"].mean(),
-                "judge_graded": len(graded),
-                "judge_coverage": len(graded) / len(group),
-                "judge_errors": int((group["judge_status"] == "error").sum()),
-                "judge_pass_rate": graded["passed"].mean()
-                if len(graded)
-                else float("nan"),
-                "both_pass_rate": (
-                    (graded["passed"] & graded["deterministic_passed"]).mean()
-                    if len(graded)
-                    else float("nan")
-                ),
-                "known_judge_cost_usd": group["judge_cost_usd"].sum(min_count=1),
-                "judge_cost_unavailable": int(attempted["judge_cost_usd"].isna().sum()),
-            }
-        )
-    return pd.DataFrame(rows)
+    # Profile totals are alternative deployments. Charge each actual call only once.
+    agent_cost = sum(
+        usage.cost(run.model)
+        for trial in trials
+        for run in trial.runs.values()
+        for usage in run.calls
+    )
+    judge_cost = sum(trial.judge.cost(FULL) for trial in trials)
+    return {
+        "tickets": len(tickets),
+        "profiles": profiles,
+        "all_passed": all(not row["failed_tickets"] for row in profiles.values()),
+        "experiment_requests": sum(2 * len(t.runs) + 1 for t in trials),
+        "agent_estimate_usd": usd(agent_cost),
+        "judge_estimate_usd": usd(judge_cost),
+        "experiment_estimate_usd": usd(agent_cost + judge_cost),
+    }

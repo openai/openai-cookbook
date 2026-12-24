@@ -22,8 +22,14 @@ class CommandTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "run"
         self.args = ["--live", "--output", str(self.path)]
+        # Windows may need SystemRoot to start the child interpreter.
+        self.offline_env = {
+            name: os.environ[name] for name in ("SYSTEMROOT",) if name in os.environ
+        }
         self.enterContext(
-            patch.dict(os.environ, {"OPENAI_API_KEY": "test"}, clear=True)
+            patch.dict(
+                os.environ, {**self.offline_env, "OPENAI_API_KEY": "test"}, clear=True
+            )
         )
         self.client = self.enterContext(patch.object(app, "live_websocket_client"))
         self.render = self.enterContext(patch.object(app, "render_passage"))
@@ -50,6 +56,7 @@ class CommandTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-I", "-S", app.__file__],
             cwd=self.path.parent,
+            env=self.offline_env,
             check=True,
             capture_output=True,
             text=True,

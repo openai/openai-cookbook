@@ -1,0 +1,50 @@
+[
+  {
+    "source": "s1",
+    "transcript": 28,
+    "issuer": "AMD",
+    "reported_on": "2017-05-01",
+    "quarter": "Q1 2017",
+    "excerpt": "Long-term debt on the balance sheet was $1.41 billion, down from $1.44 billion at year-end, primarily due to debt reduction activities."
+  },
+  {
+    "source": "s2",
+    "transcript": 31,
+    "issuer": "NVDA",
+    "reported_on": "2017-05-09",
+    "quarter": "Q1 2018",
+    "excerpt": "We expect revenue to be $1.95 billion plus or minus 2%."
+  },
+  {
+    "source": "s3",
+    "transcript": 12,
+    "issuer": "AMD",
+    "reported_on": "2017-07-25",
+    "quarter": "Q2 2017",
+    "excerpt": "In our server business, last month, we launched our EPYC family of high-performance data center processors, reentering the incredibly important $16 billion data center market and setting several new industry performance records."
+  },
+  {
+    "source": "s4",
+    "transcript": 12,
+    "issuer": "AMD",
+    "reported_on": "2017-07-25",
+    "quarter": "Q2 2017",
+    "excerpt": "Long-term debt on the balance sheet was $1.38 billion."
+  },
+  {
+    "source": "s5",
+    "transcript": 12,
+    "issuer": "AMD",
+    "reported_on": "2017-07-25",
+    "quarter": "Q2 2017",
+    "excerpt": "We expect revenue to increase approximately 23% sequentially, plus or minus 3%."
+  },
+  {
+    "source": "s6",
+    "transcript": 24,
+    "issuer": "AMD",
+    "reported_on": "2017-10-24",
+    "quarter": "Q3 2017",
+    "excerpt": "Long-term debt on the balance sheet was $1.36 billion."
+  }
+]

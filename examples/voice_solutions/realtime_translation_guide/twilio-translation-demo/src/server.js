@@ -1,7 +1,6 @@
 import Fastify from "fastify";
 import formBody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
-import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import { languageLabelForCode } from "./languages.js";
 import {
@@ -20,8 +19,6 @@ import {
   maxActiveCallers,
   validateTwilioRequest,
 } from "./security.js";
-
-dotenv.config();
 
 export function buildApp(env = process.env, logger = console) {
   const app = Fastify({ logger: false });
@@ -214,6 +211,11 @@ function publicHost(request, env) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    process.loadEnvFile();
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const port = Number.parseInt(process.env.PORT ?? "5050", 10);
   const app = buildApp();
 

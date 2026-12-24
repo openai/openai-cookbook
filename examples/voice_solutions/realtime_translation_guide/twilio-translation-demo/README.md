@@ -1,29 +1,45 @@
-# Twilio Realtime Translation Demo
+# Translate a two-person call with Twilio
 
 This is a server-side demo for two-person phone translation with Twilio Media Streams and `gpt-realtime-translate`.
 
-Each caller dials the same Twilio number, says the language they want to hear, and waits for a second caller. The server pairs the calls and opens two Realtime Translation sessions:
+Each caller dials the same Twilio number and says which language they want to hear. The server pairs the calls and opens one Realtime Translation session in each direction.
 
 ```txt
 Caller A audio -> Realtime Translation -> Caller B hears B's selected language
 Caller B audio -> Realtime Translation -> Caller A hears A's selected language
 ```
 
-## Why WebSocket here
+## How the server handles audio
 
 Twilio Media Streams are already server-side WebSocket connections. The server receives `audio/x-mulaw` 8 kHz audio from Twilio, converts it to 24 kHz PCM16 for Realtime Translation, converts translated 24 kHz PCM16 output back to 8 kHz mulaw, and sends it back to Twilio as `media` messages.
 
-## Setup
+## Install and test offline
 
-From the cookbook repo root:
+Use Node.js 24 and npm. From the Cookbook root, install the locked dependencies and run the same lint and unit tests as CI. These checks need no API key or Twilio account.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/twilio-translation-demo
-npm install
-cp .env.example .env
+npm ci --ignore-scripts
+npm run verify
 ```
 
-Set:
+Stay in this directory for the remaining commands.
+
+## Test live translation without a phone number
+
+Export `OPENAI_API_KEY` in your shell, then run the following command. It opens two billable `gpt-realtime-translate` sessions. The test reads the key from the environment and ignores the demo's `.env` file.
+
+```bash
+npm run test:live
+```
+
+The test simulates two callers on your machine. It signs local Twilio requests and sends the same [fictional restaurant booking](../../../audio/duplex_voice_agent_evaluation/walk_harness/data/audio/restaurant_003.wav) to both translation sessions. It checks for speech on both streams, Spanish and French words in the translated transcripts, and an empty room after hangup. Expect `Both callers received audio and the room is empty.` Translations vary, so a different phrasing can fail the word check.
+
+This test uses no microphone or public tunnel. To check Twilio's actual phone service, follow the steps below.
+
+## Connect a Twilio number
+
+Copy `.env.example` to `.env` and set the following values. Use test numbers you control. The demo logs transcripts and call identifiers, so use fictional conversations with consenting testers. Twilio and OpenAI charges apply.
 
 ```bash
 OPENAI_API_KEY=your-openai-api-key
@@ -35,13 +51,13 @@ ALLOWED_CALLER_NUMBERS=+15551234567,+15557654321
 MAX_ACTIVE_CALLERS=4
 ```
 
-Run:
+Start the server.
 
 ```bash
 npm run dev
 ```
 
-Configure your Twilio phone number Voice webhook to:
+Configure the Twilio number's Voice webhook to send a POST request to this URL.
 
 ```txt
 POST https://your-public-host.example.com/incoming-call
@@ -55,7 +71,7 @@ Twilio must be able to reach the same public HTTPS/WSS origin for `/incoming-cal
 
 Set `OPENAI_API_KEY` and `TWILIO_AUTH_TOKEN` as deployment secrets. Set `PUBLIC_URL` to the deployed origin so Twilio signature validation uses the same public URL that Twilio requested.
 
-Use `ALLOWED_CALLER_NUMBERS` when you want the phone number to be callable only from known test phones. Leave it empty for an open demo. Use `MAX_ACTIVE_CALLERS` to cap concurrent callers and prevent runaway Twilio/OpenAI spend.
+Set `ALLOWED_CALLER_NUMBERS` to your test phones. The demo pairs each caller with the next person in the queue. An empty list permits any number to join. `MAX_ACTIVE_CALLERS` checks capacity when callers choose a language. Set spending limits with your providers separately.
 
 ## Known limitation
 
@@ -81,13 +97,4 @@ Adding original-audio fallback requires a server-side playout/mixing layer that 
 - Input and output transcripts are emitted as JSON log lines prefixed with `[translation-transcript]`. Each line includes `callSid`, `direction`, `targetLanguage`, `phase`, `eventType`, and `text` so eval tooling can compare input speech against translated output.
 - Twilio two-way Media Streams receive only the inbound track and allow the server to send audio back to the call.
 - The demo keeps call state in memory. Use durable state if you deploy beyond local demos.
-- Twilio request signature validation is enabled when `TWILIO_AUTH_TOKEN` is set. Leave `SKIP_TWILIO_SIGNATURE_VALIDATION=true` only for local debugging.
-
-## Test
-
-From the cookbook repo root:
-
-```bash
-cd examples/voice_solutions/realtime_translation_guide/twilio-translation-demo
-npm test
-```
+- Before exposing the server, set `TWILIO_AUTH_TOKEN` and leave `SKIP_TWILIO_SIGNATURE_VALIDATION` unset so the server verifies Twilio signatures.

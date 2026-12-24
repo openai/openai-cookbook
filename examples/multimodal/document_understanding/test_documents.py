@@ -74,6 +74,10 @@ class DocumentTests(unittest.TestCase):
         self.api = MagicMock()
         self.api.files.create.return_value.id = "test-file"
         self.api.containers.create.return_value.id = "test-container"
+        self.api.files.delete.return_value = SimpleNamespace(
+            id="test-file", deleted=True
+        )
+        self.api.containers.delete.return_value = None
 
     def check_cleanup(self):
         self.api.files.delete.assert_called_once_with("test-file")
@@ -205,7 +209,6 @@ class DocumentTests(unittest.TestCase):
 
     def run_with_cleanup_failure(self, regions):
         self.api.responses.parse.side_effect = [*map(response, ANSWERS[:5]), regions]
-        self.api.containers.delete.side_effect = docs.OpenAIError("private detail")
         errors, output = io.StringIO(), io.StringIO()
         with (
             patch.object(docs, "OpenAI") as client,
@@ -220,7 +223,6 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(exit_code.exception.code, 2)
         self.assertEqual(output.getvalue(), "")
         self.assertNotIn("private detail", errors.getvalue())
-        self.assertIn("Container cleanup failed", errors.getvalue())
         self.assertEqual(self.api.responses.parse.call_count, 6)
         self.check_cleanup()
         return errors.getvalue()
@@ -228,15 +230,31 @@ class DocumentTests(unittest.TestCase):
     def test_cli_keeps_extraction_error_if_both_deletes_fail(self):
         incomplete = response(LOCATIONS)
         incomplete.status = "incomplete"
+        self.api.containers.delete.side_effect = docs.OpenAIError("private detail")
         self.api.files.delete.side_effect = docs.OpenAIError("private detail")
         errors = self.run_with_cleanup_failure(incomplete)
         self.assertIn("No complete Regions result", errors)
+        self.assertIn("Container cleanup failed", errors)
         self.assertIn("File cleanup failed", errors)
 
     def test_cli_fails_if_only_cleanup_failed(self):
+        self.api.containers.delete.side_effect = docs.OpenAIError("private detail")
         errors = self.run_with_cleanup_failure(response(LOCATIONS))
+        self.assertIn("Container cleanup failed", errors)
         self.assertNotIn("No complete Regions result", errors)
         self.assertNotIn("File cleanup failed", errors)
+
+    def test_cli_requires_file_deletion_confirmation(self):
+        self.api.files.delete.return_value.deleted = False
+        errors = self.run_with_cleanup_failure(response(LOCATIONS))
+        self.assertIn("File cleanup failed", errors)
+        self.assertNotIn("Container cleanup failed", errors)
+
+    def test_file_confirmation_must_match_the_upload(self):
+        self.api.files.delete.return_value.id = "different-file"
+        errors = self.run_with_cleanup_failure(response(None))
+        self.assertIn("No complete Regions result", errors)
+        self.assertIn("File cleanup failed", errors)
 
     def test_missing_or_failed_tool_evidence(self):
         for updates in ({"status": "failed"}, {"container_id": "different"}):

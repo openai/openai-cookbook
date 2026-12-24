@@ -94,12 +94,12 @@ class CleanupError(RuntimeError):
     """A temporary resource may still exist after extraction."""
 
 
-def delete_on_exit(resource, delete, resource_id):
+def delete_on_exit(resource, delete):
     """Preserve the original failure when cleanup also fails."""
 
     def remove(exc_type, _exc, _traceback):
         try:
-            delete(resource_id)
+            delete()
         except Exception:
             message = f"{resource} cleanup failed. Check the project for leftover test resources."
             if exc_type is None:
@@ -117,7 +117,13 @@ def locate(client, section):
             purpose="user_data",
             expires_after={"anchor": "created_at", "seconds": 3600},
         )
-        cleanup.push(delete_on_exit("File", client.files.delete, upload.id))
+
+        def delete_upload():
+            result = client.files.delete(upload.id)
+            if result.deleted is not True or result.id != upload.id:
+                raise CleanupError("Upload deletion was not confirmed.")
+
+        cleanup.push(delete_on_exit("File", delete_upload))
         container = client.containers.create(
             name="property-section",
             file_ids=[upload.id],
@@ -126,7 +132,7 @@ def locate(client, section):
             expires_after={"anchor": "last_active_at", "minutes": 20},
         )
         cleanup.push(
-            delete_on_exit("Container", client.containers.delete, container.id)
+            delete_on_exit("Container", lambda: client.containers.delete(container.id))
         )
         return read(
             client,

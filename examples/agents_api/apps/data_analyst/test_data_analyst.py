@@ -121,6 +121,22 @@ class AnalystTests(unittest.IsolatedAsyncioTestCase):
             self.warehouse.query({"sql": "SELECT * FROM signups"})["row_count"], 8
         )
 
+    async def test_demo_interrupts_expensive_queries_and_remains_usable(self):
+        # Finite even if the guard regresses.
+        sql = (
+            "WITH RECURSIVE n(x) AS (VALUES (1) UNION ALL "
+            "SELECT x+1 FROM n WHERE x < 100000) SELECT COUNT(*) FROM n"
+        )
+        with self.assertRaises(sqlite3.OperationalError) as caught:
+            self.warehouse.query({"sql": sql})
+        self.assertEqual(caught.exception.sqlite_errorcode, sqlite3.SQLITE_INTERRUPT)
+        with self.assertRaises(sqlite3.DataError):
+            self.warehouse.query({"sql": "SELECT zeroblob(1048576)"})
+        result = self.warehouse.query(
+            {"sql": "SELECT COUNT(*) AS n FROM signups WHERE paid = 1"}
+        )
+        self.assertEqual(result["rows"], [{"n": 5}])
+
     async def test_unknown_conversation_and_other_users_cannot_resume(self):
         first = await self.analyst.answer("Count signups.", user_id="alice")
         for key in ["unknown", first["conversation_id"]]:

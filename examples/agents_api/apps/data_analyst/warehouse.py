@@ -15,6 +15,8 @@ from .memory import MemoryStore, relevant
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 MAX_ROWS = 100
+DEMO_MAX_VALUE_BYTES = 64 * 1024
+DEMO_MAX_STEPS = 100_000
 
 
 class Warehouse:
@@ -51,6 +53,10 @@ class Warehouse:
                     ('standard', 'mobile', 1), ('standard', 'web', 0);
                 PRAGMA query_only = ON;
             """)
+            # A row cap cannot stop a recursive aggregate before its first result.
+            # Limit individual values and the work per SQLite step on this demo connection.
+            self.connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, DEMO_MAX_VALUE_BYTES)
+            self.connection.set_progress_handler(lambda: 1, DEMO_MAX_STEPS)
             return
 
         self.url = url or os.environ.get("WAREHOUSE_URL")

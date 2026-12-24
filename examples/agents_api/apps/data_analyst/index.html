@@ -171,7 +171,7 @@
           document.querySelector('#sql').textContent = queries.length ? `SQL executed:\n${queries.join('\n\n')}` : '';
           if (result.memories) showMemories(result.memories);
         } catch {
-          answer.textContent = 'The analyst could not finish. Check the session before retrying.';
+          answer.textContent = 'The analyst could not finish. If the server restarted, reload this page to start a new conversation.';
         } finally {
           busy = false;
           submit.disabled = false;

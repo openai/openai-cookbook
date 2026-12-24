@@ -20,7 +20,7 @@ The tests check the signup counts, read-only access, conversation ownership, ove
 
 Use an application key with `api.agents.read`, `api.agents.write` and `api.responses.write`. Export it as `OPENAI_API_KEY` in your terminal. See the [Agents API quickstart](https://developers.openai.com/api/docs/guides/agents-api/quickstart) for setup. The default model is `gpt-6.3-astra`. Set `OPENAI_MODEL` to choose another [supported model](https://developers.openai.com/api/docs/guides/agents-api/configuration#choose-a-model) with access to the same tools.
 
-**Each question incurs API charges.** The application sends the question and tool results to OpenAI. Demo mode ignores your warehouse URL, context file and saved corrections. It keeps synthetic signups in memory and stores demo corrections in a temporary directory. The CLI deletes its API session when the question finishes. The web application deletes its sessions and removes the demo directory on normal shutdown.
+**Each question incurs API charges.** The application sends the question and tool results to OpenAI. Demo mode ignores your warehouse URL, context file and saved corrections. It keeps synthetic signups in memory and stores demo corrections in a temporary directory. The demo limits the size of SQLite values and interrupts expensive queries. The CLI deletes its API session when the question finishes. The web application deletes its sessions and removes the demo directory on normal shutdown.
 
 Ask for a count from the terminal.
 

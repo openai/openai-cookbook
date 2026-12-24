@@ -732,16 +732,20 @@
     "tests": null
   },
   {
-    "entry": "examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb",
+    "entry": "examples/multimodal/transparent_assets/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/image-generation",
-    "source": "examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb",
-    "models": null,
-    "dependencies": null,
+    "source": "examples/multimodal/transparent_assets/assets.py",
+    "models": [
+      "gpt-image-2.6-flare"
+    ],
+    "dependencies": [
+      "examples/multimodal/transparent_assets/requirements.txt"
+    ],
     "tests": [
-      "examples/multimodal/test_transparent_image_assets.py"
+      "examples/multimodal/transparent_assets/test_assets.py"
     ]
   },
   {

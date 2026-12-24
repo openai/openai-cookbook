@@ -228,10 +228,10 @@
     - sharepoint
     - security
 
-- title: Generate Transparent Image Assets for Campaigns and Presentations
-  path: examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb
+- title: Generate and check transparent PNG assets
+  path: examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.md
   slug: transparent-image-assets-for-campaigns-and-presentations
-  description: Generate reusable transparent PNG assets for seasonal ecommerce campaigns and branded PowerPoint presentations.
+  description: Generate transparent PNGs with GPT-Image-2.6 Flare and check the same assets on light and dark backgrounds before using them in campaigns, slides, templates and merchandise.
   date: 2026-08-20
   authors:
     - the-OAI

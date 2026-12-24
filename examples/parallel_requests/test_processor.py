@@ -393,12 +393,24 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(now, 103)
         self.assertEqual(self.results()[0][1], ["HTTP 429"])
 
+    async def test_401_stops_other_workers_before_reading_the_body(self):
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 3)
+        self.post.side_effect = [
+            response(401, read_error=AssertionError("401 body was read")),
+            response(),
+            response(),
+        ]
+        with self.assertRaisesRegex(ValueError, "HTTP 401"):
+            await self.process(concurrency=2)
+        self.post.assert_called_once()
+
     async def test_stop_headers_survive_truncated_bodies(self):
         self.input.write_text('{"model":"test","input":"hello"}\n' * 2)
         for status, error in [
             (401, TimeoutError()),
             (429, processor.aiohttp.ClientPayloadError()),
             (503, TimeoutError()),
+            (500, TimeoutError()),
         ]:
             self.post.reset_mock()
             self.post.side_effect = [

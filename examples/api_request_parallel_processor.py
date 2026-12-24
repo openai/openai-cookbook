@@ -177,12 +177,25 @@ class Budget:
         self.requests, self.tokens = rpm, tpm
         self.updated = self.resume_at = time.monotonic()
         self.lock = asyncio.Lock()
+        self.stop_reason = None
+
+    def stop(self, reason: str):
+        # Other ready workers may run before TaskGroup cancels them.
+        self.stop_reason = reason
+        raise ValueError(reason)
+
+    def defer(self, delay: float):
+        if delay > MAX_RETRY_WAIT:
+            self.stop("Server requested a wait over 60 seconds. Defer remaining work.")
+        self.resume_at = max(self.resume_at, time.monotonic() + delay)
 
     async def acquire(self, cost: int):
         if cost > self.tpm:
             raise ValueError("One request exceeds the token budget.")
         async with self.lock:
             while True:
+                if self.stop_reason:
+                    raise ValueError(self.stop_reason)
                 now = time.monotonic()
                 minutes = (now - self.updated) / 60
                 self.updated = now
@@ -217,10 +230,6 @@ def retry_delay(headers, attempt: int) -> float:
             except (ValueError, OverflowError, OSError, TypeError):
                 continue
         if math.isfinite(delay) and delay > 0:
-            if delay > MAX_RETRY_WAIT:
-                raise ValueError(
-                    "Server requested a wait over 60 seconds. Defer remaining work."
-                )
             return delay
     return random.uniform(0.5, 1) * 2 ** min(attempt, 5)  # noqa: S311 - retry jitter
 
@@ -235,11 +244,13 @@ async def send(session, url, body, cost, budget, attempts):
             async with session.post(url, json=body, allow_redirects=False) as response:
                 status = response.status
                 headers = response.headers
-                # A throttle applies to the whole file, even when this row
+                if status == 401:
+                    budget.stop("HTTP 401. Check your credentials before resuming.")
+                # A service delay applies to the whole file, even if this row
                 # cannot be retried or its response body is incomplete.
-                if status in (429, 503):
-                    resume = time.monotonic() + retry_delay(headers, attempt)
-                    budget.resume_at = max(budget.resume_at, resume)
+                transient = status in (408, 409, 429) or 500 <= status < 600
+                if transient:
+                    budget.defer(retry_delay(headers, attempt))
                 try:
                     data = await response.json(content_type=None)
                 except ValueError:
@@ -270,18 +281,11 @@ async def send(session, url, body, cost, budget, attempts):
             error.get("code") in QUOTA_ERRORS
             or error.get("type") == "insufficient_quota"
         )
-        if status == 401 or (status == 429 and quota):
-            raise ValueError(
-                f"HTTP {status}. Check your credentials and available quota before resuming."
-            )
+        if status == 429 and quota:
+            budget.stop("HTTP 429. Check available quota before resuming.")
         errors.append(f"HTTP {status}")
-        if headers.get("x-should-retry", "").lower() == "false":
+        if not transient or headers.get("x-should-retry", "").lower() == "false":
             break
-        if status not in (408, 409, 429) and not 500 <= status < 600:
-            break
-
-        if status not in (429, 503) and attempt + 1 < attempts:
-            await asyncio.sleep(retry_delay(headers, attempt))
     return errors
 
 

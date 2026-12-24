@@ -76,6 +76,17 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.read = self.patch("read_text_file", MagicMock(return_value="plan"))
         self.cleanup = self.patch("stop_and_delete_sandbox")
 
+    async def test_blank_plan_fails_and_cleans_up(self):
+        self.events.__aiter__.return_value = [
+            turn("completed"),
+            SimpleNamespace(type="agent.session.idle"),
+        ]
+        self.read.return_value = "  \n"
+        with self.assertRaisesRegex(RuntimeError, "did not write a migration plan"):
+            await self.example.main()
+        self.cleanup.assert_called_once()
+        self.sessions.delete.assert_awaited_once_with("session")
+
     async def test_complete_turn_reads_plan_and_cleans_up(self):
         self.events.__aiter__.return_value = [
             turn("completed"),

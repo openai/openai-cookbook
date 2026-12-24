@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=24"
+    "node": "^24.15.0 || >=26"
   },
   "description": "Local Agents SDK sample with AWS-default tracing and optional AgentCore evaluation",
   "overrides": {
@@ -27,6 +27,6 @@
     "trace:run": "npm --prefix ../mcp-adapter run --silent trace:run"
   },
   "devDependencies": {
-    "promptfoo": "0.122.0"
+    "promptfoo": "0.128.0"
   }
 }

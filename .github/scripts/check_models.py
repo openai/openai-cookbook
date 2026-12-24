@@ -1,0 +1,86 @@
+"""Report known API shutdowns without executing examples or requiring a key."""
+
+import argparse
+from collections import Counter
+from datetime import date, datetime, timezone
+import json
+from pathlib import Path
+import re
+import subprocess
+
+DATES = Path(__file__).resolve().parents[1] / "model-shutdowns.json"
+EXTENSIONS = {".py", ".ipynb", ".md", ".mdx", ".js", ".ts", ".jsx", ".tsx"}
+# Match quoted literal defaults. Dynamic values need review by the sample owner.
+MODEL = re.compile(
+    r"""\b(?:[\w]+_)?model(?:_id|_name)?["']?\s*(?::\s*(?:str(?:ing)?|Optional\[str\])\s*)?[:=]\s*"""
+    r"""(?:(?:os\.(?:environ\.get|getenv))\(\s*["'][\w]+["']\s*,\s*)?"""
+    r"""["']([\w.-]+)["']""",
+    re.IGNORECASE,
+)
+FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.M | re.S)
+
+
+def code_blocks(suffix, text):
+    if suffix in (".md", ".mdx"):
+        for match in FENCE.finditer(text):
+            yield match[2]
+    elif suffix == ".ipynb":
+        for cell in json.loads(text)["cells"]:
+            source = "".join(cell["source"])
+            if cell["cell_type"] == "code":
+                yield source
+            elif cell["cell_type"] == "markdown":
+                yield from code_blocks(".md", source)
+    else:
+        yield text
+
+
+def counts(suffix, text, shutdowns, today):
+    return Counter(
+        model
+        for code in code_blocks(suffix, text)
+        for model in map(str.lower, MODEL.findall(code))
+        if model in shutdowns and shutdowns[model] <= today
+    )
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args]).decode("utf-8", errors="surrogateescape")
+
+
+def tracked(rev):
+    names = git("ls-tree", "-rz", "--name-only", rev, "--", "examples", "articles")
+    return {name for name in names.split("\0") if Path(name).suffix.lower() in EXTENSIONS}
+
+
+def scan(changed, today):
+    dates = json.loads(DATES.read_text(encoding="utf-8"))
+    shutdowns = {model: date.fromisoformat(day) for model, day in dates.items()}
+    files = tracked("HEAD")
+    if changed:
+        # GitHub checks out a PR merge commit. Its first parent is the target.
+        previous = tracked("HEAD^1")
+        files &= set(git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD").split("\0"))
+    total = 0
+    for name in sorted(files):
+        path = Path(name)
+        if path.is_symlink():
+            continue
+        suffix = path.suffix.lower()
+        found = counts(suffix, path.read_text(encoding="utf-8", errors="replace"), shutdowns, today)
+        if changed and found and name in previous:
+            found -= counts(suffix, git("show", f"HEAD^1:{name}"), shutdowns, today)
+        for model, count in sorted(found.items()):
+            print(f"File {json.dumps(name)} references {model} ({count}), shutdown {shutdowns[model]}")
+            total += count
+    return total
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--changed", action="store_true", help="Fail on increased counts vs HEAD^1")
+    changed = parser.parse_args().changed
+    total = scan(changed, datetime.now(timezone.utc).date())
+    label = "additional" if changed else "total"
+    print(f"Found {total} {label} retired model references.")
+    raise SystemExit(1 if changed and total else 0)

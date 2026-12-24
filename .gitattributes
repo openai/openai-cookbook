@@ -1,0 +1,9 @@
+# The runnable examples are source code. Linguist treats examples/ as documentation
+# by default, so GitHub otherwise misses these languages during CodeQL setup.
+examples/**/*.py  -linguist-documentation
+examples/**/*.js  -linguist-documentation
+examples/**/*.jsx -linguist-documentation
+examples/**/*.mjs -linguist-documentation
+examples/**/*.cjs -linguist-documentation
+examples/**/*.ts  -linguist-documentation
+examples/**/*.tsx -linguist-documentation

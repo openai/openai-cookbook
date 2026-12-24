@@ -29,6 +29,33 @@ ANSWER = {"answers": [{"type": "choice", "name": "route",
 
 
 class RoutingTests(unittest.TestCase):
+    def test_preview_never_sends_even_with_credentials(self):
+        script = str(EXAMPLE / "run_customer_request_routing.py")
+        for extra, count in (([], 10), (["--message", "Lost my card"], 1)):
+            output = io.StringIO()
+            with (
+                self.subTest(extra=extra),
+                patch.dict(os.environ, {"OPENAI_API_KEY": "never-print-this"}),
+                patch.object(sys, "argv", [script, "--preview", *extra]),
+                patch("routing.request_prediction") as send,
+                contextlib.redirect_stdout(output),
+            ):
+                runpy.run_path(script, run_name="__main__")
+                send.assert_not_called()
+                self.assertEqual(output.getvalue().count(json.dumps(MODEL)), count)
+                self.assertNotIn("never-print-this", output.getvalue())
+                self.assertNotIn("LIVE API RESPONSE", output.getvalue())
+
+    def test_wrapper_preview_needs_no_key(self):
+        result = subprocess.run(
+            ["bash", str(EXAMPLE / "run_demo.sh"), "--message", "Test", "--preview"],
+            env={key: val for key, val in os.environ.items() if key != "OPENAI_API_KEY"},
+            input="", text=True, capture_output=True, check=True, timeout=10,
+        )
+        self.assertIn("Offline preview", result.stdout)
+        self.assertIn('"input": "Test"', result.stdout)
+        self.assertNotIn("Starting live", result.stdout)
+
     def test_launcher_help_does_not_require_a_key(self):
         environment = dict(os.environ)
         environment.pop("OPENAI_API_KEY", None)

@@ -77,6 +77,17 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.patch("install_executor", AsyncMock())
         self.patch("start_executor", AsyncMock())
 
+    async def test_blank_plan_fails_and_cleans_up(self):
+        self.events.__aiter__.return_value = [
+            turn("completed"),
+            SimpleNamespace(type="agent.session.idle"),
+        ]
+        self.read.return_value = "  \n"
+        with self.assertRaisesRegex(RuntimeError, "did not write a migration plan"):
+            await self.example.main()
+        self.cleanup.assert_awaited_once()
+        self.sessions.delete.assert_awaited_once_with("session")
+
     async def test_complete_turn_reads_plan_and_cleans_up(self):
         self.events.__aiter__.return_value = [
             turn("completed"),

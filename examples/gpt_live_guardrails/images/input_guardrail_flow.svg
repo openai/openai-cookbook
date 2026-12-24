@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620" role="img" aria-labelledby="title desc">
+  <title id="title">Input safety guardrail flow</title>
+  <desc id="desc">Check each input transcript delta with a Decisions Trigger. If safe, continue the conversation. If unsafe, stop the current response and redirect the conversation.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .fill-blue-soft { fill: #101c28; }
+      .fill-green-line { fill: #a8d7ae; }
+      .fill-green-soft { fill: #18271b; }
+      .fill-muted { fill: #b8ada4; }
+      .fill-paper { fill: #050505; }
+      .fill-raised { fill: #0b0b0a; }
+      .fill-red-soft { fill: #351d1c; }
+      .fill-red-text { fill: #f0aaa0; }
+      .fill-text { fill: #f2f0eb; }
+      .stroke-blue-line { stroke: #a1c6ff; }
+      .stroke-edge { stroke: #a8b1a5; }
+      .stroke-green-line { stroke: #a8d7ae; }
+      .stroke-node-line { stroke: #a6ada1; }
+      .stroke-red-line { stroke: #f0aaa0; }
+      .stroke-stage-line { stroke: #60685d; }
+    }
+  </style>
+  <defs>
+    <marker id="a" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto">
+      <path d="M2 2L14 8L2 14" fill="none" stroke="#616c60" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="stroke-edge"/>
+    </marker>
+    <marker id="green" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto">
+      <path d="M2 2L14 8L2 14" fill="none" stroke="#326143" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="stroke-green-line"/>
+    </marker>
+    <marker id="red" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto">
+      <path d="M2 2L14 8L2 14" fill="none" stroke="#9d5c54" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="stroke-red-line"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="620" fill="#f8f9f5" class="fill-paper"/>
+  <g font-family="'OpenAI Sans', 'OpenAI Sans Variable', Arial, Helvetica, sans-serif" font-size="23" text-anchor="middle">
+    <rect x="275" y="15" width="450" height="70" rx="5" fill="#fbfcf9" stroke="#787f73" stroke-width="1.6" class="fill-raised stroke-node-line"/>
+    <text x="500" y="58" fill="#20251d" class="fill-text">Input transcript delta</text>
+    <g fill="none" stroke="#aeb7a8" stroke-width="1" stroke-dasharray="7 5" class="stroke-stage-line">
+      <rect x="25" y="112" width="950" height="145" rx="5" stroke="#aeb7a8" class="stroke-stage-line"/>
+      <rect x="25" y="280" width="950" height="320" rx="5" stroke="#aeb7a8" class="stroke-stage-line"/>
+    </g>
+    <g font-size="20" font-weight="600" text-anchor="start" fill="#5f665b" class="fill-muted">
+      <text x="45" y="141" font-weight="600">1. Implement the check</text>
+      <text x="45" y="310" font-weight="600">2. Handle the check result</text>
+    </g>
+    <rect x="275" y="155" width="450" height="82" rx="5" fill="#eef4ff" stroke="#000944" stroke-width="1.6" class="fill-blue-soft stroke-blue-line"/>
+    <text x="500" y="187" fill="#20251d" class="fill-text">Decisions Trigger</text>
+    <text x="500" y="215" fill="#20251d" class="fill-text">Input safety check</text>
+    <g fill="none" stroke="#616c60" stroke-width="2.4" stroke-linejoin="round" class="stroke-edge">
+      <path d="M500 85V155" marker-end="url(#a)"/>
+      <path d="M500 237V334"/>
+      <path d="M500 334H260V390" stroke="#326143" marker-end="url(#green)" class="stroke-green-line"/>
+      <path d="M500 334H740V390" stroke="#9d5c54" marker-end="url(#red)" class="stroke-red-line"/>
+      <path d="M740 460V506" stroke="#9d5c54" marker-end="url(#red)" class="stroke-red-line"/>
+    </g>
+    <g font-weight="600" font-size="21" text-anchor="start">
+      <text x="278" y="366" fill="#326143" class="fill-green-line">Safe</text>
+      <text x="758" y="366" fill="#7d433b" class="fill-red-text">Unsafe</text>
+    </g>
+    <rect x="65" y="390" width="390" height="70" rx="5" fill="#edf5e8" stroke="#326143" stroke-width="1.6" class="fill-green-soft stroke-green-line"/>
+    <text x="260" y="434" fill="#20251d" class="fill-text">Continue conversation</text>
+    <g fill="#f9e7e4" stroke="#9d5c54" stroke-width="1.6" class="fill-red-soft stroke-red-line">
+      <rect x="545" y="390" width="390" height="70" rx="5"/>
+      <rect x="545" y="510" width="390" height="70" rx="5"/>
+    </g>
+    <g fill="#20251d" class="fill-text">
+      <text x="740" y="434">Stop current response</text>
+      <text x="740" y="554">Redirect conversation</text>
+    </g>
+  </g>
+</svg>

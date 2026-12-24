@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["entry", "owner", "stage", "review_by", "guide", "source", "models", "dependencies", "tests"],
+    "properties": {
+      "entry": {"$ref": "#/$defs/path"},
+      "owner": {"type": ["string", "null"], "pattern": "^@[A-Za-z0-9-]+(/[A-Za-z0-9-]+)?$"},
+      "stage": {"enum": ["candidate", "maintained", "deprecated"]},
+      "review_by": {"type": ["string", "null"], "format": "date"},
+      "guide": {"type": ["string", "null"], "pattern": "^https://developers[.]openai[.]com/[a-zA-Z0-9_./#-]+$"},
+      "source": {"anyOf": [{"$ref": "#/$defs/path"}, {"type": "null"}]},
+      "models": {
+        "type": ["array", "null"], "uniqueItems": true,
+        "items": {"type": "string", "pattern": "^[a-zA-Z0-9._:-]+$"}
+      },
+      "dependencies": {"$ref": "#/$defs/files"},
+      "tests": {"$ref": "#/$defs/files", "minItems": 1}
+    },
+    "if": {"properties": {"stage": {"const": "maintained"}}},
+    "then": {
+      "properties": {
+        "owner": {"type": "string"}, "review_by": {"type": "string"},
+        "guide": {"type": "string"}, "source": {"type": "string"},
+        "models": {"type": "array"}, "dependencies": {"type": "array"},
+        "tests": {"type": "array"}
+      }
+    }
+  },
+  "$defs": {
+    "path": {"type": "string", "pattern": "^examples/[a-zA-Z0-9_./-]+$"},
+    "files": {"type": ["array", "null"], "uniqueItems": true, "items": {"$ref": "#/$defs/path"}}
+  }
+}

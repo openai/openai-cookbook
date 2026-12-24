@@ -127,6 +127,16 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.output.assert_called_once()
         self.check_cleanup()
 
+    async def test_wrong_download_fails_and_cleans_up(self):
+        self.events.__aiter__.return_value = [
+            completed(),
+            SimpleNamespace(type="agent.session.idle"),
+        ]
+        self.output.side_effect = lambda *args: self.args.output.write_text("wrong")
+        with self.assertRaisesRegex(RuntimeError, "did not match the expected text"):
+            await self.example.main(self.args)
+        self.check_cleanup()
+
     async def test_child_alone_cannot_complete_task(self):
         self.events.__aiter__.return_value = [completed("child")]
         with self.assertRaisesRegex(RuntimeError, "without a completed turn"):

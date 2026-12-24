@@ -258,7 +258,7 @@ def resolve_hindi_comparison(before: dict, after: dict, pair: dict, assignment: 
         # A changed dimension or occurrence needs a matching blind preference.
         # For an unchanged one, the judge may tie or favor the same direction.
         checks = [(grades[key], preferences[key]) for key in dimensions]
-        checks.extend(zip(mention_changes, mention_preferences))
+        checks.extend(zip(mention_changes, mention_preferences, strict=True))
         if all(vote == direction or (grade == "unchanged" and vote == "unchanged")
                for grade, vote in checks):
             outcome = direction

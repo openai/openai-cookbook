@@ -2,7 +2,9 @@
 
 import copy
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from codex_plugin import parse_events
 from grading import (
@@ -13,9 +15,29 @@ from grading import (
     check_resolver,
     codex_trace,
     grade,
+    load_cases,
     recorded,
     replay,
 )
+
+
+class CaseLoadingTests(unittest.TestCase):
+    def test_duplicate_cannot_reuse_a_recording_or_overwrite_a_live_result(self):
+        for query in (CASES[0]["query"], "A different question"):
+            duplicate = {**CASES[0], "query": query}
+            with self.subTest(query=query), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "cases.json"
+                path.write_text(json.dumps([duplicate, *CASES]), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "unique"):
+                    load_cases(path)
+
+    def test_cases_need_nonblank_names(self):
+        for invalid in ([], {}, [None], [{}], [{"name": 1}], [{"name": "  "}]):
+            with self.subTest(cases=invalid), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "cases.json"
+                path.write_text(json.dumps(invalid), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_cases(path)
 
 
 class GradingTests(unittest.TestCase):

@@ -8,7 +8,23 @@ from pathlib import Path
 from server import SERIES, IndicatorQuery, resolve
 
 HERE = Path(__file__).resolve().parent
-CASES = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
+
+
+def load_cases(path: Path) -> list[dict]:
+    """Check case identities before either runner keys results by name."""
+    cases = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("cases.json must contain a nonempty list of cases.")
+    names = set()
+    for case in cases:
+        name = case.get("name") if isinstance(case, dict) else None
+        if not isinstance(name, str) or not name.strip() or name in names:
+            raise ValueError("Case names must be unique, nonblank strings.")
+        names.add(name)
+    return cases
+
+
+CASES = load_cases(HERE / "cases.json")
 RECORDINGS = {
     "standalone": "l2-trace.json",
     "codex": "l3-trace-before.json",

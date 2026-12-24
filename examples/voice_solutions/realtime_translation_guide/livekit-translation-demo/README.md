@@ -40,8 +40,8 @@ pnpm dev --hostname 127.0.0.1
 2. Use the same meeting code and different names. Select **Join now** in
    each window.
 3. In the listener's window, open the **Off** menu and select **Spanish**.
-   Select **Open translation** to check the connection. Wait for
-   **Connecting** to clear and check for errors before speaking.
+   Select the ellipsis button (**Open translation**). Wait for **Connecting**
+   to clear and check for errors before speaking.
 4. Say a short English phrase into the speaker's microphone. Check that the
    listener gets Spanish captions and translated audio. If you spoke while
    connecting, repeat the phrase. Use headphones to avoid feedback.

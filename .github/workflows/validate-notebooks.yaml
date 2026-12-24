@@ -44,14 +44,22 @@ jobs:
           python-version: '3.12'
 
       - name: Check Python notebook cells for unsafe calls
+        shell: bash
         run: |
           python -I -m pip install --only-binary=:all: ruff==0.17.8
-          # Scan code cells without running them. Check dynamic execution,
-          # unsafe deserialization, disabled TLS verification and shell commands.
-          ruff check --isolated --no-cache --no-respect-gitignore --ignore-noqa \
-            --config 'include = ["*.ipynb"]' --config 'exclude = [".git"]' \
-            --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \
-            --output-format concise .
+          git ls-files -z -- '*.ipynb' | while IFS= read -r -d '' notebook; do
+            printf 'Checking %q\n' "$notebook"
+            test -f "$notebook" && test ! -L "$notebook" || exit 1
+            # Ruff expects "python" exactly. Normalize Python labels only in
+            # the stream so we never edit a notebook or execute its cells.
+            jq -ce '
+              if any(.metadata.language_info.name, .metadata.kernelspec.language, .metadata.kernelspec.name;
+                     type == "string" and (ascii_downcase | startswith("python")))
+              then .metadata.language_info.name = "python" else . end
+            ' < "$notebook" | ruff check --isolated --no-cache --ignore-noqa --quiet \
+              --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \
+              --output-format concise --stdin-filename notebook.ipynb -
+          done
 
       - name: Install dependencies
         run: pip install nbformat

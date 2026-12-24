@@ -105,6 +105,41 @@ class RunErrorCountTests(unittest.TestCase):
         self.record_run("RUN-1", None)
         self.assert_error_counts({"EXP-1": 3, "RUN-1": 0})
 
+    def test_overlapping_tool_calls_keep_the_error_on_the_failed_call(self):
+        records = [
+            ("tool_called", "first", "lookup called"),
+            ("tool_called", "second", "lookup called"),
+            ("tool_output", "first", "lookup failed"),
+            ("tool_output", "second", "lookup returned"),
+            ("tool_called", "third", "lookup called"),
+            ("tool_output", "third", "lookup returned"),
+        ]
+        (self.data / "task_state").mkdir()
+        (self.data / "task_state" / "EXP-1.events.jsonl").write_text(
+            "\n".join(
+                json.dumps(
+                    {
+                        "type": "tool",
+                        "tool_name": "lookup",
+                        "event_name": event_name,
+                        "call_id": call_id,
+                        "message": message,
+                    }
+                )
+                for event_name, call_id, message in records
+            )
+        )
+        events = timeline_for_session(
+            self.project, self.deployment, "EXP-1", self.store
+        )
+        self.assertEqual(
+            [(e.metadata["call_id"], e.level) for e in events],
+            [("first", "error"), ("second", "info"), ("third", "info")],
+        )
+        self.assert_error_counts({"EXP-1": 1})
+        [session] = list_sessions(self.project, self.deployment, self.store)
+        self.assertEqual(session.status, "completed")
+
 
 if __name__ == "__main__":
     unittest.main()

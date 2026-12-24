@@ -8,6 +8,7 @@ from openai_harmony import (
     HarmonyEncodingName,
     HarmonyError,
     Message,
+    RenderConversationConfig,
     Role,
     StreamableParser,
     SystemContent,
@@ -45,12 +46,15 @@ def weather_prompt() -> list[Message]:
 def completion_tokens(
     encoding: HarmonyEncoding, history: list[Message], reply: Message
 ) -> list[int]:
-    """Use a known reply to reproduce the tokens an inference engine would append."""
+    """Render a known reply with cleaned history and the active turn intact."""
+    # Adding a final answer can trigger automatic filtering on only the training
+    # side. Both renders must see the same messages up to the assistant prefix.
+    config = RenderConversationConfig(auto_drop_analysis=False)
     prompt = encoding.render_conversation_for_completion(
-        Conversation.from_messages(history), Role.ASSISTANT
+        Conversation.from_messages(history), Role.ASSISTANT, config=config
     )
     complete = encoding.render_conversation_for_training(
-        Conversation.from_messages([*history, reply])
+        Conversation.from_messages([*history, reply]), config=config
     )
     # The prompt already ends with the assistant role. Don't parse that prefix again.
     if complete[: len(prompt)] != prompt:

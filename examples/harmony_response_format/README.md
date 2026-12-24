@@ -37,6 +37,8 @@ A real generation can include reasoning or a preamble before an action. Keep tho
 
 During a tool exchange, keep the current turn in memory while you append the result and resume generation. Once the assistant finishes its final answer, call `history.extend(completed_turn_history(turn))` with just that turn's messages. Do this for each turn to remove private `analysis` messages before saving the history. The renderer alone can leave them in later prompts.
 
+Pass only cleaned history and the active turn to `completion_tokens`. It disables automatic filtering for both renders so that appending a known final answer doesn't change the prompt prefix.
+
 ## Run the tests offline
 
 After running the example once, keep the same environment and vocabulary cache. From this directory in the full checkout, run the tests.
@@ -45,4 +47,6 @@ After running the example once, keep the same environment and vocabulary cache. 
 python -m unittest discover -v
 ```
 
-The tests check the call in the article, the token IDs, Unicode text, the final reply and malformed completions. If the first download fails, check access to the vocabulary URL. For a machine without network access, copy the verified `o200k_base.tiktoken` file into a local directory and set `TIKTOKEN_ENCODINGS_BASE` to that directory before starting Python.
+The tests check the call in the article, the token IDs, Unicode text, the final reply and malformed completions. They also verify that the third prompt keeps both earlier answers and omits both private messages.
+
+If the first download fails, check access to the vocabulary URL. For a machine without network access, copy the verified `o200k_base.tiktoken` file into a local directory and set `TIKTOKEN_ENCODINGS_BASE` to that directory before starting Python.

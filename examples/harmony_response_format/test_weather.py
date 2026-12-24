@@ -149,6 +149,8 @@ class WeatherTests(unittest.TestCase):
         reply = Message.from_role_and_content(Role.ASSISTANT, "20 °C").with_channel(
             "final"
         )
+        tokens = completion_tokens(self.encoding, [*weather_prompt(), *turn], reply)
+        self.assertEqual(parse_completion(self.encoding, tokens), reply)
         self.assertEqual(completed_turn_history([*turn, reply]), [call, result, reply])
 
     def test_article_token_ids(self):

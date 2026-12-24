@@ -49,6 +49,14 @@ done
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py
 
+(
+  cd examples/agents_sdk/deployment_manager
+  test -f tests/test_request_validation.py
+  run_uv --isolated --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
+  run_uv --no-project --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 app/main.py tests/test_request_validation.py
+  run_uv --no-project --with ruff==0.17.8 ruff format --check app/main.py tests/test_request_validation.py
+)
+
 # Discovery puts the example's own modules on the import path. Guard against
 # an accidental deletion turning discovery into a successful zero-test run.
 test -f examples/decisions/test_customer_request_routing.py

@@ -32,7 +32,8 @@ setup: frontend-install
 py-compile:
 	$(PYTHON) -m py_compile app/*.py scripts/*.py
 
-build: setup py-compile
+build: setup
+	$(MAKE) py-compile
 	$(NPM) run build
 
 run: build

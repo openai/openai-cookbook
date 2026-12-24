@@ -123,7 +123,8 @@ class MeetingTests(unittest.TestCase):
     def test_request_and_evidence_use_masked_turns(self):
         self.source["windows"] = [{"comment": "PRIVATE_METADATA"}]
         self.turns[1]["text"] = (
-            "Our escalation notes are inconsistent. Ask alex@example.com or call (415) 555-0100."
+            "Our escalation notes are inconsistent. Ask alex@example.com or call "
+            "(415) 555-0100, 415\u00a0555\u00a00100 or +1\u202f415\u202f555\u202f0100."
         )
         self.save()
         self.run_live()
@@ -135,7 +136,10 @@ class MeetingTests(unittest.TestCase):
         self.assertEqual(request["model"], brief.MODEL)
         self.assertIs(request["text_format"], brief.Brief)
         self.assertNotIn("PRIVATE_METADATA", request["input"])
-        masked = "Our escalation notes are inconsistent. Ask [email] or call [phone]."
+        masked = (
+            "Our escalation notes are inconsistent. Ask [email] or call "
+            "[phone], [phone] or [phone]."
+        )
         self.assertEqual(
             json.loads(request["input"])[1],
             {"turn": 2, "speaker": "S2", "text": masked},

@@ -62,7 +62,7 @@ def mask_contacts(text: str) -> str:
     """Demonstrate two common patterns. Review the source for other sensitive data."""
     text = re.sub(r"[\w.+-]{1,64}@[\w.-]{1,255}\.\w{2,}", "[email]", text)
     return re.sub(
-        r"(?<!\d)(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)",
+        r"(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)",
         "[phone]",
         text,
     )

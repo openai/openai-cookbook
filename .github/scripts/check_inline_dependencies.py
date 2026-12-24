@@ -137,7 +137,9 @@ def audit(dependencies):
 
 def git(*args):
     # Only fixed Git subcommands. Script paths appear inside HEAD:<path> blob IDs.
-    return subprocess.check_output([executable("git"), *args])  # noqa: S603
+    return subprocess.check_output(  # noqa: S603
+        [executable("git"), *args], stderr=subprocess.PIPE
+    )
 
 
 def tracked(rev):
@@ -153,6 +155,8 @@ def scan(changed):
         files &= {os.fsdecode(p) for p in diff.split(b"\0")}
     checked = total = 0
     for path in sorted(files):
+        # The Actions runner recognizes legacy workflow commands anywhere on a line.
+        label = json.dumps(path).replace("#", r"\u0023")
         try:
             current = requirements(git("cat-file", "blob", f"HEAD:{path}"))
             if not current:
@@ -178,10 +182,10 @@ def scan(changed):
                 if isinstance(error, AuditError)
                 else "check metadata and uv availability"
             )
-            print(f"Could not audit {json.dumps(path)} ({reason}).", file=sys.stderr)
+            print(f"Could not audit {label} ({reason}).", file=sys.stderr)
             return 2
         if alerts:
-            print(f"Review dependencies in {json.dumps(path)}")
+            print(f"Review dependencies in {label}")
             if changed:
                 print("Run the full check locally for package and advisory IDs.")
             else:

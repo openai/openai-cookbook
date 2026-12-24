@@ -120,7 +120,7 @@ class InlineTests(unittest.TestCase):
             check.audit(("a",))
 
     def compare(self, before, current, audit, changed=True):
-        name = b"examples/sub/space name.py"
+        name = b"examples/sub/##[warning]space name.py"
 
         def git(*args):
             if args[0] == "ls-tree" and "HEAD^1" in args and before is None:
@@ -143,6 +143,7 @@ class InlineTests(unittest.TestCase):
         old, new = script("a==1"), script("a==2")
         status, output = self.compare(None, script("foo @ file:///secret-name"), [])
         self.assertEqual(status, 2)
+        self.assertNotIn("##[", output)
         self.assertIn("manual review", output)
         self.assertNotIn("secret-name", output)
         existing = {("lib", "test-1")}
@@ -154,6 +155,7 @@ class InlineTests(unittest.TestCase):
         status, output = self.compare(None, new, [existing])
         self.assertEqual(status, 1)
         self.assertIn("space name.py", output)
+        self.assertNotIn("##[", output)
         self.assertNotIn("test-1", output)
         self.assertIn("test-1", self.compare(None, new, [existing], changed=False)[1])
         self.assertEqual(

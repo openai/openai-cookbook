@@ -190,16 +190,24 @@ class InlineTests(unittest.TestCase):
                     self.assertIn("private-two private-id-2", text)
                     self.assertNotIn("::warning::", text)
 
-    def test_report_flushes_a_warning_before_a_later_resolver_stalls(self):
+    def test_full_scans_flush_matches_before_a_later_resolver_stalls(self):
+        for report in (False, True):
+            with self.subTest(report=report):
+                self.check_buffered_output(report)
+
+    def check_buffered_output(self, report):
         buffered = io.BytesIO()
 
         def resolve(dependencies):
             if dependencies == ("first",):
                 return {("private-dep", "private-id")}
-            # Check the bytes a runner could read before terminating a stuck job.
-            warning = buffered.getvalue()
-            self.assertIn(b"::warning::", warning)
-            self.assertNotIn(b"private-", warning)
+            # Only flushed bytes would survive if a stuck process were terminated.
+            visible = buffered.getvalue()
+            if report:
+                self.assertIn(b"::warning::Found 1 advisory match so far.", visible)
+                self.assertNotIn(b"private-", visible)
+            else:
+                self.assertIn(b"private-dep private-id", visible)
             raise subprocess.TimeoutExpired("uv", 90)
 
         with (
@@ -212,7 +220,7 @@ class InlineTests(unittest.TestCase):
             redirect_stdout(output),
             redirect_stderr(io.StringIO()),
         ):
-            self.assertEqual(check.scan(False, report=True), 2)
+            self.assertEqual(check.scan(False, report=report), 2)
 
     def test_changed_stops_at_the_first_error(self):
         paths = {"examples/a.py", "examples/b.py"}

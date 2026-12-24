@@ -212,6 +212,7 @@ def scan(changed, *, report=False):
             else:
                 for package, advisory in sorted(alerts):
                     print(f"  {package} {advisory}")
+                sys.stdout.flush()
         total += len(alerts)
     if failed:
         noun = "match" if total == 1 else "matches"

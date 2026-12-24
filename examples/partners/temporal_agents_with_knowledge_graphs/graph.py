@@ -1,5 +1,6 @@
 """A temporal graph with two edge types, backed by an in-memory SQLite database."""
 
+import re
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -72,7 +73,7 @@ def populate(
             if fact.kind == "launch":
                 if (
                     not fact.product
-                    or fact.product not in s.excerpt
+                    or fact.product not in re.findall(r"\w+", s.excerpt)
                     or fact.usd_millions is not None
                 ):
                     raise ValueError("Expected a product mentioned by the source.")

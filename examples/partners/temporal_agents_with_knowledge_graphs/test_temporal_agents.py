@@ -86,6 +86,25 @@ class TimelineTests(unittest.TestCase):
             issuer_for(self.db, "EPYC", day - timedelta(days=1))
         self.assertEqual(issuer_for(self.db, "epyc", day)["source"], "s3")
 
+    def test_launch_requires_a_whole_product_token(self):
+        source = next(s for s in self.excerpts if s.source == "s3")
+        source.excerpt = "We launched the (AZ70) family."
+        launch = index_facts(self.labels)["s3"]
+        for partial in ("AZ7", "Z70"):
+            with (
+                self.subTest(partial=partial),
+                closing(sqlite3.connect(":memory:")) as db,
+            ):
+                launch.product = partial
+                with self.assertRaisesRegex(ValueError, "product mentioned"):
+                    populate(db, self.excerpts, self.labels)
+                with self.assertRaises(LookupError):
+                    issuer_for(db, partial, AFTER)
+
+        launch.product = "AZ70"
+        populate(self.db, self.excerpts, self.labels)
+        self.assertEqual(issuer_for(self.db, "AZ70", AFTER)["source"], "s3")
+
     def test_one_number_is_not_a_trend(self):
         populate(self.db, self.excerpts, self.labels)
         with self.assertRaises(LookupError):

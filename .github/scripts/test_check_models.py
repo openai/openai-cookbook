@@ -185,6 +185,19 @@ class ModelTests(unittest.TestCase):
         notebook = {"cells": [{"cell_type": "code", "source": code}]}
         self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 1})
 
+    def test_aliases_and_conditional_defaults(self):
+        for code in (
+            f'X = "{self.model}"\nY = X\nclient.responses.create(model=Y)',
+            f'model = "{self.model}" if fast else "other"',
+            f'model = "other" if fast else "{self.model}"',
+            f'model = os.getenv("OVERRIDE", "{self.model}").strip()',
+            f'X = "{self.model}"\nY = X if active else X\nmodel = Y',
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(".py", code), {self.model: 1})
+        self.assertFalse(self.scan(".py", "X = Y\nY = X\nmodel = Y"))
+        self.assertFalse(self.scan(".py", f'model = "{self.model}".strip("x")'))
+
     def test_python_ignores_comments_prose_dynamic_and_ambiguous_values(self):
         code = f'''# model="{self.model}"
 note = 'model="{self.model}"'
@@ -211,6 +224,14 @@ const url = "https://api.openai.com"; // model="{self.model}"
 const config = {{"model": "{self.model}"}};
 """
         self.assertEqual(self.scan(".js", code), {self.model: 1})
+
+    def test_javascript_fences_ignore_inline_comments(self):
+        for language in ("js", "javascript", "ts", "typescript", "jsx", "tsx"):
+            source = f'~~~{language}\nconst n=1; // model="{self.model}"\n~~~'
+            self.assertFalse(self.scan(".md", source))
+            notebook = {"cells": [{"cell_type": "markdown", "source": source}]}
+            self.assertFalse(self.scan(".ipynb", json.dumps(notebook)))
+            self.assertEqual(self.scan(".mdx", source.replace("// ", "")), {self.model: 1})
 
     def test_config_settings(self):
         cases = {
@@ -271,6 +292,13 @@ note = "/v1/threads is retired"
 """
         self.assertFalse(self.scan(".py", code))
         self.assertFalse(self.scan(".md", "Migrate from /v1/assistants"))
+
+    def test_endpoint_text_in_prose_or_model_fields(self):
+        self.assertFalse(self.scan(".js", 'const note = "/v1/threads is retired";'))
+        self.assertFalse(self.scan(".py", 'model = "/v1/threads"'))
+        self.assertFalse(self.scan(".js", 'const model = "/v1/threads";'))
+        self.assertEqual(self.scan(".js", 'fetch("/v1/threads")'), {"/v1/threads": 1})
+        self.assertFalse(self.scan(".json", '{"model": "/v1/threads"}'))
 
     def test_audio_translation_shutdown_boundary(self):
         code = "client.audio.translations.create()"

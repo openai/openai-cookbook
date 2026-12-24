@@ -59,6 +59,10 @@ JS_FALLBACK = re.compile(
     rf"""\benv\.{MODEL_KEY}\s*(?:\?\?|\|\|)\s*["']([\w.-]+)["'](?!\s*\+)""",
     re.IGNORECASE,
 )
+MODEL_PATH = re.compile(
+    rf"""\b{MODEL_KEY}["']?\s*[:=]\s*["'`](?:https://api\.openai\.com)?/v1/""",
+    re.IGNORECASE,
+)
 JS_TOKEN = re.compile(
     r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|//[^\n]*|/\*.*?(?:\*/|\Z)""",
     re.DOTALL,
@@ -133,13 +137,15 @@ def markdown_blocks(text):
             # Backtick fences cannot contain a backtick in the info string.
             if match and not (match[1][0] == "`" and "`" in match[2]):
                 opening = match[1]
+                info = match[2].split(maxsplit=1)
+                language = "." + info[0].lower() if info else ""
             elif not empty_item:
                 paragraph = not (
                     expanded.startswith("    ", margins[-1])
                     or BLOCK_START.match(expanded, margins[-1])
                 )
         elif match and match[1].startswith(opening) and not match[2].strip():
-            yield "".join(body)
+            yield language, "".join(body)
             opening = None
             body.clear()
         else:
@@ -147,21 +153,31 @@ def markdown_blocks(text):
 
 
 def code_blocks(suffix, text):
+    """Keep original source text for the document dependency check."""
+    for _, code in source_blocks(suffix, text):
+        yield code
+
+
+def source_blocks(suffix, text):
     if suffix in (".md", ".mdx"):
         yield from markdown_blocks(text)
     elif suffix == ".ipynb":
         for cell in json.loads(text)["cells"]:
             source = "".join(cell["source"]).replace("\r\n", "\n")
             if cell["cell_type"] == "code":
-                yield source
+                yield ".py", source
             elif cell["cell_type"] == "markdown":
-                yield from code_blocks(".md", source)
+                yield from markdown_blocks(source)
     else:
-        yield text
+        yield suffix, text
 
 
 def model_key(value):
     return isinstance(value, str) and re.fullmatch(MODEL_KEY, value, re.I)
+
+
+def is_model_id(value):
+    return isinstance(value, str) and re.fullmatch(r"[\w.-]+", value)
 
 
 def assignments(node):
@@ -231,9 +247,29 @@ def python_references(tree):
     constants = {
         target.id: value for statement in tree.body for target, value in assignments(statement)
         if isinstance(target, ast.Name) and writes[target.id] == 1
-        and isinstance(value, ast.Constant)
     }
-    literals = set()
+    # Visit each expression once, even with repeated defaults or cyclic aliases.
+    pending = [value for node in ast.walk(tree) for value in python_defaults(node)]
+    seen = set()
+    while pending:
+        value = pending.pop()
+        if value in seen:
+            continue
+        seen.add(value)
+        if isinstance(value, ast.Name):
+            pending.append(constants.get(value.id))
+        elif isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
+            pending.append(value.values[-1])
+        elif isinstance(value, ast.IfExp):
+            pending.extend((value.body, value.orelse))
+        elif isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
+            if value.func.attr in ("get", "getenv"):
+                pending.append(lookup_default(value))
+            elif value.func.attr == "strip" and not (value.args or value.keywords):
+                pending.append(value.func.value)
+        elif isinstance(value, ast.Constant) and is_model_id(value.value):
+            yield value.value
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             parts = []
@@ -244,21 +280,9 @@ def python_references(tree):
             if isinstance(base, ast.Name):
                 call = ".".join([base.id, *reversed(parts)]) + "("
                 yield from sdk_paths(call)
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+        elif node not in seen and isinstance(node, ast.Constant) and isinstance(node.value, str):
             if not re.search(r"\s", node.value) and (match := REST_PATH.match(node.value)):
                 yield match[1]
-        for value in python_defaults(node):
-            if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
-                value = value.values[-1]
-            if isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute):
-                if value.func.attr in ("get", "getenv"):
-                    value = lookup_default(value)
-            if isinstance(value, ast.Name):
-                value = constants.get(value.id)
-            # Count each literal only once, even if several defaults use it.
-            if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                literals.add(value)
-    yield from (node.value for node in literals)
 
 
 def sdk_paths(code):
@@ -290,7 +314,7 @@ def config_references(suffix, text):
             pending.extend(value)
         elif isinstance(value, dict):
             for key, item in value.items():
-                if model_key(key) and isinstance(item, str):
+                if model_key(key) and is_model_id(item):
                     yield item
                 elif isinstance(item, (list, dict)):
                     pending.append(item)
@@ -300,7 +324,9 @@ def js_token(match):
     # Retain quoted property names, IDs and URLs. Mask prose and comments.
     token = match[0]
     body = token[1:-1]
-    if not token.startswith("/") and (re.fullmatch(r"[\w.-]+", body) or REST_PATH.match(body)):
+    if token.startswith("/") or re.search(r"\s", body):
+        return " "
+    if is_model_id(body) or REST_PATH.match(body):
         return token
     return " "
 
@@ -314,8 +340,8 @@ def references(suffix, text):
     if suffix in (".yml", ".yaml", ".toml", ".json"):
         yield from config_references(suffix, text)
         return
-    for code in code_blocks(suffix, text):
-        if suffix in JAVASCRIPT:
+    for language, code in source_blocks(suffix, text):
+        if language in JAVASCRIPT or language in (".javascript", ".typescript"):
             code = JS_TOKEN.sub(js_token, code)
         else:
             try:
@@ -327,7 +353,7 @@ def references(suffix, text):
                 yield from python_references(tree)
                 continue
         code = re.sub(r"(?m)^[ \t]*(?:#|//).*", "", code)
-        yield from REST_PATH.findall(code)
+        yield from REST_PATH.findall(MODEL_PATH.sub(" ", code))
         yield from sdk_paths(code)
         matches = {
             m.span(1): m[1]

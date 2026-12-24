@@ -32,6 +32,32 @@ class TestPins(unittest.TestCase):
             },
         )
 
+    def test_notebook_install_with_global_pip_options(self):
+        for cmd in (
+            "!pip -q",
+            "%pip --quiet",
+            "python -m pip --disable-pip-version-check",
+            "pip --timeout 30 -vv",
+        ):
+            notebook = json.dumps(
+                {"cells": [{"cell_type": "code", "source": f"{cmd} install demo==1"}]}
+            )
+            code, _, queries = self.run_scan(
+                changed=True, posts={"examples/new.ipynb": notebook}
+            )
+            self.assertEqual((code, queries), (1, [("demo", "1")]))
+
+    def test_pip_comments_and_paths_are_not_packages(self):
+        sample = fence(
+            "# pip install ignored==1 \\\n"
+            "pip install demo==1 #don't deploy\n"
+            "pip install --target dir==1 -r deps==2 more==2\n"
+            "pip list --exclude fake==4"
+        )
+        self.assertEqual(
+            check.pins(".md", sample), {("demo", "1"): 1, ("more", "2"): 1}
+        )
+
     def test_windows_lines_and_continuations(self):
         text = fence("pip install example-pkg==1.\\\n2").replace("\n", "\r\n")
         self.assertEqual(check.pins(".mdx", text), {("example-pkg", "1.2"): 1})

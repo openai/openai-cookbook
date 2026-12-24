@@ -34,7 +34,19 @@ DATA_ERRORS = (OSError, KeyError, TypeError, ValueError, RecursionError)
 LOCAL = "Run python -I .github/scripts/check_doc_pins.py locally for details."
 PIP = re.compile(
     r"^(?:uv\s+|(?:\S+[/\\])?python[\d.]*(?:\.exe)?\s+-m\s+)?"
-    r"(?:\S+[/\\])?pip[\d.]*(?:\.exe)?\s+install\s+"
+    r"(?:\S+[/\\])?pip[\d.]*(?:\.exe)?\s+"
+)
+PIP_VALUES = frozenset(
+    """
+    --python --log --keyring-provider --proxy --retries --timeout --exists-action
+    --trusted-host --cert --client-cert --cache-dir --use-feature --use-deprecated
+    --resume-retries -r --requirement -c --constraint --build-constraint
+    --requirements-from-script -e --editable -t --target --platform --python-version
+    --implementation --abi --root --prefix --src --upgrade-strategy -C
+    --config-settings --progress-bar --root-user-action --report --group
+    --all-releases --only-final --no-binary --only-binary -i --index-url
+    --extra-index-url -f --find-links --uploaded-prior-to
+""".split()
 )
 UV_RUN = re.compile(r"^uv\s+run\s+")
 # Value-taking flags in the CI version of uv run. A separate option value
@@ -56,14 +68,30 @@ UV_VALUES = frozenset(
 
 
 def arguments(command):
-    # Ignore later commands and comments, but keep '#' inside a URL.
+    # Only inspect the leading command.
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
     lexer.whitespace_split = True
     lexer.commenters = ""
     for word in lexer:
-        if word.startswith(("#", ";", "&", "|")):
+        if word.startswith((";", "&", "|")):
             break
         yield word
+
+
+def pip_requirements(command):
+    words = arguments(command)
+    installing = False
+    for word in words:
+        if word in PIP_VALUES:
+            next(words, None)
+        elif word.startswith("-"):
+            continue
+        elif installing:
+            yield word
+        elif word == "install":
+            installing = True
+        else:
+            break
 
 
 def uv_requirements(command):
@@ -85,11 +113,11 @@ def uv_requirements(command):
 def candidates(line):
     line = line.strip().lstrip("$%!").lstrip()
     if match := PIP.match(line):
-        return arguments(line[match.end() :])
+        return pip_requirements(line[match.end() :])
     if match := UV_RUN.match(line):
         return uv_requirements(line[match.end() :])
     # A Python list may be unpacked into a pip call in a later cell.
-    if match := re.fullmatch(r"""(?:"([^"]+)"|'([^']+)'),?\s*(?:#.*)?""", line):
+    if match := re.fullmatch(r"""(?:"([^"]+)"|'([^']+)'),?""", line):
         return [match[1] or match[2]]
     return []
 
@@ -97,6 +125,8 @@ def candidates(line):
 def pins(suffix, text):
     found = Counter()
     for block in code_blocks(suffix, text.replace("\r\n", "\n")):
+        # A comment cannot continue the next line. Keep URL fragments intact.
+        block = re.sub(r"(?<!\S)#.*", "", block)
         for line in block.replace("\\\n", "").splitlines():
             if "==" not in line:
                 continue

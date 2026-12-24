@@ -760,7 +760,8 @@ def main() -> None:
     )
     simulator_prompt_text = (
         args.simulator_system_prompt
-        or "You are the user in a voice call. Stay in character, answer briefly, and end with END_CALL once the goal is complete."
+        or "You are the user in a voice call. Stay in character and answer briefly. "
+        "Once the goal is complete, reply with END_CALL alone, with no other words or punctuation."
     )
 
     copy_or_write_text(args.system_prompt_file, prompt_path, system_prompt_text)

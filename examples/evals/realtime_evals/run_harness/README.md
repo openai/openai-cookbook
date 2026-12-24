@@ -30,4 +30,6 @@ The scorecard counts each simulation once. If any turn fails to run or to receiv
 
 Copy the CSV and scenario files into your own folder. Use matching, unique `simulation_id` values. Paths to simulation files are relative to the CSV. Relative prompt and tool paths inside the JSON start at `examples/evals/realtime_evals`. Use trusted local files. The caller and assistant use 24 kHz mono PCM16.
 
+Tell the simulated caller to reply with `END_CALL` alone once the goal is complete. The runner treats a sentence containing the marker as another turn, which can incur additional charges.
+
 Pass `--data-csv` with the new index. Use `--assistant-model`, `--simulator-model`, and `--judge-model` to select compatible models. A grader can specify its own model. The assistant accepts `--assistant-system-prompt-file` and `--assistant-tools-file` overrides. Keep the simulator, mocks, and rubric fixed when comparing two prompts. A turn can trigger up to four follow-up responses after mock tool calls.

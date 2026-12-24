@@ -56,7 +56,7 @@ Use one endpoint and token encoding per file. Set `--request_url` to the full HT
 | `/v1/chat/completions` | Use strings for `role` and `content`. Specify a positive `max_completion_tokens` or the legacy `max_tokens`. |
 | `/v1/completions` | A text or tokenized `prompt`, or a batch of prompts, for existing integrations. |
 
-Choose `--token_encoding_name` for the model. The default `cl100k_base` fits the bundled embeddings. Chat framing costs vary by model. The estimator supports plain text and JSON mode. It excludes schema definitions, streaming, multimodal content and tools. The processor passes optional fields through to the API. Check the model's supported parameters and omit `modalities` for ordinary text requests. The input file supplies the model. For Azure deployment paths under `/openai/deployments/`, the deployment selects the model.
+Choose `--token_encoding_name` for the model. The default `cl100k_base` fits the bundled embeddings. Chat framing costs vary by model. The estimator supports plain text and JSON mode. It excludes schema definitions, streaming, multimodal content, tools and [search models](https://developers.openai.com/api/docs/guides/tools-web-search). The processor passes optional fields through to the API. Check the model's supported parameters and omit `modalities` for ordinary text requests. The input file supplies the model. For Azure deployment paths under `/openai/deployments/`, the deployment selects the model.
 
 The default key is for `api.openai.com` only. Use `AZURE_OPENAI_API_KEY` for Azure deployment URLs with a host ending in `.openai.azure.com` and `OPENAI_COMPATIBLE_API_KEY` for a trusted custom endpoint. Verify the destination before setting a key. The processor rejects redirects.
 

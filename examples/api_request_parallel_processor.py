@@ -118,9 +118,14 @@ def num_tokens_consumed_from_request(
         messages = request_json.get("messages")
         if not isinstance(messages, list) or not messages:
             raise ValueError("Expected a nonempty list of messages.")
+        # Search models can run a tool even with no explicit search options.
+        model = request_json.get("model", "")
         if (
-            any(
-                request_json.get(k) is not None for k in ("tools", "functions", "audio")
+            not isinstance(model, str)
+            or model.startswith("gpt-5-search-api")
+            or any(
+                request_json.get(k) is not None
+                for k in ("tools", "functions", "audio", "web_search_options")
             )
             or request_json.get("modalities") not in (None, ["text"])
             or request_json.get("response_format")

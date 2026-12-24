@@ -105,6 +105,8 @@ class InputTests(unittest.TestCase):
             {"max_completion_tokens": None},
             {"stream": True},
             {"tools": []},
+            {"web_search_options": {"search_context_size": "high"}},
+            {"model": "gpt-5-search-api"},
             {"response_format": {"type": "json_schema"}},
             {"modalities": ["text", "audio"]},
             {"messages": [{"role": "user", "content": [{}]}]},

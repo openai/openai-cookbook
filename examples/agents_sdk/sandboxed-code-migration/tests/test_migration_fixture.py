@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 from src.run_migration_agent import (
     AGENT_INSTRUCTIONS,
     DEFAULT_MIGRATION_TASKS,
@@ -81,3 +83,11 @@ def test_docker_runs_with_networking_disabled() -> None:
     create.assert_awaited_once()
     assert create.await_args.kwargs["manifest"] is manifest
     assert create.await_args.kwargs["options"].network_mode == "none"
+
+
+def test_missing_optional_backend_explains_the_local_alternative() -> None:
+    with (
+        patch("src.run_migration_agent.find_spec", return_value=None),
+        pytest.raises(SystemExit, match="--backend docker"),
+    ):
+        asyncio.run(create_sandbox("e2b", build_manifest(), docker_image="unused"))

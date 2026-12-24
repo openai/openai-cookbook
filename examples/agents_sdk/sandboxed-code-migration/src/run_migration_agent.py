@@ -7,6 +7,7 @@ import os
 import sys
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -190,17 +191,16 @@ async def create_sandbox(
         return client, session
 
     if backend == "e2b":
-        try:
-            from agents.extensions.sandbox import (  # type: ignore[attr-defined]
-                E2BSandboxClient,
-                E2BSandboxClientOptions,
-                E2BSandboxType,
-            )
-        except Exception as exc:
+        if find_spec("e2b") is None:
             raise SystemExit(
                 "E2B sandbox support is not installed in this environment. "
                 "Run with --backend docker for the tested local setup."
-            ) from exc
+            )
+        from agents.extensions.sandbox import (
+            E2BSandboxClient,
+            E2BSandboxClientOptions,
+            E2BSandboxType,
+        )
 
         if not os.environ.get("E2B_API_KEY"):
             raise SystemExit(

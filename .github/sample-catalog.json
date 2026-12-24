@@ -24,11 +24,16 @@
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/agents-api/tools/functions",
     "source": "examples/agents_api/apps/data_analyst/main.py",
-    "models": null,
-    "dependencies": [
-      "examples/agents_api/apps/data_analyst/main.py"
+    "models": [
+      "gpt-6.3-astra"
     ],
-    "tests": null
+    "dependencies": [
+      "examples/agents_api/apps/data_analyst/main.py",
+      "examples/agents_api/apps/data_analyst/test_data_analyst.py"
+    ],
+    "tests": [
+      "examples/agents_api/apps/data_analyst/test_data_analyst.py"
+    ]
   },
   {
     "entry": "examples/agents_api/apps/document_review/README.md",

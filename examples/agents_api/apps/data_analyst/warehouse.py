@@ -27,7 +27,32 @@ class Warehouse:
         context: dict[str, Any] | None = None,
         context_path: Path | None = None,
         memory_path: Path | None = None,
+        demo_directory: Path | None = None,
     ) -> None:
+        self.connection: Any
+        if demo_directory is not None:
+            # Ignore local credentials, business context and saved corrections.
+            self.url = ":memory:"
+            self.engine = "SQLite"
+            self.context = {
+                "metrics": [
+                    {"name": "paid signups", "definition": "Count rows with paid = 1."}
+                ]
+            }
+            self.memory = MemoryStore(demo_directory / "memories.json")
+            self.connection = sqlite3.connect(":memory:", check_same_thread=False)
+            self.connection.row_factory = sqlite3.Row
+            self.connection.executescript("""
+                CREATE TABLE signups (segment TEXT, channel TEXT, paid INTEGER);
+                INSERT INTO signups VALUES
+                    ('enterprise', 'web', 1), ('enterprise', 'mobile', 1),
+                    ('enterprise', 'web', 1), ('enterprise', 'mobile', 0),
+                    ('standard', 'web', 1), ('standard', 'mobile', 0),
+                    ('standard', 'mobile', 1), ('standard', 'web', 0);
+                PRAGMA query_only = ON;
+            """)
+            return
+
         self.url = url or os.environ.get("WAREHOUSE_URL")
         if not self.url:
             raise ValueError("Set WAREHOUSE_URL to a read-only PostgreSQL connection.")
@@ -44,7 +69,6 @@ class Warehouse:
         self.memory = MemoryStore(memory_path or EXAMPLE_DIR / "memories.json")
 
         parsed = urlparse(self.url)
-        self.connection: Any
         if parsed.scheme in {"postgres", "postgresql"}:
             self.engine = "PostgreSQL"
             try:

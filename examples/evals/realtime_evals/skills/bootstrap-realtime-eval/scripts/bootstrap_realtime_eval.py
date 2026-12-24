@@ -655,8 +655,11 @@ From the repository root:
 
 ```bash
 export UV_PROJECT="$PWD/examples/evals/realtime_evals"
-uv sync --locked --group dev
+uv sync --locked
 ```
+
+The default installation runs the evaluation without the plotting tools.
+For plots, add `--group dev` after `uv run --locked` in a run command.
 
 The commands with `--live` make paid calls and save local artifacts. Set
 `OPENAI_API_KEY` in your environment first. Review the inputs and tools,
@@ -678,7 +681,7 @@ each repeat. Delete the generated run directory when you finish.
 ## Harness Test Suite
 
 ```bash
-uv run --locked python -m pytest examples/evals/realtime_evals/tests -q
+uv run --locked --group dev python -m pytest examples/evals/realtime_evals/tests -q
 ```
 
 ## Results Viewer

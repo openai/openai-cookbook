@@ -4,7 +4,7 @@ Replay a fictional support call and check whether the assistant requests the rig
 
 ## Check the data offline
 
-Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Start in this directory (`examples/evals/realtime_evals`). The base installation includes the CLI and validators. The viewer and plots are optional.
+Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Start in this directory (`examples/evals/realtime_evals`). A fresh `uv sync --locked` installs the CLI and validators. The viewer, plots and test tools are in the optional `dev` group.
 
 ```bash
 uv sync --locked --no-dev
@@ -59,6 +59,8 @@ make install
 make lint typecheck test
 ```
 
-With development dependencies installed, use `uv run --locked` in place of `uv run --locked --no-dev` to render plots on a new run. Add `--skip-plots` to skip them. To plot a saved run, pass its path to `uv run --locked python plot_eval_results.py --run-dir`.
+To plot a saved run without another API call, pass its directory to `uv run --locked --group dev python plot_eval_results.py --run-dir`. For plots during a new run, replace `--no-dev` with `--group dev` in the replay command. Use `--skip-plots` to skip rendering even when the plotting tools are installed.
 
 Start the [local results viewer](results_viewer/README.md) with `make streamlit`. Open the local URL it prints. Compare scores across runs, then inspect individual conversations. Stop the viewer with Ctrl+C. The viewer reads saved files without calling the models.
+
+If you use uv, run `uv sync --locked --no-dev` to return to the runtime dependencies when you're done. This removes other packages from the project environment, including the development tools.

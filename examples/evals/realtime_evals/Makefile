@@ -10,10 +10,11 @@ PYTEST := $(VENV_DIR)/bin/pytest
 STREAMLIT := $(VENV_DIR)/bin/streamlit
 RUN_PYTHON := $(VENV_PYTHON)
 else
-RUFF := uv run --locked ruff
-MYPY := uv run --locked mypy
-PYTEST := uv run --locked pytest
-STREAMLIT := uv run --locked streamlit
+RUN_DEV := uv run --locked --group dev
+RUFF := $(RUN_DEV) ruff
+MYPY := $(RUN_DEV) mypy
+PYTEST := $(RUN_DEV) pytest
+STREAMLIT := $(RUN_DEV) streamlit
 RUN_PYTHON := uv run --locked python
 endif
 

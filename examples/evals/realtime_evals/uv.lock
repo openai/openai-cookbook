@@ -1639,6 +1639,7 @@ wheels = [
 name = "realtime-evals"
 version = "0.1.0"
 source = { virtual = "." }
+default-groups = []
 dependencies = [
     { name = "openai", extra = ["realtime"] },
     { name = "pandas" },

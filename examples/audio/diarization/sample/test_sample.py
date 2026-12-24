@@ -337,6 +337,21 @@ class HarnessTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "budget exhausted"):
                 tools.execute("replay_audio", {**REPLAY, "start": 0, "end": 0.00006})
 
+    def test_remaining_frames_are_playable_at_normal_speed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for frames in (1, 160):
+                with self.subTest(frames=frames):
+                    seconds = frames / 16_000
+                    tools = AudioTools(
+                        excerpt(), {}, ["replay"], folder, max_replay_seconds=seconds
+                    )
+                    self.assertTrue(tools.has_replay_budget())
+                    _, audio = tools.execute(
+                        "replay_audio", {**REPLAY, "start": 0, "end": seconds}
+                    )
+                    self.assertEqual(duration(audio), seconds)
+                    self.assertFalse(tools.has_replay_budget())
+
     def test_replay_speed_uses_source_seconds_for_budget(self):
         with tempfile.TemporaryDirectory() as folder:
             tools = AudioTools(excerpt(), {}, ["replay"], folder, max_replay_seconds=2)

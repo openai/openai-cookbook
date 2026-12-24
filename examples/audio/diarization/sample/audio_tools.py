@@ -154,6 +154,10 @@ class AudioTools:
         frames = round(duration(raw) * SAMPLE_RATE)
         if not self.has_replay_budget(frames):
             raise ValueError("Replayed-audio budget exhausted.")
+        # Even at speed 1, atempo can drop clips shorter than its analysis window.
+        filters = f"volume={gain_db}dB"
+        if speed != 1:
+            filters += f",atempo={speed}"
         with tempfile.TemporaryDirectory() as folder:
             source_path, output = (
                 Path(folder) / "source.wav",
@@ -174,7 +178,7 @@ class AudioTools:
                     "-i",
                     str(source_path),
                     "-af",
-                    f"volume={gain_db}dB,atempo={speed}",
+                    filters,
                     "-ac",
                     "1",
                     "-ar",

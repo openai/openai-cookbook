@@ -28,6 +28,8 @@ Install [FFmpeg](https://ffmpeg.org/download.html) on your PATH. Set `OPENAI_API
 
 The first command sends the [16-second AMI recording](samples/ami/README.md) and replays to the API. It makes up to five paid calls. The second command scores the draft and final transcript locally. Only send audio you have permission to share. Keep recordings, traces, reports and transcripts private.
 
+When you finish reviewing the results, delete the output directories you created. The commands below save local audio, transcripts, traces and scores in `outputs/ami-worked-example` and `outputs/ami-worked-example-review`.
+
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python evaluate.py --run outputs/ami-worked-example --reference samples/ami/IS1009a-06m59s-07m15s.reference.json --audio samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example-review
@@ -102,8 +104,11 @@ outputs/my-recording/
     last-valid.json         Most recent usable candidate
     trace.jsonl             Model calls, usage, tool arguments, and results
     responses/              API responses, including incomplete responses
-    replays/                Audio clips actually returned to the model
+    replays/                Audio clips saved by the replay tool
 ```
+
+A run can stop after saving a clip. To check which clips the model received,
+match their SHA-256 hashes to `replay_hashes_delivered` in `trace.jsonl`.
 
 Check `transcript.json.status` before using the result. `complete` means all
 windows finished; `partial` retains usable drafts or earlier windows after a

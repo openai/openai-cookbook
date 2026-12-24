@@ -1,35 +1,23 @@
 from __future__ import annotations
 
+import csv
 import json
 from collections import Counter
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-
-import pandas as pd
-
-
-def ensure_dir(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True)
-
-
-def default_run_id(run_name: str) -> str:
-    if run_name:
-        return run_name
-    return datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
 
 def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
     summary: dict[str, Any] = {
         "total_examples": len(results),
     }
-    score_keys = sorted({key for item in results for key in item.get("scores", {}).keys()})
+    score_keys = sorted(
+        {key for item in results for key in item.get("scores", {}).keys()}
+    )
 
     for key in score_keys:
         values = [
-            item["scores"][key]
-            for item in results
-            if key in item.get("scores", {})
+            item["scores"][key] for item in results if key in item.get("scores", {})
         ]
         bool_values = [value for value in values if isinstance(value, bool)]
         numeric_values = [
@@ -50,12 +38,25 @@ def summarize_results(results: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def save_results(run_dir: Path, results: list[dict[str, Any]]) -> dict[str, Any]:
-    ensure_dir(run_dir)
+    if not results:
+        raise ValueError("No images were graded.")
+    run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "results.json").write_text(
         json.dumps(results, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
-    pd.DataFrame(results).to_csv(run_dir / "results.csv", index=False)
+    with (run_dir / "results.csv").open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=list(results[0]))
+        writer.writeheader()
+        for row in results:
+            writer.writerow(
+                {
+                    key: json.dumps(value, ensure_ascii=False)
+                    if isinstance(value, (dict, list))
+                    else value
+                    for key, value in row.items()
+                }
+            )
 
     summary = summarize_results(results)
     (run_dir / "summary.json").write_text(

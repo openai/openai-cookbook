@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from audio_tools import AudioTools
 from common import (
@@ -138,12 +139,78 @@ class HarnessTests(unittest.TestCase):
                 with self.assertRaises(EntitiesForbidden):
                     read_xml(archive, "bad.xml")
 
+    def test_failed_save_cannot_satisfy_target_replay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = AudioTools(excerpt(), {}, ["replay"], folder)
+            blocker = Path(folder) / "replays"
+            blocker.touch()
+            with self.assertRaises(FileExistsError):
+                tools.execute("replay_audio", REPLAY)
+            self.assertEqual(tools.calls, 1)
+            self.assertEqual(tools.target_replays, 0)
+            self.assertEqual(tools.replays, 0)
+            self.assertEqual(tools.replay_seconds, 0)
+            blocker.unlink()
+            saved, clip = tools.execute("replay_audio", REPLAY)
+            self.assertEqual(saved["file"], "replays/001.wav")
+            self.assertEqual((Path(folder) / saved["file"]).read_bytes(), clip)
+            self.assertEqual(tools.target_replays, 1)
+            self.assertEqual(tools.calls, 2)
+
+    def test_failed_replay_save_requires_budget_for_both_retry_and_review(self):
+        write_bytes = Path.write_bytes
+        failed = set()
+
+        def fail_first_save(path, data):
+            if path.parent.name == "replays" and path not in failed:
+                failed.add(path)
+                raise OSError("Replay save failed")
+            return write_bytes(path, data)
+
+        for limit, model_calls, count, status in (
+            (1, 16, 2, "partial"),
+            (2, 3, 2, "partial"),
+            (2, 16, 4, "complete"),
+        ):
+            # With no retries left, simulate a model that keeps requesting
+            # the forced replay all the way to the model-call limit.
+            replies = [response(ROWS)] + [response(call=REPLAY)] * (model_calls - 1)
+            if status == "complete":
+                replies[3] = response(ROWS)
+            api = FakeAPI(replies)
+            with (
+                self.subTest(tools=limit, calls=model_calls),
+                tempfile.TemporaryDirectory() as folder,
+            ):
+                out = Path(folder) / "run"
+                with patch.object(Path, "write_bytes", fail_first_save):
+                    result = run_recording(
+                        api,
+                        excerpt(),
+                        out,
+                        options(max_tool_calls=limit, max_calls=model_calls),
+                    )
+                saved = out / "window-000/replays/001.wav"
+                self.assertIn(saved, failed)
+                self.assertEqual(len(api.requests), count)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["segments"], ROWS)
+                self.assertEqual(saved.exists(), status == "complete")
+                if status == "complete":
+                    self.assertEqual(api.requests[-1]["tool_choice"], "none")
+                else:
+                    self.assertEqual(result["error"]["type"], "RuntimeError")
+                    self.assertFalse((out / "window-000/final.json").exists())
+
     def test_real_replay_bytes_reach_next_request(self):
         final = [{**ROWS[0], "speaker": "S2"}]
         api = FakeAPI([response(ROWS), response(call=REPLAY), response(final)])
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "run"
-            result = run_recording(api, excerpt(), out, options())
+            result = run_recording(
+                api, excerpt(), out, options(max_tool_calls=1, max_calls=16)
+            )
+            self.assertEqual(len(api.requests), 3)
             self.assertEqual(result["status"], "complete")
             self.assertEqual(
                 json.loads((out / "window-000/draft.json").read_text())["segments"],
@@ -220,13 +287,70 @@ class HarnessTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as folder:
             result = run_recording(
-                api, excerpt(4), Path(folder) / "run", options(window_seconds=2)
+                api,
+                excerpt(4),
+                Path(folder) / "run",
+                options(window_seconds=2, max_calls=4),
             )
             self.assertEqual(result["status"], "partial")
+            self.assertEqual(len(api.requests), 6)
             self.assertEqual(
                 api.requests[-1]["tool_choice"],
                 {"type": "function", "name": "replay_audio"},
             )
+
+    def test_speaker_example_exhausting_audio_budget_preserves_second_draft(self):
+        target = {**REPLAY, "start": 0, "end": 1}
+        # These endpoints span exactly 16,000 frames, but 1.4 - 0.4 is below 1.
+        example = {**target, "source": "S1", "start": 0.4, "end": 1.4}
+        api = FakeAPI(
+            [
+                response(ROWS),
+                response(call=target),
+                response(ROWS),
+                response(ROWS),
+                response(call=example),
+            ]
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            result = run_recording(
+                api,
+                excerpt(4),
+                Path(folder) / "run",
+                options(window_seconds=2, max_replay_seconds=1, max_calls=16),
+            )
+            self.assertEqual(len(api.requests), 5)
+            self.assertTrue((Path(folder) / "run/window-001/replays/001.wav").is_file())
+            self.assertEqual(result["status"], "partial")
+            self.assertEqual(
+                [w["status"] for w in result["windows"]], ["complete", "partial"]
+            )
+            self.assertEqual(len(result["segments"]), 2)
+
+    def test_budget_must_fit_a_whole_source_frame(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tools = AudioTools(
+                excerpt(), {}, ["replay"], folder, max_replay_seconds=1.00001
+            )
+            tools.execute("replay_audio", {**REPLAY, "start": 0, "end": 1})
+            self.assertFalse(tools.has_replay_budget())
+            with self.assertRaisesRegex(ValueError, "budget exhausted"):
+                tools.execute("replay_audio", {**REPLAY, "start": 0, "end": 0.00006})
+
+    def test_remaining_frames_are_playable_at_normal_speed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for frames in (1, 160):
+                with self.subTest(frames=frames):
+                    seconds = frames / 16_000
+                    tools = AudioTools(
+                        excerpt(), {}, ["replay"], folder, max_replay_seconds=seconds
+                    )
+                    self.assertTrue(tools.has_replay_budget())
+                    _, audio = tools.execute(
+                        "replay_audio", {**REPLAY, "start": 0, "end": seconds}
+                    )
+                    self.assertEqual(duration(audio), seconds)
+                    self.assertFalse(tools.has_replay_budget())
 
     def test_replay_speed_uses_source_seconds_for_budget(self):
         with tempfile.TemporaryDirectory() as folder:

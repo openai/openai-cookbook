@@ -21,6 +21,8 @@ Open `outputs/evaluation-demo/report.html`. The draft has a word error rate of a
 
 Install [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`. Set `OPENAI_API_KEY` in the environment for a project with access to `gpt-6.3-astra`. Stay in the sample directory. This command sends the bundled 16-second recording and replay clips to the API. It can make up to five paid requests. Only process recordings you have permission to share.
 
+When you finish reviewing the results, delete the output directories you created. The commands below save local audio, transcripts, traces and scores in `outputs/ami-worked-example` and `outputs/ami-worked-example-review`.
+
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
 ```

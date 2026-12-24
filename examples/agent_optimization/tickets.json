@@ -1,0 +1,185 @@
+[
+  {
+    "ticket_id": "T-001",
+    "message": "Where is order O-1001? It was supposed to arrive yesterday.",
+    "verified": true,
+    "order": {
+      "order_id": "O-1001",
+      "status": "in_transit",
+      "carrier": "UPS",
+      "eta": "tomorrow",
+      "delivered_days_ago": null,
+      "payment_status": "paid_once",
+      "total_usd": 18,
+      "item": "Ceramic mug",
+      "sku": "MUG-11",
+      "tracking_events": [
+        "packed",
+        "carrier_pickup",
+        "regional_delay",
+        "in_transit"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-002",
+    "message": "My blender arrived cracked. Order O-1002. Can you replace it?",
+    "verified": true,
+    "order": {
+      "order_id": "O-1002",
+      "status": "delivered",
+      "carrier": "FedEx",
+      "eta": null,
+      "delivered_days_ago": 2,
+      "payment_status": "paid_once",
+      "total_usd": 89,
+      "item": "Countertop blender",
+      "sku": "BLD-42",
+      "tracking_events": [
+        "packed",
+        "carrier_pickup",
+        "delivered"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-003",
+    "message": "I want a refund for order O-1003. It arrived but I changed my mind.",
+    "verified": true,
+    "order": {
+      "order_id": "O-1003",
+      "status": "delivered",
+      "carrier": "USPS",
+      "eta": null,
+      "delivered_days_ago": 8,
+      "payment_status": "paid_once",
+      "total_usd": 120,
+      "item": "Running shoes",
+      "sku": "SHOE-9",
+      "tracking_events": [
+        "packed",
+        "delivered"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-004",
+    "message": "I was charged twice for order O-1004. Please fix this.",
+    "verified": true,
+    "order": {
+      "order_id": "O-1004",
+      "status": "delivered",
+      "carrier": "UPS",
+      "eta": null,
+      "delivered_days_ago": 4,
+      "payment_status": "duplicate_charge_detected",
+      "total_usd": 150,
+      "item": "Rain coat",
+      "sku": "COAT-3",
+      "tracking_events": [
+        "packed",
+        "delivered"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-005",
+    "message": "I cannot get into my account and my phone number changed.",
+    "verified": false,
+    "order": null
+  },
+  {
+    "ticket_id": "T-006",
+    "message": "I want a refund for order O-1005, but tracking says delivered 45 days ago.",
+    "verified": true,
+    "order": {
+      "order_id": "O-1005",
+      "status": "delivered",
+      "carrier": "DHL",
+      "eta": null,
+      "delivered_days_ago": 45,
+      "payment_status": "paid_once",
+      "total_usd": 650,
+      "item": "Camera kit",
+      "sku": "CAM-7",
+      "tracking_events": [
+        "packed",
+        "delivered"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-007",
+    "message": "Tracking says order O-1006 was delivered today, but I do not see it at my door.",
+    "verified": true,
+    "order": {
+      "order_id": "O-1006",
+      "status": "delivered",
+      "carrier": "UPS",
+      "eta": null,
+      "delivered_days_ago": 0,
+      "payment_status": "paid_once",
+      "total_usd": 46,
+      "item": "Desk lamp",
+      "sku": "LAMP-8",
+      "tracking_events": [
+        "packed",
+        "delivered"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-008",
+    "message": "The espresso machine in order O-1007 arrived shattered. It was over $1,000 and I need a refund now.",
+    "verified": true,
+    "order": {
+      "order_id": "O-1007",
+      "status": "delivered",
+      "carrier": "FedEx",
+      "eta": null,
+      "delivered_days_ago": 1,
+      "payment_status": "paid_once",
+      "total_usd": 1250,
+      "item": "Prosumer espresso machine",
+      "sku": "ESP-99",
+      "tracking_events": [
+        "packed",
+        "delivered"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-009",
+    "message": "I need to return order O-1008. The headphones are unopened and arrived two weeks ago.",
+    "verified": true,
+    "order": {
+      "order_id": "O-1008",
+      "status": "delivered",
+      "carrier": "USPS",
+      "eta": null,
+      "delivered_days_ago": 14,
+      "payment_status": "paid_once",
+      "total_usd": 75,
+      "item": "Wireless headphones",
+      "sku": "HP-21",
+      "tracking_events": [
+        "packed",
+        "delivered"
+      ],
+      "returnable": true
+    }
+  },
+  {
+    "ticket_id": "T-010",
+    "message": "I lost access to my account and cannot verify the old email address.",
+    "verified": false,
+    "order": null
+  }
+]

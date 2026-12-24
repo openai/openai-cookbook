@@ -1,98 +1,38 @@
-# Image Generation + Editing Evals
+# Evaluate generated images and edits
 
-This folder contains a lightweight vision eval harness plus example runners for
-image generation and image editing. The code mirrors the structure of
-`examples/evals/realtime_evals/` so you can adapt it quickly.
+Use the [image generation guide](https://developers.openai.com/api/docs/guides/image-generation) to make an image. Use this sample to check whether each output meets the prompt, see which requirement failed and compare runs. The [walkthrough](../../multimodal/image_evals.md) explains the four rubrics.
 
-**Directory layout**
+## Test locally
 
-- `vision_harness/`: minimal shared library (types, runners, graders, evaluate loop)
-- `generation_harness/`: text-to-image evals (UI mockups + marketing flyer)
-- `editing_harness/`: image-edit evals (virtual try-on + logo edit)
-- `shared/`: reporting and optional rendering helpers
-
-## Quickstart
-
-Python 3.9+ required.
+From a checkout of this repository, use [uv](https://docs.astral.sh/uv/) with Python 3.14. The OpenAI SDK is the only direct runtime dependency. Tests use the public reference images under `images/` and simulated API replies. They require no key or paid calls.
 
 ```bash
-pip install -r requirements.txt
-export OPENAI_API_KEY="your_api_key"
+cd examples/evals/imagegen_evals
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B --target-version py314 .
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
 ```
 
-Run a harness:
+## Run a live evaluation
 
-- Generation: `python generation_harness/run_imagegen_evals.py`
-- Editing: `python editing_harness/run_imagegen_evals.py`
+Set `OPENAI_API_KEY` in the environment of a shell that has access to `gpt-image-2.6-sunburst` and `gpt-6.1-terra`. Keep the key out of your code. Both commands below **incur API charges**. Together they request four images, four vision grades and one flyer transcription. The editing command uploads three public reference images. The graders send the outputs and any references to the Responses API with `store=False`. Only use images you have permission to send.
 
-## What the harness does
+Run these commands in the same directory as the tests. Each creates a new folder under the corresponding harness's `results/` directory. Delete the run folders when you finish. Keep reports and images out of version control.
 
-1. Builds a small set of `TestCase` objects (prompt + criteria).
-2. Runs the image model for each case.
-3. Grades each output with an LLM judge using a strict JSON schema.
-4. Writes results and artifacts to `results/<run_id>/`.
+```bash
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python generation_harness/run_imagegen_evals.py --live --run-ocr
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python editing_harness/run_imagegen_evals.py --live
+```
 
-The harness is intentionally small so you can copy/paste parts into your own
-production eval setup.
+Each command prints a summary with `total_examples` equal to 2. Check `verdict_counts`, then open `results.json` and inspect each image at its `artifact_paths` location. Each row describes one image. `results.csv` stores lists and dictionaries as JSON fields. `summary.json` aggregates each metric over the rows that include it. A `FAIL` means the image missed a check. An API error stops the run and may leave images without a report.
 
-## Example cases
+## Choose a smaller run
 
-Generation cases:
-- `ui_checkout_mockup`: mobile checkout screen with strict text + layout rules
-- `coffee_flyer_generation`: marketing flyer with exact copy constraints
+- Pick a case from [generation](generation_harness/README.md) or [editing](editing_harness/README.md) with `--cases`. Omit the flag to run both cases in that harness.
+- Use `--model` and `--judge-model` to override the defaults. Change one variable at a time.
+- `--num-images` defaults to 1 per case. This sample accepts 1 through 10, subject to model limits. Each additional image adds a grade and, for flyers with `--run-ocr`, a transcription.
+- Set `--results-dir` for a different output root. Give `--run-name` a new name with up to 80 letters, digits, underscores or hyphens, starting with a letter or digit.
 
-Editing cases:
-- `vto_jacket_tryon`: virtual try-on with reference person + garment
-- `logo_year_edit`: precision logo text edit
+## Maintenance
 
-## Required assets (editing harness)
-
-The editing harness expects these files in `images/`:
-
-- `images/base_woman.png`
-- `images/jacket.png`
-- `images/logo_generation_1.png`
-
-## Results layout
-
-Each harness writes into its own `results/` folder:
-
-- `results/<run_id>/results.json`: per-example outputs and grades
-- `results/<run_id>/results.csv`: tabular results
-- `results/<run_id>/summary.json`: aggregated metrics
-- `results/<run_id>/artifacts/*.png`: generated or edited images
-
-Tip: keep `results/` out of git (delete after runs or add to `.gitignore`).
-
-## Common CLI flags
-
-Both harnesses accept a shared core set of flags:
-
-- `--results-dir`, `--run-name`
-- `--model` (image model under test), `--judge-model` (LLM judge)
-- `--num-images` (images per case)
-- `--cases` (comma-separated list of case ids)
-
-Generation harness adds `--image-size` and `--run-ocr` (text extraction check).
-
-## Suggested workflows
-
-- Quick smoke test:
-  - `python generation_harness/run_imagegen_evals.py --cases ui_checkout_mockup`
-  - `python editing_harness/run_imagegen_evals.py --cases vto_jacket_tryon`
-- Compare model variants: run once per model name and compare `summary.json`.
-- Use `--run-ocr` on the flyer case to validate exact text rendering.
-
-## Adapting for your use case
-
-- Replace prompts/criteria in the harness scripts.
-- Update JSON schemas to match your rubric (and parse them into `Score` values).
-- Add new cases by creating new `TestCase` objects and graders.
-- Swap the output store to change where artifacts are written.
-
-## Notes
-
-- This harness uses the OpenAI Images API and a judge model. Costs scale with
-  the number of images and judge calls.
-- Judge outputs are best treated as signals, not ground truth. Keep a small
-  human review loop for high-stakes decisions.
+This Python sample uses the existing Python evaluation harness. Other SDKs do not yet have equivalent runners here. The sample is a candidate pending a maintainer and next review date. The offline suite and Ruff run on relevant pull requests and weekly. Rerun both live commands when changing models, inputs, prompts or grading rules.

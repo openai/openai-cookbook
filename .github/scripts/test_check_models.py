@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from check_models import counts, scan
+from check_models import counts, scan, tracked
 
 
 class ShutdownWarningTests(unittest.TestCase):
@@ -55,6 +55,23 @@ class ShutdownWarningTests(unittest.TestCase):
         self.assertIn("example%250A.py", output)
         self.assertIn("(1)", output)
 
+    def test_only_tracked_env_examples(self):
+        names = ["examples/app/" + name for name in (
+            ".env.example", ".env", ".env.local", "data.example", "other.env.example",
+        )]
+        with patch("check_models.git", return_value="\0".join(names) + "\0"):
+            self.assertEqual(tracked("HEAD"), {names[0]})
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="false")
+    def test_env_example_increases(self):
+        self.example = self.example.with_name(".env.example")
+        original = "OPENAI_TTS_MODEL=today\n"
+        self.assertEqual(self.report(original, original), (0, ""))
+        total, output = self.report(original + 'B_MODEL="soon"\nC_MODEL=today', original)
+        self.assertEqual(total, 1)
+        self.assertIn("references today (1)", output)
+        self.assertIn("Warning: Model soon", output)
+
 
 class ModelTests(unittest.TestCase):
     shutdown = date(2026, 7, 23)
@@ -78,6 +95,37 @@ class ModelTests(unittest.TestCase):
         notebook = {"cells": [{"cell_type": "code", "source": [code]}]}
         self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 1})
         self.assertFalse(self.scan(".py", code.replace(self.model, self.model + "-new")))
+
+    def test_literal_env_settings_only(self):
+        text = f"""OPENAI_TTS_MODEL={self.model}  # speech
+        export MODEL_ID = '{self.model}'
+        MODEL_NAME="{self.model.upper()}"# comment
+        # MODEL="{self.model}"
+        OTHER={self.model}
+        MODEL_PATH={self.model}
+        MODEL={self.model}-new
+        MODEL={self.model}#suffix
+        MODEL='{self.model}"
+        MODEL=${{MY_MODEL:-{self.model}}}
+        """
+        self.assertEqual(self.scan(".env.example", text.replace("\n", "\r\n")), {self.model: 3})
+
+    def test_env_fallbacks_in_calls_and_assignments(self):
+        call = f'os.getenv("OPENAI_TTS_MODEL", "{self.model}")'
+        option = f'parser.add_argument("--model", default={call})'
+        lookup = f"return os.environ.get(\n'MODEL_ID', '{self.model}',\n)"
+        keyword = f'key="OPENAI_TTS_MODEL", default="{self.model}"'
+        for code in (
+            option, lookup, f"model = {call}",
+            f"os.getenv({keyword})", f"os.environ.get({keyword})",
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(".py", code), {self.model: 1})
+        self.assertEqual(self.scan(".md", f"~~~python\n{call}\n~~~"), {self.model: 1})
+        self.assertEqual(self.scan(".py", f"model = {call}\nreturn {call}"), {self.model: 2})
+        self.assertFalse(self.scan(".py", call[:-1] + ' + "-new")'))
+        self.assertFalse(self.scan(".py", call.replace("OPENAI_TTS_MODEL", "SOME_LABEL")))
+        self.assertFalse(self.scan(".py", call.replace(self.model, self.model + "-new")))
 
     def test_notebook_ignores_outputs_and_prose(self):
         code = f'model="{self.model}"'

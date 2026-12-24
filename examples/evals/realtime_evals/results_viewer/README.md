@@ -42,7 +42,7 @@ The viewer expects each saved run directory to contain:
 - `summary.json` for aggregate metrics
 - `results.csv` for per-example results
 
-The viewer opens files only under the run directory or `examples/evals/realtime_evals`. If you generated walk recordings in a separate temporary directory, open those recordings directly.
+For walk runs, the viewer skips input recordings outside the run directory and `examples/evals/realtime_evals`. Open recordings from the temporary directory in the [walk example](../walk_harness/README.md#generate-one-optional-recording) directly.
 
 For crawl and walk runs, the app can also display the following files.
 

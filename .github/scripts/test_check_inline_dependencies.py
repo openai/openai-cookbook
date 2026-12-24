@@ -158,29 +158,78 @@ class InlineTests(unittest.TestCase):
                     self.assertIn("Audited 1 scripts", output)
                     self.assertIn(f"Found {count} total", output)
 
-    def test_incomplete_report_includes_matches_before_and_after_a_failure(self):
+    def test_full_scans_keep_matches_before_and_after_a_failure(self):
         findings = [
-            {("private-one", "private-id")},
+            {("private-one", "private-id-1")},
             subprocess.TimeoutExpired("uv", 90),
-            {("private-two", "private-id")},
+            {("private-two", "private-id-2")},
         ]
         paths = {f"examples/private-{i}.py" for i in range(3)}
-        output = io.StringIO()
+        for report in (False, True):
+            output = io.StringIO()
+            with (
+                self.subTest(report=report),
+                patch.object(check, "tracked", return_value=paths),
+                patch.object(
+                    check, "git", side_effect=[script(f"lib{i}") for i in range(3)]
+                ),
+                patch.object(check, "audit", side_effect=findings),
+                redirect_stdout(output),
+                redirect_stderr(output),
+            ):
+                self.assertEqual(check.scan(False, report=report), 2)
+                text = output.getvalue()
+                self.assertIn("Incomplete audit. 2 checked, 1 failed.", text)
+                self.assertIn("2 confirmed advisory matches", text)
+                if report:
+                    self.assertEqual(text.count("::warning::"), 1)
+                    self.assertNotIn("private-", text)
+                else:
+                    self.assertIn("private-one private-id-1", text)
+                    self.assertIn('Could not audit "examples/private-1.py"', text)
+                    self.assertIn("private-two private-id-2", text)
+                    self.assertNotIn("::warning::", text)
+
+    def test_report_flushes_a_warning_before_a_later_resolver_stalls(self):
+        buffered = io.BytesIO()
+
+        def resolve(dependencies):
+            if dependencies == ("first",):
+                return {("private-dep", "private-id")}
+            # Check the bytes a runner could read before terminating a stuck job.
+            warning = buffered.getvalue()
+            self.assertIn(b"::warning::", warning)
+            self.assertNotIn(b"private-", warning)
+            raise subprocess.TimeoutExpired("uv", 90)
+
         with (
-            patch.object(check, "tracked", return_value=paths),
+            io.TextIOWrapper(buffered, encoding="utf-8") as output,
             patch.object(
-                check, "git", side_effect=[script(f"lib{i}") for i in range(3)]
+                check, "tracked", return_value={"private-a.py", "private-b.py"}
             ),
-            patch.object(check, "audit", side_effect=findings),
+            patch.object(check, "git", side_effect=[script("first"), script("next")]),
+            patch.object(check, "audit", side_effect=resolve),
             redirect_stdout(output),
-            redirect_stderr(output),
+            redirect_stderr(io.StringIO()),
         ):
             self.assertEqual(check.scan(False, report=True), 2)
-        text = output.getvalue()
-        self.assertIn("::warning::Found 2 advisory matches", text)
-        self.assertIn("Incomplete audit", text)
-        self.assertIn("2 checked, 1 failed", text)
-        self.assertNotIn("private-", text)
+
+    def test_changed_stops_at_the_first_error(self):
+        paths = {"examples/a.py", "examples/b.py"}
+        with (
+            patch.object(check, "tracked", side_effect=[paths, set()]),
+            patch.object(
+                check,
+                "git",
+                side_effect=[b"examples/a.py\0examples/b.py\0", script("a")],
+            ),
+            patch.object(
+                check, "audit", side_effect=check.AuditError("unresolved")
+            ) as run,
+            redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(check.scan(True), 2)
+            run.assert_called_once_with(("a",))
 
     def test_base_comparison(self):
         old, new = script("a==1"), script("a==2")

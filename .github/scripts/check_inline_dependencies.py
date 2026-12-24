@@ -3,8 +3,8 @@
 Install the pinned uv and packaging versions from dependency-review.yml.
 Run this file from the repository root for a full audit of HEAD. In PRs,
 --changed checks new advisories against the merge commit's first parent.
-The weekly --report checks every script and warns without publishing details.
-An incomplete report still warns about known matches and exits with status 2.
+The weekly --report warns on the first match without publishing details.
+Both full scans continue past individual failures and exit 2 if incomplete.
 Run without flags locally to see the affected dependencies and advisory IDs.
 This checks a fresh resolution, not installed packages or script lockfiles.
 """
@@ -23,6 +23,10 @@ from pathlib import Path
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
+
+LOCAL_CHECK = (
+    "Run python -I .github/scripts/check_inline_dependencies.py locally for details."
+)
 
 
 class AuditError(ValueError):
@@ -180,37 +184,44 @@ def scan(changed, *, report=False):
             TypeError,
             ValueError,
         ) as error:
-            if report:
-                failed += 1
-                continue
-            reason = (
-                str(error)
-                if isinstance(error, AuditError)
-                else "check metadata and uv availability"
-            )
-            print(f"Could not audit {label} ({reason}).", file=sys.stderr)
-            return 2
-        if alerts:
-            total += len(alerts)
-            if report:
-                continue
+            if not report:
+                reason = (
+                    str(error)
+                    if isinstance(error, AuditError)
+                    else "check metadata and uv availability"
+                )
+                print(f"Could not audit {label} ({reason}).", file=sys.stderr)
+            if changed:
+                return 2
+            failed += 1
+            continue
+        if not alerts:
+            continue
+        if report:
+            if total == 0:
+                # A later resolution can outlast the job. Publish the first count now.
+                noun = "match" if len(alerts) == 1 else "matches"
+                print(
+                    f"::warning::Found {len(alerts)} advisory {noun} so far. {LOCAL_CHECK}",
+                    flush=True,
+                )
+        else:
             print(f"Review dependencies in {label}")
             if changed:
                 print("Run the full check locally for package and advisory IDs.")
             else:
                 for package, advisory in sorted(alerts):
                     print(f"  {package} {advisory}")
-    if report and total:
-        print(
-            f"::warning::Found {total} advisory matches in inline dependencies. Run "
-            "python -I .github/scripts/check_inline_dependencies.py locally for details."
-        )
+        total += len(alerts)
     if failed:
+        noun = "match" if total == 1 else "matches"
         print(
             f"Incomplete audit. {checked} checked, {failed} failed. "
-            "Run python -I .github/scripts/check_inline_dependencies.py locally.",
+            f"{total} confirmed advisory {noun}.",
             file=sys.stderr,
         )
+        if report and not total:
+            print(LOCAL_CHECK, file=sys.stderr)
         return 2
     print(
         f"Audited {checked} scripts. Found {total} {'new' if changed else 'total'} advisory matches."

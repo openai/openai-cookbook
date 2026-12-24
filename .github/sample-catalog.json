@@ -543,10 +543,16 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/live-prompting",
-    "source": null,
-    "models": null,
+    "source": "examples/audio/sop_voice_workflows/delivery/runner.py",
+    "models": [
+      "gpt-live-1.2",
+      "gpt-6.1-terra",
+      "gpt-6-luna",
+      "gpt-6.2-sol"
+    ],
     "dependencies": [
-      "examples/audio/sop_voice_workflows/requirements.txt"
+      "examples/audio/sop_voice_workflows/requirements.txt",
+      "examples/audio/sop_voice_workflows/requirements-dev.txt"
     ],
     "tests": [
       "examples/audio/sop_voice_workflows/delivery/test_consent.py",
@@ -555,6 +561,7 @@
       "examples/audio/sop_voice_workflows/delivery/test_runner.py",
       "examples/audio/sop_voice_workflows/delivery/test_store.py",
       "examples/audio/sop_voice_workflows/tests/test_audio_device.py",
+      "examples/audio/sop_voice_workflows/tests/test_cli.py",
       "examples/audio/sop_voice_workflows/tests/test_interview.py"
     ]
   },

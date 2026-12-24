@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import math
 from pathlib import Path
 import signal
 import sqlite3
@@ -15,7 +16,7 @@ from .store import ATS
 
 
 async def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--mic", action="store_true")
     source.add_argument("--input-wav", type=Path)
@@ -46,8 +47,9 @@ async def main():
         finally:
             store.close()
         return 0
-    if args.duration <= 0:
+    if not math.isfinite(args.duration) or args.duration <= 0:
         parser.error("Choose a positive duration")
+    key = api_key()
     source = MicrophoneAudio() if args.mic else WavAudio(args.input_wav)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -58,7 +60,7 @@ async def main():
         result = await run_interview(
             source,
             args.output,
-            api_key=api_key(),
+            api_key=key,
             duration=args.duration,
             voice=args.voice,
             stop=stop,
@@ -81,4 +83,4 @@ if __name__ == "__main__":
             f"Interview could not start ({type(exc).__name__}). Check the input, configuration, and output path.",
             file=sys.stderr,
         )
-        raise SystemExit(1)
+        raise SystemExit(1) from None

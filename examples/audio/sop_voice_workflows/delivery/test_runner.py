@@ -90,11 +90,11 @@ def test_model_cannot_turn_a_changed_destination_into_permission():
 
 
 def test_store_defaults_to_terra_and_comparison_is_explicit():
-    args = runner.parse_args(["--out", "runs/store"])
+    args = runner.parse_args(["--live", "--out", "runs/store"])
     assert args.models == ["gpt-6.1-terra"]
     assert runner.request(args.models[0], [], [])["model"] == "gpt-6.1-terra"
 
-    args = runner.parse_args(["--out", "runs/paired", "--models", *runner.MODELS])
+    args = runner.parse_args(["--live", "--out", "runs/paired", "--models", *runner.MODELS])
     assert args.models == ["gpt-6-luna", "gpt-6.1-terra"]
 
 
@@ -129,7 +129,7 @@ def test_backend_error_fails_the_campaign_and_preserves_trace(tmp_path, monkeypa
     monkeypatch.setattr(runner, "http_sender", unavailable)
     monkeypatch.setenv("OPENAI_API_KEY", "offline-stub")
     out = tmp_path / "run"
-    args = runner.parse_args(["--ids", "credit_counteroffer", "--out", str(out)])
+    args = runner.parse_args(["--live", "--ids", "credit_counteroffer", "--out", str(out)])
     assert asyncio.run(runner.main(args)) == 1
     record = json.loads(next(out.glob("*__*.json")).read_text())
     assert record["status"] == "error" and not record["grade"]["pass"]
@@ -140,7 +140,7 @@ def test_backend_error_fails_the_campaign_and_preserves_trace(tmp_path, monkeypa
     [
         (["--reference", "--ids", "credit_counteroffer"], "status_to_damage"),
         (["--reference", "--ids", "unknown"], "valid case IDs"),
-        (["--ids", "credit_accept"], "OPENAI_API_KEY"),
+        (["--live", "--ids", "credit_accept"], "OPENAI_API_KEY"),
     ],
 )
 def test_cli_preflight_fails_before_claiming_the_output_directory(tmp_path, extra, reason):

@@ -1112,5 +1112,23 @@
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/translation-smoke.test.js",
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/scripts/smoke-realtime.mjs"
     ]
+  },
+  {
+    "entry": "examples/agents_sdk/deployment_manager/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/integrations-observability#tracing",
+    "source": "examples/agents_sdk/deployment_manager/app/main.py",
+    "models": [],
+    "dependencies": [
+      "examples/agents_sdk/deployment_manager/pyproject.toml",
+      "examples/agents_sdk/deployment_manager/uv.lock",
+      "examples/agents_sdk/deployment_manager/package.json",
+      "examples/agents_sdk/deployment_manager/package-lock.json"
+    ],
+    "tests": [
+      "examples/agents_sdk/deployment_manager/tests/test_request_validation.py"
+    ]
   }
 ]

@@ -24,6 +24,7 @@ def main() -> None:
         [
             "uv",
             "run",
+            "--locked",
             "python",
             "-m",
             "app.main",

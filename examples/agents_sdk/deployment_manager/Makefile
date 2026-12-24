@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 UV ?= uv
-PYTHON := $(UV) run --no-sync python
+PYTHON := $(UV) run --locked python
 NPM ?= npm
 HOST ?= 127.0.0.1
 PORT ?= 8732
@@ -23,14 +23,11 @@ help:
 	@echo "  logs       Tail the manager log"
 	@echo "  deploy     Deploy PROJECT_PATH through the manager"
 
-node_modules: package.json
-	$(NPM) install
-
-frontend-install: node_modules
+frontend-install:
+	$(NPM) ci --include=dev --ignore-scripts
 
 setup: frontend-install
-	$(UV) venv --allow-existing
-	$(UV) pip install -e .
+	$(UV) sync --locked
 
 py-compile:
 	$(PYTHON) -m py_compile app/*.py scripts/*.py

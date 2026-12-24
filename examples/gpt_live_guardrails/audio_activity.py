@@ -1,7 +1,7 @@
 """Bounded PCM metering for a UI, independent of API turn boundaries.
 
 Audio callbacks only enqueue short PCM blocks. RMS calculation happens when the
-notebook samples the meter, never on the PortAudio callback thread.
+application samples the meter, never on the PortAudio callback thread.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ class AudioActivity:
             if rms >= self.threshold:
                 self._last_signal_end = end
                 self._has_activity = True
-            # Stale blocks must not light up the meter after a busy notebook cell.
+            # Stale blocks must not light up the meter after a delay on the main thread.
             if now - end <= 0.15:
                 peak = max(peak, rms)
                 fresh = True

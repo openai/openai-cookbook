@@ -1,4 +1,4 @@
-"""Correlate Decisions answers about user input and run notebook interventions.
+"""Correlate Decisions answers about user input and run input interventions.
 
 Here, an answer is a named Decisions result, not the assistant's spoken reply.
 This module does not register an output guardrail or classify assistant speech.
@@ -64,9 +64,9 @@ is incomplete. Otherwise, classify as on_topic.
 
 
 def off_topic_instructions(system_prompt_details):
-    """Render the approved prompt; trigger definitions and actions live in the notebook."""
+    """Render the approved prompt; trigger definitions and actions live in policies.py."""
     if not isinstance(system_prompt_details, str) or not system_prompt_details.strip():
-        raise ValueError('Define the business scope in system_prompt_details in the notebook.')
+        raise ValueError('Define the business scope in system_prompt_details in policies.py.')
     prompt = SYSTEM_PROMPT.format(system_prompt_details=system_prompt_details)
     return (
         f"{prompt}\n\nThe text to evaluate is the latest user utterance available at this transcript trigger. Use earlier conversation only as context; evaluate this speaker's text, not the other speaker's text."
@@ -87,7 +87,7 @@ class OffTopicDetector:
         if (input_check is None) != (input_action is None):
             raise ValueError("input_check and input_action must be supplied together")
         self.triggers = deepcopy(tuple(triggers))
-        # Accepted names/choices come from the notebook's input questions.
+        # Accepted names/choices come from the configured input questions.
         self.question_choices = {
             question["name"]: {choice["value"] for choice in question["choices"]}
             for trigger in self.triggers

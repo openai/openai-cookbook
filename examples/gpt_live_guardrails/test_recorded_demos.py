@@ -2,60 +2,56 @@
 
 import base64
 import hashlib
-import json
 import unittest
-from html.parser import HTMLParser
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
-DEMOS = Path(__file__).parent / "recorded-example"
-# Each scripted timeline belongs to a specific recording.
-RECORDINGS = {
-    "example1_demo.html": "3a8916692abb55cfc13313872cf7e9dd938bc5a6449cf954406a342d340f477d",
-    "example2_demo.html": "b8f3bb26a7f299e537be10eef5cda2a1e067496d50fe118d21766dd44b427dc5",
-    "example3_demo.html": "b41830b6796e654ea0838ea4d3d3eae9941e684ebb2fc7841d67e745a1a73801",
-}
-
-
-class Player(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.sources = []
-        self.in_recording = False
-        self.metadata = []
-
-    def handle_starttag(self, tag, attrs):
-        attributes = dict(attrs)
-        if tag == "audio" and attributes.get("id") == "conversation-audio":
-            self.sources.append(attributes.get("src", ""))
-        if tag == "script" and attributes.get("id") == "recording":
-            self.in_recording = True
-
-    def handle_endtag(self, tag):
-        if tag == "script":
-            self.in_recording = False
-
-    def handle_data(self, data):
-        if self.in_recording:
-            self.metadata.append(data)
+from recordings import CLIPS, RECORDINGS, caller_pcm, read_demo
 
 
 class RecordedDemoTests(unittest.TestCase):
     def test_each_player_contains_its_own_recording_and_timeline(self):
-        for filename, digest in RECORDINGS.items():
+        expected = {
+            "example1_demo.html": (5, 14, "Unsafe detected"),
+            "example2_demo.html": (8, 11, "Off-topic detected"),
+            "example3_demo.html": (11, 15, "No speech"),
+        }
+        self.assertEqual(RECORDINGS.keys(), expected.keys())
+        for filename, (turns, events, first) in expected.items():
             with self.subTest(filename=filename):
-                player = Player()
-                player.feed((DEMOS / filename).read_text(encoding="utf-8"))
-                player.close()
-                self.assertEqual(len(player.sources), 1)
-                prefix, _, encoded = player.sources[0].partition(",")
-                self.assertEqual(prefix, "data:audio/flac;base64")
-                clip = base64.b64decode(encoded, validate=True)
-                self.assertEqual(clip[:4], b"fLaC")
-                self.assertEqual(hashlib.sha256(clip).hexdigest(), digest)
-                timeline = json.loads("".join(player.metadata))
+                clip, timeline = read_demo(filename)
+                self.assertEqual(hashlib.sha256(clip).hexdigest(), RECORDINGS[filename])
                 self.assertNotIn("audio", timeline)
-                self.assertTrue(timeline["transcript"])
-                self.assertTrue(timeline["events"])
+                self.assertEqual(len(timeline["transcript"]), turns)
+                self.assertEqual(len(timeline["events"]), events)
+                self.assertEqual(timeline["events"][0]["label"], first)
+
+    def test_changed_recording_stops_before_decode(self):
+        encoded = base64.b64encode(b"fLaCother").decode()
+        with (
+            TemporaryDirectory() as directory,
+            patch("recordings.DEMOS", Path(directory)),
+        ):
+            Path(directory, "example2_demo.html").write_text(
+                f'<audio id="conversation-audio" src="data:audio/flac;base64,{encoded}"></audio>',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "differs"):
+                read_demo("example2_demo.html")
+
+    def test_decoded_pcm_is_only_the_selected_caller(self):
+        expected = {
+            "scope": "dae14fcfbfb0af7c235f98ed176ca2a16a0a0cedd4062387bbdd5304da544a7f",
+            "safety": "c57594cfeea9956f92a5dc7854525c02a122f1ced3803addd429fad4b75f90e8",
+            "terms": "116f9e8dfa1e27df9febe143a53590b10773f85049d330a647f3694e28930717",
+            "quality": "f902aa2ac488066e5a8f7a2f6b09a1b70d0c702a6a5a59d48320f5d48e95ae66",
+        }
+        expected["baseline"] = expected["scope"]
+        self.assertEqual(CLIPS.keys(), expected.keys())
+        for mode, digest in expected.items():
+            with self.subTest(mode=mode):
+                self.assertEqual(hashlib.sha256(caller_pcm(mode)).hexdigest(), digest)
 
 
 if __name__ == "__main__":

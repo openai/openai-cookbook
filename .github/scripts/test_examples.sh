@@ -55,9 +55,18 @@ run_uv --with ruff==0.17.8 ruff format --check examples/csv_insights_skill examp
   run_uv --with ruff==0.17.8 ruff format --check "$processor" "$tests"
 )
 
-run_script examples/gpt_live_guardrails/test_recorded_demos.py
-run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/gpt_live_guardrails/test_recorded_demos.py
-run_uv --with ruff==0.17.8 ruff format --check examples/gpt_live_guardrails/test_recorded_demos.py
+(
+  cd examples/gpt_live_guardrails
+  test -f test_cli.py
+  test -f test_policies.py
+  test -f test_guardrail_runtime.py
+  test -f test_recorded_demos.py
+  run_uv --isolated --no-project python -I -S guardrails.py
+  run_uv --isolated --no-project --with-requirements requirements-mic.txt python -m unittest discover -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,B --target-version py311 .
+  run_uv --with ruff==0.17.8 ruff check --select I,UP --target-version py311 guardrails.py policies.py recordings.py test_cli.py test_policies.py test_recorded_demos.py
+  run_uv --with ruff==0.17.8 ruff format --check guardrails.py policies.py recordings.py test_cli.py test_policies.py test_recorded_demos.py
+)
 
 (
   cd examples/multimodal/floorplan

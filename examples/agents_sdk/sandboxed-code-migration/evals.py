@@ -48,7 +48,8 @@ def check_patch(task_name: str, patch: str, changed_files: list[str]) -> None:
     ):
         raise ValueError("Expected the two application files and their two tests.")
 
-    lines = patch.splitlines()
+    # Match the SDK's line boundaries. Other Unicode separators are file content.
+    lines = patch.split("\n")
     if not lines or lines[0] != "*** Begin Patch" or lines[-1] != "*** End Patch":
         raise ValueError("Expected one complete apply_patch patch.")
     updates: dict[str, list[str]] = {}
@@ -124,7 +125,7 @@ def validate_migration_artifacts(
     if "responses" not in report or "test" not in report:
         raise ValueError("Expected a report covering Responses and tests.")
     audit = read_file(output_dir / "migration_audit.jsonl")
-    events = [json.loads(line) for line in audit.splitlines() if line.strip()]
+    events = [json.loads(line) for line in audit.split("\n") if line.strip()]
     if (
         not events
         or not all(isinstance(event, dict) for event in events)

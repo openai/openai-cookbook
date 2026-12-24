@@ -154,6 +154,11 @@ def test_patch_must_match_the_result(campaign: Path) -> None:
             "*** Update File: ../test_client.py",
         ),
         ("-class FakeChatCompletions:", "-class NoSuchClient:"),
+        ("\n+class FakeResponses:", "\u2028+class FakeResponses:"),
+        (
+            "\n+    return completion.output_text",
+            "\f+    return completion.output_text",
+        ),
         ("-class FakeChatCompletions:", "*** End of File\n-class FakeChatCompletions:"),
         ("+    return completion.output_text", "+    return completion.text"),
     ],

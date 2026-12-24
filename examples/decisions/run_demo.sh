@@ -1,25 +1,22 @@
 #!/usr/bin/env bash
-# Display a small live routing batch; no evaluation framework or installation.
+# Prompt only for an explicit live run from an interactive terminal.
 set +x
 set -euo pipefail
-script_dir="$(cd "$(dirname "$0")" && pwd)"
+script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+runner="$script_dir/run_customer_request_routing.py"
+live=0
 for arg in "$@"; do
   case "$arg" in
-    --help|-h|--preview) exec python3 "$script_dir/run_customer_request_routing.py" "$@" ;;
+    --help|-h|--preview) exec python3 "$runner" "$@" ;;
+    --live) live=1 ;;
   esac
 done
-trap 'unset OPENAI_API_KEY' EXIT
-if [[ -z "${OPENAI_API_KEY:-}" ]]; then
-  if ! read -r -s -p "Paste API key (hidden): " OPENAI_API_KEY; then
-    printf '\nNo key supplied; no API request was made.\n'
+if [[ "$live" == 1 && -z "${OPENAI_API_KEY:-}" ]]; then
+  if [[ ! -t 0 ]] || ! IFS= read -r -s -p "Paste API key (hidden): " OPENAI_API_KEY; then
+    printf '%s\n' "Set OPENAI_API_KEY for a live run. No requests sent." >&2
     exit 1
   fi
   printf '\n'
+  export OPENAI_API_KEY
 fi
-if [[ -z "$OPENAI_API_KEY" ]]; then
-  echo "No key supplied; no API request was made."
-  exit 1
-fi
-export OPENAI_API_KEY
-echo "Starting live routing demo: 10 public customer-support examples, or one with --message. No automatic retries."
-python3 "$script_dir/run_customer_request_routing.py" "$@"
+exec python3 "$runner" "$@"

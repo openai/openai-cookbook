@@ -2,13 +2,15 @@
 
 import argparse
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 
 DATES = Path(__file__).resolve().parents[1] / "model-shutdowns.json"
+WARNING_DAYS = 30
 EXTENSIONS = {".py", ".ipynb", ".md", ".mdx", ".js", ".ts", ".jsx", ".tsx"}
 # Match quoted literal defaults. Dynamic values need review by the sample owner.
 MODEL = re.compile(
@@ -56,6 +58,7 @@ def tracked(rev):
 def scan(changed, today):
     dates = json.loads(DATES.read_text(encoding="utf-8"))
     shutdowns = {model: date.fromisoformat(day) for model, day in dates.items()}
+    cutoff = today + timedelta(days=WARNING_DAYS)
     files = tracked("HEAD")
     if changed:
         # GitHub checks out a PR merge commit. Its first parent is the target.
@@ -67,10 +70,21 @@ def scan(changed, today):
         if path.is_symlink():
             continue
         suffix = path.suffix.lower()
-        found = counts(suffix, path.read_text(encoding="utf-8", errors="replace"), shutdowns, today)
+        found = counts(suffix, path.read_text(encoding="utf-8", errors="replace"), shutdowns, cutoff)
         if changed and found and name in previous:
-            found -= counts(suffix, git("show", f"HEAD^1:{name}"), shutdowns, today)
+            found -= counts(suffix, git("show", f"HEAD^1:{name}"), shutdowns, cutoff)
         for model, count in sorted(found.items()):
+            if shutdowns[model] > today:
+                message = (
+                    f"Model {model} shuts down on {shutdowns[model]} UTC. "
+                    f"Check {json.dumps(name)} ({count})."
+                )
+                if os.environ.get("GITHUB_ACTIONS") == "true":
+                    # JSON quoting escapes line breaks. Protect literal percent escapes too.
+                    print("::warning::" + message.replace("%", "%25"))
+                else:
+                    print("Warning: " + message)
+                continue
             print(f"File {json.dumps(name)} references {model} ({count}), shutdown {shutdowns[model]}")
             total += count
     return total

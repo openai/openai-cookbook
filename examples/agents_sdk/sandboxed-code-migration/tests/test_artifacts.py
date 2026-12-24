@@ -205,6 +205,31 @@ def test_unlisted_service_directory(campaign: Path) -> None:
         validate_output_root(campaign)
 
 
+@pytest.mark.parametrize(
+    "filename,key,bad",
+    [
+        ("migration_result.json", "check_result", "failed"),
+        ("batch_summary.json", "final_test_result", "not_run"),
+        ("migration_audit.jsonl", "event", "tool_called"),
+    ],
+)
+def test_conflicting_fields(campaign: Path, filename: str, key: str, bad: str) -> None:
+    root = (
+        campaign
+        if filename == "batch_summary.json"
+        else campaign / "support_reply_service"
+    )
+    artifact = root / filename
+    original = artifact.read_text(encoding="utf-8")
+    field = json.dumps(key) + ":"
+    assert original.count(field) == 1
+    artifact.write_text(
+        original.replace(field, f"{field}{json.dumps(bad)},{field}"), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="Duplicate"):
+        validate_output_root(campaign)
+
+
 def test_incomplete_audit(campaign: Path) -> None:
     log = campaign / "support_reply_service/migration_audit.jsonl"
     append_audit_event(log, {"event": "tool_called"})

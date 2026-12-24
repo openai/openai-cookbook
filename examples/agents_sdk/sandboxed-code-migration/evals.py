@@ -24,8 +24,16 @@ def read_file(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # A later "passed" must never hide an earlier "failed" for the same field.
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate field in JSON artifact.")
+    return fields
+
+
 def read_json(path: Path) -> dict[str, Any]:
-    payload = json.loads(read_file(path))
+    payload = json.loads(read_file(path), object_pairs_hook=unique_fields)
     if not isinstance(payload, dict):
         raise ValueError(f"{path} must contain a JSON object.")
     return payload
@@ -125,7 +133,11 @@ def validate_migration_artifacts(
     if "responses" not in report or "test" not in report:
         raise ValueError("Expected a report covering Responses and tests.")
     audit = read_file(output_dir / "migration_audit.jsonl")
-    events = [json.loads(line) for line in audit.split("\n") if line.strip()]
+    events = [
+        json.loads(line, object_pairs_hook=unique_fields)
+        for line in audit.split("\n")
+        if line.strip()
+    ]
     if (
         not events
         or not all(isinstance(event, dict) for event in events)

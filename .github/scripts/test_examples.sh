@@ -19,6 +19,17 @@ run_script() {
   run_uv --script "$1" -v
 }
 
+(
+  cd examples/gpt-5/personalities
+  test -f test_compare.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_compare.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/csv_insights_skill examples/test_skills_in_api.py
+run_uv --with ruff==0.17.8 ruff format --check examples/csv_insights_skill examples/test_skills_in_api.py
+
 for app in document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
@@ -26,6 +37,14 @@ done
 for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b modal oci vercel; do
   run_script "examples/agents_api/sandboxes/$provider/application_managed/test_${provider}_lifecycle.py"
 done
+
+(
+  cd examples/agents_sdk/context_personalization
+  test -f test_concierge.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_concierge.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
 
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py
@@ -38,15 +57,39 @@ run_script examples/multimodal/test_transparent_image_assets.py
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
+(
+  cd examples/agents_sdk/deployment_manager
+  test -f tests/test_request_validation.py
+  run_uv --isolated --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
+  run_uv --no-project --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 app/main.py tests/test_request_validation.py
+  run_uv --no-project --with ruff==0.17.8 ruff format --check app/main.py tests/test_request_validation.py
+)
+
 # Discovery puts the example's own modules on the import path. Guard against
 # an accidental deletion turning discovery into a successful zero-test run.
 test -f examples/decisions/test_customer_request_routing.py
 run_uv python -m unittest discover -s examples/decisions -p test_customer_request_routing.py -v
 
 (
+  cd examples/audio/transcription_migration
+  test -f test_transcribe.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_transcribe.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
   cd examples/audio/audio_understanding_voice_tuning
   test -f tests/test_notebook_replay.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s tests -v
+)
+
+(
+  cd examples/evals/imagegen_evals
+  test -f test_image_evals.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
 )
 
 # These tests arrive in separate changes. Once a suite reaches main, deleting
@@ -68,3 +111,11 @@ run_if_present examples/decisions/product_content_review/test_product_content_re
   --with-requirements examples/decisions/product_content_review/requirements.txt
 run_if_present examples/multimodal/test_document_understanding.py \
   --with openai --with pillow --with ipython
+
+(
+  cd examples/codex/prompting
+  test -f test_prompting.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_prompting.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)

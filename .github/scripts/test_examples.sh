@@ -248,6 +248,8 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 
 (
   cd examples/evals/realtime_evals
+  # A plain install should match the runtime export without the optional tools.
+  uv export --locked --no-header | diff -u <(sed '/^#/d' requirements.txt) -
   # Both pip fallbacks must install the versions and hashes in uv.lock.
   uv export --locked --no-dev --no-header | diff -u <(sed '/^#/d' requirements.txt) -
   uv export --locked --no-header --group dev | diff -u <(sed '/^#/d' requirements-dev.txt) -
@@ -256,9 +258,9 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   for harness in crawl walk run; do
     run_uv --isolated --locked --no-dev python "${harness}_harness/run_realtime_evals.py" --help > /dev/null
   done
-  run_uv --isolated --locked ruff check .
-  run_uv --isolated --locked mypy --explicit-package-bases .
-  run_uv --isolated --locked python -m pytest -q tests
+  run_uv --isolated --locked --group dev ruff check .
+  run_uv --isolated --locked --group dev mypy --explicit-package-bases .
+  run_uv --isolated --locked --group dev python -m pytest -q tests
 )
 
 # These tests arrive in separate changes. Once a suite reaches main, deleting

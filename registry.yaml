@@ -38,8 +38,8 @@
     - agents-sdk
     - evals
 
-- title: Audio Understanding Diarization Cookbook
-  path: examples/audio/diarization/audio_understanding_diarization.ipynb
+- title: Review speaker labels and timing with audio understanding
+  path: examples/audio/diarization/audio_understanding_diarization.md
   slug: audio-understanding-diarization
   description: Replay unclear speech, compare voices, and check changes to speaker labels, timing, and words against an annotated meeting transcript.
   date: '2026-12-11'

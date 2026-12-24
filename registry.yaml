@@ -623,9 +623,10 @@
     - open-models
     - gpt-oss-providers
 
-- title: GPT-5 Prompt Migration and Improvement Using the New Optimizer
+- title: GPT-5 prompt migration with the Prompt Optimizer
   path: examples/gpt-5/prompt-optimization-cookbook.ipynb
   slug: prompt-optimization-cookbook
+  archived: true
   date: 2025-08-07
   authors:
     - rajpathak-openai

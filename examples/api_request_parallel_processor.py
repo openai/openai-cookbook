@@ -70,7 +70,7 @@ def request_headers(request_url: str, api_key: str | None) -> dict[str, str]:
     """Never send the default key to a different service or to a redirect."""
     url = urlsplit(request_url)
     azure = url.path.startswith("/openai/deployments/")
-    if not api_key:
+    if api_key is None:
         if url.netloc.lower() in {"api.openai.com", "api.openai.com:443"} and not azure:
             variable = "OPENAI_API_KEY"
         elif azure and re.fullmatch(
@@ -82,7 +82,12 @@ def request_headers(request_url: str, api_key: str | None) -> dict[str, str]:
         api_key = os.environ.get(variable)
         if not api_key:
             raise ValueError(f"Set {variable} for this endpoint.")
-    if not api_key.isascii() or not api_key.isprintable() or api_key.strip() != api_key:
+    if (
+        not api_key
+        or not api_key.isascii()
+        or not api_key.isprintable()
+        or api_key.strip() != api_key
+    ):
         raise ValueError("Check the API key format.")
     return {"api-key": api_key} if azure else {"Authorization": f"Bearer {api_key}"}
 
@@ -394,8 +399,7 @@ async def process_api_requests_from_file(
             return 0
 
         headers = request_headers(request_url, api_key)
-        timeout = aiohttp.ClientTimeout(total=60)
-        async with aiohttp.ClientSession(headers=headers, timeout=timeout) as session:
+        async with aiohttp.ClientSession(headers=headers) as session:
             # Exclusive creation protects the input, aliases and previous runs.
             with open(
                 save_filepath,

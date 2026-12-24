@@ -21,6 +21,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from aiohttp import ClientSession
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import api_request_parallel_processor as processor
@@ -229,6 +231,50 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             [json.loads(line)["model"] for line in SAMPLE.read_text().splitlines()],
             ["text-embedding-3-small"] * 3,
         )
+
+    async def test_empty_explicit_key_does_not_use_the_environment(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "other-project"}):
+            with self.assertRaises(ValueError):
+                await self.process(api_key="")
+            self.client.assert_not_called()
+            self.assertFalse(self.output.exists())
+            await self.process(api_key=None)
+            self.assertEqual(
+                self.client.call_args.kwargs["headers"],
+                {"Authorization": "Bearer other-project"},
+            )
+
+    async def test_slow_chat_response_is_saved_without_replaying(self):
+        row = {
+            "model": "test",
+            "messages": [{"role": "user", "content": "hello"}],
+            "max_completion_tokens": 100,
+        }
+        reply = {"choices": [{"message": {"content": "hi"}}]}
+        self.input.write_text(json.dumps(row) + "\n", encoding="utf-8")
+
+        def slow_post(session, url, **kwargs):
+            # Simulate 90 seconds to first headers using the effective timeout.
+            timeout = kwargs.get("timeout", session.timeout)
+            if any(
+                limit and limit < 90 for limit in (timeout.total, timeout.sock_read)
+            ):
+                raise TimeoutError
+            return response(data=reply)
+
+        self.client.side_effect = ClientSession
+        with (
+            patch.object(
+                ClientSession, "post", autospec=True, side_effect=slow_post
+            ) as post,
+            patch.object(processor, "retry_delay", return_value=0),
+        ):
+            failures = await self.process(
+                request_url="https://api.openai.com/v1/chat/completions"
+            )
+        post.assert_called_once()
+        self.assertEqual(failures, 0)
+        self.assertEqual(self.results(), [[row, reply]])
 
     async def test_rejects_limits_or_oversize_before_dispatch(self):
         for option in [

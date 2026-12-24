@@ -7,6 +7,7 @@ import os
 import sys
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -19,14 +20,16 @@ from agents import ModelSettings, Runner
 from agents.mcp import MCPServer, MCPServerStreamableHttp
 from agents.run import RunConfig
 from agents.sandbox import Manifest, SandboxAgent, SandboxRunConfig
-from agents.sandbox.capabilities import ApplyPatch, Shell
+from agents.sandbox.capabilities import Filesystem, Shell
 from agents.sandbox.entries import LocalDir, LocalFile
-from agents.sandbox.sandboxes.docker import DockerSandboxClient, DockerSandboxClientOptions
+from agents.sandbox.sandboxes.docker import (
+    DockerSandboxClient,
+    DockerSandboxClientOptions,
+)
 from docker import from_env as docker_from_env
 
-
 EXAMPLE_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MODEL = "gpt-5.4"
+DEFAULT_MODEL = "gpt-6.3-astra"
 DEFAULT_DOCKER_IMAGE = "python:3.14-slim"
 DEFAULT_PROMPT = (
     "Migrate the mounted repo from Chat Completions to the Responses API. "
@@ -146,10 +149,9 @@ def build_agent(
     return SandboxAgent(
         name="Code Migration Agent",
         model=model,
-        instructions=AGENT_INSTRUCTIONS,
-        developer_instructions=DEVELOPER_INSTRUCTIONS,
+        instructions=f"{AGENT_INSTRUCTIONS}\n{DEVELOPER_INSTRUCTIONS}",
         default_manifest=manifest,
-        capabilities=[Shell(), ApplyPatch()],
+        capabilities=[Shell(), Filesystem()],
         mcp_servers=list(mcp_servers or []),
         model_settings=ModelSettings(tool_choice="required"),
         output_type=MigrationResult,
@@ -189,17 +191,16 @@ async def create_sandbox(
         return client, session
 
     if backend == "e2b":
-        try:
-            from agents.extensions.sandbox import (  # type: ignore[attr-defined]
-                E2BSandboxClient,
-                E2BSandboxClientOptions,
-                E2BSandboxType,
-            )
-        except Exception as exc:
+        if find_spec("e2b") is None:
             raise SystemExit(
                 "E2B sandbox support is not installed in this environment. "
-                "Install the SDK E2B extra, or run with --backend docker."
-            ) from exc
+                "Run with --backend docker for the tested local setup."
+            )
+        from agents.extensions.sandbox import (
+            E2BSandboxClient,
+            E2BSandboxClientOptions,
+            E2BSandboxType,
+        )
 
         if not os.environ.get("E2B_API_KEY"):
             raise SystemExit(
@@ -217,7 +218,7 @@ async def create_sandbox(
     client = DockerSandboxClient(docker_from_env())
     session = await client.create(
         manifest=manifest,
-        options=DockerSandboxClientOptions(image=docker_image),
+        options=DockerSandboxClientOptions(image=docker_image, network_mode="none"),
     )
     return client, session
 

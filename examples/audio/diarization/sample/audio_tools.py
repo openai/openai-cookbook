@@ -5,8 +5,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from common import check_span, clip_audio, digest, duration, number, validate_segments
-
+from common import (
+    SAMPLE_RATE,
+    check_span,
+    clip_audio,
+    digest,
+    duration,
+    ffmpeg,
+    number,
+    validate_segments,
+)
 
 SEGMENT_SCHEMA = {
     "type": "object",
@@ -93,11 +101,18 @@ class AudioTools:
         self.enabled = enabled
         self.out = Path(out)
         self.calls = self.replays = self.target_replays = 0
-        self.replay_seconds = 0
+        self.replay_frames = 0
         self.max_calls, self.max_replay_seconds = max_calls, max_replay_seconds
         self.acoustic = None
         self.schemas = tool_schemas(enabled, self.sources)
         self.names = {tool["name"] for tool in self.schemas}
+
+    @property
+    def replay_seconds(self):
+        return self.replay_frames / SAMPLE_RATE
+
+    def has_replay_budget(self, frames=1):
+        return (self.replay_frames + frames) / SAMPLE_RATE <= self.max_replay_seconds
 
     def execute(self, name, arguments):
         if self.calls >= self.max_calls:
@@ -133,9 +148,16 @@ class AudioTools:
             or not -12 <= gain_db <= 24
         ):
             raise ValueError("Speed must be 0.5–2 and gain_db must be -12–24.")
-        if self.replay_seconds + end - start > self.max_replay_seconds:
-            raise ValueError("Replayed-audio budget exhausted.")
         raw = clip_audio(self.sources[source], start, end)
+        # Count whole source frames before changing playback speed. Subtracting
+        # decimal timestamps can leave a fraction of a frame in the budget.
+        frames = round(duration(raw) * SAMPLE_RATE)
+        if not self.has_replay_budget(frames):
+            raise ValueError("Replayed-audio budget exhausted.")
+        # Even at speed 1, atempo can drop clips shorter than its analysis window.
+        filters = f"volume={gain_db}dB"
+        if speed != 1:
+            filters += f",atempo={speed}"
         with tempfile.TemporaryDirectory() as folder:
             source_path, output = (
                 Path(folder) / "source.wav",
@@ -144,19 +166,23 @@ class AudioTools:
             source_path.write_bytes(raw)
             subprocess.run(
                 [
-                    "ffmpeg",
+                    ffmpeg(),
                     "-nostdin",
                     "-v",
                     "error",
                     "-y",
+                    "-protocol_whitelist",
+                    "file",
+                    "-f",
+                    "wav",
                     "-i",
                     str(source_path),
                     "-af",
-                    f"volume={gain_db}dB,atempo={speed}",
+                    filters,
                     "-ac",
                     "1",
                     "-ar",
-                    "16000",
+                    str(SAMPLE_RATE),
                     "-c:a",
                     "pcm_s16le",
                     str(output),
@@ -166,20 +192,24 @@ class AudioTools:
                 capture_output=True,
             )
             audio = output.read_bytes()
-        self.replays += 1
-        self.target_replays += int(source == "target")
-        self.replay_seconds += end - start
-        relative = f"replays/{self.replays:03d}.wav"
+        playback_seconds = duration(audio)
+        if playback_seconds <= 0:
+            raise ValueError("Replay produced no audio. Try a longer span.")
+        relative = f"replays/{self.replays + 1:03d}.wav"
         path = self.out / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(audio)
+        # Only a saved clip can satisfy the required target replay.
+        self.replays += 1
+        self.target_replays += int(source == "target")
+        self.replay_frames += frames
         return {
             "source": source,
             "start": start,
             "end": end,
             "gain_db": gain_db,
             "speed": speed,
-            "playback_seconds": duration(audio),
+            "playback_seconds": playback_seconds,
             "sha256": digest(audio),
             "file": relative,
             "clock": "source_time = start + playback_time * speed",

@@ -20,7 +20,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from examples.agents_api.apps.slack_bot import agent
-from examples.agents_api.apps.slack_bot.tools import slack_handlers
+from examples.agents_api.apps.slack_bot.tools import MAX_TEAMMATES, slack_handlers
 
 
 class ThreadTests(unittest.IsolatedAsyncioTestCase):
@@ -184,6 +184,26 @@ class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
             await self.find({"query": "Bob"}), {"users": [], "truncated": True}
         )
         self.assertEqual(self.slack.users_list.await_count, 10)
+
+    async def test_full_result_list_is_truncated_only_when_a_page_is_unread(self):
+        members = [
+            {"id": f"U{index}", "real_name": f"Bob {index}"}
+            for index in range(MAX_TEAMMATES)
+        ]
+        for next_cursor, truncated in (("", False), ("more", True)):
+            with self.subTest(next_cursor=next_cursor):
+                self.slack.users_list.reset_mock()
+                self.slack.users_list.return_value = {
+                    "members": members,
+                    "response_metadata": {"next_cursor": next_cursor},
+                }
+                result = await self.find({"query": "Bob"})
+                self.assertEqual(
+                    [user["id"] for user in result["users"]],
+                    [member["id"] for member in members],
+                )
+                self.assertIs(result["truncated"], truncated)
+                self.slack.users_list.assert_awaited_once()
 
 
 if __name__ == "__main__":

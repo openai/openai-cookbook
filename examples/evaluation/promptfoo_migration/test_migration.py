@@ -154,6 +154,47 @@ class MigrationTests(unittest.TestCase):
             verify.compare(True)
         run.assert_called_once_with(False)
 
+    def test_cli_checks_each_exit_status_before_reporting_success(self):
+        replay = "Replay matched all 3 saved grades (2 passed)."
+        cases = [
+            ((100, 0), [replay, "Live: 3/3 passed.", "move improved"]),
+            ((0,), []),  # A replay with a failed grade cannot exit successfully.
+            ((100, 100), [replay]),  # All fresh grades passed, so 100 is invalid.
+        ]
+
+        def promptfoo(args, *, cwd, env, **kwargs):
+            live = "OPENAI_API_KEY" in env
+            calls.append(live)
+            self.assertEqual(
+                json.loads((cwd / "suite.json").read_text()), verify.config(live)
+            )
+            self.assertEqual(env.get("OPENAI_API_KEY"), "unused" if live else None)
+            (cwd / "report.json").write_text(
+                json.dumps({"results": {"results": rows(live)}})
+            )
+            return unittest.mock.Mock(returncode=next(statuses))
+
+        for codes, expected in cases:
+            calls = []
+            statuses = iter(codes)
+            output = io.StringIO()
+            with (
+                self.subTest(codes=codes),
+                patch("sys.argv", ["verify.py", "--live"]),
+                patch.dict(os.environ, {"OPENAI_API_KEY": "unused"}),
+                patch("verify.shutil.which", return_value="node"),
+                patch.object(Path, "is_file", return_value=True),
+                patch("verify.subprocess.run", side_effect=promptfoo),
+                redirect_stdout(output),
+            ):
+                if codes == (100, 0):
+                    verify.main()
+                else:
+                    with self.assertRaisesRegex(SystemExit, "Incomplete comparison"):
+                        verify.main()
+                self.assertEqual(calls, [False, True][: len(codes)])
+                self.assertEqual(output.getvalue().splitlines(), expected)
+
     def test_regression_fails_even_if_aggregate_is_unchanged(self):
         output = io.StringIO()
         with (

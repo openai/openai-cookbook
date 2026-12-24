@@ -1,177 +1,87 @@
-# OpenAI harmony response format
+# OpenAI Harmony response format
 
-The [`gpt-oss` models](https://openai.com/open-models) were trained on the harmony response format for defining conversation structures, generating reasoning output and structuring function calls. If you are not using `gpt-oss` directly but through an API or a provider like Ollama, you will not have to be concerned about this as your inference solution will handle the formatting. If you are building your own inference solution, this guide will walk you through the prompt format. The format is designed to mimic the OpenAI Responses API, so if you have used that API before, this format should hopefully feel familiar to you. `gpt-oss` should not be used without using the harmony format, as it will not work correctly.
+When you run [gpt-oss](https://openai.com/open-models/) directly, you need to tell the model where each message starts, who sent it and when to stop generating. Harmony encodes those boundaries as tokens. If your inference server already applies the gpt-oss chat template, send it structured messages. Formatting the prompt twice can duplicate the assistant prefix.
 
 ## Concepts
 
 ### Roles
 
-Every message that the model processes has a role associated with it. The model knows about five types of roles:
+The role tells the model who produced each message.
 
-| Role        | Purpose                                                                                                                                                                                 |
-| :---------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `system`    | A system message is used to specify reasoning effort, meta information like knowledge cutoff and built-in tools                                                                         |
-| `developer` | The developer message is used to provide information about the instructions for the model (what is normally considered the “system prompt”) and available function tools                |
-| `user`      | Typically representing the input to the model                                                                                                                                           |
-| `assistant` | Output by the model which can either be a tool call or a message output. The output might also be associated with a particular “channel” identifying what the intent of the message is. |
-| `tool`      | Messages representing the output of a tool call. The specific tool name will be used as the role inside a message.                                                                      |
-
-These roles also represent the information hierarchy that the model applies in case there are any instruction conflicts: `system` \> `developer` \> `user` \> `assistant` \> `tool`
+| Role | Purpose |
+| --- | --- |
+| `system` | Sets the model identity, dates, reasoning effort and built-in tools. |
+| `developer` | Supplies application instructions and defines functions and output formats. |
+| `user` | Contains a request or other user input. |
+| `assistant` | Carries a reply, reasoning message or tool call. |
+| `tool` | Returns a tool result. Its name appears in the message header. |
 
 #### Channels
 
-Assistant messages can be output in three different “channels”. These are being used to separate between user-facing responses and internal facing messages.
+An assistant message also has a channel. Check the channel and recipient together before displaying content or dispatching a tool.
 
-| Channel      | Purpose                                                                                                                                                                                                                                                                                                                                                            |
-| :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `final`      | Messages tagged in the final channel are messages intended to be shown to the end-user and represent the responses from the model.                                                                                                                                                                                                                                 |
-| `analysis`   | These are messages that are being used by the model for its chain of thought (CoT). **Important:** Messages in the analysis channel do not adhere to the same safety standards as final messages do. Avoid showing these to end-users.                                                                                                                             |
-| `commentary` | Any function tool call will typically be triggered on the `commentary` channel while built-in tools will normally be triggered on the `analysis` channel. However, occasionally built-in tools will still be output to `commentary`. Occasionally this channel might also be used by the model to generate a [preamble](#preambles) to calling multiple functions. |
+| Channel | What to do with it |
+| --- | --- |
+| `final` | Show the answer to the user. |
+| `analysis` | Keep reasoning private. Built-in tools can also receive calls on this channel. |
+| `commentary` | Look for a function recipient. The assistant can also write a [preamble](#preambles) here. |
 
 ## Harmony renderer library
 
-We recommend using our harmony renderer through [PyPI](https://pypi.org/project/openai-harmony/) or [crates.io](https://crates.io/crates/openai-harmony) when possible as it will automatically handle rendering your messages in the right format and turning them into tokens for processing by the model.
+Try the [Python example](https://github.com/openai/openai-cookbook/tree/main/examples/harmony_response_format) to see which tokens belong to the prompt and which belong to the completion. It uses the official [Harmony library](https://github.com/openai/harmony) to render a weather request and parse a tool call and a final answer. The replies and temperature are fixed so you can check the exact result without model weights, a GPU or an API key.
 
-Below is an example of using the renderer to construct a system prompt and a short conversation.
+From a Cookbook checkout, use Python 3.11 through 3.14. The first run downloads and caches the tokenizer vocabulary. For Windows activation or offline setup, see the [README](https://github.com/openai/openai-cookbook/blob/main/examples/harmony_response_format/README.md).
 
-```py
-from openai_harmony import (
-    Author,
-    Conversation,
-    DeveloperContent,
-    HarmonyEncodingName,
-    Message,
-    Role,
-    SystemContent,
-    ToolDescription,
-    load_harmony_encoding,
-    ReasoningEffort
-)
-
-encoding = load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
-
-system_message = (
-    SystemContent.new()
-        .with_reasoning_effort(ReasoningEffort.HIGH)
-        .with_conversation_start_date("2025-06-28")
-)
-
-developer_message = (
-    DeveloperContent.new()
-        .with_instructions("Always respond in riddles")
-        .with_function_tools(
-            [
-                ToolDescription.new(
-                    "get_current_weather",
-                    "Gets the current weather in the provided location.",
-                    parameters={
-                        "type": "object",
-                        "properties": {
-                            "location": {
-                                "type": "string",
-                                "description": "The city and state, e.g. San Francisco, CA",
-                            },
-                            "format": {
-                                "type": "string",
-                                "enum": ["celsius", "fahrenheit"],
-                                "default": "celsius",
-                            },
-                        },
-                        "required": ["location"],
-                    },
-                ),
-            ]
-	)
-)
-
-convo = Conversation.from_messages(
-    [
-        Message.from_role_and_content(Role.SYSTEM, system_message),
-        Message.from_role_and_content(Role.DEVELOPER, developer_message),
-        Message.from_role_and_content(Role.USER, "What is the weather in Tokyo?"),
-        Message.from_role_and_content(
-            Role.ASSISTANT,
-            'User asks: "What is the weather in Tokyo?" We need to use get_current_weather tool.',
-        ).with_channel("analysis"),
-        Message.from_role_and_content(Role.ASSISTANT, '{"location": "Tokyo"}')
-        .with_channel("commentary")
-        .with_recipient("functions.get_current_weather")
-        .with_content_type("<|constrain|> json"),
-        Message.from_author_and_content(
-            Author.new(Role.TOOL, "functions.get_current_weather"),
-            '{ "temperature": 20, "sunny": true }',
-        ).with_channel("commentary"),
-    ]
-)
-
-tokens = encoding.render_conversation_for_completion(convo, Role.ASSISTANT)
-
-# After receiving a token response
-# Do not pass in the stop token
-parsed_response = encoding.parse_messages_from_completion_tokens(new_tokens, Role.ASSISTANT)
+```sh
+cd examples/harmony_response_format
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python weather.py
 ```
 
-Additionally the openai_harmony library also includes a StreamableParser for parsing and decoding as the model is generating new tokens. This can be helpful for example to stream output and handle unicode characters during decoding.
+The script prints `The temperature in Tokyo is 20 degrees Celsius.` only after both parsers agree on the tool call and the answer.
 
-```py
-from openai_harmony import (
-    load_harmony_encoding,
-    Role,
-    StreamableParser,
-    HarmonyEncodingName
-)
+Follow the flow in [weather.py](https://github.com/openai/openai-cookbook/blob/main/examples/harmony_response_format/weather.py).
 
-encoding = load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
-stream = StreamableParser(encoding, role=Role.ASSISTANT)
+1. `render_conversation_for_completion` ends the prompt with `<|start|>assistant`. A model would start generating after that prefix.
+2. The example uses `render_conversation_for_training` to create a complete sequence from a known reply. It checks the prompt prefix and removes it to get just the new tokens. With a running model, use its generated tokens instead.
+3. `parse_messages_from_completion_tokens` reads the completion in one batch. `StreamableParser.process` consumes the same tokens one at a time. Both start with `Role.ASSISTANT` because the prompt already supplied the role.
+4. The example checks the exact call to `functions.get_current_weather`, appends a fixed tool result addressed to the assistant, then repeats the process for the final answer.
 
-tokens = [
-    200005,35644,200008,1844,31064,25,392,4827,382,220,17,659,220,17,16842,12295,81645,
-    13,51441,6052,13,200007,200006,173781,200005,17196,200008,17,659,220,17,314,220,19,
-    13,200002
-]
-
-for token in tokens:
-    stream.process(token)
-    print("--------------------------------")
-    print("current_role", stream.current_role)
-    print("current_channel", stream.current_channel)
-    print("last_content_delta", stream.last_content_delta)
-    print("current_content_type", stream.current_content_type)
-    print("current_recipient", stream.current_recipient)
-    print("current_content", stream.current_content)
-```
+This example keeps the action stop token and expects one message per completion. A real completion may contain several messages. If your engine strips a confirmed stop token, use `process_eos()` to finish the streaming parser. A timeout or token limit can leave an incomplete call. Never execute a partial request.
 
 ## Prompt format
 
-If you choose to build your own renderer, you’ll need to adhere to the following format.
+Use the renderer when possible. If you build your own, compare its output to these message boundaries. For readability, some examples put messages on separate lines. Do not insert extra whitespace between messages.
 
-### Special Tokens
+### Special tokens
 
-The model uses a set of special tokens to identify the structure of your input. If you are using [tiktoken](https://github.com/openai/tiktoken) these tokens are encoded in the `o200k_harmony` encoding. All special tokens follow the format `<|type|>`.
+The `o200k_harmony` encoding in [tiktoken](https://github.com/openai/tiktoken) assigns the following IDs to common control tokens. Keep untrusted text separate from these markers. Use the renderer to construct structured messages.
 
-| Special token           | Purpose                                                                                                                                     | Token ID |
-| :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ | :------- |
-| <&#124;start&#124;>     | Indicates the beginning of a [message](#message-format). Followed by the “header” information of a message starting with the [role](#roles) | `200006` |
-| <&#124;end&#124;>       | Indicates the end of a [message](#message-format)                                                                                           | `200007` |
-| <&#124;message&#124;>   | Indicates the transition from the message “header” to the actual content                                                                    | `200008` |
-| <&#124;channel&#124;>   | Indicates the transition to the [channel](#channels) information of the header                                                              | `200005` |
-| <&#124;constrain&#124;> | Indicates the transition to the data type definition in a [tool call](#receiving-tool-calls)                                                | `200003` |
-| <&#124;return&#124;>    | Indicates the model is done with sampling the response message. A valid “stop token” indicating that you should stop inference.             | `200002` |
-| <&#124;call&#124;>      | Indicates the model wants to call a tool. A valid “stop token” indicating that you should stop inference.                                   | `200012` |
+| Special token | Purpose | Token ID |
+| --- | --- | --- |
+| <&#124;start&#124;> | Starts a [message](#message-format) with a [role](#roles). | `200006` |
+| <&#124;end&#124;> | Ends a message. More messages can follow. | `200007` |
+| <&#124;message&#124;> | Separates the header from the content. | `200008` |
+| <&#124;channel&#124;> | Introduces the [channel](#channels). | `200005` |
+| <&#124;constrain&#124;> | Introduces a content type such as JSON in a [tool call](#receiving-tool-calls). | `200003` |
+| <&#124;return&#124;> | Stops generation after the final answer. | `200002` |
+| <&#124;call&#124;> | Stops generation so the application can handle a tool call. | `200012` |
 
 ### Message format
 
-The harmony response format consists of “messages” with the model potentially generating multiple messages in one go. The general structure of a message is as follows:
+A single generation can contain several messages. Each starts with a header.
 
 ```
 <|start|>{header}<|message|>{content}<|end|>
 ```
 
-The `{header}` contains a series of meta information including the [role](#roles). `<|end|>` represents the end of a fully completed message but the model might also use other stop tokens such as `<|call|>` for tool calling and `<|return|>` to indicate the model is done with the completion.
+The header names the role and can specify a recipient, channel and content type. A generated action ends with `<|call|>` or `<|return|>` in place of `<|end|>`.
 
 ### Chat conversation format
 
-Following the message format above the most basic chat format consists of a `user` message and the beginning of an `assistant` message.
+The shortest chat prompt contains a user message and the start of the next assistant message.
 
 #### Example input
 
@@ -180,9 +90,7 @@ Following the message format above the most basic chat format consists of a `use
 <|start|>assistant
 ```
 
-The output will begin by specifying the `channel`. For example `analysis` to output the chain of thought. The model might output multiple messages (primarily chain of thought messages) for which it uses the `<|end|>` token to separate them.
-
-Once its done generating it will stop with either a `<|return|>` token indicating it’s done generating the final answer, or `<|call|>` indicating that a tool call needs to be performed. In either way this indicates that you should stop inference.
+A completion can contain several messages separated by `<|end|>`. Stop generation on `<|return|>` or `<|call|>`. Use `stop_tokens_for_assistant_actions()` to get those two token IDs. Stopping at the first `<|end|>` can cut off the answer.
 
 #### Example output
 
@@ -191,29 +99,21 @@ Once its done generating it will stop with either a `<|return|>` token indicatin
 <|start|>assistant<|channel|>final<|message|>2 + 2 = 4.<|return|>
 ```
 
-The `final` channel will contain the answer to your user’s request. Check out the [reasoning section](#reasoning) for more details on the chain-of-thought.
-
-**Implementation note:** `<|return|>` is a decode-time stop token only. When you add the assistant’s generated reply to conversation history for the next turn, replace the trailing `<|return|>` with `<|end|>` so that stored messages are fully formed as `<|start|>{header}<|message|>{content}<|end|>`. Prior messages in prompts should therefore end with `<|end|>`. For supervised targets/training examples, ending with `<|return|>` is appropriate; for persisted history, normalize to `<|end|>`.
+Only the [final answer](#reasoning) belongs in the response to the user. When rendering that answer as history for the next turn, the renderer ends it with `<|end|>` instead of `<|return|>`. A tool call keeps its `<|call|>` marker so that the tool result can follow it.
 
 ### System message format
 
-The system message is used to provide general information to the system. This is different to what might be considered the “system prompt” in other prompt formats. For that, check out the [developer message format](#developer-message-format).
+Use the system message to set these fields.
 
-We use the system message to define:
-
-1. The **identity** of the model — This should always stay as `You are ChatGPT, a large language model trained by OpenAI.` If you want to change the identity of the model, use the instructions in the [developer message](#developer-message-format).
-2. Meta **dates** — Specifically the `Knowledge cutoff:` and the `Current date:`
-3. The **reasoning effort** — As specified on the levels `high`, `medium`, `low`
-4. Available channels — For the best performance this should map to `analysis`, `commentary`, and `final`.
-5. Built-in tools — The model has been trained on both a `python` and `browser` tool. Check out the [built-in tools section](#built-in-tools) for details.
-
-**If you are defining functions,** it should also contain a note that all function tool calls must go to the `commentary` channel.
-
-For the best performance stick to this format as closely as possible.
+1. Keep the standard model identity. Put application-specific instructions in the [developer message](#developer-message-format).
+2. Include the knowledge cutoff and, if relevant, the current date.
+3. Set the [reasoning effort](#reasoning) to `low`, `medium` or `high`.
+4. List the available channels. If you define functions, specify that function calls use `commentary`.
+5. Describe any [built-in tools](#built-in-tools) your application implements.
 
 #### Example system message
 
-The most basic system message you should use is the following:
+The example uses a fixed date for reproducibility.
 
 ```
 <|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
@@ -225,7 +125,7 @@ Reasoning: high
 # Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|>
 ```
 
-If functions calls are present in the developer message section, use:
+When the developer message defines functions, add the routing instruction for the `functions` namespace.
 
 ```
 <|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
@@ -240,9 +140,7 @@ Calls to these tools must go to the commentary channel: 'functions'.<|end|>
 
 ### Developer message format
 
-The developer message represents what is commonly considered the “system prompt”. It contains the instructions that are provided to the model and optionally a list of [function tools](#function-calling) available for use or the output format you want the model to adhere to for [structured outputs](#structured-output).
-
-If you are not using function tool calling your developer message would just look like this:
+The developer message contains application instructions and any [functions](#function-calling) or [response format](#structured-output). A message with only instructions looks like this.
 
 ```
 <|start|>developer<|message|># Instructions
@@ -250,86 +148,46 @@ If you are not using function tool calling your developer message would just loo
 {instructions}<|end|>
 ```
 
-Where `{instructions}` is replaced with your “system prompt”.
-
-For defining function calling tools, [check out the dedicated section](#function-calling).  
-For defining an output format to be used in structured outputs, [check out this section of the guide](#structured-output).
+Replace `{instructions}` with the behavior you want from the assistant.
 
 ### Reasoning
 
-The gpt-oss models are reasoning models. By default, the model will do medium level reasoning. To control the reasoning you can specify in the [system message](#system-message-format) the reasoning level as `low`, `medium`, or `high`. The recommended format is:
+The default reasoning effort is `medium`. To request more reasoning, include this line in the [system message](#system-message-format).
 
 ```
 Reasoning: high
 ```
 
-The model will output its raw chain-of-thought (CoT) as assistant messages into the `analysis` channel while the final response will be output as `final`.
-
-For example for the question `What is 2 + 2?` the model output might look like this:
-
-```
-<|channel|>analysis<|message|>User asks: "What is 2 + 2?" Simple arithmetic. Provide answer.<|end|>
-<|start|>assistant<|channel|>final<|message|>2 + 2 = 4.<|return|>
-```
-
-In this case the CoT is
-
-```
-User asks: “What is 2 + 2?” Simple arithmetic. Provide answer.
-```
-
-And the actual answer is:
-
-```
-2 + 2 = 4
-```
-
-**Important:**  
-The model has not been trained to the same safety standards in the chain-of-thought as it has for final output. You should not show the chain-of-thought to your users, as they might contain harmful content. [Learn more in the model card](https://openai.com/index/gpt-oss-model-card/).
+A response can include private reasoning on the `analysis` channel. For the [arithmetic example](#example-output), show only `2 + 2 = 4.` from the `final` channel. Raw reasoning can contain unsafe content. See the [gpt-oss model card](https://openai.com/index/gpt-oss-model-card/).
 
 #### Handling reasoning output in subsequent sampling
 
-In general, you should drop any previous CoT content on subsequent sampling if the responses by the assistant ended in a message to the `final` channel. Meaning if our first input was this:
+When the assistant finishes a turn with a `final` answer, remove that turn's `analysis` messages **before saving it to history**. Repeat this for every completed turn. If you already have several turns in storage, filter each completed turn before reusing it. The default renderer in Harmony 0.0.8 can leave reasoning from later turns in the prompt.
 
-```
-<|start|>user<|message|>What is 2 + 2?<|end|>
-<|start|>assistant
-```
-
-and resulted in the output:
-
-```
-<|channel|>analysis<|message|>User asks: "What is 2 + 2?" Simple arithmetic. Provide answer.<|end|>
-<|start|>assistant<|channel|>final<|message|>2 + 2 = 4.<|return|>
-```
-
-For the model to work properly, the input for the next sampling should be
+The `completed_turn_history` function in `weather.py` shows this step. After two answers, the prompt for a third question includes both final answers and no private reasoning.
 
 ```
 <|start|>user<|message|>What is 2 + 2?<|end|>
 <|start|>assistant<|channel|>final<|message|>2 + 2 = 4.<|end|>
 <|start|>user<|message|>What about 9 / 2?<|end|>
+<|start|>assistant<|channel|>final<|message|>9 / 2 = 4.5.<|end|>
+<|start|>user<|message|>What is their sum?<|end|>
 <|start|>assistant
 ```
 
-The exception for this is tool/function calling. The model is able to call tools as part of its chain-of-thought and because of that, we should pass the previous chain-of-thought back in as input for subsequent sampling. Check out the [function calling section](#function-calling) for a complete example.
+When a tool call interrupts a turn, keep its preceding reasoning in the model context until the assistant produces a final answer. Add the [tool result](#handling-tool-calls) before resuming generation.
 
 ### Function calling
 
 #### Defining available tools
 
-All functions that are available to the model should be defined in the [developer message](#developer-message-format) in a dedicated `Tools` section.
+Define application functions in the `# Tools` section of the [developer message](#developer-message-format). The renderer translates the JSON Schema for each function into a TypeScript-like declaration.
 
-To define the functions we use a TypeScript-like type syntax and wrap the functions into a dedicated `functions` namespace. It’s important to stick to this format closely to improve accuracy of function calling. You can check out the harmony renderer codebase for more information on how we are turning JSON schema definitions for the arguments into this format but some general formatting practices:
+- Group the declarations under `namespace functions`.
+- Use `type name = () => any` for a function without arguments. Otherwise describe the arguments as fields of a single object named `_`.
+- Write descriptions as comments above the fields. Separate definitions with a blank line.
 
-- Define every function as a `type {function_name} = () => any` if it does not receive any arguments
-- For functions that receive an argument name the argument `_` and inline the type definition
-- Add comments for descriptions in the line above the field definition
-- Always use `any` as the return type
-- Keep an empty line after each function definition
-- Wrap your functions into a namespace, generally `functions` is the namespace you should use to not conflict with [other tools](#built-in-tools) that the model might have been trained on.
-
-Here’s a complete input example including the definition of two functions:
+This example defines a single-location forecast and a batch lookup.
 
 ```
 <|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
@@ -371,9 +229,7 @@ format?: "celsius" | "fahrenheit", // default: celsius
 
 #### Receiving tool calls
 
-If the model decides to call a tool it will define a `recipient` in the header of the message using the format `to={name}`. For example, if it decides to trigger the `get_current_weather` function from above it would specify `to=functions.get_current_weather` in the header and `commentary` as the channel as specified in the [system message](#system-message-format). **The recipient might be defined in the role or channel section of the header.**
-
-The model might also specify a `<|constrain|>` token to indicate the type of input for the tool call. In this case since it’s being passed in as JSON the `<|constrain|>` is set to `json`.
+A function request includes a recipient such as `to=functions.get_current_weather`. The recipient can follow the role or the channel. The optional `<|constrain|>json` marker identifies the argument format. Keep `json` adjacent to the marker.
 
 ```
 <|channel|>analysis<|message|>Need to use function get_current_weather.<|end|><|start|>assistant<|channel|>commentary to=functions.get_current_weather <|constrain|>json<|message|>{"location":"San Francisco"}<|call|>
@@ -381,21 +237,19 @@ The model might also specify a `<|constrain|>` token to indicate the type of inp
 
 #### Handling tool calls
 
-After the function call was handled we need to provide the output back to the model by specifying a new tool message with the output after the call message.
-
-A tool message has the following format:
+Before executing a function, verify the recipient, the JSON arguments and the caller’s permissions. To continue the conversation, add a message from the named tool addressed to the assistant.
 
 ```
 <|start|>{toolname} to=assistant<|channel|>commentary<|message|>{output}<|end|>
 ```
 
-So in our example above
+For a weather lookup, the result can look like this.
 
 ```
 <|start|>functions.get_current_weather to=assistant<|channel|>commentary<|message|>{"sunny": true, "temperature": 20}<|end|>
 ```
 
-Once you have gathered the output for the tool calls you can run inference with the complete content:
+Append the result after the call and render the prompt for the next assistant message.
 
 ```
 <|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
@@ -432,29 +286,29 @@ locations: string[],
 format?: "celsius" | "fahrenheit", // default: celsius
 }) => any;
 
-} // namespace functions<|end|><|start|>user<|message|>What is the weather like in SF?<|end|><|start|>assistant<|channel|>analysis<|message|>Need to use function get_current_weather.<|end|><|start|>assistant<|channel|>commentary to=functions.get_current_weather <|constrain|>json<|message|>{"location":"San Francisco"}<|call|><|start|>functions.get_current_weather to=assistant<|channel|>commentary<|message|>{"sunny": true, "temperature": 20}<|end|><|start|>assistant
+} // namespace functions<|end|><|start|>user<|message|>What is the weather like in SF?<|end|><|start|>assistant<|channel|>analysis<|message|>Need to use function get_current_weather.<|end|><|start|>assistant<|channel|>commentary to=functions.get_current_weather <|constrain|>json<|message|>{"location":"San Francisco"}<|call|><|start|>functions.get_current_weather to=assistant<|channel|>commentary<|message|>{"sunny": true, "temperature": 20}<|end|><|start|>assistant
 ```
 
-As you can see above we are passing not just the function out back into the model for further sampling but also the previous chain-of-thought (“Need to use function get_current_weather.”) to provide the model with the necessary information to continue its chain-of-thought or provide the final answer.
+The prompt preserves the current turn up to the tool call and inserts the result before the next assistant prefix.
 
 #### Preambles
 
-At times the model might choose to generate a “preamble” to inform the user about the tools it is about to call. For example, when it plans to call multiple tools. If this is the case it will generate an assistant message on the `commentary` channel that, unlike the chain-of-thought, is intended to be shown to the end-user.
+A preamble is a `commentary` message without a tool recipient. It can introduce a plan before the assistant requests a function.
 
 ```
 <|channel|>analysis<|message|>{long chain of thought}<|end|><|start|>assistant<|channel|>commentary<|message|>**Action plan**:
 1. Generate an HTML file
-2. Generate a JavaScript for the Node.js server
+2. Write the JavaScript for the Node.js server
 3. Start the server
 ---
 Will start executing the plan step by step<|end|><|start|>assistant<|channel|>commentary to=functions.generate_file<|constrain|>json<|message|>{"template": "basic_html", "path": "index.html"}<|call|>
 ```
 
-In this case the model generated an action plan to inform the user about the multiple steps it is about to execute.
+Route only the call with the function recipient to your tool handler.
 
 ### Structured output
 
-To control the output behavior of the model, you can define a response format at the end of the [developer message](#developer-message-format) with the following structure:
+To request a JSON response, append a response format to the [developer message](#developer-message-format).
 
 ```
 # Response Formats
@@ -465,9 +319,7 @@ To control the output behavior of the model, you can define a response format at
 {schema}<|end|>
 ```
 
-The format name functions similar to the name you can specify for your schema in the [Responses API](https://platform.openai.com/docs/guides/structured-outputs?api-mode=responses#how-to-use) and the schema is a JSON Schema.
-
-As an example, here’s a developer message that defines a schema for a shopping list:
+Choose a format name and describe the expected output with JSON Schema. This example asks for a shopping list.
 
 ```
 <|start|>developer<|message|># Instructions
@@ -482,19 +334,15 @@ You are a helpful shopping assistant
 
 ```
 
-This prompt alone will, however, only influence the model’s behavior but doesn’t guarantee the full adherence to the schema. For this you still need to construct your own grammar and enforce the schema during sampling.
+The prompt alone cannot enforce the schema. Use constrained decoding when available and validate the result in your application.
 
 ### Built-in tools
 
-During the training of the `gpt-oss` models, they were trained with two common tools to browse for information and execute python code to improve its results.
-
-If you are trying to build this functionality, you should use the format below to improve reliability and accuracy.
-
-These tools should be defined in the [system message](#system-message-format) not in the developer message by adding a `# Tools` section.
+The gpt-oss models learned specific formats for browser and Python tools. Define them in the system message only if your application provides them. These descriptions do not create a browser or a sandbox. Isolate any code execution and restrict network access and permissions.
 
 #### Browser tool
 
-To define the browser tool add it to the system prompt section:
+The following system message defines three browser actions.
 
 ```
 <|start|>system<|message|>You are ChatGPT, a large language model trained by OpenAI.
@@ -548,10 +396,7 @@ cursor?: number, // default: -1
 # Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|>
 ```
 
-If the model decides to call actions in the browser it will use the same format as for [function calls](#function-calling) with two notable exceptions:
-
-1. Requests will be made to the `analysis` channel
-2. The recipient will be `browser.search`, `browser.open`, `browser.find` respectively
+A browser request typically uses the `analysis` channel and a recipient such as `browser.search`, `browser.open` or `browser.find`.
 
 #### Python tool
 
@@ -573,7 +418,4 @@ When you send a message containing Python code to python, it will be executed in
 # Valid channels: analysis, commentary, final. Channel must be included for every message.<|end|>
 ```
 
-If the model decides to execute Python code it will use the same format as for [function calls](#function-calling) with two notable exceptions:
-
-3. Requests will be made to the `analysis` channel
-4. The recipient will always be `python`
+Python calls typically use the `analysis` channel with `python` as the recipient.

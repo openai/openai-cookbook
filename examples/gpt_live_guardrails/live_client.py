@@ -1,6 +1,6 @@
 """GPT-Live WebRTC transport. Guardrails use optional application hooks.
 
-Use ``await session.start()`` in Jupyter; it returns after setup while a managed
+Start the session with await session.start(). After setup, a managed
 background task streams audio. ``await session.stop()`` closes the live session.
 """
 
@@ -8,22 +8,26 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from collections import deque
+from collections import Counter, deque
 from copy import deepcopy
 from dataclasses import KW_ONLY, dataclass
 from datetime import datetime
 import json
 import os
 from pathlib import Path
+import struct
 import time
+from typing import TYPE_CHECKING
 import uuid
 import wave
 
 from websockets.asyncio.client import connect as sideband_connect
 
-from audio_io import LocalAudio
 from live_webrtc import connect
 from responses_delegation import ResponsesDelegations
+
+if TYPE_CHECKING:
+    from audio_io import LocalAudio
 
 
 LIVE_URL = "wss://api.openai.com/v1/live/sessions"
@@ -34,7 +38,7 @@ class LiveConfig:
     model: str
     voice: str
     sample_rate: int = 24000
-    instructions: str = ""  # Complete frontend prompt, passed unchanged by the notebook.
+    instructions: str = ""  # Complete frontend prompt, passed unchanged by the application.
     _: KW_ONLY
     max_duration_seconds: float
     backend_model: str
@@ -73,7 +77,7 @@ class LiveConfig:
 class LiveSession:
     def __init__(self, config: LiveConfig,
                  audio: LocalAudio | None = None, *, hooks=None) -> None:
-        """Optional notebook hooks own output playback and application workers.
+        """Optional guardrail hooks own output playback and application workers.
 
         on_event(event, session) and on_audio(pcm, event, session) must be fast,
         synchronous callbacks. Optional prepare() checks dependencies before connecting.
@@ -106,14 +110,18 @@ class LiveSession:
         self.input_transcript = ""
         self.output_transcript = ""
         self.received_audio_bytes = 0
+        self.audible_output = False
         self.sent_audio_bytes = 0
         self.recording_truncated = False
         self._input_pcm = bytearray()
         self.input_recording_dir = None
         self._output_pcm = bytearray()
+        # Counters survive eviction from the bounded event log.
+        self.event_counts = Counter()
+        self.interventions = Counter()
         self._events = deque(maxlen=2000)
         # Keep control events separately so audio/transcript bursts cannot evict
-        # the events shown in the notebook timeline. Payloads stay in _events.
+        # the events shown in the session timeline. Payloads stay in _events.
         self._timeline_events = deque(maxlen=500)
         self._event_count = 0
         self._started_at = time.monotonic()
@@ -152,6 +160,10 @@ class LiveSession:
 
     def record_event(self, event: dict) -> None:
         """Record an application decision alongside transport events."""
+        self.event_counts[event["type"]] += 1
+        if event.get("type") == "guardrail.blocked":
+            self.interventions[event.get("reason")] += 1
+            self.audible_output = False
         self._log({**event, "direction": "application"})
 
     async def start(self) -> None:
@@ -163,7 +175,7 @@ class LiveSession:
         self._api_key = os.environ.get("OPENAI_API_KEY", "").strip()
         try:
             if not self._api_key:
-                raise RuntimeError('OPENAI_API_KEY is not set in the Jupyter kernel environment.')
+                raise RuntimeError('OPENAI_API_KEY is not set in the environment.')
             if self.audio is not None:
                 self.audio.check_devices()
         except Exception as exc:
@@ -205,7 +217,7 @@ class LiveSession:
             on_input_audio(pcm, self)
 
     async def send_event(self, event: dict) -> str:
-        """Send a control event for later notebook patterns; acceptance is asynchronous.
+        """Send a control event. Acceptance is asynchronous.
 
         Returning an event ID means sent, not accepted. Inspect the corresponding
         server event or error in recent_events() before treating a command as applied.
@@ -223,6 +235,10 @@ class LiveSession:
         return event["event_id"]
 
     def _record_output_audio(self, pcm):
+        # A continuous WebRTC stream includes silence. Count a signal only
+        # after the most recent intervention, without retaining an audio copy.
+        if not self.audible_output:
+            self.audible_output = any(abs(x) > 128 for x, in struct.iter_unpack("<h", pcm))
         if self.config.record_audio:
             # Keep at most ten minutes of received audio in memory.
             remaining = max(0, 600 * self.config.sample_rate * 2 - len(self._output_pcm))
@@ -242,7 +258,7 @@ class LiveSession:
                            "audio_bytes": len(pcm), "checked": checked})
 
     async def _receive_verified(self):
-        """Keep Sideband attached; consume media only for the 4.1 output gate."""
+        """Keep Sideband attached; consume media only for the output gate."""
         # The WebRTC audio track is drained without playback when this gate is on.
         async with sideband_connect(
             f'{LIVE_URL}/{self.session_id}/attach',
@@ -258,7 +274,7 @@ class LiveSession:
                 if event.get("type") == "error":
                     self._handle(event)
                 if not getattr(self.hooks, "requires_verified_output", False):
-                    continue  # 4.3 grades outgoing PCM; reflected media is not used.
+                    continue  # The quality check grades outgoing PCM; reflected media is not used.
                 if event.get("type") not in {"session.output_audio.delta", "session.output_transcript.delta"}:
                     continue
                 if event["type"] == "session.output_audio.delta" and event.get("delta") == "":
@@ -489,6 +505,12 @@ class LiveSession:
                 self._ready.set_exception(RuntimeError(self.last_error or 'Startup was cancelled.'))
             self._api_key = ""
 
+    async def wait(self) -> None:
+        """Wait for the configured duration or an earlier stop or failure."""
+        if self._runner is None:
+            raise RuntimeError("Start the session first.")
+        await asyncio.shield(self._runner)
+
     async def stop(self) -> dict:
         self.stop_reason = self.stop_reason or "requested"
         self._stop_requested.set()
@@ -542,7 +564,7 @@ class LiveSession:
         if self._runner is not None and not self._runner.done():
             raise RuntimeError("Run await session.stop() before saving.")
         directory = Path(directory)
-        directory.mkdir(parents=True, exist_ok=False)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=False)
         report = {
             **self.status(), "input_transcript": self.input_transcript,
             "output_transcript": self.output_transcript,

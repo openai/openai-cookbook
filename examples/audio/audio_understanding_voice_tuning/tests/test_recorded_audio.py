@@ -9,9 +9,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-EXAMPLE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(EXAMPLE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from recorded_audio import inspect_pcm, read_listening_set
+
+EXAMPLE = Path(__file__).resolve().parents[1]
 
 
 class RecordedAudioTests(unittest.TestCase):
@@ -25,7 +26,7 @@ class ListeningSetTests(unittest.TestCase):
     def setUp(self):
         fixtures = EXAMPLE / "fixtures"
         self.manifest_path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "manifest.json"
-        self.manifest = json.loads((fixtures / "arabic_assistant_pair.json").read_text())
+        self.manifest = json.loads((fixtures / "arabic_assistant_pair.json").read_text(encoding="utf-8"))
         self.group = self.manifest["assessments"][0]
         for clip in self.manifest["clips"]:
             clip["file"] = str(fixtures / clip["file"])
@@ -90,7 +91,7 @@ class ListeningSetTests(unittest.TestCase):
 
 
 class SpanishArticleParityTests(unittest.TestCase):
-    def test_notebook_inputs_match_the_article_recordings_prompts_and_scores(self):
+    def test_replay_inputs_match_the_article_recordings_prompts_and_scores(self):
         manifest, clips = read_listening_set(EXAMPLE / "fixtures/spanish_voice_design.json")
         viewer_path = EXAMPLE / "recorded-spanish-voice-design/comparison.html"
         viewer = viewer_path.read_text(encoding="utf-8")

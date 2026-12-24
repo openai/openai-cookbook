@@ -8,9 +8,6 @@
   },
   "type": "module",
   "description": "Typed MCP server backed by a local Agents SDK workflow with AWS-default tracing",
-  "overrides": {
-    "@hono/node-server": "2.0.11"
-  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "smoke:agent": "node --env-file=../.env dist/live-smoke.js",

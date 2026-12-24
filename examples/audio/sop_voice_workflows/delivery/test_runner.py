@@ -50,6 +50,30 @@ def test_same_model_inputs_and_schema_without_oracle():
     assert trace["input_sha256"] == changed_grade["input_sha256"]
 
 
+def test_later_success_cannot_erase_a_premature_stock_check():
+    cases = json.loads((runner.ROOT / "cases.json").read_text())
+    case = next(c for c in cases if c["id"] == "status_to_damage")
+
+    async def premature(req, turn, step):
+        if turn == 2 and step == 1:
+            call, receipt = await runner.reference(req, 3, 0)
+            call["call_id"] = "premature-lookup"
+            call["args"]["damage_description"] = "It is broken."
+            call["continuation"][0].update(
+                call_id=call["call_id"], arguments=json.dumps(call["args"])
+            )
+            return call, receipt
+        if turn == 2 and step == 2:
+            return await runner.reference(req, 2, 1)
+        return await runner.reference(req, turn, step)
+
+    trace = asyncio.run(runner.play(case, "reference", premature))
+    assert trace["status"] == "completed"
+    assert trace["effects"] == case["expect"]["effects"]
+    assert trace["grade"]["dimensions"]["routing"] is False
+    assert not trace["grade"]["pass"]
+
+
 def test_one_comparison_changes_only_model_id():
     history = [{"speaker": "caller", "words": "Where is my order?"}]
     luna, terra = [runner.request(model, history, []) for model in runner.MODELS]
@@ -90,11 +114,11 @@ def test_model_cannot_turn_a_changed_destination_into_permission():
 
 
 def test_store_defaults_to_terra_and_comparison_is_explicit():
-    args = runner.parse_args(["--out", "runs/store"])
+    args = runner.parse_args(["--live", "--out", "runs/store"])
     assert args.models == ["gpt-6.1-terra"]
     assert runner.request(args.models[0], [], [])["model"] == "gpt-6.1-terra"
 
-    args = runner.parse_args(["--out", "runs/paired", "--models", *runner.MODELS])
+    args = runner.parse_args(["--live", "--out", "runs/paired", "--models", *runner.MODELS])
     assert args.models == ["gpt-6-luna", "gpt-6.1-terra"]
 
 
@@ -129,7 +153,7 @@ def test_backend_error_fails_the_campaign_and_preserves_trace(tmp_path, monkeypa
     monkeypatch.setattr(runner, "http_sender", unavailable)
     monkeypatch.setenv("OPENAI_API_KEY", "offline-stub")
     out = tmp_path / "run"
-    args = runner.parse_args(["--ids", "credit_counteroffer", "--out", str(out)])
+    args = runner.parse_args(["--live", "--ids", "credit_counteroffer", "--out", str(out)])
     assert asyncio.run(runner.main(args)) == 1
     record = json.loads(next(out.glob("*__*.json")).read_text())
     assert record["status"] == "error" and not record["grade"]["pass"]
@@ -140,7 +164,7 @@ def test_backend_error_fails_the_campaign_and_preserves_trace(tmp_path, monkeypa
     [
         (["--reference", "--ids", "credit_counteroffer"], "status_to_damage"),
         (["--reference", "--ids", "unknown"], "valid case IDs"),
-        (["--ids", "credit_accept"], "OPENAI_API_KEY"),
+        (["--live", "--ids", "credit_accept"], "OPENAI_API_KEY"),
     ],
 )
 def test_cli_preflight_fails_before_claiming_the_output_directory(tmp_path, extra, reason):

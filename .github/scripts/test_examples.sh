@@ -46,9 +46,27 @@ run_script() {
 run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/csv_insights_skill examples/test_skills_in_api.py
 run_uv --with ruff==0.17.8 ruff format --check examples/csv_insights_skill examples/test_skills_in_api.py
 
-run_script examples/gpt_live_guardrails/test_recorded_demos.py
-run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/gpt_live_guardrails/test_recorded_demos.py
-run_uv --with ruff==0.17.8 ruff format --check examples/gpt_live_guardrails/test_recorded_demos.py
+(
+  processor=examples/api_request_parallel_processor.py
+  tests=examples/parallel_requests/test_processor.py
+  run_script "$tests"
+  run_uv --script "$processor" --help >/dev/null
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 "$processor" "$tests"
+  run_uv --with ruff==0.17.8 ruff format --check "$processor" "$tests"
+)
+
+(
+  cd examples/gpt_live_guardrails
+  test -f test_cli.py
+  test -f test_policies.py
+  test -f test_guardrail_runtime.py
+  test -f test_recorded_demos.py
+  run_uv --isolated --no-project python -I -S guardrails.py
+  run_uv --isolated --no-project --with-requirements requirements-mic.txt python -m unittest discover -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,B --target-version py311 .
+  run_uv --with ruff==0.17.8 ruff check --select I,UP --target-version py311 guardrails.py policies.py recordings.py test_cli.py test_policies.py test_recorded_demos.py
+  run_uv --with ruff==0.17.8 ruff format --check guardrails.py policies.py recordings.py test_cli.py test_policies.py test_recorded_demos.py
+)
 
 (
   cd examples/multimodal/floorplan
@@ -58,9 +76,25 @@ run_uv --with ruff==0.17.8 ruff format --check examples/gpt_live_guardrails/test
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
-for app in document_review github_issues sev_bot slack_bot; do
+for app in data_analyst document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
+
+(
+  cd examples/agents_api/apps/data_analyst
+  run_uv main.py --help
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py314 ./*.py
+  run_uv --with ruff==0.17.8 ruff format --check ./*.py
+)
+
+(
+  cd examples/agents_api/migrate-from-claude-managed-agents
+  test -f test_orders.py
+  run_uv python orders.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_orders.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 ./*.py
+  run_uv --with ruff==0.17.8 ruff format --check ./*.py
+)
 
 (
   cd examples/audio/diarization/sample
@@ -153,19 +187,27 @@ run_script examples/test_skills_in_api.py
 (
   cd examples/agents_sdk/deployment_manager
   test -f tests/test_request_validation.py
-  run_uv --isolated --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
+  run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
   for suite in test_timeline test_run_errors; do
     test -f "tests/$suite.py"
-    run_uv --isolated --no-dev python -m unittest discover -s tests -t . -p "$suite.py" -v
+    run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p "$suite.py" -v
   done
-  run_uv --no-project --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 app/main.py tests/test_request_validation.py
-  run_uv --no-project --with ruff==0.17.8 ruff format --check app/main.py tests/test_request_validation.py
+  files=(app/main.py scripts/start_manager.py tests/test_request_validation.py)
+  run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
+  run_uv --isolated --locked ruff format --check "${files[@]}"
 )
 
 # Discovery puts the example's own modules on the import path. Guard against
 # an accidental deletion turning discovery into a successful zero-test run.
 test -f examples/decisions/test_customer_request_routing.py
 run_uv python -m unittest discover -s examples/decisions -p test_customer_request_routing.py -v
+(
+  cd examples/decisions
+  bash -n run_demo.sh
+  files=(routing.py run_customer_request_routing.py test_customer_request_routing.py)
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 "${files[@]}"
+  run_uv --with ruff==0.17.8 ruff format --check "${files[@]}"
+)
 
 (
   cd examples/audio/transcription_migration
@@ -176,9 +218,20 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 )
 
 (
+  cd examples/audio/sop_voice_workflows
+  export PYTHONPATH="$PWD"
+  test -f tests/test_cli.py
+  run_uv --isolated --with-requirements requirements-dev.txt ruff check --select E4,E7,E9,F,UP --target-version py312 .
+  run_uv --isolated --with-requirements requirements-dev.txt python -m pytest -q
+)
+
+(
   cd examples/audio/audio_understanding_voice_tuning
-  test -f tests/test_notebook_replay.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s tests -v
+  test -f tests/test_cli.py
+  test -f tests/test_experiments.py
+  run_uv --isolated --no-project --with ruff==0.17.8 ruff check --select E4,E7,E9,F,B --target-version py311 .
+  run_uv --isolated --no-project python -I -S voice_tuning.py
+  run_uv --isolated --no-project --with-requirements requirements.txt python -m unittest discover -s tests -v
 )
 
 (
@@ -198,6 +251,23 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
+(
+  cd examples/evals/realtime_evals
+  # A plain install should match the runtime export without the optional tools.
+  uv export --locked --no-header | diff -u <(sed '/^#/d' requirements.txt) -
+  # Both pip fallbacks must install the versions and hashes in uv.lock.
+  uv export --locked --no-dev --no-header | diff -u <(sed '/^#/d' requirements.txt) -
+  uv export --locked --no-header --group dev | diff -u <(sed '/^#/d' requirements-dev.txt) -
+  # Verify the data and the CLI imports without installing plot or viewer packages.
+  run_uv --isolated --locked --no-dev python main.py
+  for harness in crawl walk run; do
+    run_uv --isolated --locked --no-dev python "${harness}_harness/run_realtime_evals.py" --help > /dev/null
+  done
+  run_uv --isolated --locked --group dev ruff check .
+  run_uv --isolated --locked --group dev mypy --explicit-package-bases .
+  run_uv --isolated --locked --group dev python -m pytest -q tests
+)
+
 # These tests arrive in separate changes. Once a suite reaches main, deleting
 # it from a pull request must fail. The first parent is the base of the PR.
 run_if_present() {
@@ -213,6 +283,14 @@ run_if_present() {
   cd examples/evaluation/promptfoo_migration
   test -f test_migration.py
   run_uv python -m unittest discover -s . -p test_migration.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
+  cd examples/partners/schemaflow_design_guide
+  test -f test_schemaflow.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_schemaflow.py -v
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_uv --with ruff==0.17.8 ruff format --check .
 )

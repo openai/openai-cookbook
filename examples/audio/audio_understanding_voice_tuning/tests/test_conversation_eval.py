@@ -1,7 +1,5 @@
 """Offline checks for persistent replay, capture faults and honest denominators."""
 from base64 import b64encode, b64decode
-from copy import deepcopy
-from io import BytesIO
 import json
 from pathlib import Path
 import sys
@@ -49,7 +47,7 @@ class MetricsTests(unittest.TestCase):
     def test_language_rows_and_switches_are_derived_from_any_case_languages(self):
         specs = [spec(1, 'fr'), spec(2, 'ja', 'fr'), spec(3, 'fr', 'ja')]
         grades = [grade(i) for i in range(1, 4)]
-        for row, language in zip(grades, ('fr', 'ja', 'fr')):
+        for row, language in zip(grades, ('fr', 'ja', 'fr'), strict=True):
             row['observed_language'] = language
         result = c.scorecard([(run(specs), {'turns': grades})])
         self.assertEqual((result['language_fr']['planned'], result['language_ja']['planned']), (2, 1))
@@ -106,7 +104,7 @@ class MetricsTests(unittest.TestCase):
     def test_quality_categories_partition_applicable_turns_without_numeric_mean(self):
         specs = [spec(i, 'ar') for i in range(1, 9)]
         grades = [grade(i) for i in range(1, 8)]
-        for row, label in zip(grades[:5], c.QUALITY_VERDICTS):
+        for row, label in zip(grades[:5], c.QUALITY_VERDICTS, strict=True):
             row['quality']['naturalness'] = label
         grades[5]['checks']['language_consistency'] = 'fail'
         record = run(specs)
@@ -305,7 +303,7 @@ class PersistenceTests(unittest.TestCase):
         ), patch.object(c, '_replay', side_effect=fail):
             folder = Path(temporary) / 'failed'
             c.replay_conversation(config, {'id': 'case', 'turns': [spec(1)]}, {}, folder)
-            saved = json.loads((folder / 'run.json').read_text())
+            saved = json.loads((folder / 'run.json').read_text(encoding="utf-8"))
             self.assertEqual(saved['status'], 'incomplete')
             self.assertEqual(saved['config'], config)
             self.assertIn('Late speech', saved['capture_failure'])

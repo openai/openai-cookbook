@@ -59,9 +59,12 @@ def _string_value(
 
 
 def _required_intish(summary: Mapping[str, object], key: str, summary_path: Path) -> int:
+    value = summary.get(key, 0)
+    if not isinstance(value, (int, float, str)):
+        raise ValueError(f"`{key}` must be an integer in {summary_path}.")
     try:
-        return int(summary.get(key, 0))
-    except (TypeError, ValueError) as exc:
+        return int(value)
+    except (ValueError, OverflowError) as exc:
         raise ValueError(f"`{key}` must be an integer in {summary_path}.") from exc
 
 
@@ -79,7 +82,11 @@ def _required_bool(summary: Mapping[str, object], key: str, summary_path: Path) 
 
 
 def _load_results(results_path: Path) -> pd.DataFrame:
-    return pd.read_csv(results_path, keep_default_na=False)
+    return pd.read_csv(
+        results_path,
+        dtype={"example_id": str, "simulation_id": str},
+        keep_default_na=False,
+    )
 
 
 def _path_from_value(path_value: object, *, field_name: str, row_number: int) -> Path:
@@ -144,8 +151,7 @@ def _validate_crawl_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_index, row in results.iterrows():
-        row_number = row_index + 2
+    for row_number, (_, row) in enumerate(results.iterrows(), start=2):
         row_status = str(row.get("status", "")).strip()
         _parse_json_list(row.get("tool_calls", "[]"), field_name="tool_calls", row_number=row_number)
         _optional_existing_path(
@@ -182,8 +188,7 @@ def _validate_walk_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_index, row in results.iterrows():
-        row_number = row_index + 2
+    for row_number, (_, row) in enumerate(results.iterrows(), start=2):
         row_status = str(row.get("status", "")).strip()
         _parse_json_list(row.get("tool_calls", "[]"), field_name="tool_calls", row_number=row_number)
         _optional_existing_path(
@@ -225,8 +230,7 @@ def _validate_run_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_index, row in results.iterrows():
-        row_number = row_index + 2
+    for row_number, (_, row) in enumerate(results.iterrows(), start=2):
         row_status = str(row.get("status", "")).strip()
         try:
             int(row.get("turn_index", ""))

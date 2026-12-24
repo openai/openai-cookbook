@@ -5,7 +5,7 @@
 # authors for each page.
 
 - title: Building Guardrails for GPT-Live Voice Agents
-  path: examples/gpt_live_guardrails/gpt_live_guardrails.ipynb
+  path: examples/gpt_live_guardrails/gpt_live_guardrails.md
   slug: gpt-live-guardrails
   description: Compare prompting with input and output guardrails for a GPT-Live cooking assistant, including safety checks, audio buffering, and audio quality checks.
   date: '2026-12-18'
@@ -68,7 +68,7 @@
     - prompt-optimization
 
 - title: Evaluating and tuning GPT-Live voices with Audio Understanding
-  path: examples/audio/audio_understanding_voice_tuning.ipynb
+  path: examples/audio/audio_understanding_voice_tuning.md
   slug: audio-understanding-voice-tuning
   description: Use Python to replay recordings in Hindi, Spanish, and Arabic, inspect evaluation scores, and compare changes to GPT-Live voices and prompts.
   date: '2026-12-11'
@@ -390,10 +390,10 @@
     - api
     - workspace-agents
 
-- title: "SchemaFlow: Agentic Database Change Impact Analysis, SQL Generation, and Eval Guardrails"
-  path: examples/partners/schemaflow_design_guide/schemaflow_cookbook.ipynb
+- title: Rehearse a database change with the OpenAI Agents SDK
+  path: examples/partners/schemaflow_design_guide/schemaflow_cookbook.md
   slug: schemaflow-design-guide
-  description: Build a staged SchemaFlow pipeline with the OpenAI Agents SDK for database change parsing, impact analysis, rollout planning, SQL generation, guardrails, artifacts, optional File Search grounding, and Promptfoo evals.
+  description: Use typed agent outputs and a retrieved specification to select a reviewed PostgreSQL script, test a backfill, and verify rollback.
   date: 2026-06-05
   authors:
     - shikhar-cyber
@@ -406,7 +406,6 @@
     - agents-sdk
     - agents
     - evals
-    - tracing
     - promptfoo
     - RAG
     - structured-outputs
@@ -499,9 +498,9 @@
     - security
 
 - title: Migrate a Legacy Codebase with Sandbox Agents
-  path: examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb
+  path: examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.md
   slug: sandboxed-code-migration-agent
-  description: Build a sandboxed code-migration agent that splits a modernization campaign into isolated tasks and returns validated patch bundles.
+  description: Migrate two Python services to the Responses API with the Agents SDK. Review the patches and check the reported test results.
   date: 2026-04-07
   authors:
     - kkahadze-oai
@@ -554,7 +553,7 @@
     - responses
 
 - title: Realtime Eval Guide
-  path: examples/Realtime_eval_guide.ipynb
+  path: examples/Realtime_eval_guide.md
   slug: realtime-eval-guide
   date: 2026-01-25
   authors:
@@ -623,19 +622,6 @@
     - gpt-oss
     - open-models
     - gpt-oss-providers
-
-- title: GPT-5 Prompt Migration and Improvement Using the New Optimizer
-  path: examples/gpt-5/prompt-optimization-cookbook.ipynb
-  slug: prompt-optimization-cookbook
-  date: 2025-08-07
-  authors:
-    - rajpathak-openai
-    - corwin
-  tags:
-    - gpt-5
-    - responses
-    - reasoning
-    - prompt-optimization
 
 - title: Fine-tuning with gpt-oss and Hugging Face Transformers
   path: articles/gpt-oss/fine-tune-transfomers.ipynb

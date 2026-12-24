@@ -20,7 +20,7 @@ from recorded_audio import inspect_wav
 
 
 DIMENSIONS = ("accentFit", "naturalness", "pace", "clarity", "consistency")
-DEFAULT_TARGETS = dict(zip(DIMENSIONS, (5, 4, 4, 4, 4)))
+DEFAULT_TARGETS = dict(zip(DIMENSIONS, (5, 4, 4, 4, 4), strict=True))
 WINDOW_SECONDS = 25
 
 
@@ -64,7 +64,7 @@ def check_reading(wav, *, model, passage, destination):
                         instructions="Transcribe only what you hear, in the spoken language. Mark unclear spans.",
                         task="Transcribe this recording.")
     destination = Path(destination)
-    (destination / "transcript.txt").write_text(transcript)
+    (destination / "transcript.txt").write_text(transcript, encoding="utf-8")
     coverage = reading_coverage(passage, transcript)
     write_json(destination / "reading-check.json", coverage)
     if not coverage["accepted"]:

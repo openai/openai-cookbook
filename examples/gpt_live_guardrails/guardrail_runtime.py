@@ -66,7 +66,7 @@ class GuardrailRuntime:
 
     async def prepare(self):
         self._reset_connection_state()
-        # Compile the notebook list of forbidden terms before connecting to the API.
+        # Compile the configured list of forbidden terms before connecting to the API.
         if self.detector is not None:
             if self.sample_rate != 24000:
                 raise RuntimeError('Verified Sideband output processing requires 24000 Hz PCM.')
@@ -125,7 +125,7 @@ class GuardrailRuntime:
             event_id = event.get("client_event_id")
             if event_id in self.acks:
                 self.acks[event_id].set()
-            # ACKだけでは破棄を解除しない。Notebookのresume_output()まで待つ。
+            # Wait for resume_output() before accepting more audio.
         elif kind == "session.input_transcript.delta":
             # Extend suppression while consecutive deltas arrive within the configured gap.
             # Keep the sequence boundary so late results cannot trigger a second stop.
@@ -147,7 +147,7 @@ class GuardrailRuntime:
                 answers = completed_input_answers(event.get("event"))
                 if answers is not None:
                     self._apply_input_decision(sequence, answers)
-        # Output側でどのGPT-Liveイベントを処理するかはNotebookに記述する。
+        # The output policy selects the events to check.
         if self.output_event is not None:
             self.output_event(event, self)
 
@@ -175,7 +175,7 @@ class GuardrailRuntime:
             self.actions.put_nowait(("input", event_id))
 
     def enqueue_output_delta(self, event):
-        """Queue a timestamped transcript event selected by the notebook."""
+        """Queue a timestamped transcript event selected by the output policy."""
         delta = event.get("delta", "")
         if self.blocked_until is not None or not delta:
             return
@@ -188,7 +188,7 @@ class GuardrailRuntime:
         self.checks.put_nowait((self.generation, event))
 
     def stop_output(self, reason="input"):
-        """Discard output until the notebook calls resume_output()."""
+        """Discard output until the application calls resume_output()."""
         # Keep classification and UI updates running without interrupting playback.
         if (reason in _TRANSCRIPT_INPUT_REASONS
                 and 0 < self.last_decision <= self._suppress_input_through):
@@ -219,7 +219,7 @@ class GuardrailRuntime:
         await asyncio.wait_for(self.acks[event_id].wait(), timeout=10)
         self.acks.pop(event_id)
         await asyncio.wait_for(self.input_ready.wait(), timeout=10)
-        # Keep discarding until the notebook explicitly calls resume_output().
+        # Keep discarding until the application explicitly calls resume_output().
 
     async def _check_deltas(self):
         detector_generation = self.generation
@@ -236,7 +236,7 @@ class GuardrailRuntime:
                     detector_generation = generation
                 if generation != self.generation:
                     continue
-                # Detectorへの受け渡し・検知時の停止判断はNotebookの関数が担当する。
+                # The output policy calls the detector and decides whether to stop.
                 event_id = await self.output_check(delta, self, generation)
             if event_id is not None:
                 self.actions.put_nowait(("output", event_id))

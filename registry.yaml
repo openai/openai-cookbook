@@ -432,10 +432,10 @@
     - promptfoo
     - clustering
 
-- title: Evaluating Grounded Spatial Reasoning with GPT-5.5
-  path: examples/multimodal/grounded_spatial_reasoning_layouts.ipynb
+- title: Evaluate a floor plan with vision and Structured Outputs
+  path: examples/multimodal/grounded_spatial_reasoning_layouts.md
   slug: grounded-spatial-reasoning-layouts
-  description: Build a spec-first floorplan layout workflow with vision, structured outputs, and deterministic spatial evals.
+  description: Read a floor plan, propose two desk placements, and check room dimensions, doorway clearance, and overlap.
   date: 2026-05-11
   authors:
     - sidrampally-oai

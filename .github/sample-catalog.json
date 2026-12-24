@@ -685,6 +685,23 @@
     "tests": null
   },
   {
+    "entry": "examples/multimodal/floorplan/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/images-vision",
+    "source": "examples/multimodal/floorplan/evaluate.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/multimodal/floorplan/requirements.txt"
+    ],
+    "tests": [
+      "examples/multimodal/floorplan/test_evaluate.py"
+    ]
+  },
+  {
     "entry": "examples/multimodal/document_and_multimodal_understanding_tips.ipynb",
     "owner": null,
     "stage": "candidate",

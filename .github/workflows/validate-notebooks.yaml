@@ -30,6 +30,8 @@ jobs:
   validate-notebooks:
     name: Validate Notebooks
     runs-on: ubuntu-latest
+    env:
+      SECURITY_RULES: S102,S301,S302,S307,S501,S506,S602,S604,S605
 
     steps:
       - name: Checkout code
@@ -71,10 +73,15 @@ jobs:
                 notebook_json=$(jq -c 'del(.cells[].metadata.vscode)' <<< "$notebook_json")
               fi
               ruff check --isolated --no-cache --ignore-noqa --quiet \
-                --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \
+                --select "$SECURITY_RULES" \
                 --output-format concise --stdin-filename notebook.ipynb - <<< "$notebook_json"
             fi
           done
+
+      - name: Check Python fences in Markdown and notebook text
+        run: |
+          python -I -m unittest discover -s .github/scripts -p test_check_markdown_security.py
+          python -I .github/scripts/check_markdown_security.py --select "$SECURITY_RULES"
 
       - name: Install notebook validator
         run: 'python -I -m pip install --only-binary=:all: nbformat==5.11.1'

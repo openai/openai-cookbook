@@ -60,6 +60,29 @@ class TraceStatusTests(unittest.TestCase):
         self.assertEqual(self.session().status, "completed")
         self.assertEqual(self.session().updated_at, "2026-12-24T09:05:00+00:00")
 
+    def test_late_span_does_not_change_when_a_trace_ended(self):
+        trace = {"object": "trace", "id": "trace_1"}
+        self.record("trace_start", "2026-12-24T10:00:00+00:00", trace)
+        self.record("trace_end", "2026-12-24T10:02:00+00:00", trace)
+        self.record(
+            "span_end",
+            "2026-12-24T10:03:00+00:00",
+            {
+                "object": "trace.span",
+                "id": "span_1",
+                "trace_id": "trace_1",
+                "started_at": "2026-12-24T10:00:30+00:00",
+                "ended_at": "2026-12-24T10:01:00+00:00",
+                "span_data": {"type": "function", "name": "check_policy"},
+            },
+        )
+        [summary] = self.store.trace_summaries()
+        self.assertEqual(summary["ended_at"], "2026-12-24T10:02:00+00:00")
+        self.assertEqual(self.session().status, "completed")
+        self.assertEqual(self.session().updated_at, "2026-12-24T10:02:00+00:00")
+        [span] = self.store.spans_for_trace("trace_1")
+        self.assertEqual(span["ended_at"], "2026-12-24T10:01:00+00:00")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -432,21 +432,25 @@
     ]
   },
   {
-    "entry": "examples/audio/audio_understanding_voice_tuning.ipynb",
+    "entry": "examples/audio/audio_understanding_voice_tuning/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/training/gpt-live/8-evaluating-gpt-live",
-    "source": "examples/audio/audio_understanding_voice_tuning.ipynb",
-    "models": null,
+    "source": "examples/audio/audio_understanding_voice_tuning/voice_tuning.py",
+    "models": [
+      "gpt-live-1.2",
+      "gpt-6.3-astra"
+    ],
     "dependencies": [
       "examples/audio/audio_understanding_voice_tuning/requirements.txt"
     ],
     "tests": [
+      "examples/audio/audio_understanding_voice_tuning/tests/test_cli.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_comparison.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_conversation_eval.py",
+      "examples/audio/audio_understanding_voice_tuning/tests/test_experiments.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_live_audio.py",
-      "examples/audio/audio_understanding_voice_tuning/tests/test_notebook_replay.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_prompt_tuning.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_recorded_audio.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_spanish_tuning.py",

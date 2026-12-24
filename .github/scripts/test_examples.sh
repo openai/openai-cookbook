@@ -204,8 +204,11 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 
 (
   cd examples/audio/audio_understanding_voice_tuning
-  test -f tests/test_notebook_replay.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s tests -v
+  test -f tests/test_cli.py
+  test -f tests/test_experiments.py
+  run_uv --isolated --no-project --with ruff==0.17.8 ruff check --select E4,E7,E9,F,B --target-version py311 .
+  run_uv --isolated --no-project python -I -S voice_tuning.py
+  run_uv --isolated --no-project --with-requirements requirements.txt python -m unittest discover -s tests -v
 )
 
 (

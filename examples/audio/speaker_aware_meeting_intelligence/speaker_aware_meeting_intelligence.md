@@ -23,7 +23,9 @@ In [brief.py](https://github.com/openai/openai-cookbook/blob/main/examples/audio
 if not 1 <= note.turn <= len(segments):
     raise ValueError("Missing evidence.")
 evidence = segments[note.turn - 1]
-if note.kind == "topic" and note.text.strip() not in evidence.text:
+text = note.text.strip()
+masked = mask_contacts(text)
+if note.kind == "topic" and (masked != text or text not in evidence.text):
     raise ValueError("The topic must appear in the cited turn.")
 ```
 

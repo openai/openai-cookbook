@@ -131,12 +131,13 @@ def cite(brief: Brief, segments: list[Segment]) -> list[dict]:
             raise ValueError("Missing evidence or note text.")
         evidence = segments[note.turn - 1]
         text = note.text.strip()
-        if note.kind == "topic" and text not in evidence.text:
+        masked = mask_contacts(text)
+        if note.kind == "topic" and (masked != text or text not in evidence.text):
             raise ValueError("The topic must appear in the cited turn.")
         result.append(
             {
                 "kind": note.kind,
-                "text": mask_contacts(text),
+                "text": masked,
                 "turn": note.turn,
                 "evidence": evidence.model_dump(),
             }

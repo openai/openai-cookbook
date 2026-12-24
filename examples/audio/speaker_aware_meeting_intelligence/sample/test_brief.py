@@ -143,6 +143,16 @@ class MeetingTests(unittest.TestCase):
         report = json.loads(self.result.read_bytes())
         self.assertEqual(report["notes"][0]["evidence"]["text"], masked)
 
+    def test_masking_cannot_change_a_topic_after_matching_it(self):
+        # A short prefix of this longer order number resembles a phone number.
+        self.turns[0]["text"] = "Order 123456789012"
+        self.save()
+        self.parse.return_value.output_parsed = brief.Brief(
+            notes=[brief.Note(kind="topic", turn=1, text="Order 1234567890")]
+        )
+        self.rejected()
+        self.parse.assert_called_once()
+
     def test_extraction_does_not_accept_speaker_overrides(self):
         note = {"kind": "topic", "turn": 1, "text": "Overview"}
         for change in [

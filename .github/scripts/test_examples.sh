@@ -239,8 +239,14 @@ test_codex_example reporting_parity test_report.py
 
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
   --with-requirements examples/decisions/product_content_review/requirements.txt
-run_if_present examples/multimodal/test_document_understanding.py \
-  --with openai --with pillow --with ipython
+
+(
+  cd examples/multimodal/document_understanding
+  test -f test_documents.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_documents.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
 
 (
   cd examples/codex/prompting

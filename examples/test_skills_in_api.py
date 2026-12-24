@@ -1,81 +1,198 @@
 # /// script
-# requires-python = ">=3.11"
-# dependencies = ["pandas>=3.1.2", "matplotlib>=3.11.2", "tabulate>=0.10.0"]
+# requires-python = ">=3.14"
+# dependencies = ["openai==3.76.1", "pandas==3.1.2"]
 # ///
 
-"""Exercise the bundled CSV script without uploading a skill."""
+"""Run the actual CSV script and check the hosted flow without an API key."""
 
-import json
-import os
-import subprocess
+import io
 import sys
+import tempfile
 import unittest
+from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
+from zipfile import ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from csv_insights_skill import demo, run  # noqa: E402
 
 
 class CsvSkillTests(unittest.TestCase):
-    folder = Path(__file__).resolve().with_name("csv_insights_skill")
-    script = folder / "run.py"
-    sample = (folder / "assets/example.csv").read_text(encoding="utf-8")
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.output = self.root / "out"
 
     def run_skill(self, data):
-        root = Path(self.enterContext(TemporaryDirectory()))
-        (root / "input.csv").write_text(data, encoding="utf-8")
-        subprocess.run(
-            [sys.executable, str(self.script), "--input", "input.csv", "--outdir", "out"],
-            cwd=root,
-            env={**os.environ, "MPLBACKEND": "Agg"},
-            check=True,
-            timeout=60,
-        )
-        return root / "out"
-
-    def test_disabled_notebook_runs_without_the_sdk(self):
-        notebook = json.loads((self.folder.parent / "skills_in_api.ipynb").read_text())
-        script = "\n".join("".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code")
-        result = subprocess.run(
-            [sys.executable, "-I", "-S", "-c", script], cwd=self.folder.parent,
-            env={"RUN_SKILLS_API": "0"}, capture_output=True, text=True, timeout=10, check=True,
-        )
-        self.assertEqual(result.stdout.count("Skipped live API request."), 2)
-
-    def test_local_shell_does_not_reuse_the_offline_output_directory(self):
-        notebook = json.loads((self.folder.parent / "skills_in_api.ipynb").read_text())
-        cells = ["".join(cell["source"]) for cell in notebook["cells"]]
-        offline, = (text for text in cells if "python csv_insights_skill/run.py" in text)
-        local, = (text for text in cells if "skill_path = Path(" in text)
-        folder = offline.split("--outdir ", 1)[1].split()[0]
-        self.assertNotIn(folder, local)
-        self.assertIn("local-shell-output", local)
-
-    def test_refuses_stale_output(self):
-        output = self.run_skill(self.sample)
-        previous = (output / "plot.png").read_bytes()
-        result = subprocess.run(
-            [sys.executable, str(self.script), "--input", "input.csv", "--outdir", "out"],
-            cwd=output.parent, capture_output=True, text=True, timeout=60,
-        )
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("new or empty", result.stderr)
-        self.assertEqual((output / "plot.png").read_bytes(), previous)
+        path = self.root / "input.csv"
+        path.write_bytes(data)
+        run.main(["--input", str(path), "--outdir", str(self.output)])
 
     def test_bundled_input(self):
-        output = self.run_skill(self.sample)
-        report = (output / "report.md").read_text(encoding="utf-8")
-        self.assertIn("**Rows:** 3", report)
-        self.assertIn("**Columns:** 3", report)
-        self.assertIn("`quantity`: 1", report)
-        self.assertTrue((output / "plot.png").read_bytes().startswith(b"\x89PNG"))
+        self.run_skill((demo.ROOT / "assets/example.csv").read_bytes())
+        report = (self.output / "report.md").read_text(encoding="utf-8")
+        for line in ("**Rows:** 3", "**Columns:** 3", "- `quantity`: 1", "mean"):
+            self.assertIn(line, report)
+        self.assertEqual(
+            (self.output / "histogram.txt").read_bytes().splitlines(),
+            [b"quantity", b"2 | # (1)", b"3 | # (1)"],
+        )
+
+    def test_refuses_stale_output(self):
+        self.output.mkdir()
+        stale = self.output / "report.md"
+        stale.write_bytes(b"previous")
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            self.run_skill(demo.SAMPLE)
+        self.assertEqual(error.exception.code, 2)
+        self.assertEqual(stale.read_bytes(), b"previous")
 
     def test_empty_numeric_column_has_no_histogram(self):
-        output = self.run_skill("quantity,category\n,books\n,games\n")
-        self.assertTrue((output / "report.md").exists())
-        self.assertFalse((output / "plot.png").exists())
+        self.run_skill(b"quantity,category\n,books\n,games\n")
+        self.assertTrue((self.output / "report.md").exists())
+        self.assertFalse((self.output / "histogram.txt").exists())
 
     def test_uses_next_numeric_column_when_first_is_empty(self):
-        output = self.run_skill("quantity,price\n,12\n,15\n")
-        self.assertTrue((output / "plot.png").is_file())
+        self.run_skill(b"quantity,price\n,12\n,15\n")
+        self.assertTrue((self.output / "histogram.txt").is_file())
+
+    def test_groups_more_than_ten_values(self):
+        self.run_skill(b"quantity\n" + b"".join(f"{i}\n".encode() for i in range(11)))
+        lines = (self.output / "histogram.txt").read_text().splitlines()
+        self.assertEqual(len(lines), 11)
+        self.assertEqual(
+            sum(int(line.rsplit("(", 1)[1][:-1]) for line in lines[1:]), 11
+        )
+
+    def test_exact_bundle(self):
+        with ZipFile(io.BytesIO(demo.bundle(demo.ROOT))) as archive:
+            self.assertEqual(
+                archive.namelist(),
+                [
+                    "csv-insights/SKILL.md",
+                    "csv-insights/run.py",
+                    "csv-insights/assets/example.csv",
+                ],
+            )
+
+    def test_rejects_replacement_data_and_links(self):
+        for name in demo.FILES:
+            target = self.root / name
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(b"private")
+        with self.assertRaisesRegex(ValueError, "synthetic"):
+            demo.bundle(self.root)
+        script = self.root / "run.py"
+        script.unlink()
+        script.symlink_to(demo.ROOT / "run.py")
+        with self.assertRaisesRegex(ValueError, "regular"):
+            demo.bundle(self.root)
+
+    def test_only_explicit_live_flag_can_create_a_client(self):
+        with (
+            patch.object(demo, "OpenAI") as client,
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            demo.main([])
+            with self.assertRaises(SystemExit):
+                demo.main(["--l"])
+            with (
+                patch.dict("os.environ", {}, clear=True),
+                self.assertRaises(SystemExit),
+            ):
+                demo.main(["--live"])
+            client.assert_not_called()
+
+
+class HostedTests(unittest.TestCase):
+    def setUp(self):
+        self.client = client = Mock()
+        client.skills.create.return_value = SimpleNamespace(
+            id="sk1", default_version="2"
+        )
+        client.skills.versions.retrieve.return_value = SimpleNamespace(version="2")
+        client.containers.create.return_value = SimpleNamespace(id="ct1")
+        client.responses.create.return_value = SimpleNamespace(
+            status="completed", output=[SimpleNamespace(type="shell_call")]
+        )
+        self.data = {
+            "report.md": b"**Rows:** 3  \n**Columns:** 3\n- `quantity`: 1",
+            "histogram.txt": b"quantity\n2 | # (1)\n3 | # (1)\n",
+        }
+        client.containers.files.list.return_value = [
+            SimpleNamespace(id=name, path=f"{demo.OUTPUT}/{name}", bytes=None)
+            for name, data in self.data.items()
+        ]
+
+        def retrieve(name, **kwargs):
+            return nullcontext(
+                SimpleNamespace(iter_bytes=lambda chunk_size: [self.data[name]])
+            )
+
+        client.containers.files.content.with_streaming_response.retrieve.side_effect = (
+            retrieve
+        )
+
+    def test_version_retry_mount_and_cleanup(self):
+        client = self.client
+        lookup = client.skills.versions.retrieve
+        lookup.side_effect = [FileNotFoundError(), lookup.return_value]
+        with (
+            patch.object(demo, "NotFoundError", FileNotFoundError),
+            patch.object(demo.time, "sleep"),
+        ):
+            demo.hosted(client, b"zip")
+        self.assertEqual(lookup.call_args_list, [call("2", skill_id="sk1")] * 2)
+        opts = client.containers.create.call_args.kwargs
+        self.assertEqual(opts["network_policy"], {"type": "disabled"})
+        self.assertEqual(
+            opts["skills"],
+            [{"type": "skill_reference", "skill_id": "sk1", "version": "2"}],
+        )
+        request = client.responses.create.call_args.kwargs
+        self.assertFalse(request["store"])
+        self.assertEqual(request["tools"][0]["environment"]["container_id"], "ct1")
+        self.assertEqual(
+            client.mock_calls[-2:],
+            [call.containers.delete("ct1"), call.skills.delete("sk1")],
+        )
+
+    def test_container_failure_removes_skill(self):
+        self.client.containers.create.side_effect = ValueError
+        with self.assertRaises(ValueError):
+            demo.hosted(self.client, b"zip")
+        self.client.containers.delete.assert_not_called()
+        self.client.skills.delete.assert_called_once_with("sk1")
+
+    def test_incomplete_response_still_cleans_up(self):
+        self.client.responses.create.return_value.status = "incomplete"
+        with self.assertRaisesRegex(ValueError, "completed"):
+            demo.hosted(self.client, b"zip")
+        self.client.containers.delete.assert_called_once_with("ct1")
+        self.client.skills.delete.assert_called_once_with("sk1")
+
+    def test_bad_artifacts_fail(self):
+        for name, data in [
+            ("report.md", b"**Rows:** 30\n**Columns:** 3\n- `quantity`: 1"),
+            ("histogram.txt", b"quantity\n2 | # (1)\n3 | # (2)"),
+            ("report.md", b"x" * 65537),
+        ]:
+            with (
+                self.subTest(name=name),
+                patch.dict(self.data, {name: data}),
+                self.assertRaisesRegex(ValueError, name),
+            ):
+                demo.hosted(self.client, b"zip")
+
+    def test_both_deletes_attempted_if_one_fails(self):
+        self.client.containers.delete.side_effect = OSError("private details")
+        with redirect_stderr(io.StringIO()) as errors, self.assertRaises(OSError):
+            demo.hosted(self.client, b"zip")
+        self.client.skills.delete.assert_called_once_with("sk1")
+        self.assertIn("ct1", errors.getvalue())
+        self.assertNotIn("private", errors.getvalue())
 
 
 if __name__ == "__main__":

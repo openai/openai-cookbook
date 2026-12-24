@@ -28,3 +28,19 @@ repository root with Python 3.11 or later and `uv`.
 uv run --with jsonschema==4.25.1 python .github/scripts/sample_catalog.py
 uv run --with jsonschema==4.25.1 python -m unittest discover -s .github/scripts -p test_sample_catalog.py
 ```
+
+## Review coverage
+
+The workflow publishes an evidence summary on relevant changes and every
+Tuesday. Run these commands locally for the summary and individual records.
+
+```bash
+uv run --with jsonschema==4.25.1 python .github/scripts/sample_report.py
+uv run --with jsonschema==4.25.1 python .github/scripts/sample_report.py --json
+```
+
+A recorded source points the reviewer to the code to check for duplication.
+A dependency list helps the reviewer reproduce the setup. Neither establishes
+that the sample works. Always review safe defaults, simplicity, public access,
+and language coverage by hand. Review dates become overdue the following UTC day.
+The report surfaces gaps without blocking a contribution for missing evidence.

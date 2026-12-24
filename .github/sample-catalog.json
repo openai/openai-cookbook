@@ -870,6 +870,29 @@
     "tests": null
   },
   {
+    "entry": "examples/gpt_live_guardrails/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/decisions-voice",
+    "source": "examples/gpt_live_guardrails/guardrails.py",
+    "models": [
+      "gpt-live-1.2",
+      "gpt-6-luna",
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/gpt_live_guardrails/requirements.txt",
+      "examples/gpt_live_guardrails/requirements-mic.txt"
+    ],
+    "tests": [
+      "examples/gpt_live_guardrails/test_cli.py",
+      "examples/gpt_live_guardrails/test_guardrail_runtime.py",
+      "examples/gpt_live_guardrails/test_policies.py",
+      "examples/gpt_live_guardrails/test_recorded_demos.py"
+    ]
+  },
+  {
     "entry": "examples/multimodal/floorplan/README.md",
     "owner": null,
     "stage": "candidate",

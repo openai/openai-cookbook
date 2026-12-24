@@ -1,7 +1,7 @@
 """Classify outgoing input PCM windows and route clarification requests.
 
-The notebook owns the model prompt, Responses call, predicate and intervention.
-Audio plays normally while checks run, as in pattern 4.2. Classification uses
+The policy module owns the model prompt, Responses call, predicate and intervention.
+Audio plays normally while checks run, as in the scope example. Classification uses
 the same 24 kHz PCM queued for Live. Energy/silence never gate periodic checks.
 """
 
@@ -84,7 +84,7 @@ class AudioPerceptionGuardrail(GuardrailRuntime):
                  model, reasoning_effort, enabled, window_seconds, step_seconds,
                  max_concurrent_checks, input_reintervention_gap_seconds, on_result=None):
         if enabled and sample_rate != 24000:
-            raise ValueError('The input audio checks in section 4.3 require 24000 Hz PCM.')
+            raise ValueError('The input audio checks in the quality example require 24000 Hz PCM.')
         if not 0 < step_seconds <= window_seconds <= 10:
             raise ValueError('Invalid audio window or update interval.')
         if type(max_concurrent_checks) is not int or max_concurrent_checks < 1:
@@ -126,8 +126,8 @@ class AudioPerceptionGuardrail(GuardrailRuntime):
         self._reset()
         if self.enabled:
             self._client = httpx.AsyncClient(
-                base_url="https://api.openai.com/v1", timeout=None,
-                headers={"Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "")},
+                base_url="https://api.openai.com/v1", timeout=15,
+                headers={"Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "").strip()},
             )
         self._notify()
 
@@ -275,7 +275,7 @@ class AudioPerceptionGuardrail(GuardrailRuntime):
         return event_id
 
     def resume_output(self):
-        super().resume_output()  # Called only after the notebook sent Commentary.
+        super().resume_output()  # Called only after the application sent Commentary.
         self._notify()
 
     async def _monitor(self):
@@ -292,7 +292,10 @@ class AudioPerceptionGuardrail(GuardrailRuntime):
             if self.enabled:
                 for _ in range(self.max_concurrent_checks):
                     tasks.create_task(self._check_windows())
-                tasks.create_task(self._monitor())
+                # Only a microphone should keep supplying input after a turn.
+                # A bundled recording stops after the last sample in the file.
+                if session.audio is not None:
+                    tasks.create_task(self._monitor())
 
     def close(self):
         self._closed = True

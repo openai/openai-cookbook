@@ -1,6 +1,6 @@
-"""Local microphone capture and continuous PCM16 playback for Jupyter.
+"""Local microphone capture and continuous PCM16 playback for the live cooking assistant.
 
-These devices belong to the machine running the Python kernel, not the browser.
+Run this module on the machine with the audio devices.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ class LocalAudio:
         """Validate format and device availability before opening an API session."""
         if not list_audio_devices():
             raise RuntimeError(
-                'No audio devices found. Run Jupyter on a computer with a microphone and speakers.'
+                'No audio devices found. Run the example on a computer with a microphone and speakers.'
             )
         for check, device in (
             (sd.check_input_settings, self.input_device),
@@ -117,7 +117,7 @@ class LocalAudio:
     def _input_callback(self, data, frames, timing, status) -> None:
         # Only stop() owns PortAudio shutdown. Returning paAbort from this
         # callback can race with stream.abort(): CoreAudio then stops the same
-        # stream from its IO thread and the notebook thread and can deadlock.
+        # stream from its IO thread and the main thread and can deadlock.
         # On failure, discard input until read() reports it to the session.
         if not self.running or self.error:
             return
@@ -151,7 +151,7 @@ class LocalAudio:
         self._output_activity.push(bytes(outdata), at=time.monotonic() + delay)
 
     def activity_snapshot(self) -> dict:
-        """Sample both meters from the notebook/event-loop thread only."""
+        """Sample both meters from the event-loop thread only."""
         now = time.monotonic()
         return {
             "input": self._input_activity.snapshot(now=now),

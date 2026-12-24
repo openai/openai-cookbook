@@ -5,7 +5,7 @@
 # authors for each page.
 
 - title: Building Guardrails for GPT-Live Voice Agents
-  path: examples/gpt_live_guardrails/gpt_live_guardrails.ipynb
+  path: examples/gpt_live_guardrails/gpt_live_guardrails.md
   slug: gpt-live-guardrails
   description: Compare prompting with input and output guardrails for a GPT-Live cooking assistant, including safety checks, audio buffering, and audio quality checks.
   date: '2026-12-18'

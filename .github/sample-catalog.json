@@ -520,7 +520,8 @@
     "source": null,
     "models": null,
     "dependencies": [
-      "examples/audio/duplex_voice_agent_evaluation/pyproject.toml"
+      "examples/audio/duplex_voice_agent_evaluation/pyproject.toml",
+      "examples/audio/duplex_voice_agent_evaluation/uv.lock"
     ],
     "tests": [
       "examples/audio/duplex_voice_agent_evaluation/assistants/tests/test_client_delegation.py",
@@ -657,9 +658,11 @@
     "review_by": null,
     "guide": null,
     "source": "examples/chatgpt/sharepoint_site_access/sharepoint_site_access_admin.py",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "models": [],
+    "dependencies": [],
+    "tests": [
+      "examples/chatgpt/sharepoint_site_access/test_sharepoint_site_access_admin.py"
+    ]
   },
   {
     "entry": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb",
@@ -668,9 +671,11 @@
     "review_by": null,
     "guide": "https://developers.openai.com/workspace-agents/trigger-runs",
     "source": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "models": [],
+    "dependencies": [],
+    "tests": [
+      "examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py"
+    ]
   },
   {
     "entry": "examples/codex/goals/README.md",
@@ -908,9 +913,13 @@
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/code-generation",
     "source": "examples/gpt-5/apply_patch.py",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "models": [],
+    "dependencies": [
+      "examples/gpt-5/apply_patch.py"
+    ],
+    "tests": [
+      "examples/gpt-5/test_apply_patch.py"
+    ]
   },
   {
     "entry": "examples/gpt_live_guardrails/README.md",

@@ -70,6 +70,46 @@ class CommandTests(unittest.TestCase):
         self.render.assert_not_called()
         self.grade.assert_not_called()
 
+    def test_article_table_matches_all_saved_spanish_scores(self):
+        app.replay()
+        output = self.out.getvalue().splitlines()
+        article = app.HERE.with_suffix(".md").read_text(encoding="utf-8")
+        rows = [line for line in article.splitlines() if line.startswith("| ")]
+        scores = [
+            line for line in output if line.startswith("  ") and line.count(" | ") == 3
+        ]
+        self.assertEqual(len(scores), 6)
+        self.assertEqual(len(rows), 7)
+        for actual, row in zip(scores[1:], rows[2:], strict=True):
+            self.assertEqual(
+                actual.strip().split(" | ")[1:], row.strip("| ").split(" | ")[1:]
+            )
+
+    def test_replay_rejects_missing_or_replaced_reader_clips(self):
+        article = app.HERE.with_suffix(".md").read_text(encoding="utf-8")
+        manifest = app.read_fixture("arabic_assistant_pair.json")
+        original_open = Path.open
+        for clip in manifest["clips"]:
+            excerpt = app.FIXTURES / clip["listening_excerpt"]["file"]
+            self.assertIn(excerpt.name, article)
+
+            def substitute(path, *args, target=excerpt, **kwargs):
+                if path == target:
+                    path = self.path
+                return original_open(path, *args, **kwargs)
+
+            with (
+                patch.object(Path, "open", substitute),
+                self.subTest(file=excerpt.name),
+            ):
+                with self.assertRaises(FileNotFoundError):
+                    app.replay()
+                self.path.write_bytes(self.audio[0])
+                with self.assertRaisesRegex(ValueError, "WAV hash"):
+                    app.replay()
+                self.path.unlink()
+        self.assertNotIn("verified excerpts", self.out.getvalue())
+
     def test_no_implicit_spend_or_overwrite(self):
         for args in (["--live"], self.args[1:], ["--liv", *self.args[1:]]):
             with self.subTest(args=args), self.assertRaises(SystemExit) as caught:

@@ -2,6 +2,8 @@
 
 Check a pronunciation change, compare regional delivery, or test whether an assistant keeps speaking the language a caller chose. The [walkthrough](../audio_understanding_voice_tuning.md) explains the results. The [companion guide](../audio_understanding_voice_tuning_guide.md) covers how to design a listening test.
 
+These examples draw on work by Marlene Spangenberg, Duygu Ider-Schuetz and Anchit Nishant.
+
 ## Quick start
 
 Use Python 3.11 or later. From the root of your Cookbook checkout, run the following commands. On Windows, use the Python launcher or your environment's Python executable.
@@ -13,7 +15,7 @@ python voice_tuning.py
 
 This checks the saved evidence using only the Python standard library. You need no API key. A successful run prints the result of the Hindi comparison, mean scores for three Spanish readings and one group assessment of two Arabic excerpts. It makes no new judgments.
 
-To listen, open the [Hindi comparison](recorded-listening-examples/hindi.html), [Spanish comparison](recorded-spanish-voice-design/comparison.html) or [Arabic conversations](recorded-listening-examples/arabic.html) in a local browser. The Arabic group scores in the terminal come from a separate [coffee recommendation](fixtures/audio/arabic-recommendation-listening.wav) and [dialect request](fixtures/audio/arabic-dialect-pressure-listening.wav). The saved runs retain their original models and prompts.
+To listen, open the [Hindi comparison](recorded-listening-examples/hindi.html), [Spanish comparison](recorded-spanish-voice-design/comparison.html) or [Arabic conversations](recorded-listening-examples/arabic.html) in a local browser. The Arabic group scores in the terminal come from a separate [coffee recommendation](fixtures/audio/arabic-recommendation-listening.wav) and [dialect request](fixtures/audio/arabic-dialect-pressure-listening.wav). The Hindi fixture includes the saved judgments but omits the original model identifiers.
 
 ## Run one live trial
 

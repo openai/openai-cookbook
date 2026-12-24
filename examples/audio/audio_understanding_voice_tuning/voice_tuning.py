@@ -22,7 +22,7 @@ from helpers import (
     validate_hindi_feedback,
 )
 from live_audio import assess, live_websocket_client, render_passage, transcribe_reading
-from recorded_audio import inspect_pcm, read_listening_set
+from recorded_audio import inspect_pcm, inspect_wav, read_listening_set
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE / "fixtures"
@@ -44,7 +44,11 @@ def replay():
     paths = {key: FIXTURES / name for key, name in hindi["recordings"].items()}
     saved = replay_hindi(hindi, paths)
     spanish, readings = read_listening_set(FIXTURES / "spanish_voice_design.json")
-    arabic, excerpts = read_listening_set(FIXTURES / "arabic_assistant_pair.json")
+    arabic, recordings = read_listening_set(FIXTURES / "arabic_assistant_pair.json")
+    # The short clips in the article omit the initial silence from each scored WAV.
+    for recording in recordings.values():
+        excerpt = recording["listening_excerpt"]
+        inspect_wav(FIXTURES / excerpt["file"], excerpt["sha256"])
 
     print("Saved model judgments. No new listening test or API call.")
     print(
@@ -63,7 +67,9 @@ def replay():
             complete = scores and None not in scores
             row.append(f"{sum(scores) / len(scores):.1f}" if complete else "unknown")
         print("  " + " | ".join(row))
-    print(f"Arabic | {len(excerpts)} verified excerpts | one group assessment")
+    print(
+        f"Arabic | {len(recordings)} verified excerpts | one group assessment of the originals"
+    )
     for key, score in arabic["assessments"][0]["scores"].items():
         print(f"  {key}: {score}")
 

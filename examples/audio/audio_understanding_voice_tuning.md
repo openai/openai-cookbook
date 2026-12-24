@@ -33,7 +33,7 @@ Three generated voices read the same passage. Each score below averages three ex
 | --- | ---: | ---: | ---: |
 | Regional fit | 1.3 | 2.0 | 5.0 |
 | Naturalness | 4.0 | 4.0 | 4.0 |
-| Pace and pauses | 4.3 | 4.0 | 4.7 |
+| Pace and pauses | 4.3 | 4.7 | 4.7 |
 | Clarity | 5.0 | 5.0 | 5.0 |
 | Consistency | 5.0 | 5.0 | 5.0 |
 
@@ -45,7 +45,7 @@ In these two five-turn calls, the same assistant helps a caller choose coffee, s
 
 <iframe id="arabic-comparison" src="audio_understanding_voice_tuning/recorded-listening-examples/arabic.html" title="Khaleeji Arabic conversation comparison" width="100%" height="740" style="border:0; display:block; margin-bottom:24px;" loading="lazy" sandbox="allow-scripts"></iframe>
 
-The offline command also prints a **separate short test** of two assistant recordings. Listen to the following excerpts together. The evaluator gave the pair 4/5 for Khaleeji pronunciation and 5/5 for Gulf vocabulary and grammar. Those scores apply only to the pair.
+The offline command also prints a **separate short test** of two assistant recordings. The evaluator gave the original pair 4/5 for Khaleeji pronunciation and 5/5 for Gulf vocabulary and grammar. These listening excerpts omit the quiet lead-in from each recording.
 
 **Coffee recommendation**
 

@@ -19,7 +19,7 @@ Set `OPENAI_API_KEY` in the environment. Use a project with access to `gpt-6.3-a
 
 The command makes seven paid Responses requests, including one with a 1 GB Code Interpreter container. [Model and container charges](https://developers.openai.com/api/docs/pricing) apply. The requests use the bundled newspaper, plan, chart and bracket, plus a local crop of the property section. The full application stays on your machine. The sample sets `store=False` and prints the checked fields to the terminal.
 
-The script requests deletion of the temporary container and uploaded crop on success or failure. If interrupted, check the project for leftover test resources. The upload expires after an hour and the container expires after 20 minutes of inactivity. No output files are required.
+The script tries to delete the temporary container and uploaded crop even if extraction fails. It reports cleanup failures separately and exits without printing a result. If cleanup fails or you interrupt the run, check the project for leftover resources. The upload expires after an hour and the container expires after 20 minutes of inactivity. No output files are required.
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python read_documents.py --live

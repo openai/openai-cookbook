@@ -90,6 +90,25 @@ def read(client, image, prompt, schema, *, effort="low", **settings):
     return response.output_parsed
 
 
+class CleanupError(RuntimeError):
+    """A temporary resource may still exist after extraction."""
+
+
+def delete_on_exit(resource, delete, resource_id):
+    """Preserve the original failure when cleanup also fails."""
+
+    def remove(exc_type, _exc, _traceback):
+        try:
+            delete(resource_id)
+        except Exception:
+            message = f"{resource} cleanup failed. Check the project for leftover test resources."
+            if exc_type is None:
+                raise CleanupError(message) from None
+            print(message, file=sys.stderr)
+
+    return remove
+
+
 def locate(client, section):
     """Scope the upload and container to this one operation."""
     with ExitStack() as cleanup:
@@ -98,7 +117,7 @@ def locate(client, section):
             purpose="user_data",
             expires_after={"anchor": "created_at", "seconds": 3600},
         )
-        cleanup.callback(client.files.delete, upload.id)
+        cleanup.push(delete_on_exit("File", client.files.delete, upload.id))
         container = client.containers.create(
             name="property-section",
             file_ids=[upload.id],
@@ -106,7 +125,9 @@ def locate(client, section):
             network_policy={"type": "disabled"},
             expires_after={"anchor": "last_active_at", "minutes": 20},
         )
-        cleanup.callback(client.containers.delete, container.id)
+        cleanup.push(
+            delete_on_exit("Container", client.containers.delete, container.id)
+        )
         return read(
             client,
             section,
@@ -224,7 +245,7 @@ def main(argv=None):
         )
     except ValidationError:
         parser.error("The model output didn't match the requested fields.")
-    except ValueError as exc:
+    except (ValueError, CleanupError) as exc:
         parser.error(str(exc))
     print(json.dumps(result, indent=2))
 

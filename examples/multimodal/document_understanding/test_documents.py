@@ -5,7 +5,7 @@ import hashlib
 import io
 import os
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -202,6 +202,41 @@ class DocumentTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "cleanup"):
             docs.locate(self.api, self.section)
         self.check_cleanup()
+
+    def run_with_cleanup_failure(self, regions):
+        self.api.responses.parse.side_effect = [*map(response, ANSWERS[:5]), regions]
+        self.api.containers.delete.side_effect = docs.OpenAIError("private detail")
+        errors, output = io.StringIO(), io.StringIO()
+        with (
+            patch.object(docs, "OpenAI") as client,
+            patch.object(docs, "fixture", return_value=self.section),
+            patch.dict(os.environ, {"OPENAI_API_KEY": "unused"}),
+            redirect_stderr(errors),
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as exit_code,
+        ):
+            client.return_value.__enter__.return_value = self.api
+            docs.main(["--live"])
+        self.assertEqual(exit_code.exception.code, 2)
+        self.assertEqual(output.getvalue(), "")
+        self.assertNotIn("private detail", errors.getvalue())
+        self.assertIn("Container cleanup failed", errors.getvalue())
+        self.assertEqual(self.api.responses.parse.call_count, 6)
+        self.check_cleanup()
+        return errors.getvalue()
+
+    def test_cli_keeps_extraction_error_if_both_deletes_fail(self):
+        incomplete = response(LOCATIONS)
+        incomplete.status = "incomplete"
+        self.api.files.delete.side_effect = docs.OpenAIError("private detail")
+        errors = self.run_with_cleanup_failure(incomplete)
+        self.assertIn("No complete Regions result", errors)
+        self.assertIn("File cleanup failed", errors)
+
+    def test_cli_fails_if_only_cleanup_failed(self):
+        errors = self.run_with_cleanup_failure(response(LOCATIONS))
+        self.assertNotIn("No complete Regions result", errors)
+        self.assertNotIn("File cleanup failed", errors)
 
     def test_missing_or_failed_tool_evidence(self):
         for updates in ({"status": "failed"}, {"container_id": "different"}):

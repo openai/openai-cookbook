@@ -54,7 +54,8 @@ jobs:
             # the stream so we never edit a notebook or execute its cells.
             jq -ce '
               .metadata.kernelspec as $kernel
-              | (.metadata.language_info.name // $kernel.language) as $language
+              | [(.metadata.language_info.name, $kernel.language)
+                 | strings | select(test("[^[:space:]]"))][0] as $language
               | if any($language // ($kernel.name, $kernel.display_name);
                        type == "string" and test("(^|[^a-z])i?python([^a-z]|$)"; "i"))
               then .metadata.language_info.name = "python" else . end

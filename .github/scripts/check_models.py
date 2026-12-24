@@ -21,32 +21,70 @@ MODEL = re.compile(
 )
 # Up to three columns of indentation are allowed relative to the containing list item.
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
-LIST_ITEM = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) {1,4}(?! )")
+LIST_ITEM = re.compile(r" {0,3}([-+*]|[0-9]{1,9}[.)])( +|$)")
+BLOCK_START = re.compile(r" {0,3}(?:#{1,6}(?: |$)|>|([*_-])(?: *\1){2,}$)")
 
 
 def markdown_blocks(text):
+    """Yield closed fences, counting indentation relative to ordinary list items."""
     margins = [0]
     opening = None
     body = []
+    paragraph = empty_item = False
     for line in text.splitlines(keepends=True):
         # Tabs span four-column stops in Markdown. Preserve them in the actual code.
-        expanded = line.expandtabs(4)
-        if expanded.strip():
+        expanded = line.expandtabs(4).rstrip(" \r\n")
+        if not expanded:
+            if opening:
+                body.append(line)
+            elif empty_item:
+                margins.pop()
+            paragraph = empty_item = False
+            continue
+
+        empty_item = False
+        if margins[-1]:
             indent = len(expanded) - len(expanded.lstrip(" "))
+            # A list paragraph may wrap onto an unindented line of prose.
+            if (
+                paragraph and indent < margins[-1]
+                and not FENCE.match(expanded, indent)
+                and not LIST_ITEM.match(expanded, indent)
+                and not BLOCK_START.match(expanded, indent)
+            ):
+                continue
             while indent < margins[-1]:
                 margins.pop()
+                paragraph = False
                 # Leaving a list also ends any unclosed fence in that item.
                 opening = None
                 body.clear()
         if opening is None:
+            # A thematic break such as "- - -" is not a series of nested items.
+            if BLOCK_START.match(expanded, margins[-1]):
+                paragraph = False
+                continue
             while item := LIST_ITEM.match(expanded, margins[-1]):
-                margins.append(item.end())
+                # Only a nonempty bullet or a list starting at one interrupts prose.
+                if paragraph and (not item[2] or item[1] not in ("-", "+", "*", "1.", "1)")):
+                    break
+                # Empty markers and indented code use one column of list padding.
+                padding = len(item[2])
+                margins.append(item.end() if 1 <= padding <= 4 else item.start(2) + 1)
+                empty_item = not padding
+                paragraph = False
 
         match = FENCE.match(expanded, margins[-1])
+        paragraph = False
         if opening is None:
             # Backtick fences cannot contain a backtick in the info string.
             if match and not (match[1][0] == "`" and "`" in match[2]):
                 opening = match[1]
+            elif not empty_item:
+                paragraph = not (
+                    expanded.startswith("    ", margins[-1])
+                    or BLOCK_START.match(expanded, margins[-1])
+                )
         elif match and match[1].startswith(opening) and not match[2].strip():
             yield "".join(body)
             opening = None

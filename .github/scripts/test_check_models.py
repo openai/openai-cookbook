@@ -99,6 +99,12 @@ class ModelTests(unittest.TestCase):
         text = f'   ~~~python\n    ~~~\nmodel="{self.model}"\n~~~'
         self.assertEqual(self.scan(".mdx", text), {self.model: 1})
 
+    def test_list_marker_alone_or_with_wrapped_text(self):
+        for prefix in ("1.\n", "-\n", "1. Try\nthis setup.\n\n"):
+            with self.subTest(prefix=prefix):
+                text = prefix + f'    ~~~python\n    model="{self.model}"\n    ~~~'
+                self.assertEqual(self.scan(".md", text), {self.model: 1})
+
     def test_only_increases_count(self):
         code = f'model="{self.model}"\n'
         old = self.scan(".py", code)

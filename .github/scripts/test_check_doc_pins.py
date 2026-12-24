@@ -124,6 +124,29 @@ class TestPins(unittest.TestCase):
             check.pins(".md", text), {("first", "1"): 1, ("second", "2"): 1}
         )
 
+    def test_list_content_can_start_on_the_next_line_or_wrap(self):
+        for prefix in (
+            "1.\n",
+            "-   \n",
+            "1. Install\nthese packages.\n\n",
+            "-     code\n\n",
+        ):
+            with self.subTest(prefix=prefix):
+                text = prefix + "    ~~~sh\n    pip install demo==3\n    ~~~\n"
+                self.assertEqual(check.pins(".md", text), {("demo", "3"): 1})
+
+    def test_empty_or_ended_list_does_not_capture_an_indented_literal(self):
+        for prefix in (
+            "1.\n\n",
+            "- Item\n\nOutside\n\n",
+            "- Item\n# Header\n\n",
+            "- - -\n\n",
+        ):
+            with self.subTest(prefix=prefix):
+                text = prefix + "    ~~~\n    pip install ignored==1\n    ~~~\n\n"
+                text += "```sh\npip install demo==3\n```"
+                self.assertEqual(check.pins(".md", text), {("demo", "3"): 1})
+
     def test_leaving_a_list_does_not_swallow_the_next_fence(self):
         text = "- Example\n  - ```text\n    unfinished\n\n" + fence(
             "pip install demo==3"

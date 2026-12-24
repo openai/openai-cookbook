@@ -36,6 +36,8 @@ class TestPins(unittest.TestCase):
         for cmd in (
             "!pip -q",
             "%pip --quiet",
+            "py -m pip",
+            "python -I -m pip",
             "python -m pip --disable-pip-version-check",
             "pip --timeout 30 -vv",
         ):
@@ -57,6 +59,14 @@ class TestPins(unittest.TestCase):
         self.assertEqual(
             check.pins(".md", sample), {("demo", "1"): 1, ("more", "2"): 1}
         )
+
+    def test_quoted_hash_does_not_start_a_shell_comment(self):
+        commands = fence(
+            "pip install --target './Example #2' demo==1 # don't run this\n"
+            'uv run --project "Notebook #1" --with demo==1 python\n'
+            'pip install demo==1 --target "Optional #3"'
+        )
+        self.assertEqual(check.pins(".md", commands), {("demo", "1"): 3})
 
     def test_windows_lines_and_continuations(self):
         text = fence("pip install example-pkg==1.\\\n2").replace("\n", "\r\n")

@@ -33,9 +33,12 @@ from check_models import code_blocks
 DATA_ERRORS = (OSError, KeyError, TypeError, ValueError, RecursionError)
 LOCAL = "Run python -I .github/scripts/check_doc_pins.py locally for details."
 PIP = re.compile(
-    r"^(?:uv\s+|(?:\S+[/\\])?python[\d.]*(?:\.exe)?\s+-m\s+)?"
+    r"^(?:uv\s+|(?:\S+[/\\])?py(?:thon[\d.]*)?(?:\.exe)?\s+"
+    r"(?:-[\d.]+\s+)?(?:-I\s+)?-m\s+)?"
     r"(?:\S+[/\\])?pip[\d.]*(?:\.exe)?\s+"
 )
+# Match complete quoted arguments and escapes before considering a comment.
+SHELL_TEXT = re.compile(r"""'[^'\n]*'|"(?:[^"\\\n]|\\.)*"|\\.|(?<!\S)#.*""")
 PIP_VALUES = frozenset(
     """
     --python --log --keyring-provider --proxy --retries --timeout --exists-action
@@ -126,7 +129,7 @@ def pins(suffix, text):
     found = Counter()
     for block in code_blocks(suffix, text.replace("\r\n", "\n")):
         # A comment cannot continue the next line. Keep URL fragments intact.
-        block = re.sub(r"(?<!\S)#.*", "", block)
+        block = SHELL_TEXT.sub(lambda m: "" if m[0].startswith("#") else m[0], block)
         for line in block.replace("\\\n", "").splitlines():
             if "==" not in line:
                 continue

@@ -11,6 +11,8 @@ on:
       - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
       - 'examples/partners/harness_aware_plugin_evals/**'
       - 'examples/partners/temporal_agents_with_knowledge_graphs/**'
+      - 'articles/openai-harmony.md'
+      - 'examples/harmony_response_format/**'
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
       - 'examples/audio/speaker_aware_meeting_intelligence/**'
@@ -112,6 +114,25 @@ jobs:
           python-version: '3.14'
       - name: Install uv
         run: python -m pip install uv==0.13.9
+      - name: Test the Harmony renderer
+        working-directory: examples/harmony_response_format
+        env:
+          TIKTOKEN_ENCODINGS_BASE: ${{ runner.temp }}/harmony-vocab
+        run: |
+          # Harmony checks the vocabulary hash and reads this file offline.
+          mkdir -p "$TIKTOKEN_ENCODINGS_BASE"
+          curl --fail --silent --show-error --retry 2 --max-time 45 \
+            https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken \
+            -o "$TIKTOKEN_ENCODINGS_BASE/o200k_base.tiktoken"
+          test -f test_weather.py
+          run_harmony() {
+            uv run --no-env-file --python 3.14 --isolated --with-requirements requirements.txt python "$@"
+          }
+          reply=$(run_harmony weather.py)
+          test "$reply" = 'The temperature in Tokyo is 20 degrees Celsius.'
+          run_harmony -m unittest discover -v
+          uv run --no-env-file --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 .
+          uv run --no-env-file --with ruff==0.17.8 ruff format --check .
       - name: Check for FFmpeg
         run: |
           if ! command -v ffmpeg >/dev/null; then

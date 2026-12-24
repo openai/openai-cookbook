@@ -921,6 +921,21 @@
     ]
   },
   {
+    "entry": "examples/harmony_response_format/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/cookbook/articles/openai-harmony",
+    "source": "examples/harmony_response_format/weather.py",
+    "models": [],
+    "dependencies": [
+      "examples/harmony_response_format/requirements.txt"
+    ],
+    "tests": [
+      "examples/harmony_response_format/test_weather.py"
+    ]
+  },
+  {
     "entry": "examples/responses/run_budget/README.md",
     "owner": null,
     "stage": "candidate",

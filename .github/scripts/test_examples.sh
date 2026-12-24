@@ -6,7 +6,7 @@ set -euo pipefail
 for flag in "${!RUN_LIVE_@}"; do
   unset "$flag"
 done
-unset OPENAI_API_KEY OPENAI_EXECUTOR_API_KEY RUN_IMAGE_GENERATION HINDI_RUN_ARCHIVE RUN_SKILLS_API
+unset OPENAI_API_KEY OPENAI_ADMIN_KEY OPENAI_EXECUTOR_API_KEY RUN_IMAGE_GENERATION HINDI_RUN_ARCHIVE RUN_SKILLS_API
 export MPLBACKEND=Agg
 
 run_uv() {
@@ -30,6 +30,18 @@ run_script() {
 run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/csv_insights_skill examples/test_skills_in_api.py
 run_uv --with ruff==0.17.8 ruff format --check examples/csv_insights_skill examples/test_skills_in_api.py
 
+run_script examples/gpt_live_guardrails/test_recorded_demos.py
+run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/gpt_live_guardrails/test_recorded_demos.py
+run_uv --with ruff==0.17.8 ruff format --check examples/gpt_live_guardrails/test_recorded_demos.py
+
+(
+  cd examples/multimodal/floorplan
+  test -f test_evaluate.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_evaluate.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 for app in document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
@@ -46,8 +58,23 @@ done
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
+(
+  cd examples/agents_sdk/sandboxed-code-migration
+  test -f tests/test_migration_fixture.py
+  run_uv --with-requirements requirements.txt ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
+  run_uv --with-requirements requirements.txt python -m pytest -q tests
+)
+
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py
+# Exercise both local scanners without fetching the training repository.
+(
+  cd examples/agents_sdk/security_scanners
+  test -f test_review.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_review.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
 
 (
   cd examples/agents_sdk/session_memory
@@ -85,6 +112,15 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 )
 
 (
+  cd examples/audio/duplex_voice_agent_evaluation
+  node --check run_harness/visualization/templates/viewer.js
+  node --check run_harness/tests/viewer_dom_test.cjs
+  run_uv --locked pytest -q run_harness/tests/test_viewer_activity.py run_harness/tests/test_viewer_delegations.py run_harness/tests/test_run_visualization.py
+  run_uv --locked ruff check run_harness/tests/test_viewer_activity.py
+  run_uv --locked ruff format --check run_harness/tests/test_viewer_activity.py
+)
+
+(
   cd examples/evals/imagegen_evals
   test -f test_image_evals.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v
@@ -107,6 +143,15 @@ run_if_present examples/agents_sdk/test_agent_improvement_workspace.py --with op
 run_if_present examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py
 run_if_present examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py
 run_if_present examples/codex/test_iterative_repair.py
+
+(
+  cd examples/codex/goals
+  test -f test_checkout.py
+  run_uv python -m unittest discover -s . -p test_checkout.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
   --with-requirements examples/decisions/product_content_review/requirements.txt
 run_if_present examples/multimodal/test_document_understanding.py \
@@ -116,6 +161,14 @@ run_if_present examples/multimodal/test_document_understanding.py \
   cd examples/codex/prompting
   test -f test_prompting.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_prompting.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
+  cd examples/completions_usage_api
+  test -f tests/test_completions_usage_api.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s tests -p test_completions_usage_api.py -v
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_uv --with ruff==0.17.8 ruff format --check .
 )

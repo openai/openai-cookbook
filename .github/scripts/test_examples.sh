@@ -12,6 +12,16 @@ export MPLBACKEND=Agg
 run_uv() {
   uv run --no-env-file --python 3.14 "$@"
 }
+
+(
+  cd examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent
+  # Keep the offline AWS tests independent of local profiles and instance metadata.
+  unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+  unset AWS_REGION AWS_DEFAULT_REGION COOKBOOK_EXECUTION_MODE FLIGHT_DATA_SOURCE
+  export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
+  run_uv --isolated --locked --extra dev python -m pytest -q tests
+)
+
 # Exercise all 992 synthetic traces without calling the embeddings API.
 (
   cd examples/partners/macro_evals_for_agentic_systems
@@ -234,7 +244,14 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   cd examples/audio/duplex_voice_agent_evaluation
   node --check run_harness/visualization/templates/viewer.js
   node --check run_harness/tests/viewer_dom_test.cjs
-  run_uv --locked pytest -q run_harness/tests/test_viewer_activity.py run_harness/tests/test_viewer_delegations.py run_harness/tests/test_run_visualization.py
+  # Exercise deterministic contracts in each harness alongside the viewer.
+  run_uv --locked pytest -q \
+    assistants/tests/test_restaurant_baseline.py \
+    crawl_harness/tests/test_harness_config.py \
+    walk_harness/tests/test_walk_harness.py::test_walk_dataset_reuses_crawl_restaurant_examples_and_explicit_recordings \
+    run_harness/tests/test_result_schema.py \
+    run_harness/tests/test_viewer_activity.py run_harness/tests/test_viewer_delegations.py \
+    run_harness/tests/test_run_visualization.py
   run_uv --locked ruff check run_harness/tests/test_viewer_activity.py
   run_uv --locked ruff format --check run_harness/tests/test_viewer_activity.py
 )
@@ -311,7 +328,9 @@ run_if_present examples/agents_sdk/test_agent_improvement_workspace.py
 
 run_if_present examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py
 run_if_present examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py
+run_if_present examples/chatgpt/sharepoint_site_access/test_sharepoint_site_access_admin.py
 run_if_present examples/codex/test_iterative_repair.py
+run_if_present examples/gpt-5/test_apply_patch.py --with-requirements examples/gpt-5/apply_patch.py
 
 test_codex_example() (
   cd "examples/codex/$1"

@@ -868,10 +868,10 @@
     - evals
     - promptfoo
 
-- title: Optimizing Customer Support Agents for Cost and Quality
-  path: examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb
+- title: Measure cost and quality on the same support tickets
+  path: examples/agent_optimization/optimizing_agents_for_cost_and_quality.md
   slug: optimizing_agents_for_cost_and_quality
-  description: Optimize agents on cost, latency and performance.
+  description: Measure how smaller tool results and model routing affect usage, latency, and the quality of ten support replies.
   date: 2026-09-14
   authors:
     - emreokcular

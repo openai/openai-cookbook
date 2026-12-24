@@ -66,6 +66,7 @@ on:
       - 'examples/partners/macro_evals_for_agentic_systems/**'
       - 'images/3C_insurance_form.png'
       - 'images/NotRealCorp_chart.png'
+      - 'examples/agent_optimization/**'
       - 'LICENSE'
 
 permissions:

@@ -2,10 +2,12 @@
 
 With packaging from dependency-review.yml installed, run
 python -I .github/scripts/check_doc_pins.py from the repository root.
-Inspect common pip install commands, uv run --with, and one quoted
-requirement per line (including notebook dependency lists). Only public
+Inspect standalone pip install commands, uv run with one requirement per
+--with, and lines with just one quoted requirement in closed Markdown
+fences and notebook cells. Skip shell logic and dynamic values. Only public
 PyPI releases are supported. Ranges and transitive dependencies are outside
-this check. No shell, installer or notebook kernel runs.
+this check. No shell, installer or notebook kernel runs. The PR check
+compares occurrence counts per document against the merge's first parent.
 """
 
 import argparse
@@ -15,7 +17,7 @@ import re
 import shlex
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from http.client import HTTPException, HTTPSConnection
 from itertools import pairwise
 from pathlib import Path
@@ -34,27 +36,38 @@ PIP = re.compile(
     r"^(?:uv\s+|(?:\S+[/\\])?python[\d.]*(?:\.exe)?\s+-m\s+)?"
     r"(?:\S+[/\\])?pip[\d.]*(?:\.exe)?\s+install\s+"
 )
+UV_RUN = re.compile(r"^uv\s+run\s+")
+
+
+def arguments(command):
+    # Ignore later commands and comments, but keep '#' inside a URL.
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    for word in lexer:
+        if word.startswith(("#", ";", "&", "|")):
+            break
+        yield word
 
 
 def candidates(line):
     line = line.strip().lstrip("$%!").lstrip()
     if match := PIP.match(line):
-        return shlex.split(line[match.end() :], comments=True)
-    if line.startswith("uv run "):
-        words = shlex.split(line, comments=True)
+        return arguments(line[match.end() :])
+    if UV_RUN.match(line):
         return [
             word.removeprefix("--with=")
-            for prev, word in pairwise(words)
-            if prev == "--with" or word.startswith("--with=")
+            for prev, word in pairwise(arguments(line))
+            if prev in {"--with", "-w"} or word.startswith("--with=")
         ]
     # A Python list may be unpacked into a pip call in a later cell.
-    if match := re.fullmatch(r"""(['"])([^'"]+)\1,?\s*(?:#.*)?""", line):
-        return [match[2]]
+    if match := re.fullmatch(r"""(?:"([^"]+)"|'([^']+)'),?\s*(?:#.*)?""", line):
+        return [match[1] or match[2]]
     return []
 
 
 def pins(suffix, text):
-    found = set()
+    found = Counter()
     for block in code_blocks(suffix, text.replace("\r\n", "\n")):
         for line in block.replace("\\\n", "").splitlines():
             if "==" not in line:
@@ -70,7 +83,7 @@ def pins(suffix, text):
                     continue
                 spec = next(iter(req.specifier))
                 if spec.operator == "==" and "*" not in spec.version:
-                    found.add((canonicalize_name(req.name), str(Version(spec.version))))
+                    found[canonicalize_name(req.name), str(Version(spec.version))] += 1
     return found
 
 
@@ -90,7 +103,9 @@ def affected(name, version):
         conn.close()
     info = data["info"]
     if (
-        canonicalize_name(info["name"]) != name
+        not isinstance(info["name"], str)
+        or not isinstance(info["version"], str)
+        or canonicalize_name(info["name"]) != name
         or Version(info["version"]) != Version(version)
         or not isinstance(data["vulnerabilities"], list)
     ):
@@ -182,7 +197,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
-        "--changed", action="store_true", help="Check pins added since HEAD^1"
+        "--changed", action="store_true", help="Check increased pin counts since HEAD^1"
     )
     mode.add_argument(
         "--report", action="store_true", help="Warn without listing affected pins"

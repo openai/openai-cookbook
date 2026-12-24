@@ -19,16 +19,21 @@ MODEL = re.compile(
     r"""["']([\w.-]+)["']""",
     re.IGNORECASE,
 )
-FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.M | re.S)
+FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\n]*)$", re.M)
 
 
 def code_blocks(suffix, text):
     if suffix in (".md", ".mdx"):
+        opening = None
         for match in FENCE.finditer(text):
-            yield match[2]
+            if opening is None:
+                opening = match
+            elif match[1].startswith(opening[1]) and not match[2].strip():
+                yield text[opening.end() + 1 : match.start()]
+                opening = None
     elif suffix == ".ipynb":
         for cell in json.loads(text)["cells"]:
-            source = "".join(cell["source"])
+            source = "".join(cell["source"]).replace("\r\n", "\n")
             if cell["cell_type"] == "code":
                 yield source
             elif cell["cell_type"] == "markdown":

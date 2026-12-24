@@ -24,17 +24,48 @@ class TestPins(unittest.TestCase):
         self.assertEqual(
             check.pins(".md", sample),
             {
-                ("foo-bar", "1.2"),
-                ("baz", "3"),
-                ("data", "2.0rc1"),
-                ("tool", "4.5"),
-                ("other", "2.1"),
+                ("foo-bar", "1.2"): 2,
+                ("baz", "3"): 1,
+                ("data", "2.0rc1"): 1,
+                ("tool", "4.5"): 1,
+                ("other", "2.1"): 1,
             },
         )
 
     def test_windows_lines_and_continuations(self):
         text = fence("pip install example-pkg==1.\\\n2").replace("\n", "\r\n")
-        self.assertEqual(check.pins(".mdx", text), {("example-pkg", "1.2")})
+        self.assertEqual(check.pins(".mdx", text), {("example-pkg", "1.2"): 1})
+
+    def test_notebook_windows_sources_and_longer_fences(self):
+        content = json.dumps(
+            {
+                "cells": [
+                    {
+                        "cell_type": "code",
+                        "source": ["%pip install \\\r\n", " demo==1\r\n"],
+                    },
+                    {
+                        "cell_type": "markdown",
+                        "source": "~~~~sh\r\npip install more==2\r\n~~~~~\r\n",
+                    },
+                ]
+            }
+        )
+        self.assertEqual(
+            check.pins(".ipynb", content), {("demo", "1"): 1, ("more", "2"): 1}
+        )
+
+    def test_arguments_stop_at_comments_and_shell_separators(self):
+        sample = fence(
+            "pip install https://example.org/pkg.whl#sha256=000 demo==1; echo x==2\n"
+            "uv  run\t--with foo==3 -w foo==3 python && echo --with other==7\n"
+            "pip install 'bar==4; python_version < \"3.13\"' # comment==3\n"
+            "\"baz==5; python_version < '3.12'\","
+        )
+        self.assertEqual(
+            check.pins(".md", sample),
+            {("demo", "1"): 1, ("foo", "3"): 2, ("bar", "4"): 1, ("baz", "5"): 1},
+        )
 
     def test_notebook_uses_sources_only(self):
         content = json.dumps(
@@ -63,7 +94,12 @@ class TestPins(unittest.TestCase):
         )
         self.assertEqual(
             check.pins(".ipynb", content),
-            {("widgets", "2.3"), ("abc", "4.1"), ("from-text", "1.2"), ("demo", "0.8")},
+            {
+                ("widgets", "2.3"): 1,
+                ("abc", "4.1"): 1,
+                ("from-text", "1.2"): 1,
+                ("demo", "0.8"): 1,
+            },
         )
 
     def test_ignore_prose_unpinned_and_direct_references(self):
@@ -74,7 +110,7 @@ class TestPins(unittest.TestCase):
             "pip install thing@https://example.com/a==2\n"
             "# pip install unused==1.1"
         )
-        self.assertEqual(check.pins(".mdx", s), set())
+        self.assertFalse(check.pins(".mdx", s))
 
     def fetch(self, payload, status=200):
         with patch.object(check, "HTTPSConnection") as conn:
@@ -97,6 +133,7 @@ class TestPins(unittest.TestCase):
         self.assertTrue(self.fetch(pkg))
         for bad in [
             {},
+            dict(pkg, info={"name": None, "version": "1.0"}),
             dict(pkg, info={"name": "tools-pkg", "version": "2.0"}),
             dict(pkg, vulnerabilities={}),
         ]:
@@ -144,6 +181,13 @@ class TestPins(unittest.TestCase):
             )[2],
             [],
         )
+
+    def test_repeated_pin_checks_the_new_occurrences_once(self):
+        doc = fence(
+            "pip install old==1.2 same==1.0\npip install old==1.2\npip install old==1.2"
+        )
+        code, _, queries = self.run_scan(changed=True, posts={"examples/demo.md": doc})
+        self.assertEqual((code, queries), (1, [("old", "1.2")]))
 
     def test_changed_healthy_pin_passes_and_unavailable_data_fails(self):
         self.assertEqual(self.run_scan(changed=True, lookup=lambda *a: False)[0], 0)

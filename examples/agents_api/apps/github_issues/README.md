@@ -108,7 +108,7 @@ Write /workspace/investigation.md without modifying source files.
 """
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-sol",
+        "model": "gpt-6.2-sol",
         "instructions": instructions,
         "reasoning": {"effort": "high"},
     },

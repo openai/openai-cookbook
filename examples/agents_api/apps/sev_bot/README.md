@@ -142,7 +142,7 @@ Approval records a decision; it does not execute a rollback.
 
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-sol",
+        "model": "gpt-6.2-sol",
         "instructions": instructions,
         "reasoning": {"effort": "high"},
         "multi_agent": {"enabled": True, "max_concurrent_subagents": 3},

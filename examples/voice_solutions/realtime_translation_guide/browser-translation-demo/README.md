@@ -1,74 +1,87 @@
-# Browser Realtime Translation Demo
+# Translate browser tab audio with the Realtime API
 
-This is a small browser demo for one-way live translation from tab audio. The
-server creates a short-lived OpenAI Realtime Translation client secret, and the
-browser uses WebRTC to send captured tab audio and play translated speech with
-captions.
+Play an English recording in one Chrome tab and hear Spanish speech with
+live captions in another. The [local server](src/server.js) creates a
+short-lived client secret. The [browser](src/public/app.js) sends the
+selected tab's audio to OpenAI over WebRTC. The API key stays on the server.
 
-## Setup
+See the [Realtime translation guide](https://developers.openai.com/api/docs/guides/realtime-translation)
+for the session settings and the [Cookbook walkthrough](../../realtime_translation_guide.mdx)
+for other ways to connect audio.
 
-Create a local `.env` file in this demo folder using `.env.example` as the list
-of required variables.
+## Run locally
 
-Required:
-
-```bash
-OPENAI_API_KEY=your-openai-api-key
-```
-
-Optional:
-
-```bash
-OPENAI_TRANSLATION_MODEL=gpt-realtime-translate
-OPENAI_INPUT_TRANSCRIPTION_MODEL=gpt-realtime-whisper
-PORT=5173
-HOST=127.0.0.1
-```
-
-## Run
-
-From the cookbook repo root:
+Use desktop Chrome and Node.js 26 LTS with npm. The demo has no runtime
+package dependencies. From the repository root, run the following commands.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/browser-translation-demo
-npm install
+npm ci --ignore-scripts
+```
+
+Set `OPENAI_API_KEY` in your shell or in a private `.env` file in this folder.
+Use [.env.example](.env.example) as a template. Shell variables take precedence.
+The server also looks in the parent folder for missing settings.
+
+```bash
 npm run dev
 ```
 
-Open the local URL printed by the server. Choose a browser tab with audio, pick
-the language you want to hear, and start translation.
+Keep the server on its default loopback address. The demo has no user
+authentication or spending limits. Live translation and transcription use
+your API account. Only share audio you have permission to send.
 
-## Audio mix
+1. Open the printed URL (by default `http://127.0.0.1:5173`).
+2. Follow **English sample** and select **Play looping audio file**.
+3. Return to the demo, leave **Spanish** selected and click **Choose tab to start translating**.
+4. Select the **Translation Source Audio** tab, enable tab audio and share.
+5. Listen for Spanish speech and look for Spanish captions describing the
+   browser's audio test. Click **Stop** to end translation. Stop playback in
+   the sample tab separately.
 
-The app includes an Audio mix slider for balancing translated speech with the
-original tab audio. By default, it plays 85% translated audio and 15% original
-audio, matching the LiveKit demo.
+If the app reports no shared audio, select a Chrome tab and enable tab audio
+in the picker. The mix starts at 85% translation and 15% original audio.
+Browsers that keep playing the source tab separately can make the original
+sound louder than the slider suggests.
 
-When the selected source is a browser tab, the demo still requests
-`suppressLocalAudioPlayback` in the `getDisplayMedia()` audio constraints.
-If the browser honors that setting, the slider controls both the translated
-audio and the original audio playback from this app. If the browser does not
-support local playback suppression, the source tab may continue playing outside
-the slider, so lower or mute the source tab if you hear too much original audio.
+## Verify changes
 
-## Validation
-
-From the cookbook repo root:
+Run these checks from the demo folder without an API key.
 
 ```bash
-cd examples/voice_solutions/realtime_translation_guide/browser-translation-demo
-npm test
+npm run verify
+npm run setup:browser
+npm run test:browser
 ```
 
-To run a live API smoke test:
+The first command runs Biome and Node tests. The setup command installs
+Playwright's headless Chromium build. The browser test checks the sample
+captions and stops a simulated tab selection and session request without
+sharing a real tab.
+[CI](../../../../.github/workflows/validate-browser-translation.yml) runs
+both checks.
+
+To start one **paid** WebSocket translation session, run the next command.
 
 ```bash
 npm run smoke
 ```
 
-## Notes
+The [live test](scripts/smoke-realtime.mjs) sends the bundled English
+recording once. It checks that the session acknowledges the target language,
+returns audio above a silence threshold and produces caption text before it
+closes. Look for `"ok":true` and positive counts for `activeSamples` and
+`captionLetters`. Use the browser steps above to judge the translation and
+check WebRTC playback.
 
-- The browser uses `getDisplayMedia()` so the user explicitly chooses the source
-  tab.
-- WebRTC handles browser audio transport, so the browser does not need to
-  resample tab audio or manually send PCM chunks.
+The defaults are `gpt-realtime-translate` for speech and
+`gpt-realtime-whisper` for input transcription. You can set
+`OPENAI_TRANSLATION_MODEL` and `OPENAI_INPUT_TRANSCRIPTION_MODEL` to
+compatible replacements. For the English recording, choose a non-English
+target. Speech that's already in the target language can produce silence.
+The smoke test defaults to Spanish. Set `SMOKE_TARGET_LANGUAGE` to another
+supported code such as `fr` for French. You can still choose English in the
+browser for a tab playing another language.
+
+The smoke test uses the bundled recording every time. Unset `SMOKE_PHRASE`
+if you used custom phrases in an earlier version.

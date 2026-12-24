@@ -1,84 +1,38 @@
-# Macro Evals for Agentic Systems
+# Macro evaluations for agent traces
 
-This example is a self-contained OpenAI Cookbook notebook for macro-level
-evaluation of a traced multi-agent system. It starts from synthetic exported
-trace bundles plus saved lower-level eval labels, turns each run into compact
-analysis documents, discovers recurring behavior patterns, and drills into one
-pattern with an AgentTrace-style diagnosis pass.
+Find repeated handoffs in 992 synthetic order traces, count orders that failed at least one check per group, and review an example with a passing control when available. Read the [walkthrough](macro_evals_for_agentic_systems.md) and the [evaluation guide](https://developers.openai.com/api/docs/guides/evaluation-best-practices).
 
-No OpenAI API key is required. The notebook runs entirely offline from the
-packaged synthetic data.
+## Run locally
 
-## Cookbook Location
-
-Recommended Cookbook repo path:
-
-```text
-examples/partners/macro_evals_for_agentic_systems/
-```
-
-## Required Files
-
-Upload only these files and folders:
-
-```text
-examples/partners/macro_evals_for_agentic_systems/
-  macro_evals_for_agentic_systems.ipynb
-  requirements.txt
-  README.md
-  run_notebook.sh
-  data/
-    trace_results.jsonl
-    run_summary.json
-    eval_labels.jsonl
-    trace_bundles.zip
-  helpers/
-    data_prep.py
-    macro_eval_pipeline.py
-images/
-  agentic-system-architecture.svg
-```
-
-Do not upload generated or local-only files such as `.venv/`, `outputs/`,
-`.jupyter/`, `.ipython/`, `.cache/`, `data/.macro_eval_cache/`,
-`data/trace_bundles/`, `data/trace_snapshot.sqlite`, or `__pycache__/`.
-
-## Data
-
-The packaged dataset is synthetic. It includes:
-
-- `data/trace_results.jsonl`: run-level metadata for 1,000 simulated orders.
-- `data/run_summary.json`: aggregate run summary.
-- `data/eval_labels.jsonl`: saved lower-level eval labels for bundle-backed runs.
-- `data/trace_bundles.zip`: exported trace bundles, expanded locally on first run.
-
-The full SQLite trace snapshot is intentionally not included because it is large
-and is not needed for the notebook. If you have it locally, the notebook can use
-`data/trace_snapshot.sqlite` for optional enrichment.
-
-## Run
-
-Use Python 3.11 or newer.
+From the repository root, use [uv](https://docs.astral.sh/uv/) with Python 3.14.
 
 ```bash
-./run_notebook.sh
+cd examples/partners/macro_evals_for_agentic_systems
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_macro.py -v
 ```
 
-For a faster smoke test:
+The first command prints JSON. Expect 8 runner errors, 992 graded traces, 539 orders with at least one failed check, and 273 distinct handoff signatures. Add `--ungraded` to ignore the saved labels. The report then ranks groups by volume and marks failure counts as `null`. Neither mode needs an API key.
+
+The [loader](helpers/data_prep.py) verifies the packaged archive digest and reads members in memory. The CI suite checks the entire dataset. It also tests malformed responses, missing grades, time ordering, repeated handoffs, and traces that don't fit any group. To reproduce lint and format checks, run these commands from this directory.
 
 ```bash
-MACRO_EVALS_TRACE_LIMIT=48 ./run_notebook.sh
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
 ```
 
-The script creates a local virtual environment, installs dependencies, executes
-the notebook, and writes generated artifacts under `outputs/`.
+## Compare live embeddings
 
-## Notes
+Set `OPENAI_API_KEY` in your shell and run the following command from this directory. It makes five billable requests for the packaged data. The client disables automatic retries. If a batch fails, the script stops. A new run repeats all batches and may incur additional charges.
 
-- `trace_bundles.zip` is expanded automatically into
-  `data/.macro_eval_cache/trace_bundles/`.
-- Saved eval labels are used as offline evidence; the notebook does not call
-  model APIs or re-run Promptfoo.
-- The Agents SDK reference in the notebook points to the official OpenAI
-  developer docs for code-first orchestration with agents, tools, handoffs,
-  guardrails, tracing, and sandbox execution.
+```bash
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py --live
+```
+
+Only the counts and directed agent names from the verified synthetic archive become embedding inputs. The archive stays local. The [analysis](helpers/macro_eval_pipeline.py) restores duplicate signatures before clustering. Compare `population` and `unclustered` in both reports. All groups plus unassigned traces should account for every order with a trace. Use `embedding_tokens` to check reported usage. Cluster numbers and boundaries may differ.
+
+## Maintenance
+
+This candidate needs an agreed maintainer and review date before landing. Repeat the offline suite and live comparison after changing the model, dependencies, simulation, or rubric. Review any new archive and the data it would send before changing the checksum. The example deliberately supports only this synthetic fixture.
+
+The [original notebook](https://github.com/openai/openai-cookbook/blob/5c77c7f651af51a26ed07eb867a2a7f0e3490140/examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.ipynb) preserves the earlier visualizations and graph workflow. The current example focuses on handoffs. It reads saved Promptfoo checks without rerunning the simulation or the graders.

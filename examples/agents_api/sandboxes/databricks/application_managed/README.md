@@ -8,7 +8,7 @@ lifecycle through outbound calls only; no inbound endpoint or webhook is involve
 
 ## Before you begin
 
-- A Databricks workspace with the sandbox feature enabled, and `databricks-sdk >= 0.153.0`.
+- A Databricks workspace with the sandbox feature enabled, and `databricks-sdk >= 0.175.0`.
 - Python 3.11+ (the script declares its dependencies inline for `uv`).
 - Two OpenAI keys, from the same organization, project, and user or service-account:
   - `OPENAI_API_KEY` - the application key that creates sessions (kept outside the sandbox).

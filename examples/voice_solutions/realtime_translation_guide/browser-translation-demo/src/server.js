@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { createReadStream, existsSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,7 @@ const CONTENT_TYPES = {
   ".json": "application/json; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
+  ".vtt": "text/vtt; charset=utf-8",
   ".wav": "audio/wav",
 };
 
@@ -40,10 +41,8 @@ export function buildServer({
       }
 
       sendJson(response, 405, { error: "Method not allowed." });
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unexpected server error.";
-      sendJson(response, 500, { error: message });
+    } catch {
+      sendJson(response, 500, { error: "Unexpected server error." });
     }
   });
 }
@@ -62,19 +61,32 @@ export function loadEnvFiles(env = process.env, cwd = process.cwd()) {
 }
 
 async function handleSessionRequest(request, response, { env, fetchImpl }) {
+  const { host, origin } = request.headers;
+  const local = ["127.0.0.1", "localhost", "::1"].includes(getListenHost(env));
+  if (
+    !host ||
+    (local && !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) ||
+    (origin !== undefined && origin !== `http://${host}` && origin !== `https://${host}`)
+  ) {
+    sendJson(response, 403, { error: "Use the demo page to start translation." });
+    return;
+  }
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers["content-type"] ?? "")) {
+    sendJson(response, 415, { error: "Expected a JSON request." });
+    return;
+  }
+
   let body;
   try {
     body = await readJson(request);
-  } catch (error) {
-    sendJson(response, 400, {
-      error: error instanceof Error ? error.message : "Invalid JSON body.",
-    });
+  } catch {
+    sendJson(response, 400, { error: "Invalid JSON body." });
     return;
   }
 
   let targetLanguage;
   try {
-    targetLanguage = normalizeTargetLanguage(body.targetLanguage);
+    targetLanguage = normalizeTargetLanguage(body?.targetLanguage);
   } catch (error) {
     sendJson(response, 400, {
       error: error instanceof Error ? error.message : "Invalid target language.",
@@ -87,25 +99,26 @@ async function handleSessionRequest(request, response, { env, fetchImpl }) {
     return;
   }
 
+  const client = new AbortController();
+  response.once("close", () => {
+    if (!response.writableEnded) client.abort();
+  });
   try {
     const result = await createClientSecret({
       apiKey: env.OPENAI_API_KEY,
+      signal: client.signal,
       targetLanguage,
       model: env.OPENAI_TRANSLATION_MODEL,
       inputTranscriptionModel: env.OPENAI_INPUT_TRANSCRIPTION_MODEL,
       fetchImpl,
     });
     sendJson(response, 200, result);
-  } catch (error) {
-    if (error?.name === "OpenAIRequestError") {
+  } catch {
+    if (!client.signal.aborted) {
       sendJson(response, 502, {
-        error: error.message,
-        status: error.status,
-        details: parseJsonOrText(error.body),
+        error: "Could not create a translation session. Check API access and model settings.",
       });
-      return;
     }
-    throw error;
   }
 }
 
@@ -126,7 +139,10 @@ async function serveStatic(urlPath, response, { method, publicRoot }) {
     return;
   }
 
-  createReadStream(filePath).pipe(response);
+  const file = createReadStream(filePath);
+  file.on("error", () => response.destroy());
+  response.on("close", () => file.destroy());
+  file.pipe(response);
 }
 
 function resolvePublicPath(urlPath, publicRoot) {
@@ -148,7 +164,7 @@ function resolvePublicPath(urlPath, publicRoot) {
     return null;
   }
 
-  if (!existsSync(absolutePath)) {
+  if (absolutePath.includes("\0") || !statSync(absolutePath, { throwIfNoEntry: false })?.isFile()) {
     return null;
   }
 
@@ -228,17 +244,6 @@ function sendText(response, status, body) {
 
 function contentTypeFor(filePath) {
   return CONTENT_TYPES[path.extname(filePath)] ?? "application/octet-stream";
-}
-
-function parseJsonOrText(value) {
-  if (!value) {
-    return "";
-  }
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
 }
 
 export function getListenHost(env = process.env) {

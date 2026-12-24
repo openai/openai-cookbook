@@ -37,7 +37,7 @@ executor_api_key = os.environ["OPENAI_EXECUTOR_API_KEY"]  # environment key -> C
 async with AsyncOpenAI(api_key=app_key) as client:
     # Create the self-hosted session first; it returns the environment to connect back to.
     session = await client.beta.agents.sessions.create(
-        agent={"model": "gpt-5.6-sol"},
+        agent={"model": "gpt-6.2-sol"},
         environment={"type": "self_hosted", "workspace_directory": WORK_DIR},
     )
 

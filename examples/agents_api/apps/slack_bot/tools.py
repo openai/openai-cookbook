@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from openai.lib.streaming.agents import AsyncToolHandler
 from openai.types.beta.agent_tool_param import AgentToolConfigParamFunction
 from slack_sdk.web.async_client import AsyncWebClient
+
+if TYPE_CHECKING:
+    from openai.lib.streaming.agents import AsyncToolHandler
 
 
 def define_tool(

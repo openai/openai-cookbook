@@ -11,18 +11,20 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import docker
 from docker.models.containers import Container
 from openai import AsyncOpenAI, NotFoundError
-from openai.lib.streaming.agents import AsyncToolHandler
 from openai.types.beta import AgentSessionEvent
 from openai.types.beta.agents.session_create_params import Agent
 
 from .memory import load_history, recall_incidents, save_history
 from .slack import SLACK_CHANNEL, SlackChannel, approval_blocks
 from .tools import PROGRESS, configured_tools, get_service, get_service_evidence
+
+if TYPE_CHECKING:
+    from openai.lib.streaming.agents import AsyncToolHandler
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 DOCKER_IMAGE = "agent-api-sev-sandbox:latest"
@@ -96,7 +98,7 @@ class IncidentBot:
         history_path: Path = EXAMPLE_DIR / "incident_memory.json",
     ) -> None:
         self.client = client
-        self.model = os.environ.get("OPENAI_MODEL", "gpt-5.6-sol")
+        self.model = os.environ.get("OPENAI_MODEL", "gpt-6.2-sol")
         self.operations = (
             operations
             if operations is not None
@@ -336,6 +338,11 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
                 output.append(event.delta)
             elif event.type == "agent.session.turn.output_text.done" and not output:
                 output.append(event.text)
+            elif event.type in {
+                "agent.session.expired",
+                "agent.session.environment.expired",
+            }:
+                raise RuntimeError(f"Agent session expired: {event.type}")
             elif event.type in {
                 "agent.session.failed",
                 "agent.session.turn.failed",

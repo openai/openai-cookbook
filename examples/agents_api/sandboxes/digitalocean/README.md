@@ -2,7 +2,7 @@
 
 [DigitalOcean Managed Agents](https://docs.digitalocean.com/products/managed-agents/)
 is in public preview. These examples use its Harness Runtime and require PyDo
-0.41.0 or later with async support:
+0.49.0 or later with async support:
 
 - [Application-managed](application_managed/README.md): create a sandbox, run a
   task, download its output, and delete both the sandbox and Agents API session.

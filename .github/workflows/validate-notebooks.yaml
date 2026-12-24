@@ -2,13 +2,14 @@ name: Validate Changed Notebooks
 
 on: [pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   validate-windows-checkout:
     name: Validate Windows Checkout
     runs-on: windows-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
 
     steps:
       - name: Enable Windows path protections
@@ -35,11 +36,38 @@ jobs:
         uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3
         with:
           fetch-depth: 0  # needed for git diff to work
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
         with:
           python-version: '3.12'
+
+      - name: Check Python notebook cells for unsafe calls
+        shell: bash
+        run: |
+          python -I -m pip install --only-binary=:all: ruff==0.17.8
+          git ls-files -z -- '*.ipynb' | while IFS= read -r -d '' notebook; do
+            printf 'Checking %q\n' "$notebook"
+            test -f "$notebook" && test ! -L "$notebook" || exit 1
+            # Ruff expects "python" exactly. Normalize labels in memory and
+            # leave explicitly non-Python notebooks to the format validator.
+            notebook_json=$(jq -cs '
+              if length != 1 then error("Expected one notebook") else .[0] end
+              | .metadata.kernelspec as $kernel
+              | [(.metadata.language_info.name, $kernel.language)
+                 | strings | select(test("[^[:space:]]"))][0] as $language
+              | if any($language // ($kernel.name, $kernel.display_name);
+                       type == "string" and test("(^|[^a-z])i?python([^a-z]|$)"; "i"))
+              then .metadata.language_info.name = "python"
+              elif $language == null then . else empty end
+            ' < "$notebook")
+            if [[ -n "$notebook_json" ]]; then
+              ruff check --isolated --no-cache --ignore-noqa --quiet \
+                --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \
+                --output-format concise --stdin-filename notebook.ipynb - <<< "$notebook_json"
+            fi
+          done
 
       - name: Install dependencies
         run: pip install nbformat

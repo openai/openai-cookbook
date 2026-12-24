@@ -1,14 +1,21 @@
 import asyncio
+import base64
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from shared.realtime_harness_utils import (
+    MAX_TOOL_FOLLOWUPS,
     RealtimeResponseError,
     collect_realtime_response,
+    synthesize_caller,
 )
 
 
@@ -158,3 +165,81 @@ def test_collect_realtime_response_returns_completed_response() -> None:
         assert result["usage"]["output_tokens"] == 4
 
     asyncio.run(run_test())
+
+
+def test_caller_sends_a_scripted_line_and_joins_the_audio_events() -> None:
+    raw = b"abcd"
+    events: list[dict] = [
+        {
+            "type": "response.output_audio.delta",
+            "delta": base64.b64encode(chunk).decode(),
+        }
+        for chunk in (raw[:2], raw[2:])
+    ]
+    events.append({"type": "response.done", "response": {"status": "completed"}})
+    connection = FakeConnection(events)
+    client = MagicMock()
+    client.realtime.connect.return_value = nullcontext(connection)
+    text = "Where is order A12345?"
+    assert asyncio.run(synthesize_caller(client, text, "caller", "marin")) == raw
+    client.realtime.connect.assert_called_once_with(model="caller")
+    response = connection.response.calls[0]["response"]
+    assert response["output_modalities"] == ["audio"]
+    assert response["audio"]["output"] == {
+        "voice": "marin",
+        "format": {"type": "audio/pcm", "rate": 24000},
+    }
+    assert response["input"][0]["content"] == [{"type": "input_text", "text": text}]
+    assert text not in response["instructions"]
+
+
+@pytest.mark.parametrize("chunk", [b"", b"x"])
+def test_caller_rejects_empty_or_incomplete_pcm(chunk: bytes) -> None:
+    connection = FakeConnection(
+        [
+            {
+                "type": "response.output_audio.delta",
+                "delta": base64.b64encode(chunk).decode(),
+            },
+            {"type": "response.done", "response": {"status": "completed"}},
+        ]
+    )
+    client = MagicMock()
+    client.realtime.connect.return_value = nullcontext(connection)
+    with pytest.raises(ValueError, match="PCM16"):
+        asyncio.run(synthesize_caller(client, "Hello", "caller", "marin"))
+
+
+def completed_tool(index: int) -> dict:
+    return {
+        "type": "response.done",
+        "response": {
+            "status": "completed",
+            "output": [
+                {
+                    "type": "function_call",
+                    "name": "get_order_status",
+                    "arguments": "{}",
+                    "call_id": f"call_{index}",
+                }
+            ],
+        },
+    }
+
+
+def test_disconnect_after_tool_output_is_incomplete() -> None:
+    connection = FakeConnection([completed_tool(0)])
+    with pytest.raises(RealtimeResponseError) as failure:
+        asyncio.run(collect_realtime_response(connection, {}, tool_mocks={}))
+    assert failure.value.failure_stage == "response_missing_done"
+    assert len(connection.response.calls) == 2
+
+
+def test_new_tool_ids_cannot_trigger_unbounded_followups() -> None:
+    connection = FakeConnection(
+        [completed_tool(i) for i in range(MAX_TOOL_FOLLOWUPS + 1)]
+    )
+    with pytest.raises(RealtimeResponseError) as failure:
+        asyncio.run(collect_realtime_response(connection, {}, tool_mocks={}))
+    assert failure.value.failure_stage == "tool_limit"
+    assert len(connection.response.calls) == 1 + MAX_TOOL_FOLLOWUPS

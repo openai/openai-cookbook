@@ -1,10 +1,13 @@
 """Compare the same local plugin with and without server guidance."""
 
+import errno
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -54,13 +57,29 @@ def install(home, cli, guided):
     return env
 
 
+@contextmanager
+def plugin_home():
+    """Allow late CLI writes to finish without repeating a paid call."""
+    directory = TemporaryDirectory()
+    try:
+        yield Path(directory.name)
+    finally:
+        for attempt in range(4):
+            try:
+                directory.cleanup()
+                break
+            except OSError as exc:
+                if exc.errno != errno.ENOTEMPTY or attempt == 3:
+                    raise
+                time.sleep(0.1 * (attempt + 1))
+
+
 def run_codex(query: str, guided: bool) -> Trace:
     cli = shutil.which("codex")
     if not cli:
         raise ValueError("Install Codex CLI.")
     cli = str(Path(cli).absolute())
-    with TemporaryDirectory() as directory:
-        home = Path(directory)
+    with plugin_home() as home:
         env = install(home, cli, guided)
         workspace = home / "task"
         workspace.mkdir()

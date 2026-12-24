@@ -34,6 +34,7 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install audit tools
+        id: tools
         run: |
           python -I -m pip install --only-binary=:all: uv==0.14.0 packaging==26.3
       - name: Test the inline check
@@ -44,3 +45,8 @@ jobs:
       - name: Report advisories across all inline requirements
         if: github.event_name != 'pull_request'
         run: python -I .github/scripts/check_inline_dependencies.py --report
+      - name: Check exact Python pins in documentation
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python -I -m unittest discover -s .github/scripts -p test_check_doc_pins.py
+          python -I .github/scripts/check_doc_pins.py ${{ github.event_name == 'pull_request' && '--changed' || '--report' }}

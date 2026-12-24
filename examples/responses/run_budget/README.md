@@ -1,18 +1,21 @@
 # Give a support ticket a model-token budget
 
-The [walkthrough](../../../articles/per_run_spending_controller_responses_api.md) shows how a reservation prevents a second generation from exceeding a run's remaining budget. [controller.py](controller.py) uses the same fictional order for both attempts. It prints a draft reply and estimated costs. It never sends the draft to a customer.
+Run [controller.py](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/controller.py) to draft a support reply for a fictional order. The controller blocks a second attempt and prints the first draft and its estimated cost. It never sends the draft to a customer. The [spending controller walkthrough](https://developers.openai.com/cookbook/articles/per_run_spending_controller_responses_api) explains how the reservation works.
 
 ## Run offline
 
-From `examples/responses/run_budget`, use Python 3.14 and [uv](https://docs.astral.sh/uv/). The first command installs the pinned SDK if necessary. The default run needs no API key.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). From the root of a [Cookbook checkout](https://github.com/openai/openai-cookbook), run the following commands. The default run installs the pinned SDK if necessary and needs no API key.
 
 ```bash
+cd examples/responses/run_budget
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python controller.py
 ```
 
 Check that `mode` is `fixture`. The example reserves $0.0146 of the fictional $0.02 budget, records $0.01 in token costs, releases the balance, and blocks the second attempt. Expect `pending_usd` to be `"0"` and `second_request` to be `"blocked"`.
 
 ## Check a live request
+
+Stay in `examples/responses/run_budget` for the remaining commands.
 
 Check [API pricing](https://developers.openai.com/api/docs/pricing) against `STANDARD` in the script before using `--confirm-rates`. The sample uses `gpt-6.3-astra` on the default tier. The controller uses the [30-minute cache-write rate](https://developers.openai.com/api/docs/guides/prompt-caching) as its highest input price when reserving funds. The fictional ticket is below the caching threshold, so expect ordinary input charges.
 

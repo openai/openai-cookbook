@@ -246,6 +246,17 @@
     - automation
     - documentation
 
+- title: Give a support ticket a model-token budget
+  path: examples/responses/run_budget/README.md
+  slug: responses-support-ticket-budget
+  description: Run a Python example that drafts one reply, checks the estimated cost, and blocks a second draft that would exceed the ticket budget.
+  date: '2026-12-24'
+  authors:
+    - jbeckwith-oai
+  tags:
+    - responses
+    - cost-management
+
 - title: Build a per-run spending controller with the Responses API
   path: articles/per_run_spending_controller_responses_api.md
   slug: per-run-spending-controller-responses-api

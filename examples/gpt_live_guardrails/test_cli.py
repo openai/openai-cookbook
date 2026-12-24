@@ -34,18 +34,17 @@ class CommandTests(unittest.TestCase):
                 [sys.executable, "-I", "-S", guardrails.__file__],
                 cwd=cwd,
                 capture_output=True,
-                text=True,
-                encoding="utf-8",
                 check=True,
             )
             self.assertEqual(list(Path(cwd).iterdir()), [])
-        for text in (
-            "Scripted demos",
-            "Unsafe detected",
-            "Off-topic detected",
-            "Overlap detected",
+        # The child can use a different pipe encoding on Windows.
+        for label in (
+            b"Scripted demos",
+            b"Unsafe detected",
+            b"Off-topic detected",
+            b"Overlap detected",
         ):
-            self.assertIn(text, result.stdout)
+            self.assertIn(label, result.stdout)
 
     def test_default_does_not_decode_or_connect_with_key_set(self):
         with (

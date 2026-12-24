@@ -147,7 +147,16 @@ def load_tools(path: Path) -> List[Dict[str, Any]]:
 
 
 def load_simulation_index(path: Path) -> pd.DataFrame:
-    return load_cases(path, "simulation_id", {"simulation_path"})
+    cases = load_cases(path, "simulation_id", {"simulation_path"})
+    if "max_turns_override" in cases:
+        # Older CSVs with blank overrides can contain whole numbers like 2.0.
+        raw = cases["max_turns_override"].str.strip().replace("", "0")
+        if not raw.str.fullmatch(r"[0-9]+(?:\.0+)?").all():
+            raise ValueError(
+                "max_turns_override must be a nonnegative integer or blank."
+            )
+        cases["max_turns_override"] = raw.str.replace(r"\.0+$", "", regex=True).map(int)
+    return cases
 
 
 def load_simulation(path: Path, expected_id: str | None = None) -> Dict[str, Any]:
@@ -534,11 +543,9 @@ async def run_simulation(
     real_time = args.real_time or audio_config.get("real_time", False)
 
     max_turns = int(turns_config.get("max_turns", 0))
-    max_turns_override = simulation_row.get("max_turns_override")
-    if max_turns_override is not None and str(max_turns_override).strip():
-        override_value = int(max_turns_override)
-        if override_value > 0:
-            max_turns = override_value
+    override = simulation_row.get("max_turns_override", 0)
+    if override > 0:
+        max_turns = override
     if args.max_turns > 0:
         max_turns = args.max_turns
     if max_turns <= 0:

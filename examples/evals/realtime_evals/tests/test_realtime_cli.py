@@ -355,3 +355,28 @@ def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> 
     assert summary["total_simulations"] == summary["failed_simulations"] == 1
     assert summary["real_time"] is True
     assert summary["simulation_settings"]["sim_cs_order_status"]["max_turns"] == 3
+
+
+def test_legacy_turn_overrides_preserve_ids_and_defaults(tmp_path: Path) -> None:
+    path = tmp_path / "simulations.csv"
+    path.write_text(
+        "simulation_id,simulation_path,max_turns_override\n"
+        "01,first.json,2.0\n1,second.json,\n2,last.json,0\n",
+        encoding="utf-8",
+    )
+    cases = run.load_simulation_index(path)
+    assert cases["simulation_id"].tolist() == ["01", "1", "2"]
+    assert cases["max_turns_override"].tolist() == [2, 0, 0]
+
+
+@pytest.mark.parametrize("invalid", ["1.5", "-1", "nan", "inf"])
+def test_reject_invalid_turn_overrides_before_running(
+    tmp_path: Path, invalid: str
+) -> None:
+    path = tmp_path / "simulations.csv"
+    path.write_text(
+        f"simulation_id,simulation_path,max_turns_override\nsim,first.json,{invalid}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="max_turns_override"):
+        run.load_simulation_index(path)

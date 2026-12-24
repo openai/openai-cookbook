@@ -14,6 +14,8 @@ on:
       - '.github/scripts/test_examples.sh'
       - 'examples/audio/diarization/**'
       - 'examples/agents_api/**'
+      - 'examples/agents_sdk/evidence_review/**'
+      - 'examples/agents_sdk/building_reliable_agents_memory_compaction.md'
       - 'examples/agents_sdk/agent_improvement_loop.ipynb'
       - 'examples/agents_sdk/agent_improvement/**'
       - 'examples/agents_sdk/context_personalization.md'

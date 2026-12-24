@@ -69,11 +69,11 @@ For Blossom, report the damaged lamp, wait for an offer, and accept it. Check th
 
 ## Inspect the recorded calls
 
-Open a timeline from your local clone and select a timestamp to hear the corresponding [WebM recording](recordings/). Expand an event to see the tool arguments and results.
+Open a timeline from your local clone and select a timestamp to hear the corresponding [WebM recording](recordings/). Expand an event for a short summary. The [article](../../../articles/sop_to_voice_agent_builder.md) also shows the arguments and results for the broken-lamp call.
 
 - [Broken lamp](recordings/broken-lamp.html) shows a tracking request that becomes a damage report.
 - [Monday interview](recordings/interview-multi-answer.html) shows one reply answering two questions.
-- [Tuesday interview](recordings/interview-handoff.html) shows Decisions starting work before the handoff.
+- [Tuesday interview](recordings/interview-handoff.html) shows the app starting interpretation from a Decisions signal while the test delays delivery of the handoff.
 
 The [conditional interview notes](recordings/interview-conditional-clarification.json) give the original MP3 checksum. The published [WebM](recordings/interview-conditional-clarification.webm) is a conversion. For full voice evaluations, see the [GPT-Live evaluation guide](https://developers.openai.com/cookbook/examples/audio/voice_agent_evaluation).
 

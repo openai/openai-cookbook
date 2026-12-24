@@ -96,14 +96,18 @@ def run_window(client, target, examples, known_ids, out, options):
         if review:
             choice = "auto"
             if not tools.target_replays:
-                if tools.calls >= tools.max_calls:
-                    raise RuntimeError("Tool budget exhausted before a target replay.")
-                if turn == options.max_calls:
+                # A required replay needs a tool call, audio time and a
+                # subsequent model call to review the saved clip.
+                if (
+                    tools.calls >= tools.max_calls
+                    or tools.replay_seconds >= tools.max_replay_seconds
+                    or turn == options.max_calls
+                ):
                     raise RuntimeError(
-                        "No model call left to review the required replay."
+                        "Insufficient budget to replay and review the target audio."
                     )
                 choice = {"type": "function", "name": "replay_audio"}
-            elif turn == options.max_calls or tools.calls >= options.max_tool_calls:
+            elif turn == options.max_calls or tools.calls >= tools.max_calls:
                 choice = "none"
             request.update(
                 tools=tools.schemas, parallel_tool_calls=False, tool_choice=choice

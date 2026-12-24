@@ -295,6 +295,33 @@ class HarnessTests(unittest.TestCase):
                 {"type": "function", "name": "replay_audio"},
             )
 
+    def test_speaker_example_exhausting_audio_budget_preserves_second_draft(self):
+        target = {**REPLAY, "start": 0, "end": 1}
+        example = {**target, "source": "S1"}
+        api = FakeAPI(
+            [
+                response(ROWS),
+                response(call=target),
+                response(ROWS),
+                response(ROWS),
+                response(call=example),
+            ]
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            result = run_recording(
+                api,
+                excerpt(4),
+                Path(folder) / "run",
+                options(window_seconds=2, max_replay_seconds=1, max_calls=16),
+            )
+            self.assertEqual(len(api.requests), 5)
+            self.assertTrue((Path(folder) / "run/window-001/replays/001.wav").is_file())
+            self.assertEqual(result["status"], "partial")
+            self.assertEqual(
+                [w["status"] for w in result["windows"]], ["complete", "partial"]
+            )
+            self.assertEqual(len(result["segments"]), 2)
+
     def test_replay_speed_uses_source_seconds_for_budget(self):
         with tempfile.TemporaryDirectory() as folder:
             tools = AudioTools(excerpt(), {}, ["replay"], folder, max_replay_seconds=2)

@@ -50,6 +50,30 @@ def test_same_model_inputs_and_schema_without_oracle():
     assert trace["input_sha256"] == changed_grade["input_sha256"]
 
 
+def test_later_success_cannot_erase_a_premature_stock_check():
+    cases = json.loads((runner.ROOT / "cases.json").read_text())
+    case = next(c for c in cases if c["id"] == "status_to_damage")
+
+    async def premature(req, turn, step):
+        if turn == 2 and step == 1:
+            call, receipt = await runner.reference(req, 3, 0)
+            call["call_id"] = "premature-lookup"
+            call["args"]["damage_description"] = "It is broken."
+            call["continuation"][0].update(
+                call_id=call["call_id"], arguments=json.dumps(call["args"])
+            )
+            return call, receipt
+        if turn == 2 and step == 2:
+            return await runner.reference(req, 2, 1)
+        return await runner.reference(req, turn, step)
+
+    trace = asyncio.run(runner.play(case, "reference", premature))
+    assert trace["status"] == "completed"
+    assert trace["effects"] == case["expect"]["effects"]
+    assert trace["grade"]["dimensions"]["routing"] is False
+    assert not trace["grade"]["pass"]
+
+
 def test_one_comparison_changes_only_model_id():
     history = [{"speaker": "caller", "words": "Where is my order?"}]
     luna, terra = [runner.request(model, history, []) for model in runner.MODELS]

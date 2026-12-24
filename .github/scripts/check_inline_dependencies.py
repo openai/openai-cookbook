@@ -3,6 +3,9 @@
 Install the pinned uv and packaging versions from dependency-review.yml.
 Run this file from the repository root for a full audit of HEAD. In PRs,
 --changed checks new advisories against the merge commit's first parent.
+The weekly --report warns on the first match without publishing details.
+Both full scans continue past individual failures and exit 2 if incomplete.
+Run without flags locally to see the affected dependencies and advisory IDs.
 This checks a fresh resolution, not installed packages or script lockfiles.
 """
 
@@ -20,6 +23,10 @@ from pathlib import Path
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
+
+LOCAL_CHECK = (
+    "Run python -I .github/scripts/check_inline_dependencies.py locally for details."
+)
 
 
 class AuditError(ValueError):
@@ -147,13 +154,21 @@ def tracked(rev):
     return {os.fsdecode(path) for path in paths.split(b"\0") if path.endswith(b".py")}
 
 
-def scan(changed):
-    files = tracked("HEAD")
-    if changed:
-        previous = tracked("HEAD^1")
-        diff = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
-        files &= {os.fsdecode(p) for p in diff.split(b"\0")}
-    checked = total = 0
+def scan(changed, *, report=False):
+    try:
+        files = tracked("HEAD")
+        if changed:
+            previous = tracked("HEAD^1")
+            diff = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
+            files &= {os.fsdecode(p) for p in diff.split(b"\0")}
+    except (OSError, subprocess.SubprocessError, AuditError):
+        print(
+            "Could not list scripts. Check the Git checkout and history.",
+            file=sys.stderr,
+        )
+        return 2
+
+    checked = total = failed = 0
     for path in sorted(files):
         # The Actions runner recognizes legacy workflow commands anywhere on a line.
         label = json.dumps(path).replace("#", r"\u0023")
@@ -166,41 +181,70 @@ def scan(changed):
                 before = requirements(git("cat-file", "blob", f"HEAD^1:{path}"))
             if current == before:
                 continue
-            checked += 1
             alerts = audit(current)
             if alerts and before:
                 alerts = alerts - audit(before)
+            checked += 1
         except (
             OSError,
             subprocess.SubprocessError,
             KeyError,
+            RecursionError,
             TypeError,
             ValueError,
         ) as error:
-            reason = (
-                str(error)
-                if isinstance(error, AuditError)
-                else "check metadata and uv availability"
-            )
-            print(f"Could not audit {label} ({reason}).", file=sys.stderr)
-            return 2
-        if alerts:
+            if not report:
+                reason = (
+                    str(error)
+                    if isinstance(error, AuditError)
+                    else "check metadata and uv availability"
+                )
+                print(f"Could not audit {label} ({reason}).", file=sys.stderr)
+            if changed:
+                return 2
+            failed += 1
+            continue
+        if not alerts:
+            continue
+        if report:
+            if total == 0:
+                # A later resolution can outlast the job. Publish the first count now.
+                noun = "match" if len(alerts) == 1 else "matches"
+                print(
+                    f"::warning::Found {len(alerts)} advisory {noun} so far. {LOCAL_CHECK}",
+                    flush=True,
+                )
+        else:
             print(f"Review dependencies in {label}")
             if changed:
                 print("Run the full check locally for package and advisory IDs.")
             else:
                 for package, advisory in sorted(alerts):
                     print(f"  {package} {advisory}")
-            total += len(alerts)
+                sys.stdout.flush()
+        total += len(alerts)
+    if failed:
+        noun = "match" if total == 1 else "matches"
+        print(
+            f"Incomplete audit. {checked} checked, {failed} failed. "
+            f"{total} confirmed advisory {noun}.",
+            file=sys.stderr,
+        )
+        if report and not total:
+            print(LOCAL_CHECK, file=sys.stderr)
+        return 2
     print(
         f"Audited {checked} scripts. Found {total} {'new' if changed else 'total'} advisory matches."
     )
-    return int(total > 0)
+    return int(total > 0 and not report)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--changed", action="store_true", help="Compare HEAD with HEAD^1"
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--changed", action="store_true", help="Compare HEAD with HEAD^1")
+    mode.add_argument(
+        "--report", action="store_true", help="Warn on matches and omit finding details"
     )
-    raise SystemExit(scan(parser.parse_args().changed))
+    args = parser.parse_args()
+    raise SystemExit(scan(args.changed, report=args.report))

@@ -38,9 +38,7 @@ def main():
     if args.message is not None and not args.message.strip():
         parser.error("Provide a non-empty message.")
     if args.live and not os.environ.get("OPENAI_API_KEY"):
-        parser.error(
-            "Set OPENAI_API_KEY or use bash examples/decisions/run_demo.sh --live."
-        )
+        parser.error("Set OPENAI_API_KEY and rerun the same command. No requests sent.")
 
     if args.message is not None:
         cases = [{"id": "custom", "message": args.message}]

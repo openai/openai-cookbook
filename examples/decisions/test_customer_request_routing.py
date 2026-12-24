@@ -1,4 +1,4 @@
-"""Run offline from this directory with python -m unittest test_customer_request_routing.
+"""Run offline with the unittest discovery command in README.md.
 
 Set RUN_LIVE_ROUTING=1 and OPENAI_API_KEY to include one paid prediction.
 """
@@ -359,17 +359,25 @@ class RoutingTests(unittest.TestCase):
             self.assertEqual(body["input"], case["message"])
 
     def test_cli_missing_key_stops_before_network(self):
-        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
-            with patch.object(sys, "argv", ["demo", "--live"]):
-                with patch("routing._OPENER.open") as send:
-                    with contextlib.redirect_stderr(io.StringIO()):
-                        with self.assertRaises(SystemExit) as stopped:
-                            runpy.run_path(
-                                str(EXAMPLE / "run_customer_request_routing.py"),
-                                run_name="__main__",
-                            )
-        self.assertEqual(stopped.exception.code, 2)
-        send.assert_not_called()
+        for extra in ([], ["--message", "private input"]):
+            with self.subTest(extra=extra):
+                with (
+                    patch.dict(os.environ, {"OPENAI_API_KEY": ""}),
+                    patch.object(sys, "argv", ["demo", "--live", *extra]),
+                    patch("routing._OPENER.open") as send,
+                    contextlib.redirect_stderr(io.StringIO()) as errors,
+                    self.assertRaises(SystemExit) as stopped,
+                ):
+                    runpy.run_path(
+                        str(EXAMPLE / "run_customer_request_routing.py"),
+                        run_name="__main__",
+                    )
+                self.assertEqual(stopped.exception.code, 2)
+                send.assert_not_called()
+                self.assertIn("OPENAI_API_KEY", errors.getvalue())
+                self.assertIn("same command", errors.getvalue())
+                self.assertNotIn("run_demo.sh --live", errors.getvalue())
+                self.assertNotIn("private input", errors.getvalue())
 
     def test_wrapper_defaults_to_preview_and_never_reads_a_piped_key(self):
         env = os.environ.copy()

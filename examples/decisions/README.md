@@ -23,8 +23,9 @@ decides whether to assign the ticket.
 ### Preview a request offline
 
 Run these commands from the repository root with Python 3.10 or later.
-The example uses only the standard library. No key or package installation
-is needed for a preview.
+The Python runner uses only the standard library. You can preview requests
+without an API key. The optional shell launcher and the full test suite
+require Bash and `python3` on your `PATH`.
 
 ```bash
 python3 examples/decisions/run_customer_request_routing.py --message "My new card is late."
@@ -120,8 +121,9 @@ demonstrate the workflow and cannot establish production accuracy.
 
 ### Test and maintain the example
 
-Run the offline tests from the repository root. They cover previews,
-request construction, response validation, redirects and partial batches.
+From the repository root, run the offline tests with Bash and `python3`
+on your `PATH`. They cover previews, request construction, response
+validation, redirects and partial batches.
 For one additional paid test, set `RUN_LIVE_ROUTING=1` and `OPENAI_API_KEY`
 before running the suite.
 
@@ -129,8 +131,8 @@ before running the suite.
 python3 -m unittest discover -s examples/decisions -p test_customer_request_routing.py
 ```
 
-[CI](../../.github/scripts/test_examples.sh) runs the offline tests, checks the Bash
-launcher and checks Python style and formatting with Ruff. This Python-only
+[CI](../../.github/scripts/test_examples.sh) runs the offline tests, checks Bash
+syntax and uses Ruff to check Python style and formatting. This Python-only
 [candidate](../../.github/sample-catalog.json) needs a maintainer and review
 date before promotion. Recheck the request and response examples when the
 Decisions model or answer schema changes.

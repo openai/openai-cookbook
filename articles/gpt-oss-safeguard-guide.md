@@ -110,7 +110,7 @@ lms get openai/gpt-oss-safeguard-120b
 On a supported GPU host, start in a fresh Python 3.12 virtual environment with [uv](https://docs.astral.sh/uv/). Install [vLLM](https://docs.vllm.ai/), then download the model and serve it on the loopback interface. Use trusted inputs and keep this example private.
 
 ```shell
-uv pip install vllm==0.35.0 --torch-backend=auto
+uv pip install vllm==0.32.0 --torch-backend=auto
 
 vllm serve openai/gpt-oss-safeguard-120b --host 127.0.0.1
 ```

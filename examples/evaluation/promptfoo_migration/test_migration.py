@@ -163,8 +163,9 @@ class MigrationTests(unittest.TestCase):
         ]
 
         def promptfoo(args, *, cwd, env, **kwargs):
-            live = "OPENAI_API_KEY" in env
-            calls.append(live)
+            index = process.call_count - 1
+            self.assertLess(index, len(codes), "Unexpected Promptfoo invocation")
+            live = index == 1
             self.assertEqual(
                 json.loads((cwd / "suite.json").read_text()), verify.config(live)
             )
@@ -172,11 +173,9 @@ class MigrationTests(unittest.TestCase):
             (cwd / "report.json").write_text(
                 json.dumps({"results": {"results": rows(live)}})
             )
-            return unittest.mock.Mock(returncode=next(statuses))
+            return unittest.mock.Mock(returncode=codes[index])
 
         for codes, expected in cases:
-            calls = []
-            statuses = iter(codes)
             output = io.StringIO()
             with (
                 self.subTest(codes=codes),
@@ -184,7 +183,7 @@ class MigrationTests(unittest.TestCase):
                 patch.dict(os.environ, {"OPENAI_API_KEY": "unused"}),
                 patch("verify.shutil.which", return_value="node"),
                 patch.object(Path, "is_file", return_value=True),
-                patch("verify.subprocess.run", side_effect=promptfoo),
+                patch("verify.subprocess.run", side_effect=promptfoo) as process,
                 redirect_stdout(output),
             ):
                 if codes == (100, 0):
@@ -192,7 +191,7 @@ class MigrationTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(SystemExit, "Incomplete comparison"):
                         verify.main()
-                self.assertEqual(calls, [False, True][: len(codes)])
+                self.assertEqual(process.call_count, len(codes))
                 self.assertEqual(output.getvalue().splitlines(), expected)
 
     def test_regression_fails_even_if_aggregate_is_unchanged(self):

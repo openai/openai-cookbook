@@ -155,11 +155,19 @@ def tracked(rev):
 
 
 def scan(changed, *, report=False):
-    files = tracked("HEAD")
-    if changed:
-        previous = tracked("HEAD^1")
-        diff = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
-        files &= {os.fsdecode(p) for p in diff.split(b"\0")}
+    try:
+        files = tracked("HEAD")
+        if changed:
+            previous = tracked("HEAD^1")
+            diff = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
+            files &= {os.fsdecode(p) for p in diff.split(b"\0")}
+    except (OSError, subprocess.SubprocessError, AuditError):
+        print(
+            "Could not list scripts. Check the Git checkout and history.",
+            file=sys.stderr,
+        )
+        return 2
+
     checked = total = failed = 0
     for path in sorted(files):
         # The Actions runner recognizes legacy workflow commands anywhere on a line.
@@ -181,6 +189,7 @@ def scan(changed, *, report=False):
             OSError,
             subprocess.SubprocessError,
             KeyError,
+            RecursionError,
             TypeError,
             ValueError,
         ) as error:

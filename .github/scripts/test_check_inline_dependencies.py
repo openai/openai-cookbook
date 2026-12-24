@@ -158,6 +158,34 @@ class InlineTests(unittest.TestCase):
                     self.assertIn("Audited 1 scripts", output)
                     self.assertIn(f"Found {count} total", output)
 
+    def test_discovery_failure_is_incomplete_and_omits_tool_output(self):
+        for changed, report in [(False, True), (False, False), (True, False)]:
+            error = subprocess.CalledProcessError(128, "private-command")
+            output = io.StringIO()
+            with (
+                self.subTest(changed=changed, report=report),
+                patch.object(check, "git", side_effect=error),
+                redirect_stdout(output),
+                redirect_stderr(output),
+            ):
+                self.assertEqual(check.scan(changed, report=report), 2)
+                self.assertIn("Could not list", output.getvalue())
+                self.assertNotIn("private-", output.getvalue())
+
+    def test_parser_recursion_limit_does_not_skip_later_scripts(self):
+        paths = {"examples/a.py", "examples/b.py"}
+        with (
+            patch.object(check, "tracked", return_value=paths),
+            patch.object(check, "git", return_value=script("dep")),
+            patch.object(
+                check, "requirements", side_effect=[RecursionError(), ("dep",)]
+            ),
+            patch.object(check, "audit", return_value=set()) as audit,
+            redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(check.scan(False, report=True), 2)
+            audit.assert_called_once_with(("dep",))
+
     def test_full_scans_keep_matches_before_and_after_a_failure(self):
         findings = [
             {("private-one", "private-id-1")},

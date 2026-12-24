@@ -201,11 +201,17 @@ class Warehouse:
 
         cursor = self.connection.cursor()
         cursor.execute(sql)
-        rows = [dict(row) for row in cursor.fetchmany(MAX_ROWS)]
+        batch = cursor.fetchmany(MAX_ROWS + 1)
+        rows = [dict(row) for row in batch[:MAX_ROWS]]
         serialized = cast(
             list[dict[str, Any]], json.loads(json.dumps(rows, default=str))
         )
-        return {"sql": sql, "rows": serialized, "row_count": len(serialized)}
+        return {
+            "sql": sql,
+            "rows": serialized,
+            "row_count": len(serialized),
+            "truncated": len(batch) > MAX_ROWS,
+        }
 
     def summary(self, *, user_id: str = "analyst") -> dict[str, Any]:
         return {

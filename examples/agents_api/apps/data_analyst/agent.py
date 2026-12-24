@@ -63,7 +63,8 @@ TOOLS: list[AgentToolParam] = [
     ),
     define_tool(
         "query_warehouse",
-        "Execute one read-only SQL query and return at most 100 rows.",
+        "Execute one read-only SQL query and return at most 100 rows. "
+        "If truncated is true, more rows matched the query.",
         {"sql": {"type": "string"}},
     ),
     define_tool(

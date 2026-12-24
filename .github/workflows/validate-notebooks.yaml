@@ -43,6 +43,16 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check Python notebook cells for unsafe calls
+        run: |
+          python -I -m pip install --only-binary=:all: ruff==0.17.8
+          # Scan code cells without running them. Check dynamic execution,
+          # unsafe deserialization, disabled TLS verification and shell commands.
+          ruff check --isolated --no-cache --no-respect-gitignore --ignore-noqa \
+            --config 'include = ["*.ipynb"]' --config 'exclude = [".git"]' \
+            --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \
+            --output-format concise .
+
       - name: Install dependencies
         run: pip install nbformat
 

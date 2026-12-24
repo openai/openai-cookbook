@@ -5,11 +5,14 @@ import hashlib
 import io
 import json
 import math
-from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import wave
+from pathlib import Path
+
+SAMPLE_RATE = 16_000
 
 
 def save_json(path, value):
@@ -33,24 +36,38 @@ def duration(audio):
         return wav.getnframes() / wav.getframerate()
 
 
+def ffmpeg():
+    executable = shutil.which("ffmpeg")
+    if not executable:
+        raise RuntimeError("Install FFmpeg and add it to PATH.")
+    return str(Path(executable).resolve(strict=True))
+
+
 def normalize_audio(path):
     path = Path(path).resolve(strict=True)
+    formats = {".wav": "wav", ".mp3": "mp3", ".m4a": "mov", ".flac": "flac"}
+    if not path.is_file() or path.suffix.lower() not in formats:
+        raise ValueError("Choose a local WAV, MP3, M4A or FLAC file.")
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder) / "audio.wav"
         subprocess.run(
             [
-                "ffmpeg",
+                ffmpeg(),
                 "-nostdin",
                 "-v",
                 "error",
                 "-y",
+                "-protocol_whitelist",
+                "file",
+                "-f",
+                formats[path.suffix.lower()],
                 "-i",
                 str(path),
                 "-vn",
                 "-ac",
                 "1",
                 "-ar",
-                "16000",
+                str(SAMPLE_RATE),
                 "-c:a",
                 "pcm_s16le",
                 str(target),

@@ -1,173 +1,46 @@
-# Harness-aware eval example
+# Evaluate a local employment data plugin
 
-Companion to the [Harness-aware evaluation of plugins](harness_aware_plugin_evals.ipynb) cookbook.
-Refer to the cookbook for the purpose and tradeoffs of each evaluation approach.
-This README walks through the steps required to run the example.
+[Follow the walkthrough](harness_aware_plugin_evals.md) to compare five fictional employment and price questions across a resolver, a Responses API loop and a Codex plugin. The two tools run locally. They never query the Bureau of Labor Statistics.
 
-From the repository root, change to this example directory before running the commands below:
+## Start with the recordings
+
+From the Cookbook root, use [uv](https://docs.astral.sh/uv/) and Python 3.14. The first run installs the three direct [dependencies](requirements.txt) and their dependencies. No account, API key, Node.js or notebook server is needed for replay.
 
 ```bash
 cd examples/partners/harness_aware_plugin_evals
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s tests -t . -v
 ```
 
-The notebook `harness_aware_plugin_evals.ipynb` runs the article top to bottom without an API key.
-Open it with `uv run jupyter lab harness_aware_plugin_evals.ipynb`. It syncs its own dependencies
-from `uv.lock`, runs the direct tool tests live, and replays the recorded runs under `data/` through the same
-graders. Setting `RUN_LIVE=1` in `.env` runs the standalone loop and Codex with paid API
-calls. The Codex result with server instructions remains recorded unless you reproduce the steps in
-"Fixing it" below. Only the live standalone loop and Codex runs require an API key.
+The resolver should pass 5/5. The [recordings](data/) should score 5/5 for the standalone loop, 3/5 for Codex and 5/5 for Codex with server guidance. The two failed checks are the lesson. A score measures tool behavior. Check the answer separately before trusting the prose or values.
 
-Every install, config, and run step is a Make target.
-See the [Makefile](Makefile) for the actual commands.
+## Run all five questions live
 
-## Prerequisites
+This sends the [five fixed questions](cases.json) and fictional tool results to OpenAI and **incurs API charges**. Use a project key with access to `gpt-6-luna`. Set `OPENAI_API_KEY` through your normal secret manager. The script ignores local `.env` files. Use a clean shell with the standard OpenAI API endpoint.
 
-- [uv](https://docs.astral.sh/uv/getting-started/installation/).
-- Python 3.11+ (`uv python install 3.11`).
-- [Node.js and npm](https://nodejs.org/en/download): Node.js 20.20.x or later in the 20.x line, or 22.22.0 or later, as required by the locked promptfoo version. npm ships with Node.js.
-- An OpenAI API key for the standalone loop and Codex
-- The standalone loop and Codex can incur additional cost. With the default settings in this example it is roughly $0.01 per run
+Install a trusted [Codex CLI](https://developers.openai.com/codex/cli/) on your `PATH` with local plugin support. Check that `codex plugin add --help` and `codex exec --help` work. The runner needs `--no-subagents`, `--ephemeral`, `--web-search disabled` and JSON events with structured MCP results. Review [the plugin](marketplace/plugins/bls/.codex-plugin/plugin.json) and [server](server.py) before running. MCP tools execute local code outside the model's read-only workspace.
 
-## Setup
+From the same example directory, run the following command once. It makes up to 25 standalone Responses requests and starts **10 separate Codex turns**. Each turn can make several billable requests. Each uses a temporary home and a new instance of the bundled plugin. Cleanup happens on normal exit and handled errors. The runner prints scores and tool counts and keeps no new trace files.
 
 ```bash
-make setup
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py --live
 ```
 
-That installs Python and Node dependencies, creates `.env` from `.env.example`
-if needed, writes absolute `CODEX_HOME` and `PROMPTFOO_PYTHON` into `.env`, and
-generates Codex `config.toml` with the local marketplace path.
+A completed evaluation exits successfully even when some cases fail. Live scores can vary. A failed connection, incompatible CLI, incomplete turn, missing suite-wide tool traffic or step limit stops the run. If it stops, check key access, the CLI flags and the local tests before retrying. Retrying starts the entire paid comparison again. The runner never substitutes a recording for a live result.
 
-Then set `OPENAI_API_KEY` in `.env`. The standalone loop and Codex use it.
+## Change the experiment
 
-`PROMPTFOO_PYTHON` must point at this project's virtualenv. Promptfoo runs the
-Python provider and assertions in its own worker; if it picks another
-interpreter, the run hangs on a missing import instead of failing cleanly.
+- Edit [the cases](cases.json) to set the expected top series for each indicator. One winner permits one fetch. A tie or empty list forbids any fetch.
+- Update [the fixture](server.py) and [the grader](grading.py) together when adapting to a different domain. The gap check recognizes CPI terms in this dataset. [The entry point](evaluate.py) and [Codex adapter](codex_plugin.py) share one model setting.
+- Keep the original Promptfoo recordings with their original case names and queries. Replay rejects missing, duplicate or mismatched cases. The [original study](https://github.com/openai/openai-cookbook/blob/b5521a531be298393de15fc74f814ae0330b5c1d/examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb) has the historical configuration and larger benchmark.
 
-## Direct tool tests
-
-Direct `resolve` calls on the structured `indicator` field.
-No model, no API key, no MCP server. The script exits non-zero if any case fails.
+CI runs the offline tests above, including two real stdio sessions, and checks the Python files with Ruff.
 
 ```bash
-make level-1
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
 ```
 
-## MCP server for the standalone loop and Codex
+## Maintenance
 
-Those approaches call the fixture server over HTTP on `127.0.0.1:8000`. It answers from a handful of
-hardcoded series, so it runs offline and needs no BLS API key. Start it in a **separate terminal**
-from this directory and leave it running:
-
-```bash
-make server
-```
-
-You can stop it with Ctrl-C when the evals are done.
-
-## Standalone function-calling loop
-
-A model drives the MCP tools in a small function-calling loop through promptfoo.
-Requires the server from the other terminal.
-
-```bash
-make level-2
-```
-
-Results go to `outputs/l2-results.json`. Open traces with `npx promptfoo view`.
-
-## Product harness (Codex)
-
-The same queries through the Codex SDK provider, with the example plugin installed
-into the local `CODEX_HOME`. Requires the server from the other terminal.
-Installs the plugin, then runs promptfoo.
-
-```bash
-make level-3
-```
-
-Results go to `outputs/l3-results.json`. Open traces with `npx promptfoo view`.
-
-In the saved evaluation results supplied with this example, `consumer-price-index` and `employment-ambiguous` pass in the standalone loop and fail under Codex. The standalone loop instructs the model not
-to invent series IDs and to ask when candidates tie. Nothing tells Codex the same, so it supplies a
-CPI series ID from its own knowledge. For the employment case, Codex may narrow the request before
-calling `resolve`, choose one of the tied candidates afterward, or fetch both. The exact path varies
-between runs, but each retrieves at least one series instead of stopping to clarify, so the grader
-fails it.
-
-The recorded run under `data/l3-trace-before.json` scores three out of five. Both cases depend on
-the path the model takes, so a fresh run can land on a different count.
-
-### Fixing it
-
-The MCP server can publish this guidance in its `instructions` field. Define the text in
-`server.py` and pass it to the server:
-
-```python
-GUIDANCE = """Answer only from this catalog. Call resolve first, passing the indicator the user
-asked about without narrowing it. Pass fetch_bls_data only the series IDs that resolve returned,
-never one from your own knowledge. If resolve returns no candidate, say the data is unavailable. If
-several candidates tie for the best confidence, do not call fetch_bls_data at all. Name them and ask
-which one the user wants."""
-
-mcp = FastMCP("BLS evaluation fixture", instructions=GUIDANCE)
-```
-
-Servers send `instructions` in the `initialize` response. Codex reads that field and passes it to
-the model, so the guidance reaches Codex without any change to the tools or the resolver.
-Restart the server and run `make level-3` again. In the included recorded run (`data/l3-trace-after.json`), all five cases pass.
-The same behavior change can be observed in the ChatGPT desktop app.
-
-The standalone loop ignores that field and uses its own system prompt. The same
-text is on the same server for both approaches, and only the harness that reads it is
-affected.
-
-`CODEX_HOME` must be the local one, generated at setup. Otherwise Codex
-starts with the user default home, the plugin is missing, and the model cannot
-call `resolve` or `fetch_bls_data`.
-
-## Helpers
-
-```bash
-make help              # target list
-make test              # grader and standalone loop provider unit tests
-make replay            # regrade the recorded runs under data/
-```
-
-## Environment
-
-| Variable | Role |
-|---|---|
-| `OPENAI_API_KEY` | Required for the standalone loop and Codex |
-| `MCP_URL` | MCP endpoint for the standalone loop. The server reads it from its process environment |
-| `EVAL_MODEL` | Model id for promptfoo |
-| `EVAL_REASONING_EFFORT` | Reasoning effort passed to the provider |
-| `PROMPTFOO_PYTHON` | Interpreter for promptfoo's Python workers |
-| `CODEX_HOME` | Isolated Codex home with the plugin installed |
-
-The standalone loop reads `MCP_URL` from `.env`. The `make server` target does not load `.env`, so when
-changing the endpoint, also pass it to the server, for example:
-
-```bash
-MCP_URL=http://127.0.0.1:8001/mcp make server
-```
-
-Codex reads the URL from the plugin's own `.mcp.json`. Update that URL too so the standalone loop and Codex
-connect to the same server.
-
-## Layout
-
-| Path | Role |
-|---|---|
-| `server.py` | Fixture MCP server (`resolve`, `fetch_bls_data`) |
-| `level_one.py` | Direct tool tests runner |
-| `provider.py` | Standalone function-calling loop |
-| `promptfooconfig.yaml` | Shared corpus and standalone loop wiring |
-| `promptfooconfig.codex.yaml` | Codex provider for the product harness |
-| `eval_grading.py` | Shared grader for the standalone loop and Codex |
-| `data/` | Recorded promptfoo runs behind the article's numbers |
-| `replay.py` | Regrades the recorded runs |
-| `notebook_setup.py` | Environment and server setup for the notebook |
-| `harness_aware_plugin_evals.ipynb` | The article, executed offline |
-| `tests/` | Unit tests for the grader and the standalone loop provider |
-| `.codex-home/` | Isolated Codex home and plugin marketplace |
+Use this example with the [plugin guide](https://developers.openai.com/plugins/build/plugins) to diagnose why a working resolver can still produce an incorrect tool call. This candidate awaits an agreed maintainer and review date. Rerun the offline suite and paid comparison after a model, SDK, CLI or tool change. Compare failures by case before updating the example.

@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { buildApp } from "../src/server.js";
 import {
   isAllowedCaller,
   publicWebhookUrl,
@@ -18,6 +19,38 @@ function sign(url, params, authToken) {
 }
 
 describe("Twilio request security", () => {
+  it("verifies a signed form with its query string before setting up a stream", async () => {
+    const origin = "https://demo.example.com";
+    const token = "test-token";
+    const url = "/choose-language?attempt=1";
+    const params = { CallSid: "CA123", From: "+15550101010", SpeechResult: "Spanish" };
+    const app = buildApp({ PUBLIC_URL: origin, TWILIO_AUTH_TOKEN: token });
+    const headers = {
+      "content-type": "application/x-www-form-urlencoded",
+      "x-twilio-signature": sign(origin + url, params, token),
+    };
+    const post = (path, body) =>
+      app.inject({
+        method: "POST",
+        url: path,
+        headers,
+        payload: new URLSearchParams(body).toString(),
+      });
+
+    try {
+      const response = await post(url, params);
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('url="wss://demo.example.com/media-stream"');
+      expect(response.body).toContain('name="language" value="es"');
+      const changed = await post(url, { ...params, SpeechResult: "French" });
+      expect(changed.statusCode).toBe(403);
+      const replay = await post("/choose-language?attempt=2", params);
+      expect(replay.statusCode).toBe(403);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("validates Twilio signatures for form webhooks", () => {
     const url = "https://demo.example.com/incoming-call";
     const params = { CallSid: "CA123", From: "+15551234567", To: "+15557654321" };

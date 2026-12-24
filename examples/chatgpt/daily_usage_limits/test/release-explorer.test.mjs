@@ -6,6 +6,29 @@ import vm from 'node:vm';
 // Run the actual standalone script without a browser dependency. Browser QA also
 // exercises native form controls, keyboard access, and responsive layouts.
 const html = readFileSync(new URL('../assets/release-explorer.html', import.meta.url), 'utf8');
+
+// The checked-in page has one plain inline script. Fail if the page changes
+// shape so the tests never silently exercise only part of the explorer.
+function explorerSource(page) {
+  const tags = [...page.matchAll(/<\/?script\b[^>]*>/gi)];
+  assert.deepEqual(tags.map(([tag]) => tag), ['<script>', '</script>'], 'Expected one inline explorer script');
+  const [start, end] = tags;
+  return page.slice(start.index + start[0].length, end.index);
+}
+
+const script = new vm.Script(explorerSource(html), { filename: 'release-explorer.html' });
+
+test('the explorer fixture requires exactly one plain inline script', () => {
+  for (const page of [
+    '<noscript>Enable JavaScript</noscript>',
+    '<script>unfinished',
+    '<script src="other.js"></script>',
+    '<script>first()</script><SCRIPT>second()</SCRIPT>',
+  ]) {
+    assert.throws(() => explorerSource(page), /Expected one inline explorer script/);
+  }
+});
+
 function explorer(pathname = '/release-explorer.html') {
   class Element {
     constructor(attributes = {}) {
@@ -40,7 +63,7 @@ function explorer(pathname = '/release-explorer.html') {
   const lookup = id => nodes.get(id) ?? [...nodes.values()].flatMap(node => node.descendants()).find(node => node.id === id);
   const document = { getElementById: lookup, createElement: () => new Element() };
   const context = vm.createContext({ document, window: { location: { pathname } }, Intl });
-  vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
+  script.runInContext(context);
   const get = lookup;
   const set = (id, value, event = id === 'unit' || id === 'preset' ? 'change' : 'input') => { get(id).value = String(value); get(id).listeners.get(event)(); };
   const click = id => get(id).listeners.get('click')();

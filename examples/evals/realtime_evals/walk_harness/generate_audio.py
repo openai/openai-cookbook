@@ -35,6 +35,7 @@ DEFAULT_TARGET_SAMPLE_RATE_HZ = 8000
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         description="Generate G.711 mu-law WAV files for the walk harness. Requires ffmpeg: `brew install ffmpeg`.",
     )
     parser.add_argument(

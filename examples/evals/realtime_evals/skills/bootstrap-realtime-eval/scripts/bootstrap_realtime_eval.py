@@ -206,7 +206,7 @@ def normalize_crawl_dataset(
         dataframe = pd.DataFrame(columns=CRAWL_REQUIRED_COLUMNS)
         source_mode = "awaiting_model_authored_starter_data"
     else:
-        dataframe = pd.read_csv(data_path)
+        dataframe = pd.read_csv(data_path, dtype=str, keep_default_na=False)
         source_mode = "copied_csv"
         if "user_text" not in dataframe.columns:
             raise ValueError("CSV must include a user_text column for crawl or walk.")
@@ -265,7 +265,7 @@ def normalize_walk_dataset(
             "source_mode": "awaiting_model_authored_starter_data",
         }
 
-    dataframe = pd.read_csv(data_path)
+    dataframe = pd.read_csv(data_path, dtype=str, keep_default_na=False)
     if "audio_path" in dataframe.columns:
         for column in CRAWL_REQUIRED_COLUMNS:
             if column not in dataframe.columns:
@@ -365,7 +365,7 @@ def normalize_run_dataset(
 ) -> dict[str, Any]:
     simulations_csv_path = eval_dir / "data" / "simulations.csv"
     if data_path is not None:
-        simulations_df = pd.read_csv(data_path)
+        simulations_df = pd.read_csv(data_path, dtype=str, keep_default_na=False)
         simulations_df.to_csv(simulations_csv_path, index=False)
         return {
             "simulations_csv_path": repo_relative(simulations_csv_path),
@@ -511,7 +511,7 @@ def build_readme(
     tools_source: Path | None,
 ) -> str:
     harness_explanation = {
-        "crawl": "Chosen for fast single-turn iteration with text prompts, expected tool calls, and deterministic replay.",
+        "crawl": "A Realtime caller reads the text for each case. The audio can vary between runs. Use walk to replay the same recording.",
         "walk": "Chosen for saved-audio replay and more realistic telephony-style evaluation while staying comparable across runs.",
         "run": "Chosen for multi-turn simulated conversations, tool mocks, and conversation-level grading.",
     }[harness]
@@ -564,8 +564,8 @@ def build_readme(
         missing_summary = "- None detected in the scaffolded CSV."
 
     data_contract = {
-        "crawl": "- Required columns: `example_id`, `user_text`.\n- Optional tool-grading columns: `gt_tool_call`, `gt_tool_call_arg`.",
-        "walk": "- Required columns: `example_id`, `user_text`, `audio_path`.\n- Optional tool-grading columns: `gt_tool_call`, `gt_tool_call_arg`.",
+        "crawl": "- Include `example_id`, `user_text`, `gt_tool_call`, and `gt_tool_call_arg`. Leave both tool values blank to expect no call.",
+        "walk": "- Include `example_id`, `user_text`, `audio_path`, `gt_tool_call`, and `gt_tool_call_arg` for replay. Leave both tool values blank to expect no call.",
         "run": "- Required index columns: `simulation_id`, `simulation_path`.\n- Each `sim_*.json` file should define assistant config, simulator prompt, audio config, turns, tool mocks, and graders.",
     }[harness]
 

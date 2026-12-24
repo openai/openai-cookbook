@@ -82,7 +82,11 @@ def _required_bool(summary: Mapping[str, object], key: str, summary_path: Path) 
 
 
 def _load_results(results_path: Path) -> pd.DataFrame:
-    return pd.read_csv(results_path, keep_default_na=False)
+    return pd.read_csv(
+        results_path,
+        dtype={"example_id": str, "simulation_id": str},
+        keep_default_na=False,
+    )
 
 
 def _path_from_value(path_value: object, *, field_name: str, row_number: int) -> Path:

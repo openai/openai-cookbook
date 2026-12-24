@@ -196,3 +196,31 @@ def test_validate_output_rejects_missing_run_grade_mean(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="instruction_following_grade_mean"):
         validate_output("run", run_dir)
+
+
+@pytest.mark.parametrize(
+    "ident,audio,match",
+    [
+        (1, {}, "simulation_id"),
+        ("01", {"chunk_ms": 0}, "chunk_ms"),
+        ("01", {"chunk_ms": True}, "chunk_ms"),
+        ("01", {"input_format": "g711_ulaw"}, "24 kHz"),
+        ("01", {"output_format": "g711_alaw"}, "24 kHz"),
+        ("01", {"sample_rate_hz": 8000}, "24 kHz"),
+        ("01", {"real_time": "false"}, "real_time"),
+    ],
+)
+def test_reject_incompatible_simulation_before_live_use(
+    tmp_path: Path, ident, audio, match
+) -> None:
+    index = tmp_path / "index.csv"
+    index.write_text("simulation_id,simulation_path\n01,case.json\n", encoding="utf-8")
+    scenario = json.loads(
+        (ROOT_DIR / "run_harness/data/sim_cs_order_status.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    scenario.update(simulation_id=ident, audio=audio)
+    (tmp_path / "case.json").write_text(json.dumps(scenario), encoding="utf-8")
+    with pytest.raises(ValueError, match=match):
+        validate_input("run", index)

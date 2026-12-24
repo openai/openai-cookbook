@@ -143,9 +143,12 @@ def test_failed_conversion_preserves_old_audio_and_manifest(
 
 
 @pytest.mark.parametrize("runner", [crawl, walk, run, generate_audio])
-def test_existing_api_key_does_not_authorize_a_paid_run(monkeypatch, runner) -> None:
+@pytest.mark.parametrize("extra", [[], ["--l"], ["--liv"]])
+def test_existing_api_key_does_not_authorize_a_paid_run(
+    monkeypatch, runner, extra
+) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test-only")
-    monkeypatch.setattr(sys, "argv", ["evaluate"])
+    monkeypatch.setattr(sys, "argv", ["evaluate", *extra])
     monkeypatch.setattr(
         runner, "AsyncOpenAI", lambda: pytest.fail("Unexpected API client")
     )

@@ -84,16 +84,7 @@ def _validate_run_simulation_file(
     *,
     expected_simulation_id: str,
 ) -> None:
-    simulation = load_simulation(simulation_path)
-    if not isinstance(simulation, dict):
-        raise ValueError(f"Simulation file must contain an object: {simulation_path}")
-
-    simulation_id = str(simulation.get("simulation_id", "")).strip()
-    if simulation_id and simulation_id != expected_simulation_id:
-        raise ValueError(
-            f"`simulation_id` mismatch in {simulation_path}: "
-            f"expected `{expected_simulation_id}`, found `{simulation_id}`."
-        )
+    simulation = load_simulation(simulation_path, expected_simulation_id)
 
     _require_non_empty_string(
         simulation.get("scenario", ""),
@@ -139,11 +130,6 @@ def _validate_run_simulation_file(
         source_path=simulation_path,
     )
 
-    _coerce_mapping(
-        simulation.get("audio", {}),
-        field_name="audio",
-        source_path=simulation_path,
-    )
     turns_config = _coerce_mapping(
         simulation.get("turns", {}),
         field_name="turns",

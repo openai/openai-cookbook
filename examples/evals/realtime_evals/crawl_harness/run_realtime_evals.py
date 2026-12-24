@@ -83,6 +83,7 @@ DEFAULT_OUTPUT_AUDIO_FORMAT = "pcm16"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         description="Evaluate one voice turn per scripted caller line."
     )
     parser.add_argument(

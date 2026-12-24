@@ -68,6 +68,7 @@ DEFAULT_OUTPUT_SAMPLE_RATE_HZ = 24000
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         description="Run realtime walk evals with saved-audio replay."
     )
     parser.add_argument(

@@ -74,7 +74,8 @@ DEFAULT_OUTPUT_AUDIO_FORMAT = "pcm16"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run realtime multi-turn evals with a user simulator."
+        allow_abbrev=False,
+        description="Run realtime multi-turn evals with a user simulator.",
     )
     parser.add_argument(
         "--live",
@@ -115,6 +116,12 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.max_turns < 0:
         parser.error("--max-turns must be nonnegative.")
+    if (
+        args.input_audio_format != DEFAULT_INPUT_AUDIO_FORMAT
+        or args.output_audio_format != DEFAULT_OUTPUT_AUDIO_FORMAT
+        or args.sample_rate_hz != DEFAULT_SAMPLE_RATE_HZ
+    ):
+        parser.error("Simulation audio requires 24 kHz PCM16 in both directions.")
     if args.chunk_ms <= 0:
         parser.error("--chunk-ms must be positive.")
     if args.max_examples < 0:
@@ -143,8 +150,36 @@ def load_simulation_index(path: Path) -> pd.DataFrame:
     return load_cases(path, "simulation_id", {"simulation_path"})
 
 
-def load_simulation(path: Path) -> Dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+def load_simulation(path: Path, expected_id: str | None = None) -> Dict[str, Any]:
+    """Enforce the same identity and audio format for offline and paid runs."""
+    simulation = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(simulation, dict):
+        raise ValueError(f"Simulation file must contain an object: {path}")
+    if (
+        expected_id is not None
+        and simulation.get("simulation_id", expected_id) != expected_id
+    ):
+        raise ValueError(
+            f"`simulation_id` mismatch in {path}. Use the exact CSV ID as a string."
+        )
+
+    audio = simulation.get("audio", {})
+    if not isinstance(audio, dict):
+        raise ValueError(f"`audio` must be an object in {path}.")
+    if (
+        audio.get("input_format", DEFAULT_INPUT_AUDIO_FORMAT)
+        != DEFAULT_INPUT_AUDIO_FORMAT
+        or audio.get("output_format", DEFAULT_OUTPUT_AUDIO_FORMAT)
+        != DEFAULT_OUTPUT_AUDIO_FORMAT
+        or audio.get("sample_rate_hz", DEFAULT_SAMPLE_RATE_HZ) != DEFAULT_SAMPLE_RATE_HZ
+    ):
+        raise ValueError("Simulation audio requires 24 kHz PCM16 in both directions.")
+    chunk = audio.get("chunk_ms", DEFAULT_CHUNK_MS)
+    if type(chunk) is not int or chunk <= 0:
+        raise ValueError("chunk_ms must be a positive integer.")
+    if not isinstance(audio.get("real_time", False), bool):
+        raise ValueError("real_time must be a boolean.")
+    return simulation
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
@@ -452,11 +487,8 @@ async def run_simulation(
     simulation_path = resolve_path(
         str(simulation_row["simulation_path"]), args.data_csv.parent
     )
-    simulation = load_simulation(simulation_path)
-
     simulation_id = str(simulation_row["simulation_id"])
-    if simulation.get("simulation_id", simulation_id) != simulation_id:
-        raise ValueError("The simulation ID must match its CSV row.")
+    simulation = load_simulation(simulation_path, simulation_id)
     scenario = simulation.get("scenario", "")
 
     assistant_config = simulation.get("assistant", {})
@@ -499,16 +531,6 @@ async def run_simulation(
     output_audio_format = audio_config.get("output_format", args.output_audio_format)
     sample_rate_hz = int(audio_config.get("sample_rate_hz", args.sample_rate_hz))
     chunk_ms = int(audio_config.get("chunk_ms", args.chunk_ms))
-    if (input_audio_format, output_audio_format, sample_rate_hz) != (
-        "pcm16",
-        "pcm16",
-        24000,
-    ):
-        raise ValueError("Simulation audio requires 24 kHz PCM16 in both directions.")
-    if chunk_ms <= 0:
-        raise ValueError("chunk_ms must be positive.")
-    if not isinstance(audio_config.get("real_time", False), bool):
-        raise ValueError("real_time must be a boolean.")
     real_time = args.real_time or audio_config.get("real_time", False)
 
     max_turns = int(turns_config.get("max_turns", 0))

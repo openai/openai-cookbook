@@ -162,3 +162,29 @@ def test_run_viewer_table_matches_active_row_requires_single_checked_row() -> No
     table_data.loc[0, app.RUN_VIEWER_SELECTED_COLUMN] = True
 
     assert app.run_viewer_table_matches_active_row(table_data, 1) is False
+
+
+def test_literal_ids_select_their_own_recordings(tmp_path: Path) -> None:
+    (tmp_path / "results.csv").write_text(
+        "simulation_id,example_id,turn_index\n01,01,1\n1,1,1\n", encoding="utf-8"
+    )
+    (tmp_path / "conversations").mkdir()
+    for ident in ("01", "1"):
+        (tmp_path / "conversations" / f"{ident}.txt").write_text(
+            ident, encoding="utf-8"
+        )
+        folder = tmp_path / "audio" / ident
+        folder.mkdir(parents=True)
+        (folder / "turn_01_user.wav").touch()
+    rows, error = app.load_results_frame(tmp_path)
+    assert error is None and rows is not None
+    assert rows["example_id"].tolist() == ["01", "1"]
+    for position, ident in enumerate(("01", "1")):
+        row = rows.iloc[position]
+        assert (
+            app.simulation_transcript_path_for_row(tmp_path, row)
+            == tmp_path.resolve() / "conversations" / f"{ident}.txt"
+        )
+        assert app.simulation_audio_paths_for_row(tmp_path, row) == [
+            tmp_path.resolve() / "audio" / ident / "turn_01_user.wav"
+        ]

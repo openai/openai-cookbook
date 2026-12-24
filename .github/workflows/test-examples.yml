@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'examples/agents_sdk/security_scanners/**'
+      - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
       - 'examples/agents_api/**'
@@ -30,6 +32,8 @@ on:
       - 'examples/chatgpt/workspace_agents/**'
       - 'examples/codex/Build_iterative_repair_loops_with_Codex.ipynb'
       - 'examples/codex/data/docs/**'
+      - 'examples/codex/goals/**'
+      - 'examples/codex/using_goals_in_codex.md'
       - 'examples/codex/test_iterative_repair.py'
       - 'examples/codex/prompting/**'
       - 'examples/gpt-5/codex_prompting_guide.md'
@@ -45,6 +49,8 @@ on:
       - 'images/logo_generation_1.png'
       - 'examples/multimodal/document_and_multimodal_understanding_tips.ipynb'
       - 'examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb'
+      - 'examples/multimodal/floorplan/**'
+      - 'examples/multimodal/grounded_spatial_reasoning_layouts.md'
       - 'examples/multimodal/images/**'
       - 'examples/multimodal/test_document_understanding.py'
       - 'examples/multimodal/test_transparent_image_assets.py'

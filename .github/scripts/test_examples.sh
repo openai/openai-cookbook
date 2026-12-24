@@ -34,6 +34,14 @@ run_script examples/gpt_live_guardrails/test_recorded_demos.py
 run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/gpt_live_guardrails/test_recorded_demos.py
 run_uv --with ruff==0.17.8 ruff format --check examples/gpt_live_guardrails/test_recorded_demos.py
 
+(
+  cd examples/multimodal/floorplan
+  test -f test_evaluate.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_evaluate.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 for app in document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
@@ -59,6 +67,14 @@ done
 
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py
+# Exercise both local scanners without fetching the training repository.
+(
+  cd examples/agents_sdk/security_scanners
+  test -f test_review.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_review.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
 
 (
   cd examples/agents_sdk/deployment_manager
@@ -119,6 +135,15 @@ run_if_present examples/agents_sdk/test_agent_improvement_workspace.py --with op
 run_if_present examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py
 run_if_present examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py
 run_if_present examples/codex/test_iterative_repair.py
+
+(
+  cd examples/codex/goals
+  test -f test_checkout.py
+  run_uv python -m unittest discover -s . -p test_checkout.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
   --with-requirements examples/decisions/product_content_review/requirements.txt
 run_if_present examples/multimodal/test_document_understanding.py \

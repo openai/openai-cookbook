@@ -202,10 +202,10 @@
     - agents-api
     - agents
 
-- title: Combining security scanners with the Agents SDK
-  path: examples/agents_sdk/security_scanners_with_agents_sdk.ipynb
+- title: Review scanner findings with the OpenAI Agents SDK
+  path: examples/agents_sdk/security_scanners_with_agents_sdk.md
   slug: evidence-grounded-security-review-swarm
-  description: Use the OpenAI Agents SDK to route scanner findings to specialist agents, check source evidence, and prepare a Codex prompt for human review.
+  description: Group Bandit and Ruff alerts by Python call, compare two agent readings, and prepare a Codex prompt for human review.
   date: 2026-08-05
   authors:
     - hreh-oai
@@ -432,10 +432,10 @@
     - promptfoo
     - clustering
 
-- title: Evaluating Grounded Spatial Reasoning with GPT-5.5
-  path: examples/multimodal/grounded_spatial_reasoning_layouts.ipynb
+- title: Evaluate a floor plan with vision and Structured Outputs
+  path: examples/multimodal/grounded_spatial_reasoning_layouts.md
   slug: grounded-spatial-reasoning-layouts
-  description: Build a spec-first floorplan layout workflow with vision, structured outputs, and deterministic spatial evals.
+  description: Read a floor plan, propose two desk placements, and check room dimensions, doorway clearance, and overlap.
   date: 2026-05-11
   authors:
     - sidrampally-oai
@@ -448,9 +448,9 @@
     - evals
 
 - title: Using Goals in Codex
-  path: examples/codex/using_goals_in_codex.ipynb
+  path: examples/codex/using_goals_in_codex.md
   slug: using-goals-in-codex
-  description: Use Goals in Codex to keep long-running work moving toward a persistent, evidence-checked outcome across turns.
+  description: Set a measurable goal in Codex, verify a latency benchmark with Python, and use the results to steer the next turn.
   date: 2026-05-09
   authors:
     - rajpathak-openai

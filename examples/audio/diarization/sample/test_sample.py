@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from audio_tools import AudioTools
 from common import (
@@ -156,12 +157,50 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(tools.target_replays, 1)
             self.assertEqual(tools.calls, 2)
 
+    def test_replay_save_failure_stops_only_when_the_tool_budget_runs_out(self):
+        write_bytes = Path.write_bytes
+        failed = set()
+
+        def fail_first_save(path, data):
+            if path.parent.name == "replays" and path not in failed:
+                failed.add(path)
+                raise OSError("Replay save failed")
+            return write_bytes(path, data)
+
+        for limit, count, status in ((1, 2, "partial"), (2, 4, "complete")):
+            # With no retries left, simulate a model that keeps requesting
+            # the forced replay all the way to the model-call limit.
+            replies = [response(ROWS)] + [response(call=REPLAY)] * 15
+            if limit == 2:
+                replies[3] = response(ROWS)
+            api = FakeAPI(replies)
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder) / "run"
+                with patch.object(Path, "write_bytes", fail_first_save):
+                    result = run_recording(
+                        api, excerpt(), out, options(max_tool_calls=limit, max_calls=16)
+                    )
+                saved = out / "window-000/replays/001.wav"
+                self.assertIn(saved, failed)
+                self.assertEqual(len(api.requests), count)
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["segments"], ROWS)
+                self.assertEqual(saved.exists(), status == "complete")
+                if status == "complete":
+                    self.assertEqual(api.requests[-1]["tool_choice"], "none")
+                else:
+                    self.assertEqual(result["error"]["type"], "RuntimeError")
+                    self.assertFalse((out / "window-000/final.json").exists())
+
     def test_real_replay_bytes_reach_next_request(self):
         final = [{**ROWS[0], "speaker": "S2"}]
         api = FakeAPI([response(ROWS), response(call=REPLAY), response(final)])
         with tempfile.TemporaryDirectory() as folder:
             out = Path(folder) / "run"
-            result = run_recording(api, excerpt(), out, options())
+            result = run_recording(
+                api, excerpt(), out, options(max_tool_calls=1, max_calls=16)
+            )
+            self.assertEqual(len(api.requests), 3)
             self.assertEqual(result["status"], "complete")
             self.assertEqual(
                 json.loads((out / "window-000/draft.json").read_text())["segments"],

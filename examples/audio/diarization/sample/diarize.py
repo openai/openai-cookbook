@@ -96,6 +96,8 @@ def run_window(client, target, examples, known_ids, out, options):
         if review:
             choice = "auto"
             if not tools.target_replays:
+                if tools.calls >= tools.max_calls:
+                    raise RuntimeError("Tool budget exhausted before a target replay.")
                 choice = {"type": "function", "name": "replay_audio"}
             elif turn == options.max_calls or tools.calls >= options.max_tool_calls:
                 choice = "none"

@@ -199,16 +199,26 @@ class TestPins(unittest.TestCase):
         self.assertFalse(check.pins(".mdx", s))
 
     def fetch(self, payload, status=200):
-        with patch.object(check, "HTTPSConnection") as conn:
-            req = conn.return_value
-            response = req.getresponse.return_value
+        with patch.object(check, "build_opener") as opener:
+            request = opener.return_value.open
+            response = request.return_value.__enter__.return_value
             response.status = status
             response.read.return_value = json.dumps(payload).encode()
             got = check.release_advisories("tools-pkg", "1.0")
-            conn.assert_called_once_with("pypi.org", timeout=10)
-            req.request.assert_called_once_with("GET", "/pypi/tools-pkg/1.0/json")
-            req.close.assert_called_once()
+            opener.assert_called_once_with(check.NoRedirect)
+            request.assert_called_once_with(
+                "https://pypi.org/pypi/tools-pkg/1.0/json", timeout=10
+            )
             return got
+
+    def test_redirects_are_refused(self):
+        handler = check.NoRedirect()
+        for code in (301, 302, 303, 307, 308):
+            self.assertIsNone(
+                handler.redirect_request(
+                    None, None, code, "", {}, "https://example.org/"
+                )
+            )
 
     def test_release_results(self):
         pkg = {"info": {"name": "Tools_Pkg", "version": "1.0.0"}, "vulnerabilities": []}

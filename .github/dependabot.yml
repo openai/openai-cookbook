@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # Limit routine PRs. Security updates have a separate GitHub-managed limit.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+  - package-ecosystem: npm
+    directories:
+      - "/examples/**"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+  - package-ecosystem: uv
+    directories:
+      - "/examples/**"
+    exclude-paths:
+      - "**/requirements*.txt"
+      - "**/requirements*.in"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+  - package-ecosystem: pip
+    directories:
+      - "/examples/**"
+    # uv owns project metadata. Realtime requirements are generated exports.
+    exclude-paths:
+      - "**/pyproject.toml"
+      - "**/realtime_evals/requirements*.txt"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+
+# After reviewing a uv change in examples/evals/realtime_evals, refresh both
+# pip fallbacks from that directory. The offline suite checks their hashes.
+# uv export --locked --no-dev --format requirements-txt --output-file requirements.txt
+# uv export --locked --format requirements-txt --group dev --output-file requirements-dev.txt

@@ -19,8 +19,9 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
-from http.client import HTTPException, HTTPSConnection
+from http.client import HTTPException
 from pathlib import Path
+from urllib.request import HTTPRedirectHandler, build_opener
 
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
@@ -148,20 +149,23 @@ def pins(suffix, text):
     return found
 
 
+class NoRedirect(HTTPRedirectHandler):
+    """Keep requests on PyPI, including when using the system HTTPS proxy."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def release_advisories(name, version):
     """Query one public release. Never follow redirects or download a distribution."""
-    conn = HTTPSConnection("pypi.org", timeout=10)
-    try:
-        conn.request("GET", f"/pypi/{name}/{version}/json")
-        response = conn.getresponse()
+    url = f"https://pypi.org/pypi/{name}/{version}/json"
+    with build_opener(NoRedirect).open(url, timeout=10) as response:
         if response.status != 200:
             raise ValueError("release unavailable")
         raw = response.read(4_000_001)
         if len(raw) > 4_000_000:
             raise ValueError("oversized response")
         data = json.loads(raw)
-    finally:
-        conn.close()
     info = data["info"]
     if (
         not isinstance(info["name"], str)

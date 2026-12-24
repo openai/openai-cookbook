@@ -118,9 +118,12 @@ def num_tokens_consumed_from_request(
         messages = request_json.get("messages")
         if not isinstance(messages, list) or not messages:
             raise ValueError("Expected a nonempty list of messages.")
-        if any(
-            k in request_json
-            for k in ("tools", "functions", "audio", "modalities", "response_format")
+        if (
+            any(
+                request_json.get(k) is not None for k in ("tools", "functions", "audio")
+            )
+            or request_json.get("modalities") not in (None, ["text"])
+            or request_json.get("response_format") not in (None, {"type": "text"})
         ):
             raise ValueError("Only text chat messages are supported.")
         count = 2  # Approximate framing overhead, which varies by model.

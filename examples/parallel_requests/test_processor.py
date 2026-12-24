@@ -84,6 +84,17 @@ class InputTests(unittest.TestCase):
             row, "chat/completions", "stub"
         )
         self.assertEqual(count, 2 + 4 + 4 + 5 + 2048)
+        for explicit in [
+            {"response_format": {"type": "text"}},
+            {"modalities": ["text"]},
+        ]:
+            with self.subTest(explicit=explicit):
+                self.assertEqual(
+                    processor.num_tokens_consumed_from_request(
+                        row | explicit, "chat/completions", "stub"
+                    ),
+                    count,
+                )
         legacy = {"prompt": ["a", "bc"], "best_of": 3, "max_tokens": 20}
         self.assertEqual(
             processor.num_tokens_consumed_from_request(legacy, "completions", "stub"),
@@ -93,6 +104,8 @@ class InputTests(unittest.TestCase):
             {"max_completion_tokens": None},
             {"stream": True},
             {"tools": []},
+            {"response_format": {"type": "json_schema"}},
+            {"modalities": ["text", "audio"]},
             {"messages": [{"role": "user", "content": [{}]}]},
         ]:
             with self.subTest(key=key), self.assertRaises(ValueError):

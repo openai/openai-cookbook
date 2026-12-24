@@ -15,6 +15,7 @@ on:
       - 'examples/agents_sdk/context_personalization.md'
       - 'examples/agents_sdk/context_personalization/**'
       - 'examples/agents_sdk/deployment_manager/**'
+      - 'examples/agents_sdk/sandboxed-code-migration/**'
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
       - 'examples/audio/audio_understanding_voice_tuning/**'

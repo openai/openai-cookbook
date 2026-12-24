@@ -82,7 +82,8 @@ def check_patch(task_name: str, patch: str, changed_files: list[str]) -> None:
         source = EXAMPLE_ROOT / "repo_fixtures" / task_name / name.removeprefix("repo/")
         original = read_file(source)
         try:
-            updated = apply_diff(original, "\n".join(diff))
+            # The SDK consumes one final LF. Preserve any blank context before it.
+            updated = apply_diff(original, "\n".join(diff) + "\n")
         except ValueError:
             raise ValueError(f"Patch does not apply to {name}.") from None
         if updated == original:

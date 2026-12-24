@@ -465,6 +465,40 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             await self.process()
         self.assertEqual(self.post.call_count, 1)
 
+    async def test_save_error_prevents_new_calls_and_further_writes(self):
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 10)
+
+        @asynccontextmanager
+        async def concurrent_post(*args, **kwargs):
+            await asyncio.sleep(0)
+            async with response() as reply:
+                yield reply
+
+        self.post.side_effect = concurrent_post
+        for operation in ("write", "flush"):
+            with self.subTest(operation=operation):
+                self.post.reset_mock()
+                sink = MagicMock()
+                sink.__enter__.return_value = sink
+                getattr(sink, operation).side_effect = [
+                    OSError("result file full"),
+                    None,
+                    None,
+                ]
+                with (
+                    patch.object(
+                        processor,
+                        "open",
+                        side_effect=[self.input.open("rb"), sink],
+                        create=True,
+                    ),
+                    self.assertRaisesRegex(OSError, "result file full"),
+                ):
+                    await self.process(concurrency=3)
+                self.assertEqual(self.post.call_count, 3)
+                sink.write.assert_called_once()
+                sink.__exit__.assert_called_once()
+
     async def test_worker_failure_does_not_hang(self):
         self.post.side_effect = RuntimeError("worker failed")
         with self.assertRaisesRegex(RuntimeError, "worker failed"):

@@ -351,14 +351,26 @@ async def process_api_requests_from_file(
         nonlocal completed, failed
         # Taking one record and writing one result are synchronous. Only the
         # network requests and budget waits yield to other workers.
-        for line, body, metadata, cost in jobs:
-            result = await send(session, request_url, body, cost, budget, max_attempts)
-            output.write(json.dumps([body, result, *metadata], allow_nan=False) + "\n")
-            output.flush()
-            completed += 1
-            if isinstance(result, list):
-                logging.error("Line %s failed (%s).", line, result[-1])
-                failed += 1
+        try:
+            for line, body, metadata, cost in jobs:
+                result = await send(
+                    session, request_url, body, cost, budget, max_attempts
+                )
+                if budget.stop_reason:
+                    return
+                output.write(
+                    json.dumps([body, result, *metadata], allow_nan=False) + "\n"
+                )
+                output.flush()
+                completed += 1
+                if isinstance(result, list):
+                    logging.error("Line %s failed (%s).", line, result[-1])
+                    failed += 1
+        except Exception:
+            # Signal peers before TaskGroup schedules cancellation. A failed
+            # save must prevent further sends and writes to the damaged file.
+            budget.stop_reason = budget.stop_reason or "Another worker failed."
+            raise
 
     with open(requests_filepath, "rb") as source:
         jobs = read_requests(

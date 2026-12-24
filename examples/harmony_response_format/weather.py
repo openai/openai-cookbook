@@ -87,6 +87,18 @@ def parse_completion(encoding: HarmonyEncoding, tokens: list[int]) -> Message:
     raise ValueError("The stop token does not match the expected action.")
 
 
+def completed_turn_history(turn: list[Message]) -> list[Message]:
+    """Keep an active tool exchange intact until the assistant finishes the turn."""
+    if (
+        not turn
+        or turn[-1].author.role != Role.ASSISTANT
+        or turn[-1].channel != "final"
+        or turn[-1].recipient is not None
+    ):
+        raise ValueError("Wait for the final answer before saving this turn.")
+    return [message for message in turn if message.channel != "analysis"]
+
+
 def run_example(encoding: HarmonyEncoding) -> str:
     history = weather_prompt()
 

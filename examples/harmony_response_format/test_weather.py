@@ -6,9 +6,11 @@ import unittest
 from pathlib import Path
 
 from openai_harmony import (
+    Author,
     Conversation,
     HarmonyEncodingName,
     Message,
+    RenderConversationConfig,
     Role,
     StreamableParser,
     load_harmony_encoding,
@@ -16,6 +18,7 @@ from openai_harmony import (
 
 from weather import (
     RECIPIENT,
+    completed_turn_history,
     completion_tokens,
     parse_completion,
     run_example,
@@ -85,6 +88,68 @@ class WeatherTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "stop token"):
             parse_completion(self.encoding, tokens)
+
+    def test_third_prompt_keeps_both_answers_without_private_messages(self):
+        history = []
+        for question, marker, answer in (
+            ("What is 2 + 2?", "private_marker_1", "2 + 2 = 4."),
+            ("What about 9 / 2?", "private_marker_2", "9 / 2 = 4.5."),
+        ):
+            turn = [
+                Message.from_role_and_content(Role.USER, question),
+                Message.from_role_and_content(Role.ASSISTANT, marker).with_channel(
+                    "analysis"
+                ),
+                Message.from_role_and_content(Role.ASSISTANT, answer).with_channel(
+                    "final"
+                ),
+            ]
+            history.extend(completed_turn_history(turn))
+        history.append(Message.from_role_and_content(Role.USER, "What is their sum?"))
+        self.assertEqual(
+            [m.channel for m in history], [None, "final", None, "final", None]
+        )
+
+        article = ARTICLE.read_text(encoding="utf-8")
+        section = article.split(
+            "#### Handling reasoning output in subsequent sampling\n", 1
+        )[1]
+        example = section.split("```\n", 1)[1].split("\n```", 1)[0]
+        # Verify the actual saved history even if the renderer removes nothing.
+        for auto_drop in (False, True):
+            tokens = self.encoding.render_conversation_for_completion(
+                Conversation.from_messages(history),
+                Role.ASSISTANT,
+                config=RenderConversationConfig(auto_drop_analysis=auto_drop),
+            )
+            self.assertEqual(
+                self.encoding.decode(tokens), "".join(example.splitlines())
+            )
+
+    def test_active_tool_exchange_stays_intact_until_final_answer(self):
+        marker = Message.from_role_and_content(
+            Role.ASSISTANT, "private_marker"
+        ).with_channel("analysis")
+        call = (
+            Message.from_role_and_content(Role.ASSISTANT, '{"location":"Tokyo"}')
+            .with_channel("commentary")
+            .with_recipient(RECIPIENT)
+        )
+        result = (
+            Message.from_author_and_content(
+                Author.new(Role.TOOL, RECIPIENT), '{"celsius":20}'
+            )
+            .with_recipient("assistant")
+            .with_channel("commentary")
+        )
+        turn = [marker, call, result]
+        with self.assertRaisesRegex(ValueError, "final answer"):
+            completed_turn_history(turn)
+        self.assertEqual(turn, [marker, call, result])
+        reply = Message.from_role_and_content(Role.ASSISTANT, "20 °C").with_channel(
+            "final"
+        )
+        self.assertEqual(completed_turn_history([*turn, reply]), [call, result, reply])
 
     def test_article_token_ids(self):
         article = ARTICLE.read_text(encoding="utf-8")

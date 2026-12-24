@@ -162,12 +162,16 @@ A response can include private reasoning on the `analysis` channel. For the [ari
 
 #### Handling reasoning output in subsequent sampling
 
-After a final answer, omit the reasoning from that completed turn when preparing the next prompt. The renderer does this by default. For a follow-up to the arithmetic example, the history looks like this.
+When the assistant finishes a turn with a `final` answer, remove that turn's `analysis` messages **before saving it to history**. Repeat this for every completed turn. If you already have several turns in storage, filter each completed turn before reusing it. The default renderer in Harmony 0.0.8 can leave reasoning from later turns in the prompt.
+
+The `completed_turn_history` function in `weather.py` shows this step. After two answers, the prompt for a third question includes both final answers and no private reasoning.
 
 ```
 <|start|>user<|message|>What is 2 + 2?<|end|>
 <|start|>assistant<|channel|>final<|message|>2 + 2 = 4.<|end|>
 <|start|>user<|message|>What about 9 / 2?<|end|>
+<|start|>assistant<|channel|>final<|message|>9 / 2 = 4.5.<|end|>
+<|start|>user<|message|>What is their sum?<|end|>
 <|start|>assistant
 ```
 

@@ -119,7 +119,7 @@ class InlineTests(unittest.TestCase):
         ):
             check.audit(("a",))
 
-    def compare(self, before, current, audit, changed=True):
+    def compare(self, before, current, audit, changed=True, report=False):
         name = b"examples/sub/##[warning]space name.py"
 
         def git(*args):
@@ -137,7 +137,26 @@ class InlineTests(unittest.TestCase):
             redirect_stdout(output),
             redirect_stderr(output),
         ):
-            return check.scan(changed), output.getvalue()
+            return check.scan(changed, report=report), output.getvalue()
+
+    def test_report_checks_unchanged_scripts_without_printing_details(self):
+        data = script("example==1")
+        for findings, status, count in [
+            (set(), 0, 0),
+            ({("private-dep", "private-a"), ("private-dep", "private-b")}, 0, 2),
+            (subprocess.TimeoutExpired("uv", 90), 2, None),
+        ]:
+            with self.subTest(status=status, count=count):
+                code, output = self.compare(
+                    data, data, [findings], changed=False, report=True
+                )
+                self.assertEqual(code, status)
+                self.assertEqual("::warning::" in output, bool(count))
+                self.assertNotIn("private-", output)
+                self.assertNotIn("space name.py", output)
+                if status == 0:
+                    self.assertIn("Audited 1 scripts", output)
+                    self.assertIn(f"Found {count} total", output)
 
     def test_base_comparison(self):
         old, new = script("a==1"), script("a==2")

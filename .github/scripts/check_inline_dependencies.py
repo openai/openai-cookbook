@@ -3,6 +3,8 @@
 Install the pinned uv and packaging versions from dependency-review.yml.
 Run this file from the repository root for a full audit of HEAD. In PRs,
 --changed checks new advisories against the merge commit's first parent.
+The weekly --report checks every script and warns without publishing details.
+Run without flags locally to see the affected dependencies and advisory IDs.
 This checks a fresh resolution, not installed packages or script lockfiles.
 """
 
@@ -147,7 +149,7 @@ def tracked(rev):
     return {os.fsdecode(path) for path in paths.split(b"\0") if path.endswith(b".py")}
 
 
-def scan(changed):
+def scan(changed, *, report=False):
     files = tracked("HEAD")
     if changed:
         previous = tracked("HEAD^1")
@@ -156,7 +158,7 @@ def scan(changed):
     checked = total = 0
     for path in sorted(files):
         # The Actions runner recognizes legacy workflow commands anywhere on a line.
-        label = json.dumps(path).replace("#", r"\u0023")
+        label = "a script" if report else json.dumps(path).replace("#", r"\u0023")
         try:
             current = requirements(git("cat-file", "blob", f"HEAD:{path}"))
             if not current:
@@ -185,22 +187,33 @@ def scan(changed):
             print(f"Could not audit {label} ({reason}).", file=sys.stderr)
             return 2
         if alerts:
+            total += len(alerts)
+            if report:
+                continue
             print(f"Review dependencies in {label}")
             if changed:
                 print("Run the full check locally for package and advisory IDs.")
             else:
                 for package, advisory in sorted(alerts):
                     print(f"  {package} {advisory}")
-            total += len(alerts)
     print(
         f"Audited {checked} scripts. Found {total} {'new' if changed else 'total'} advisory matches."
     )
+    if report and total:
+        print(
+            f"::warning::Found {total} advisory matches in inline dependencies. Run "
+            "python -I .github/scripts/check_inline_dependencies.py locally for details."
+        )
+        return 0
     return int(total > 0)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--changed", action="store_true", help="Compare HEAD with HEAD^1"
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--changed", action="store_true", help="Compare HEAD with HEAD^1")
+    mode.add_argument(
+        "--report", action="store_true", help="Warn on matches and omit finding details"
     )
-    raise SystemExit(scan(parser.parse_args().changed))
+    args = parser.parse_args()
+    raise SystemExit(scan(args.changed, report=args.report))

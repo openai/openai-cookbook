@@ -1,12 +1,15 @@
 name: Review dependency changes
 
-on: pull_request
+on:
+  pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   review:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -36,4 +39,8 @@ jobs:
       - name: Test the inline check
         run: python -I -m unittest discover -s .github/scripts -p test_check_inline_dependencies.py
       - name: Check changed script requirements against the PR base
+        if: github.event_name == 'pull_request'
         run: python -I .github/scripts/check_inline_dependencies.py --changed
+      - name: Report advisories across all inline requirements
+        if: github.event_name != 'pull_request'
+        run: python -I .github/scripts/check_inline_dependencies.py --report

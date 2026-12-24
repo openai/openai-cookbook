@@ -99,6 +99,11 @@ permissions:
   contents: read
 
 jobs:
+  # New advisories can affect scripts whose dependencies haven't changed.
+  inline-audit:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/dependency-review.yml
+
   offline-tests:
     name: Offline example tests
     runs-on: ubuntu-latest

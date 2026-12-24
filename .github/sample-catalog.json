@@ -777,6 +777,23 @@
     ]
   },
   {
+    "entry": "examples/partners/macro_evals_for_agentic_systems/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+    "source": "examples/partners/macro_evals_for_agentic_systems/evaluate.py",
+    "models": [
+      "text-embedding-3-small"
+    ],
+    "dependencies": [
+      "examples/partners/macro_evals_for_agentic_systems/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/macro_evals_for_agentic_systems/test_macro.py"
+    ]
+  },
+  {
     "entry": "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/README.md",
     "owner": null,
     "stage": "candidate",

@@ -12,6 +12,14 @@ export MPLBACKEND=Agg
 run_uv() {
   uv run --no-env-file --python 3.14 "$@"
 }
+# Exercise all 992 synthetic traces without calling the embeddings API.
+(
+  cd examples/partners/macro_evals_for_agentic_systems
+  test -f test_macro.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_macro.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
 
 # Each executable test script declares its own dependencies.
 run_script() {

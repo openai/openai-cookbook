@@ -415,10 +415,10 @@
     - bedrock
 
 
-- title: Macro Evals for Agentic Systems
-  path: examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.ipynb
+- title: Find recurring handoff patterns in agent traces
+  path: examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.md
   slug: macro-evals-for-agentic-systems
-  description: A cookbook showing how to evaluate multi-agent systems by clustering trace-level eval signals into recurring behavior patterns and drilling into high-impact patterns.
+  description: Cluster handoffs from synthetic agent traces, rank groups by the number of failing orders, and compare a failure with a passing control.
   date: 2026-05-19
   authors:
     - shikhar-cyber

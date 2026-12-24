@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from check_models import counts, scan, tracked
+from check_models import API_SHUTDOWNS, counts, scan, tracked
 
 
 class ShutdownWarningTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class ShutdownWarningTests(unittest.TestCase):
             "boundary": "2026-07-01", "later": "2026-07-02",
         }), encoding="utf-8")
 
-    def report(self, source, previous=None):
+    def report(self, source, previous=None, all_upcoming=False):
         self.example.write_text(source, encoding="utf-8")
         output = io.StringIO()
         name = str(self.example)
@@ -32,7 +32,7 @@ class ShutdownWarningTests(unittest.TestCase):
             patch("check_models.git", side_effect=[name + "\0", previous]),
             redirect_stdout(output),
         ):
-            total = scan(previous is not None, date(2026, 6, 1))
+            total = scan(previous is not None, date(2026, 6, 1), all_upcoming)
         return total, output.getvalue()
 
     @patch.dict(os.environ, GITHUB_ACTIONS="false")
@@ -54,6 +54,14 @@ class ShutdownWarningTests(unittest.TestCase):
         self.assertTrue(output.startswith("::warning::Model soon shuts down on 2026-06-02"))
         self.assertIn("example%250A.py", output)
         self.assertIn("(1)", output)
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true")
+    def test_later_shutdowns_are_informational(self):
+        total, output = self.report('model="later"\nclient.beta.threads.create()', all_upcoming=True)
+        self.assertEqual(total, 0)
+        self.assertIn("Upcoming: Model later shuts down on 2026-07-02", output)
+        self.assertIn("Upcoming: API /v1/threads shuts down on 2026-08-26", output)
+        self.assertNotIn("::warning::", output)
 
     def test_only_tracked_env_examples(self):
         names = ["examples/app/" + name for name in (
@@ -159,3 +167,112 @@ class ModelTests(unittest.TestCase):
         new = self.scan(".py", code * 2)
         self.assertEqual(new - old, {self.model: 1})
         self.assertFalse(old - new)
+
+    def test_python_indirect_defaults(self):
+        for code in (
+            f'BACKEND = "{self.model}"\nclient.responses.create(model=BACKEND)',
+            f'EVALUATOR: str = "{self.model}"\nos.getenv("JUDGE_MODEL", EVALUATOR)',
+            f'parser.add_argument("-m", "--judge-model", type=str, default="{self.model}")',
+            f'model = os.environ.get("OVERRIDE") or "{self.model}"',
+            f'return os.getenv("MODEL") or "{self.model}"',
+            f'config.get("model_id", "{self.model}")',
+            f'def run(text, *, model: str | None = "{self.model}"): pass',
+            f'params["model"] = "{self.model}"',
+            f'DEFAULT_MODEL = "{self.model}"\nclient.responses.create(model=DEFAULT_MODEL)',
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(".py", code), {self.model: 1})
+        notebook = {"cells": [{"cell_type": "code", "source": code}]}
+        self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 1})
+
+    def test_python_ignores_comments_prose_dynamic_and_ambiguous_values(self):
+        code = f'''# model="{self.model}"
+note = 'model="{self.model}"'
+arg = 1  # model="{self.model}"
+model = "{self.model}" + "-new"
+parser.add_argument("--title", default="{self.model}")
+CHOICE = "{self.model}"
+CHOICE = "other"
+client.responses.create(model=CHOICE)
+'''
+        self.assertFalse(self.scan(".py", code))
+
+    def test_js_env_fallbacks(self):
+        for operator in ("||", "??"):
+            code = f'const label = process.env.OPENAI_MODEL {operator} "{self.model}";'
+            self.assertEqual(self.scan(".mjs", code), {self.model: 1})
+            self.assertFalse(self.scan(".js", "// " + code))
+            self.assertFalse(self.scan(".ts", code.replace("OPENAI_MODEL", "TITLE")))
+
+    def test_js_comments_and_prose(self):
+        code = f"""const message = 'model="{self.model}"';
+const url = "https://api.openai.com"; // model="{self.model}"
+/* model="{self.model}" */
+const config = {{"model": "{self.model}"}};
+"""
+        self.assertEqual(self.scan(".js", code), {self.model: 1})
+
+    def test_config_settings(self):
+        cases = {
+            ".toml": f'[grading]\njudge_model = "{self.model}" # grading\n',
+            ".yaml": f'config:\n  agent:\n    model: {self.model}\n# model: {self.model}',
+            ".yml": f'- model_id: "{self.model}"\n  model_path: {self.model}',
+            ".json": json.dumps({"agents": [{"model": self.model}],
+                                 "description": f"model='{self.model}'"}),
+        }
+        for suffix, contents in cases.items():
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.scan(suffix, contents), {self.model: 1})
+
+    def test_multiline_config_prose_is_not_a_setting(self):
+        yaml = f'description: |\n  model: {self.model}\nmodel: {self.model}#suffix'
+        self.assertFalse(self.scan(".yaml", yaml))
+        toml = f'description = """\n  model = "{self.model}"\n"""'
+        self.assertFalse(self.scan(".toml", toml))
+
+    def test_config_paths_skip_data_and_outputs(self):
+        included = ["settings.json", "app.config.json", "sim_cs_refund.json", "context.example.json",
+                    "config.toml", "environment.yaml", "app.yml", "app.cjs", "app.mjs"]
+        excluded = ["package-lock.json", "results.json", "trace.json", "recordings.json"]
+        paths = ["examples/app/" + name for name in included + excluded]
+        with patch("check_models.git", return_value="\0".join(paths) + "\0"):
+            self.assertEqual(tracked("HEAD"), set(paths[:len(included)]))
+
+
+class ApiTests(unittest.TestCase):
+    def scan(self, suffix, code, today=date(2026, 12, 24)):
+        dates = {key: date.fromisoformat(day) for key, day in API_SHUTDOWNS.items()}
+        return counts(suffix, code, dates, today)
+
+    def test_sdk_and_http_calls_with_nested_resources(self):
+        cases = [
+            (".py", "client.beta.threads.runs.create()", "/v1/threads"),
+            (".py", "openai_client.beta.assistants.list()", "/v1/assistants"),
+            (".py", "client.fine_tuning.jobs.list()", "/v1/fine_tuning/jobs"),
+            (".js", "await openai.fineTuning.jobs.create({})", "/v1/fine_tuning/jobs"),
+            (".ts", "client.evals.runs.list()", "/v1/evals"),
+            (".md", "```sh\ncurl https://api.openai.com/v1/videos/id\n```", "/v1/videos"),
+            (".py", 'requests.get("/v1/prompts?limit=1")', "/v1/prompts"),
+        ]
+        for suffix, code, path in cases:
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(suffix, code), {path: 1})
+
+    def test_supported_calls_and_unrelated_lookalikes(self):
+        code = """# client.beta.assistants.create()
+client.responses.create()
+client.chat.completions.create()
+client.audio.transcriptions.create()
+client.realtime.translations.create()
+client.beta.threads_archive.list()
+client.get("https://example.org/v1/assistants")
+client.get("/v1/assistants-old")
+note = "/v1/threads is retired"
+"""
+        self.assertFalse(self.scan(".py", code))
+        self.assertFalse(self.scan(".md", "Migrate from /v1/assistants"))
+
+    def test_audio_translation_shutdown_boundary(self):
+        code = "client.audio.translations.create()"
+        self.assertFalse(self.scan(".py", code, date(2027, 2, 25)))
+        self.assertEqual(self.scan(".py", code, date(2027, 2, 26)), {"/v1/audio/translations": 1})

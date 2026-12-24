@@ -30,4 +30,4 @@ jobs:
         run: python3 .github/scripts/check_models.py --changed
       - name: List existing references
         if: github.event_name != 'pull_request'
-        run: python3 .github/scripts/check_models.py
+        run: python3 .github/scripts/check_models.py --all-upcoming

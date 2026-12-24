@@ -29,6 +29,8 @@ on:
       - 'examples/codex/test_iterative_repair.py'
       - 'examples/codex/prompting/**'
       - 'examples/gpt-5/codex_prompting_guide.md'
+      - 'examples/gpt_live_guardrails/recorded-example/**'
+      - 'examples/gpt_live_guardrails/test_recorded_demos.py'
       - 'examples/decisions/**'
       - 'examples/evals/imagegen_evals/**'
       - 'examples/multimodal/image_evals.md'

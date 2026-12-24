@@ -89,6 +89,16 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 2})
         self.assertFalse(self.scan(".md", f"Historical example {code}"))
 
+    def test_indented_literal_does_not_hide_the_next_fence(self):
+        for indent in ("    ", "\t", "  \t"):
+            with self.subTest(indent=indent):
+                text = f'{indent}~~~\n\n```python\nmodel="{self.model}"\n```'
+                self.assertEqual(self.scan(".md", text), {self.model: 1})
+
+    def test_indented_literal_does_not_close_a_fence(self):
+        text = f'   ~~~python\n    ~~~\nmodel="{self.model}"\n~~~'
+        self.assertEqual(self.scan(".mdx", text), {self.model: 1})
+
     def test_only_increases_count(self):
         code = f'model="{self.model}"\n'
         old = self.scan(".py", code)

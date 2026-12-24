@@ -107,6 +107,29 @@ class TestPins(unittest.TestCase):
         text = "````includes ``` code````\n" + fence("pip install demo==3")
         self.assertEqual(check.pins(".md", text), {("demo", "3"): 1})
 
+    def test_indented_literal_does_not_hide_a_later_install(self):
+        text = "    ~~~\n\n```python\n%pip install demo==3\n```"
+        notebook = json.dumps({"cells": [{"cell_type": "markdown", "source": text}]})
+        for suffix, source in ((".md", text), (".mdx", text), (".ipynb", notebook)):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(check.pins(suffix, source), {("demo", "3"): 1})
+
+    def test_list_fences_are_relative_to_the_list_item(self):
+        text = (
+            "12. Run this command.\n\n"
+            "     ~~~sh\n    pip install first==1\n    ~~~\n"
+            "\n" + fence("pip install second==2")
+        )
+        self.assertEqual(
+            check.pins(".md", text), {("first", "1"): 1, ("second", "2"): 1}
+        )
+
+    def test_leaving_a_list_does_not_swallow_the_next_fence(self):
+        text = "- Example\n  - ```text\n    unfinished\n\n" + fence(
+            "pip install demo==3"
+        )
+        self.assertEqual(check.pins(".md", text), {("demo", "3"): 1})
+
     def test_notebook_uses_sources_only(self):
         content = json.dumps(
             {

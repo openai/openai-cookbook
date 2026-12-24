@@ -19,21 +19,45 @@ MODEL = re.compile(
     r"""["']([\w.-]+)["']""",
     re.IGNORECASE,
 )
-FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\n]*)$", re.M)
+# Up to three columns of indentation are allowed relative to the containing list item.
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+LIST_ITEM = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) {1,4}(?! )")
+
+
+def markdown_blocks(text):
+    margins = [0]
+    opening = None
+    body = []
+    for line in text.splitlines(keepends=True):
+        # Tabs span four-column stops in Markdown. Preserve them in the actual code.
+        expanded = line.expandtabs(4)
+        if expanded.strip():
+            indent = len(expanded) - len(expanded.lstrip(" "))
+            while indent < margins[-1]:
+                margins.pop()
+                # Leaving a list also ends any unclosed fence in that item.
+                opening = None
+                body.clear()
+        if opening is None:
+            while item := LIST_ITEM.match(expanded, margins[-1]):
+                margins.append(item.end())
+
+        match = FENCE.match(expanded, margins[-1])
+        if opening is None:
+            # Backtick fences cannot contain a backtick in the info string.
+            if match and not (match[1][0] == "`" and "`" in match[2]):
+                opening = match[1]
+        elif match and match[1].startswith(opening) and not match[2].strip():
+            yield "".join(body)
+            opening = None
+            body.clear()
+        else:
+            body.append(line)
 
 
 def code_blocks(suffix, text):
     if suffix in (".md", ".mdx"):
-        opening = None
-        for match in FENCE.finditer(text):
-            if opening is None:
-                # Backtick fences cannot contain a backtick in the info string.
-                if match[1][0] == "`" and "`" in match[2]:
-                    continue
-                opening = match
-            elif match[1].startswith(opening[1]) and not match[2].strip():
-                yield text[opening.end() + 1 : match.start()]
-                opening = None
+        yield from markdown_blocks(text)
     elif suffix == ".ipynb":
         for cell in json.loads(text)["cells"]:
             source = "".join(cell["source"]).replace("\r\n", "\n")

@@ -42,6 +42,8 @@ For live runs, set `OPENAI_API_KEY` in `.env`. Both harnesses read `EVAL_MODEL`,
 Keep the Codex CLI and SDK on the same release when updating the lockfile.
 Promptfoo `0.128.0` requires `@openai/codex-sdk >=0.156.1 <0.173.0`.
 To check the integration, start the fixture server and run `make level-3`.
+Check that all five cases produced tool traces. The [Codex evaluation](#product-harness-codex)
+can exit with a failing grade even when the integration works.
 Replay uses saved traces and skips the SDK.
 
 `PROMPTFOO_PYTHON` must point at this project's virtualenv. Promptfoo runs the

@@ -1,17 +1,17 @@
 """Read the actual included recordings and reject incomplete or mismatched audio."""
 import hashlib
 import html
-import re
 import io
 import json
-from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 EXAMPLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLE))
-from recorded_audio import inspect_pcm, inspect_wav, read_listening_set
+from recorded_audio import inspect_pcm, read_listening_set
 
 
 class RecordedAudioTests(unittest.TestCase):

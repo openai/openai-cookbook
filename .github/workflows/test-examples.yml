@@ -149,6 +149,11 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Build the Agents SDK Deployment Manager
+        working-directory: examples/agents_sdk/deployment_manager
+        run: |
+          make -j2 build
+          test -s dist/index.html
       - name: Check the ChatGPT usage budget starter
         working-directory: examples/chatgpt/daily_usage_limits
         run: |

@@ -14,5 +14,13 @@
   "devDependencies": {
     "@types/node": "^24",
     "typescript": "^5.9"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
+    },
+    "@vercel/queue": {
+      "minimatch": "11.0.13"
+    }
   }
 }

@@ -22,7 +22,7 @@ Install these before running the notebook or sample checks:
 
 - `uv`
 - Node.js 24 or later and `npm`
-- Python 3.10 or later
+- Python 3.11 or later for the notebook and `pip-audit`. The agent also supports Python 3.10.
 - AWS CLI v2 with SSO, environment credentials, or an assumed role
 
 ## Local-agent telemetry publisher

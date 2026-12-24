@@ -136,8 +136,9 @@ def import_project() -> Response | tuple[Response, int]:
     try:
         import_request = ImportProjectRequest.model_validate(_request_payload())
         project = inspect_project(import_request.path)
-    except (ValidationError, ValueError) as exc:
-        return _json_error(str(exc), 400)
+    except ValueError:
+        # Request validation and project inspection both raise ValueError.
+        return _json_error("Check the project path and project files.", 400)
     STORE.upsert_project(project)
     return jsonify({"project": project.model_dump()})
 
@@ -201,8 +202,8 @@ def deployments() -> Response:
 def create_deployment() -> Response | tuple[Response, int]:
     try:
         deployment_request = CreateDeploymentRequest.model_validate(_request_payload())
-    except ValidationError as exc:
-        return _json_error(str(exc), 400)
+    except ValidationError:
+        return _json_error("Check the project ID and deployment settings.", 400)
 
     project = STORE.get_project(deployment_request.project_id)
     if project is None:

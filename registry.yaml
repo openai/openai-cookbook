@@ -4,6 +4,18 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Building Guardrails for GPT-Live Voice Agents
+  path: examples/gpt_live_guardrails/gpt_live_guardrails.ipynb
+  slug: gpt-live-guardrails
+  description: Compare prompting with input and output guardrails for a GPT-Live cooking assistant, including safety checks, audio buffering, and audio quality checks.
+  date: '2026-12-18'
+  authors:
+    - yixin-jiang-oai
+  tags:
+    - guardrails
+    - audio
+    - speech
+
 - title: Migrate from Claude Managed Agents to the OpenAI Agents API
   path: examples/agents_api/migrate-from-claude-managed-agents/README.md
   slug: migrate-from-claude-managed-agents
@@ -259,9 +271,9 @@
     - cost-management
 
 - title: Migrate from Whisper to GPT-Transcribe and GPT-Live-Transcribe
-  path: examples/migrating_from_whisper_to_gpt_transcribe.ipynb
+  path: examples/migrating_from_whisper_to_gpt_transcribe.md
   slug: migrating-from-whisper-to-gpt-transcribe
-  description: Migrate existing Whisper integrations to GPT-Transcribe and GPT-Live-Transcribe with before-and-after examples for file, streaming, and Realtime transcription.
+  description: Compare file uploads, streamed results, live captions and committed turns on the same recording using the OpenAI Python SDK.
   date: 2026-07-28
   authors:
     - cguo-oai
@@ -716,10 +728,10 @@
     - webrtc
     - websockets
 
-- title: Context Engineering for Personalization - State Management with Long-Term Memory Notes
-  path: examples/agents_sdk/context_personalization.ipynb
+- title: Context engineering for personalization with a travel agent
+  path: examples/agents_sdk/context_personalization.md
   slug: context-personalization
-  description: Cookbook to build personalized agents with long-term memory state using the Agents SDK.
+  description: Use the Agents SDK to remember confirmed preferences across trips in one process, override them for one trip and clear the profile.
   date: 2026-01-05
   authors:
     - emreokcular
@@ -754,21 +766,22 @@
     - codex
 
 - title: Prompt Personalities
-  path: examples/gpt-5/prompt_personalities.ipynb
+  path: examples/gpt-5/prompt_personalities.md
   slug: prompt-personalities
-  description: Cookbook to shape agent personality via instruction prompts for tone and style.
+  description: Compare four styles of instructions on one Responses API question and check whether the facts stay consistent.
   date: 2026-01-05
   authors:
     - msingh-openai
     - kathylau-oai
   tags:
-    - gpt-5
+    - prompting
+    - responses
     - prompt-personalities
 
 - title: Image Evals for Image Generation and Editing Use Cases
-  path: examples/multimodal/image_evals.ipynb
+  path: examples/multimodal/image_evals.md
   slug: image-evals
-  description: Cookbook to build image evals for image generation and editing use cases.
+  description: Grade generated images and edits with four Python examples that check layout, text and preservation of reference details.
   date: 2026-01-29
   authors:
     - emreokcular
@@ -778,10 +791,10 @@
     - vision
     - images
 
-- title: Skills in OpenAI API
-  path: examples/skills_in_api.ipynb
+- title: Run a CSV analysis skill with hosted shell
+  path: examples/skills_in_api.md
   slug: skills-in-api
-  description: Cookbook for building skills with the OpenAI API.
+  description: Package a Python script as a skill, mount a specific version, and check a CSV report and histogram.
   date: 2026-02-10
   authors:
     - emreokcular

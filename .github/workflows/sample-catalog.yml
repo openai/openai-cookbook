@@ -1,11 +1,15 @@
 name: Validate sample catalog
 
 on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 9 * * 2'
   pull_request:
     paths:
       - 'examples/**'
       - '.github/sample-catalog*'
       - '.github/scripts/*sample_catalog.py'
+      - '.github/scripts/*sample_report.py'
       - '.github/workflows/sample-catalog.yml'
 
 permissions:
@@ -25,3 +29,6 @@ jobs:
       - run: python -m pip install jsonschema==4.25.1
       - run: python -m unittest discover -s .github/scripts -p test_sample_catalog.py
       - run: python .github/scripts/sample_catalog.py
+      - run: python -m unittest discover -s .github/scripts -p test_sample_report.py
+      - name: Summarize evidence for each sample
+        run: python .github/scripts/sample_report.py >> "$GITHUB_STEP_SUMMARY"

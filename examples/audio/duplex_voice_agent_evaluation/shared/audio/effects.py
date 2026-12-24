@@ -174,6 +174,7 @@ class AudioRealismProcessor:
         self.seed = seed
         self.realism = AudioRealism() if realism is None else AudioRealism.model_validate(realism)
 
+        self._passthrough = condition == "clean" and realism is None
         self._telephony = condition in {"telephony", "realistic"}
         self._noise_enabled = condition in {"noisy", "realistic"} or self.realism.noise_rms is not None
         self._noise_rms = (
@@ -421,6 +422,13 @@ class AudioRealismProcessor:
             self.last_packet_lost = False
             self.last_acoustic_events = ()
             return b""
+
+        # Clean PCM16 is already in range. Avoid per-sample conversion on the send path.
+        if self._passthrough:
+            self.last_source_pcm = pcm if speech_active else bytes(len(pcm))
+            self._sample_cursor += len(pcm) // 2
+            self._processed_frames += 1
+            return pcm
 
         samples: array[int] = array("h")
         samples.frombytes(pcm)

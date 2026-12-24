@@ -1,0 +1,175 @@
+import io
+import json
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
+
+import check_doc_pins as check
+
+
+def fence(command):
+    return f"~~~sh\n{command}\n~~~\n"
+
+
+class TestPins(unittest.TestCase):
+    def test_commands_and_literals(self):
+        sample = fence(
+            "# pip install unused==9.9\n"
+            "uv pip install -U foo-bar==1.2 --torch-backend=auto\n"
+            "./env/bin/pip3 install --quiet \\\n  'Foo_Bar[dev]==1.2' baz==3\n"
+            "python -m pip install data==2.0rc1  # not-installed==1\n"
+            "uv run --python 3.12 --with tool==4.5 tool check\n"
+            "uv run --with=other==2.1 python -V"
+        )
+        self.assertEqual(
+            check.pins(".md", sample),
+            {
+                ("foo-bar", "1.2"),
+                ("baz", "3"),
+                ("data", "2.0rc1"),
+                ("tool", "4.5"),
+                ("other", "2.1"),
+            },
+        )
+
+    def test_windows_lines_and_continuations(self):
+        text = fence("pip install example-pkg==1.\\\n2").replace("\n", "\r\n")
+        self.assertEqual(check.pins(".mdx", text), {("example-pkg", "1.2")})
+
+    def test_notebook_uses_sources_only(self):
+        content = json.dumps(
+            {
+                "cells": [
+                    {
+                        "cell_type": "code",
+                        "source": [
+                            "%pip install widgets==2.3\n",
+                            "!pip install abc==4.1\n",
+                            "raise SystemExit()",
+                        ],
+                        "outputs": [{"text": "pip install output==1.0"}],
+                    },
+                    {
+                        "cell_type": "markdown",
+                        "source": [fence("pip install from-text==1.2")],
+                    },
+                    {
+                        "cell_type": "code",
+                        "source": ["deps = [\n", '    "demo[part]==0.8",\n', "]\n"],
+                    },
+                    {"cell_type": "raw", "source": ["pip install raw==1"]},
+                ]
+            }
+        )
+        self.assertEqual(
+            check.pins(".ipynb", content),
+            {("widgets", "2.3"), ("abc", "4.1"), ("from-text", "1.2"), ("demo", "0.8")},
+        )
+
+    def test_ignore_prose_unpinned_and_direct_references(self):
+        s = "pip install prose==1.0\n" + fence(
+            "if n==1: pass\n"
+            "print('pip install example==4')\n"
+            "pip install foo==1.* bar>=5 tox -r req.txt https://example.com/a==5\n"
+            "pip install thing@https://example.com/a==2\n"
+            "# pip install unused==1.1"
+        )
+        self.assertEqual(check.pins(".mdx", s), set())
+
+    def fetch(self, payload, status=200):
+        with patch.object(check, "HTTPSConnection") as conn:
+            req = conn.return_value
+            response = req.getresponse.return_value
+            response.status = status
+            response.read.return_value = json.dumps(payload).encode()
+            got = check.affected("tools-pkg", "1.0")
+            conn.assert_called_once_with("pypi.org", timeout=10)
+            req.request.assert_called_once_with("GET", "/pypi/tools-pkg/1.0/json")
+            req.close.assert_called_once()
+            return got
+
+    def test_release_results(self):
+        pkg = {"info": {"name": "Tools_Pkg", "version": "1.0.0"}, "vulnerabilities": []}
+        self.assertFalse(self.fetch(pkg))
+        pkg["vulnerabilities"].append({"withdrawn": "2025-01-01", "id": "OLD"})
+        self.assertFalse(self.fetch(pkg))
+        pkg["vulnerabilities"].append({"withdrawn": None, "id": "CURRENT"})
+        self.assertTrue(self.fetch(pkg))
+        for bad in [
+            {},
+            dict(pkg, info={"name": "tools-pkg", "version": "2.0"}),
+            dict(pkg, vulnerabilities={}),
+        ]:
+            with self.assertRaises((ValueError, KeyError)):
+                self.fetch(bad)
+        with self.assertRaises(ValueError):
+            self.fetch(pkg, status=302)
+
+    def run_scan(self, changed=False, report=False, lookup=None, posts=None):
+        before = {"examples/demo.md": fence("pip install old==1.2 same==1.0")}
+        after = posts or {
+            "examples/demo.md": fence("pip install old==1.2 same==1.1"),
+            "articles/hello.md": fence("uv pip install same==1.1"),
+        }
+
+        def git(*args):
+            if args[0] == "ls-tree":
+                return b"".join(
+                    k.encode() + b"\0" for k in (after if "HEAD" in args else before)
+                )
+            if args[0] == "diff":
+                return b"\0".join(k.encode() for k in after) + b"\0"
+            ref, name = args[-1].split(":", 1)
+            return (after if ref == "HEAD" else before)[name].encode()
+
+        with (
+            patch.object(check, "git", git),
+            patch.object(
+                check, "affected", side_effect=lookup or (lambda *a: True)
+            ) as f,
+        ):
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(out):
+                rc = check.scan(changed, report)
+        return rc, out.getvalue(), [call.args for call in f.call_args_list]
+
+    def test_only_new_pins_and_no_ci_details(self):
+        code, out, queries = self.run_scan(changed=True)
+        self.assertEqual((code, queries), (1, [("same", "1.1")]))
+        self.assertNotIn("same", out)
+        self.assertNotIn("demo.md", out)
+        self.assertEqual(
+            self.run_scan(
+                changed=True, posts={"examples/demo.md": fence("pip install old==1.2")}
+            )[2],
+            [],
+        )
+
+    def test_changed_healthy_pin_passes_and_unavailable_data_fails(self):
+        self.assertEqual(self.run_scan(changed=True, lookup=lambda *a: False)[0], 0)
+        code, out, _ = self.run_scan(changed=True, lookup=TimeoutError("private"))
+        self.assertEqual(code, 2)
+        self.assertNotIn("private", out)
+        self.assertNotIn("demo.md", out)
+
+    def test_untrusted_input_has_a_request_budget(self):
+        doc = fence("pip install " + " ".join(f"sample-{i}==2.3" for i in range(51)))
+        code, _, queries = self.run_scan(changed=True, posts={"examples/demo.md": doc})
+        self.assertEqual((code, queries), (2, []))
+
+    def test_reports_do_not_hide_matches_when_a_check_fails(self):
+        def response(name, version):
+            if name == "old":
+                raise OSError("server diagnostic")
+            return True
+
+        for report in (False, True):
+            code, out, queries = self.run_scan(report=report, lookup=response)
+            self.assertEqual((code, len(queries)), (2, 2))
+            self.assertNotIn("server diagnostic", out)
+            self.assertIn("::warning::" if report else "same==1.1", out)
+        code, out, _ = self.run_scan(report=True)
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::", out)
+        self.assertNotIn("same", out)
+        self.assertNotIn("hello.md", out)

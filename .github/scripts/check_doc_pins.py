@@ -1,0 +1,191 @@
+"""Check exact PyPI pins in example and article code blocks without running them.
+
+With packaging from dependency-review.yml installed, run
+python -I .github/scripts/check_doc_pins.py from the repository root.
+Inspect common pip install commands, uv run --with, and one quoted
+requirement per line (including notebook dependency lists). Only public
+PyPI releases are supported. Ranges and transitive dependencies are outside
+this check. No shell, installer or notebook kernel runs.
+"""
+
+import argparse
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from collections import defaultdict
+from http.client import HTTPException, HTTPSConnection
+from itertools import pairwise
+from pathlib import Path
+
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.utils import canonicalize_name
+from packaging.version import Version
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_inline_dependencies import git
+from check_models import code_blocks
+
+DATA_ERRORS = (OSError, KeyError, TypeError, ValueError, RecursionError)
+LOCAL = "Run python -I .github/scripts/check_doc_pins.py locally for details."
+PIP = re.compile(
+    r"^(?:uv\s+|(?:\S+[/\\])?python[\d.]*(?:\.exe)?\s+-m\s+)?"
+    r"(?:\S+[/\\])?pip[\d.]*(?:\.exe)?\s+install\s+"
+)
+
+
+def candidates(line):
+    line = line.strip().lstrip("$%!").lstrip()
+    if match := PIP.match(line):
+        return shlex.split(line[match.end() :], comments=True)
+    if line.startswith("uv run "):
+        words = shlex.split(line, comments=True)
+        return [
+            word.removeprefix("--with=")
+            for prev, word in pairwise(words)
+            if prev == "--with" or word.startswith("--with=")
+        ]
+    # A Python list may be unpacked into a pip call in a later cell.
+    if match := re.fullmatch(r"""(['"])([^'"]+)\1,?\s*(?:#.*)?""", line):
+        return [match[2]]
+    return []
+
+
+def pins(suffix, text):
+    found = set()
+    for block in code_blocks(suffix, text.replace("\r\n", "\n")):
+        for line in block.replace("\\\n", "").splitlines():
+            if "==" not in line:
+                continue
+            for token in candidates(line):
+                if "==" not in token:
+                    continue
+                try:
+                    req = Requirement(token)
+                except InvalidRequirement:
+                    continue
+                if req.url or len(req.specifier) != 1:
+                    continue
+                spec = next(iter(req.specifier))
+                if spec.operator == "==" and "*" not in spec.version:
+                    found.add((canonicalize_name(req.name), str(Version(spec.version))))
+    return found
+
+
+def affected(name, version):
+    """Query one public release. Never follow redirects or download a distribution."""
+    conn = HTTPSConnection("pypi.org", timeout=10)
+    try:
+        conn.request("GET", f"/pypi/{name}/{version}/json")
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError("release unavailable")
+        raw = response.read(4_000_001)
+        if len(raw) > 4_000_000:
+            raise ValueError("oversized response")
+        data = json.loads(raw)
+    finally:
+        conn.close()
+    info = data["info"]
+    if (
+        canonicalize_name(info["name"]) != name
+        or Version(info["version"]) != Version(version)
+        or not isinstance(data["vulnerabilities"], list)
+    ):
+        raise ValueError("unexpected release metadata")
+    for entry in data["vulnerabilities"]:
+        if entry["withdrawn"] is None:
+            return True
+        if not isinstance(entry["withdrawn"], str) or not entry["withdrawn"]:
+            raise ValueError("invalid advisory status")
+    return False
+
+
+def documents(rev):
+    paths = git("ls-tree", "-rz", "--name-only", rev, "--", "articles", "examples")
+    return {
+        os.fsdecode(p)
+        for p in paths.split(b"\0")
+        if p.lower().endswith((b".md", b".mdx", b".ipynb"))
+    }
+
+
+def read(rev, path):
+    src = git("cat-file", "blob", f"{rev}:{path}").decode("utf-8-sig")
+    return pins(Path(path).suffix.lower(), src)
+
+
+def scan(changed, report):
+    # Group before querying so each release needs at most one request.
+    sources = defaultdict(list)
+    failed = matches = 0
+    ci = changed or report
+    try:
+        files = documents("HEAD")
+        if changed:
+            previous = documents("HEAD^1")
+            diff = git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD")
+            files &= {os.fsdecode(p) for p in diff.split(b"\0")}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        print(
+            "Could not list documents. Check the Git checkout and history.",
+            file=sys.stderr,
+        )
+        return 2
+
+    for path in sorted(files):
+        try:
+            current = read("HEAD", path)
+            if current and changed and path in previous:
+                current -= read("HEAD^1", path)
+            for pin in current:
+                sources[pin].append(path)
+        except (*DATA_ERRORS, subprocess.SubprocessError):
+            failed += 1
+            if not ci:
+                print("Could not inspect", json.dumps(path), file=sys.stderr)
+
+    # Bound registry traffic even if a proposed document contains a long package list.
+    if changed and len(sources) > 50:
+        print("Check at most 50 new Python releases per pull request.", file=sys.stderr)
+        return 2
+    for (name, version), paths in sorted(sources.items()):
+        try:
+            hit = affected(name, version)
+        except (*DATA_ERRORS, HTTPException):
+            failed += 1
+            if not ci:
+                print(f"Could not verify {name}=={version}.", file=sys.stderr)
+            continue
+        if not hit:
+            continue
+        matches += 1
+        if not ci:
+            print(f"Review {name}=={version} in {json.dumps(paths)}", flush=True)
+        elif matches == 1:
+            level = "warning" if report else "error"
+            print(
+                f"::{level}::Found a pinned release with a published advisory. {LOCAL}",
+                flush=True,
+            )
+
+    if failed:
+        print(f"Incomplete document check. {LOCAL}", file=sys.stderr)
+        return 2
+    print(f"Checked {len(sources)} distinct releases in documentation.")
+    return int(matches > 0 and not report)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--changed", action="store_true", help="Check pins added since HEAD^1"
+    )
+    mode.add_argument(
+        "--report", action="store_true", help="Warn without listing affected pins"
+    )
+    args = parser.parse_args()
+    raise SystemExit(scan(args.changed, args.report))

@@ -57,7 +57,8 @@ def targets_for_segments(segments, labels):
             for char in form.replace(" ", "|"):
                 tokens.append(vocab[char])
                 owners.append(wi)
-    assert tokens
+    if not tokens:
+        raise ValueError("No acoustic tokens to align.")
     return words, tokens, owners
 
 
@@ -70,7 +71,8 @@ def align_emissions(emission, centers, segments, labels, duration):
         emission[None], torch.tensor([targets], dtype=torch.int32), blank=0
     )
     spans = F.merge_tokens(paths[0], scores[0].exp(), blank=0)
-    assert [int(s.token) for s in spans] == targets
+    if [int(s.token) for s in spans] != targets:
+        raise ValueError("Alignment changed the token sequence.")
     byword = {i: [] for i in range(len(words))}
     for span, owner in zip(spans, owners):
         if owner is not None:

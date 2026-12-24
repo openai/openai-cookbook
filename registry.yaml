@@ -623,20 +623,6 @@
     - open-models
     - gpt-oss-providers
 
-- title: GPT-5 prompt migration with the Prompt Optimizer
-  path: examples/gpt-5/prompt-optimization-cookbook.ipynb
-  slug: prompt-optimization-cookbook
-  archived: true
-  date: 2025-08-07
-  authors:
-    - rajpathak-openai
-    - corwin
-  tags:
-    - gpt-5
-    - responses
-    - reasoning
-    - prompt-optimization
-
 - title: Fine-tuning with gpt-oss and Hugging Face Transformers
   path: articles/gpt-oss/fine-tune-transfomers.ipynb
   slug: fine-tune-transfomers

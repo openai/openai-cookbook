@@ -325,6 +325,23 @@
     ]
   },
   {
+    "entry": "examples/agents_sdk/migrate-from-claude-agent-sdk/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/guardrails-approvals",
+    "source": "examples/agents_sdk/migrate-from-claude-agent-sdk/flight_migration.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/test_flight_migration.py"
+    ]
+  },
+  {
     "entry": "examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb",
     "owner": null,
     "stage": "candidate",
@@ -613,15 +630,19 @@
     ]
   },
   {
-    "entry": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
+    "entry": "examples/codex/iterative_repair/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": null,
-    "source": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/iterative_repair/repair.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/test_iterative_repair.py"
+    ]
   },
   {
     "entry": "examples/codex/prompting/README.md",
@@ -820,15 +841,22 @@
     ]
   },
   {
-    "entry": "examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb",
+    "entry": "examples/partners/harness_aware_plugin_evals/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/plugins/deploy/connect-chatgpt",
-    "source": "examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/plugins/build/plugins",
+    "source": "examples/partners/harness_aware_plugin_evals/evaluate.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/partners/harness_aware_plugin_evals/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/harness_aware_plugin_evals/tests/test_grading.py",
+      "examples/partners/harness_aware_plugin_evals/tests/test_provider.py"
+    ]
   },
   {
     "entry": "examples/csv_insights_skill/README.md",

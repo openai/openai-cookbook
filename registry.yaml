@@ -96,10 +96,10 @@
     - prompting
     - evals
 
-- title: Harness-aware evaluation of plugins
-  path: examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb
+- title: Evaluate one plugin across model harnesses
+  path: examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.md
   slug: harness-aware-plugin-evals
-  description: Evaluate an MCP-backed plugin through direct tool tests, a controlled model loop, and the Codex harness, then use shared test cases and traces to diagnose and improve its behavior.
+  description: Compare how a resolver, a standalone model loop and a Codex plugin handle five questions. Learn to detect incorrect fetches and test MCP server instructions.
   date: 2026-09-23
   authors:
     - maciej-domagala-deepsense
@@ -515,7 +515,7 @@
 - title: Migrate from the Claude Agent SDK to the OpenAI Agents SDK
   path: examples/agents_sdk/migrate-from-claude-agent-sdk/README.md
   slug: migrate-from-claude-agent-sdk
-  description: Learn how to migrate Claude Agent SDK applications to the OpenAI Agents SDK, including tool mapping, guardrails, handoffs, approvals, and sandbox boundaries.
+  description: Migrate a flight advisor's tools and policy checks, compare two known decisions, and pause a checked-bag request for human approval.
   date: 2026-05-07
   authors:
     - anshgupta-oai
@@ -841,9 +841,9 @@
     - compaction
 
 - title: Build iterative repair loops with Codex
-  path: examples/codex/Build_iterative_repair_loops_with_Codex.ipynb
+  path: examples/codex/Build_iterative_repair_loops_with_Codex.md
   slug: build-iterative-repair-loops-with-codex
-  description: A Codex cookbook showing how to use review, repair, and validation loops to improve technical documentation artifacts.
+  description: Use Codex to select reviewed fixes for three stale Python examples, check the results locally, and retry only the examples that still fail.
   date: 2026-05-11
   authors:
     - shreekant-openai

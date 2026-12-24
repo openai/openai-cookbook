@@ -202,10 +202,10 @@
     - agents-api
     - agents
 
-- title: Combining security scanners with the Agents SDK
-  path: examples/agents_sdk/security_scanners_with_agents_sdk.ipynb
+- title: Review scanner findings with the OpenAI Agents SDK
+  path: examples/agents_sdk/security_scanners_with_agents_sdk.md
   slug: evidence-grounded-security-review-swarm
-  description: Use the OpenAI Agents SDK to route scanner findings to specialist agents, check source evidence, and prepare a Codex prompt for human review.
+  description: Group Bandit and Ruff alerts by Python call, compare two agent readings, and prepare a Codex prompt for human review.
   date: 2026-08-05
   authors:
     - hreh-oai
@@ -271,9 +271,9 @@
     - cost-management
 
 - title: Migrate from Whisper to GPT-Transcribe and GPT-Live-Transcribe
-  path: examples/migrating_from_whisper_to_gpt_transcribe.ipynb
+  path: examples/migrating_from_whisper_to_gpt_transcribe.md
   slug: migrating-from-whisper-to-gpt-transcribe
-  description: Migrate existing Whisper integrations to GPT-Transcribe and GPT-Live-Transcribe with before-and-after examples for file, streaming, and Realtime transcription.
+  description: Compare file uploads, streamed results, live captions and committed turns on the same recording using the OpenAI Python SDK.
   date: 2026-07-28
   authors:
     - cguo-oai
@@ -432,10 +432,10 @@
     - promptfoo
     - clustering
 
-- title: Evaluating Grounded Spatial Reasoning with GPT-5.5
-  path: examples/multimodal/grounded_spatial_reasoning_layouts.ipynb
+- title: Evaluate a floor plan with vision and Structured Outputs
+  path: examples/multimodal/grounded_spatial_reasoning_layouts.md
   slug: grounded-spatial-reasoning-layouts
-  description: Build a spec-first floorplan layout workflow with vision, structured outputs, and deterministic spatial evals.
+  description: Read a floor plan, propose two desk placements, and check room dimensions, doorway clearance, and overlap.
   date: 2026-05-11
   authors:
     - sidrampally-oai
@@ -448,9 +448,9 @@
     - evals
 
 - title: Using Goals in Codex
-  path: examples/codex/using_goals_in_codex.ipynb
+  path: examples/codex/using_goals_in_codex.md
   slug: using-goals-in-codex
-  description: Use Goals in Codex to keep long-running work moving toward a persistent, evidence-checked outcome across turns.
+  description: Set a measurable goal in Codex, verify a latency benchmark with Python, and use the results to steer the next turn.
   date: 2026-05-09
   authors:
     - rajpathak-openai
@@ -701,10 +701,10 @@
     - functions
     - responses
 
-- title: How to use the Usage API and Cost API to monitor your OpenAI usage
-  path: examples/completions_usage_api.ipynb
+- title: Monitor project usage and costs with the Admin API
+  path: examples/completions_usage_api.md
   slug: completions-usage-api
-  description: Cookbook to fetch and visualize Completions Usage and cost data via API.
+  description: Compare two days of completions usage and project costs, follow page cursors, and reconcile daily USD amounts with line items.
   date: 2025-01-14
   authors:
     - MW-OAI
@@ -728,18 +728,19 @@
     - webrtc
     - websockets
 
-- title: Context Engineering for Personalization - State Management with Long-Term Memory Notes
-  path: examples/agents_sdk/context_personalization.ipynb
+- title: Context engineering for personalization with a travel agent
+  path: examples/agents_sdk/context_personalization.md
   slug: context-personalization
-  description: Cookbook to build personalized agents with long-term memory state using the Agents SDK.
+  description: Use the Agents SDK to remember confirmed preferences across trips in one process, override them for one trip and clear the profile.
   date: 2026-01-05
   authors:
     - emreokcular
   tags:
     - agents-sdk
 - title: Codex Prompting Guide
-  path: examples/gpt-5/codex_prompting_guide.ipynb
+  path: examples/gpt-5/codex_prompting_guide.md
   slug: codex-prompting-guide
+  description: Prompt a coding agent to edit a React component, compare two tools in the Responses API, and verify the result without running generated code.
   redirects:
     - gpt-5-1-codex-max-prompting-guide
     - gpt-5-1-codex-max_prompting_guide
@@ -765,21 +766,22 @@
     - codex
 
 - title: Prompt Personalities
-  path: examples/gpt-5/prompt_personalities.ipynb
+  path: examples/gpt-5/prompt_personalities.md
   slug: prompt-personalities
-  description: Cookbook to shape agent personality via instruction prompts for tone and style.
+  description: Compare four styles of instructions on one Responses API question and check whether the facts stay consistent.
   date: 2026-01-05
   authors:
     - msingh-openai
     - kathylau-oai
   tags:
-    - gpt-5
+    - prompting
+    - responses
     - prompt-personalities
 
 - title: Image Evals for Image Generation and Editing Use Cases
-  path: examples/multimodal/image_evals.ipynb
+  path: examples/multimodal/image_evals.md
   slug: image-evals
-  description: Cookbook to build image evals for image generation and editing use cases.
+  description: Grade generated images and edits with four Python examples that check layout, text and preservation of reference details.
   date: 2026-01-29
   authors:
     - emreokcular
@@ -789,10 +791,10 @@
     - vision
     - images
 
-- title: Skills in OpenAI API
-  path: examples/skills_in_api.ipynb
+- title: Run a CSV analysis skill with hosted shell
+  path: examples/skills_in_api.md
   slug: skills-in-api
-  description: Cookbook for building skills with the OpenAI API.
+  description: Package a Python script as a skill, mount a specific version, and check a CSV report and histogram.
   date: 2026-02-10
   authors:
     - emreokcular

@@ -36,6 +36,7 @@ from crawl_harness.evaluate import (
 )
 from shared.audio import conversation as conversation_audio
 from shared.audio.conversation import ConversationRecorder
+from shared.audio.effects import AudioRealism, AudioRealismProcessor
 from shared.audio.pacing import AudioPacer
 from shared.audio.pcm import AudioQueue, chunk_pcm, read_mono_wav, speech_intervals_pcm16, write_mono_wav
 from shared.grading.scoring import unique_tool_invocations
@@ -452,6 +453,22 @@ def test_phase_runners_do_not_import_each_other() -> None:
         ]
         other_phases = {"crawl_harness", "walk_harness", "run_harness"} - {phase}
         assert not any(module.split(".", maxsplit=1)[0] in other_phases for module in modules)
+
+
+def test_clean_audio_preserves_samples_and_observations_without_skipping_overrides() -> None:
+    pcm = array("h", [-32768, -1, 0, 1, 32767]).tobytes()
+    clean = AudioRealismProcessor("clean")
+    assert clean.process(pcm) == pcm
+    assert clean.last_source_pcm == pcm
+    assert clean.process(pcm, speech_active=False) == pcm
+    assert clean.last_source_pcm == bytes(len(pcm))
+    assert clean.metadata["observations"]["processed_frames"] == 2
+    assert not clean.last_packet_lost
+    assert clean.last_acoustic_events == ()
+
+    lossy = AudioRealismProcessor("clean", realism=AudioRealism(packet_loss_rate=1.0))
+    assert lossy.process(pcm) == bytes(len(pcm))
+    assert lossy.last_packet_lost
 
 
 def test_shared_audio_queue_preserves_continuous_silence() -> None:

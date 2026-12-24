@@ -24,9 +24,8 @@ See the [Makefile](Makefile) for the actual commands.
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - Python 3.11+ (`uv python install 3.11`).
-- [Node.js and npm](https://nodejs.org/en/download): Node.js 20.20.x or later in the 20.x line, or 22.22.0 or later, as required by the locked promptfoo version. npm ships with Node.js.
-- An OpenAI API key for the standalone loop and Codex
-- The standalone loop and Codex can incur additional cost. With the default settings in this example it is roughly $0.01 per run
+- [Node.js and npm](https://nodejs.org/en/download). Use Node.js 22.22.2 or later in the 22.x line, 24.15.0 or later in the 24.x line, or 26 or later. These versions meet the locked Promptfoo requirement. npm ships with Node.js.
+- An OpenAI API key for the live standalone and Codex evaluations. Both use paid API calls. Cost varies with the model and the number of turns.
 
 ## Setup
 
@@ -38,7 +37,14 @@ That installs Python and Node dependencies, creates `.env` from `.env.example`
 if needed, writes absolute `CODEX_HOME` and `PROMPTFOO_PYTHON` into `.env`, and
 generates Codex `config.toml` with the local marketplace path.
 
-Then set `OPENAI_API_KEY` in `.env`. The standalone loop and Codex use it.
+For live runs, set `OPENAI_API_KEY` in `.env`. Both harnesses read `EVAL_MODEL`, which defaults to `gpt-6-luna` in a new setup. If you already have an `.env` file, check the model there. Setup preserves your selection.
+
+Keep the Codex CLI and SDK on the same release when updating the lockfile.
+Promptfoo `0.128.0` requires `@openai/codex-sdk >=0.156.1 <0.173.0`.
+To check the integration, start the fixture server and run `make level-3`.
+Check that all five cases produced tool traces. The [Codex evaluation](#product-harness-codex)
+can exit with a failing grade even when the integration works.
+Replay uses saved traces and skips the SDK.
 
 `PROMPTFOO_PYTHON` must point at this project's virtualenv. Promptfoo runs the
 Python provider and assertions in its own worker; if it picks another

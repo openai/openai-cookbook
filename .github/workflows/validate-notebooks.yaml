@@ -53,8 +53,10 @@ jobs:
             # Ruff expects "python" exactly. Normalize Python labels only in
             # the stream so we never edit a notebook or execute its cells.
             jq -ce '
-              if any(.metadata.language_info.name, .metadata.kernelspec.language, .metadata.kernelspec.name;
-                     type == "string" and (ascii_downcase | startswith("python")))
+              .metadata.kernelspec as $kernel
+              | (.metadata.language_info.name // $kernel.language) as $language
+              | if any($language // ($kernel.name, $kernel.display_name);
+                       type == "string" and test("(^|[^a-z])i?python([^a-z]|$)"; "i"))
               then .metadata.language_info.name = "python" else . end
             ' < "$notebook" | ruff check --isolated --no-cache --ignore-noqa --quiet \
               --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \

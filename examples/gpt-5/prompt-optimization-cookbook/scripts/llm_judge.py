@@ -89,6 +89,23 @@ def _safe_parse_json(text: str) -> Tuple[Optional[dict], Optional[str]]:
     return None, last_err
 
 
+def _judgement_summary_fields(result: dict[str, Any]) -> list[Any]:
+    parsed = result.get("parsed")
+    judgement = parsed.get("final_judgement") if isinstance(parsed, dict) else None
+    parse_error = result.get("parse_error") or ""
+    if not isinstance(judgement, dict):
+        if judgement is not None:
+            parse_error = parse_error or "Expected final_judgement to be a JSON object"
+        judgement = {}
+
+    return [
+        judgement.get("adherence_score"),
+        judgement.get("code_quality_score"),
+        parse_error,
+        result.get("error") or "",
+    ]
+
+
 def judge_folder(
     *,
     results_dir: str,
@@ -178,17 +195,7 @@ def judge_folder(
         writer = _csv.writer(fp)
         writer.writerow(["File", "adherence_score", "code_quality_score", "parse_error", "error"])
         for fname in sorted(results.keys()):
-            r = results[fname]
-            adher = None
-            codeq = None
-            perr = r.get("parse_error")
-            err = r.get("error")
-            parsed = r.get("parsed")
-            if isinstance(parsed, dict):
-                fj = parsed.get("final_judgement") or {}
-                adher = fj.get("adherence_score")
-                codeq = fj.get("code_quality_score")
-            writer.writerow([fname, adher, codeq, perr or "", err or ""])
+            writer.writerow([fname, *_judgement_summary_fields(results[fname])])
 
     return out_path
 
@@ -319,15 +326,6 @@ def rebuild_summary(*, out_dir: str) -> Path:
         writer.writerow(["File", "adherence_score", "code_quality_score", "parse_error", "error"])
         for fname in sorted(results.keys()):
             r = results[fname]
-            adher = None
-            codeq = None
-            perr = (r.get("parse_error") if isinstance(r, dict) else None)
-            err = (r.get("error") if isinstance(r, dict) else None)
-            parsed = r.get("parsed") if isinstance(r, dict) else None
-            if isinstance(parsed, dict):
-                fj = parsed.get("final_judgement") or {}
-                adher = fj.get("adherence_score")
-                codeq = fj.get("code_quality_score")
-            writer.writerow([r.get("file") or fname, adher, codeq, perr or "", err or ""]) 
+            writer.writerow([r.get("file") or fname, *_judgement_summary_fields(r)])
 
     return summary_csv

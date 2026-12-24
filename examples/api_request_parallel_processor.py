@@ -217,6 +217,10 @@ def retry_delay(headers, attempt: int) -> float:
             except (ValueError, OverflowError, OSError, TypeError):
                 continue
         if math.isfinite(delay) and delay > 0:
+            if delay > MAX_RETRY_WAIT:
+                raise ValueError(
+                    "Server requested a wait over 60 seconds. Defer remaining work."
+                )
             return delay
     return random.uniform(0.5, 1) * 2 ** min(attempt, 5)  # noqa: S311 - retry jitter
 
@@ -226,19 +230,28 @@ async def send(session, url, body, cost, budget, attempts):
     errors = []
     for attempt in range(attempts):
         await budget.acquire(cost)
+        status = data = None
         try:
             async with session.post(url, json=body, allow_redirects=False) as response:
                 status = response.status
                 headers = response.headers
+                # A throttle applies to the whole file, even when this row
+                # cannot be retried or its response body is incomplete.
+                if status in (429, 503):
+                    resume = time.monotonic() + retry_delay(headers, attempt)
+                    budget.resume_at = max(budget.resume_at, resume)
                 try:
                     data = await response.json(content_type=None)
-                except (ValueError, UnicodeError):
+                except ValueError:
                     data = None
         except (aiohttp.ClientError, TimeoutError):
-            errors.append("Connection failed or timed out.")
-            if attempt + 1 < attempts:
-                await asyncio.sleep(retry_delay({}, attempt))
-            continue
+            # If headers already arrived, preserve the service's status and
+            # retry instructions. Don't replay a 2xx with an unreadable body.
+            if status is None:
+                errors.append("Connection failed or timed out.")
+                if attempt + 1 < attempts:
+                    await asyncio.sleep(retry_delay({}, attempt))
+                continue
 
         if 200 <= status < 300:
             field = "data" if api_endpoint_from_url(url) == "embeddings" else "choices"
@@ -267,15 +280,8 @@ async def send(session, url, body, cost, budget, attempts):
         if status not in (408, 409, 429) and not 500 <= status < 600:
             break
 
-        delay = retry_delay(headers, attempt)
-        if delay > MAX_RETRY_WAIT:
-            raise ValueError(
-                "Server requested a wait over 60 seconds. Defer remaining work."
-            )
-        if status in (429, 503):
-            budget.resume_at = max(budget.resume_at, time.monotonic() + delay)
-        elif attempt + 1 < attempts:
-            await asyncio.sleep(delay)
+        if status not in (429, 503) and attempt + 1 < attempts:
+            await asyncio.sleep(retry_delay(headers, attempt))
     return errors
 
 

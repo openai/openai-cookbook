@@ -35,9 +35,11 @@ LIMITED = {"error": {"code": "rate_limit_exceeded"}}
 
 
 @asynccontextmanager
-async def response(status=200, data=OK, headers=None):
+async def response(status=200, data=OK, headers=None, *, read_error=None):
     yield SimpleNamespace(
-        status=status, headers=headers or {}, json=AsyncMock(return_value=data)
+        status=status,
+        headers=headers or {},
+        json=AsyncMock(return_value=data, side_effect=read_error),
     )
 
 
@@ -379,15 +381,47 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             now += delay
 
         self.input.write_text('{"model":"test","input":"hello"}\n' * 2)
-        self.post.side_effect = [response(429, {}, {"Retry-After": "3"}), response()]
+        headers = {"Retry-After": "3", "x-should-retry": "false"}
+        self.post.side_effect = [response(429, {}, headers), response()]
         with (
             patch.object(processor, "time", SimpleNamespace(monotonic=lambda: now)),
             patch.object(processor.asyncio, "sleep", wait),
             self.assertLogs(level="ERROR"),
         ):
-            self.assertEqual(await self.process(concurrency=1, max_attempts=1), 1)
+            self.assertEqual(await self.process(concurrency=1, max_attempts=2), 1)
         self.assertEqual(self.post.call_count, 2)
         self.assertEqual(now, 103)
+        self.assertEqual(self.results()[0][1], ["HTTP 429"])
+
+    async def test_stop_headers_survive_truncated_bodies(self):
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 2)
+        for status, error in [
+            (401, TimeoutError()),
+            (429, processor.aiohttp.ClientPayloadError()),
+            (503, TimeoutError()),
+        ]:
+            self.post.reset_mock()
+            self.post.side_effect = [
+                response(
+                    status,
+                    {},
+                    {"Retry-After": "90", "x-should-retry": "false"},
+                    read_error=error,
+                ),
+                response(),
+            ]
+            with (
+                self.subTest(status=status),
+                self.assertRaisesRegex(
+                    ValueError, "HTTP 401" if status == 401 else "Defer"
+                ),
+            ):
+                await self.process(
+                    concurrency=1,
+                    max_attempts=1,
+                    save_filepath=self.output.with_suffix(f".{status}"),
+                )
+            self.post.assert_called_once()
 
     async def test_server_delay_over_limit_does_not_retry_early(self):
         self.post.side_effect = [

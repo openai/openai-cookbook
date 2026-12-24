@@ -1,17 +1,17 @@
 """Read the actual included recordings and reject incomplete or mismatched audio."""
 import hashlib
 import html
-import re
 import io
 import json
-from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 EXAMPLE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLE))
-from recorded_audio import inspect_pcm, inspect_wav, read_listening_set
+from recorded_audio import inspect_pcm, read_listening_set
 
 
 class RecordedAudioTests(unittest.TestCase):
@@ -93,11 +93,14 @@ class SpanishArticleParityTests(unittest.TestCase):
     def test_notebook_inputs_match_the_article_recordings_prompts_and_scores(self):
         manifest, clips = read_listening_set(EXAMPLE / "fixtures/spanish_voice_design.json")
         viewer_path = EXAMPLE / "recorded-spanish-voice-design/comparison.html"
-        viewer = viewer_path.read_text()
+        viewer = viewer_path.read_text(encoding="utf-8")
         marker = '<script id="comparison-data" type="application/json">'
         shown, _ = json.JSONDecoder().raw_decode(viewer[viewer.index(marker) + len(marker):])
         self.assertEqual(list(clips), ["baseline", "peninsular", "madrid"])
         self.assertEqual(manifest["dimensions"], shown["dimensions"])
+        recipes = re.findall(r'<template id="recipe-(\d+)">(.*?)</template>', viewer, re.DOTALL)
+        self.assertEqual([key for key, _ in recipes], ["0", "1", "2"])
+        self.assertNotIn(".innerHTML", viewer)
         previous_description = None
         means = []
         for index, (candidate, visible) in enumerate(zip(clips.values(), shown["candidates"], strict=True)):
@@ -108,11 +111,15 @@ class SpanishArticleParityTests(unittest.TestCase):
             linked_audio = (viewer_path.parent / html.unescape(source)).resolve()
             self.assertEqual(linked_audio, candidate["path"].resolve())
             self.assertEqual(candidate["path"].read_bytes(), linked_audio.read_bytes())
+            self.assertNotIn("recipe", visible)
+            recipe = recipes[index][1]
             if index == 0:
-                prompt = html.unescape(re.search(r'<blockquote>(.*?)</blockquote>', visible["recipe"]).group(1))
+                prompt = html.unescape(re.search(r'<blockquote>(.*?)</blockquote>', recipe).group(1))
                 self.assertEqual(prompt, candidate["description"])
             else:
-                changes = [(html.unescape(a), html.unescape(b)) for a, b in re.findall(r'<del>(.*?)</del>.*?<ins>(.*?)</ins>', visible["recipe"])]
+                changes = [(html.unescape(a), html.unescape(b)) for a, b in re.findall(
+                    r'<del>(.*?)</del>.*?<ins>(.*?)</ins>', recipe
+                )]
                 self.assertEqual(changes, [(change["before"], change["after"]) for change in candidate["prompt_changes"]])
                 for before, after in changes:
                     self.assertEqual(previous_description.count(before), 1)

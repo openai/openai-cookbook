@@ -30,6 +30,10 @@ run_script() {
 run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/csv_insights_skill examples/test_skills_in_api.py
 run_uv --with ruff==0.17.8 ruff format --check examples/csv_insights_skill examples/test_skills_in_api.py
 
+run_script examples/gpt_live_guardrails/test_recorded_demos.py
+run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 examples/gpt_live_guardrails/test_recorded_demos.py
+run_uv --with ruff==0.17.8 ruff format --check examples/gpt_live_guardrails/test_recorded_demos.py
+
 for app in document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
@@ -46,8 +50,23 @@ done
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
+(
+  cd examples/agents_sdk/sandboxed-code-migration
+  test -f tests/test_migration_fixture.py
+  run_uv --with-requirements requirements.txt ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
+  run_uv --with-requirements requirements.txt python -m pytest -q tests
+)
+
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py
+
+(
+  cd examples/agents_sdk/deployment_manager
+  test -f tests/test_request_validation.py
+  run_uv --isolated --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
+  run_uv --no-project --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 app/main.py tests/test_request_validation.py
+  run_uv --no-project --with ruff==0.17.8 ruff format --check app/main.py tests/test_request_validation.py
+)
 
 # Discovery puts the example's own modules on the import path. Guard against
 # an accidental deletion turning discovery into a successful zero-test run.

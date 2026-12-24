@@ -181,11 +181,9 @@ def parse_json_array(json_text: str) -> list[dict[str, Any]]:
 
 
 def profile_dataframe(dataframe: pd.DataFrame) -> dict[str, Any]:
-    missing_counts = {
-        column: int(dataframe[column].isna().sum())
-        for column in dataframe.columns
-        if int(dataframe[column].isna().sum()) > 0
-    }
+    # Keep literal IDs like "NA" while counting blanks in imported CSVs.
+    counts = dataframe.replace(r"^\s*$", pd.NA, regex=True).isna().sum()
+    missing_counts = {str(name): int(count) for name, count in counts.items() if count}
     return {
         "rows": int(dataframe.shape[0]),
         "columns": list(dataframe.columns),

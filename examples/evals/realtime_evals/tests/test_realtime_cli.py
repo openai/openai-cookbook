@@ -1,12 +1,15 @@
 """CLI regressions with the bundled customer-service fixtures and no network."""
 
 import csv
+import errno
 import json
+import runpy
 import sys
 from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import pandas as pd
 import pytest
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -98,8 +101,23 @@ def test_failed_caller_persists_diagnostics_and_exits_nonzero(
     assert (tmp_path / "demo/summary.json").is_file()
 
 
-def test_failed_conversion_preserves_old_audio_and_manifest(
-    monkeypatch, tmp_path: Path
+def test_scaffold_profile_counts_blanks_without_losing_literal_ids(
+    tmp_path: Path,
+) -> None:
+    script = (
+        ROOT_DIR / "skills/bootstrap-realtime-eval/scripts/bootstrap_realtime_eval.py"
+    )
+    profile = runpy.run_path(str(script))["profile_dataframe"]
+    path = tmp_path / "cases.csv"
+    path.write_text("example_id,user_text\n01,\n1,NA\n002,   \n", encoding="utf-8")
+    cases = pd.read_csv(path, dtype=str, keep_default_na=False)
+    assert profile(cases)["missing_counts"] == {"user_text": 2}
+    assert cases["example_id"].tolist() == ["01", "1", "002"]
+
+
+@pytest.mark.parametrize("interrupt", [True, False])
+def test_audio_and_manifest_are_staged_on_their_own_volume(
+    monkeypatch, tmp_path: Path, interrupt: bool
 ) -> None:
     source = tmp_path / "source.csv"
     write_cases(source, "one")
@@ -130,15 +148,32 @@ def test_failed_conversion_preserves_old_audio_and_manifest(
         generate_audio, "synthesize_caller", AsyncMock(return_value=b"abcd")
     )
 
-    def interrupt(pcm: bytes, file: Path, *_args: int) -> None:
+    def convert(pcm: bytes, file: Path, *_args: int) -> None:
         file.write_bytes(pcm)
-        raise OSError("interrupted")
+        if interrupt:
+            raise OSError("interrupted")
 
-    monkeypatch.setattr(generate_audio, "encode_pcm_to_ulaw_wav", interrupt)
-    with pytest.raises(OSError, match="interrupted"):
+    replace = Path.replace
+
+    def rename(src: Path, target: Path) -> Path:
+        if src.is_relative_to(destination) != target.is_relative_to(destination):
+            raise OSError(errno.EXDEV, "Cross-device rename")
+        return replace(src, target)
+
+    monkeypatch.setattr(Path, "replace", rename)
+    monkeypatch.setattr(generate_audio, "encode_pcm_to_ulaw_wav", convert)
+    monkeypatch.setattr(generate_audio, "read_ulaw_wav", lambda *_: None)
+    if interrupt:
+        with pytest.raises(OSError, match="interrupted"):
+            generate_audio.main()
+        assert manifest.read_bytes() == b"old manifest"
+        assert wav.read_bytes() == b"old recording"
+    else:
         generate_audio.main()
-    assert manifest.read_bytes() == b"old manifest"
-    assert wav.read_bytes() == b"old recording"
+        with manifest.open(encoding="utf-8") as stream:
+            (case,) = csv.DictReader(stream)
+        assert case["audio_path"] == "audio/one.wav"
+        assert wav.read_bytes() == b"abcd"
     assert list(destination.iterdir()) == [wav]
 
 

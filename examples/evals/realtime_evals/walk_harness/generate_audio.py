@@ -128,7 +128,16 @@ async def generate(args: argparse.Namespace) -> None:
             )
 
     # Finish every paid call and validate the entire set before replacing a recording.
-    with tempfile.TemporaryDirectory(dir=output_dir) as staging:
+    # A nested audio directory may be a separate volume from the manifest.
+    with (
+        tempfile.TemporaryDirectory(dir=output_dir) as staging,
+        tempfile.TemporaryDirectory(dir=manifest.parent) as csv_staging,
+    ):
+        replay = dataset.drop(columns=["expected_keywords"], errors="ignore")
+        replay["audio_path"] = [(relative_dir / name).as_posix() for name in names]
+        staged_manifest = Path(csv_staging) / "replay.csv"
+        replay.to_csv(staged_manifest, index=False)
+
         async with AsyncOpenAI() as client:
             for name, text in zip(names, dataset["user_text"], strict=True):
                 pcm = await synthesize_caller(client, text, args.tts_model, args.voice)
@@ -138,10 +147,6 @@ async def generate(args: argparse.Namespace) -> None:
                 )
                 read_ulaw_wav(wav, args.target_sample_rate_hz)
 
-        replay = dataset.drop(columns=["expected_keywords"], errors="ignore")
-        replay["audio_path"] = [(relative_dir / name).as_posix() for name in names]
-        staged_manifest = Path(staging) / "replay.csv"
-        replay.to_csv(staged_manifest, index=False)
         for name in names:
             (Path(staging) / name).replace(output_dir / name)
         staged_manifest.replace(manifest)

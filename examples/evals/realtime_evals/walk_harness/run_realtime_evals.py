@@ -210,10 +210,7 @@ def read_ulaw_wav(audio_path: Path, expected_sample_rate_hz: int) -> bytes:
 def resolve_audio_path(audio_path_value: str, dataset_path: Path) -> Path:
     if not audio_path_value:
         raise ValueError("audio_path is empty")
-    audio_path = Path(audio_path_value)
-    if not audio_path.is_absolute():
-        audio_path = dataset_path.parent / audio_path
-    return audio_path
+    return (dataset_path.parent / audio_path_value).absolute()
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
@@ -243,12 +240,7 @@ def build_failed_result(
         "" if bool(pd.isna(row["gt_tool_call_arg"])) else str(row["gt_tool_call_arg"])
     )
     audio_path_value = str(row.get("audio_path", "")).strip()
-    if audio_path_value:
-        audio_path = Path(audio_path_value)
-        if not audio_path.is_absolute():
-            audio_path = dataset_path.parent / audio_path
-    else:
-        audio_path = dataset_path.parent / "missing_audio.wav"
+    audio_path = resolve_audio_path(audio_path_value or "missing_audio.wav", dataset_path)
     event_log_path = events_dir / f"{example_id}.jsonl"
     return WalkEvalResult(
         example_id=example_id,

@@ -4,6 +4,8 @@ Replay a fixed recording to isolate a change to the model, tools, or prompt. The
 
 Complete the [offline setup](../README.md#check-the-data-offline) and run these commands in `examples/evals/realtime_evals`. Set `OPENAI_API_KEY` in your environment. The first command sends one recording, the system prompt, and tool definitions to `gpt-realtime-2.1` and incurs charges. The second checks saved results locally.
 
+Keep the generated results private and delete the run directory after review. Leave the bundled phone recordings in place.
+
 ```bash
 uv run --locked --no-dev python walk_harness/run_realtime_evals.py --live --max-examples 1
 uv run --locked --no-dev python shared/scripts/validate_eval_output.py --harness walk

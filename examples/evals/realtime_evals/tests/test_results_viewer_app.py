@@ -8,6 +8,8 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from results_viewer import app
+from shared.realtime_harness_utils import create_run_dir
+from walk_harness.run_realtime_evals import resolve_audio_path
 
 
 def test_harness_results_roots_include_bootstrap_eval_results(
@@ -188,3 +190,26 @@ def test_literal_ids_select_their_own_recordings(tmp_path: Path) -> None:
         assert app.simulation_audio_paths_for_row(tmp_path, row) == [
             tmp_path.resolve() / "audio" / ident / "turn_01_user.wav"
         ]
+
+
+def test_viewer_opens_outputs_from_repo_relative_commands(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    root = Path("examples/evals/realtime_evals")
+    monkeypatch.setattr(app, "ROOT_DIR", root.resolve())
+    data = root / "sample" / "data"
+    data.mkdir(parents=True)
+    (data / "call.wav").touch()
+    run = create_run_dir(root / "sample" / "results", "smoke")
+    (run / "events").mkdir()
+    log = run / "events" / "01.jsonl"
+    log.touch()
+    audio = resolve_audio_path("call.wav", data / "cases.csv")
+    row = pd.Series(
+        {"example_id": "01", "audio_path": str(audio), "event_log_path": str(log)}
+    )
+    expected_run, expected_log, expected_wav = run.resolve(), log.resolve(), audio.resolve()
+    monkeypatch.chdir(root)
+    assert app.event_log_path_for_row(expected_run, row) == expected_log
+    assert app.input_audio_path_for_row(expected_run, row) == expected_wav

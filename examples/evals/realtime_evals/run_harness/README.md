@@ -10,6 +10,8 @@ uv run --locked --no-dev python shared/scripts/validate_eval_input.py --harness 
 
 Set `OPENAI_API_KEY` in your environment. This paid example uses two `gpt-realtime-2.1` sessions for AI-generated speech and `gpt-6.3-astra` for text grading. Use fictional or authorized scenarios. The models receive the prompts, dialogue, and relevant tool data. Limit both the number of cases and the number of turns.
 
+Keep audio, transcripts, and traces private. Delete the generated run directory after you finish.
+
 ```bash
 uv run --locked --no-dev python run_harness/run_realtime_evals.py --live --max-examples 1 --max-turns 3
 uv run --locked --no-dev python shared/scripts/validate_eval_output.py --harness run
@@ -21,8 +23,6 @@ uv run --locked --no-dev python shared/scripts/validate_eval_output.py --harness
 2. Compare the order ID in the first tool request with the scenario. Check the assistant's answer against the mock output. A caller can finish before the turn limit.
 3. Read the turn grades and rationales. The last row of the first scenario also has `goal_completion_grade` and `goal_completion_rationale`. These reflect the judge's assessment. Human review can catch problems that the rubric misses.
 4. Open `summary.json` for aggregate scores. See `simulation_settings` for each completed simulation's models, turn cap, and audio settings. When settings vary, the top-level fields retain the defaults for those settings.
-
-Keep audio, transcripts, and traces private. Delete the generated run directory after you finish.
 
 ## Adapt a simulation
 

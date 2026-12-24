@@ -10,11 +10,13 @@ uv run --locked --no-dev python shared/scripts/validate_eval_input.py --harness 
 
 Set `OPENAI_API_KEY` in your environment for the following paid test. Both voices are AI-generated. Use only synthetic or authorized data. The test sends the caller script, generated speech, system prompt, and tool definitions to the API.
 
+Keep recordings, traces, and grades private. Delete the run directory after review.
+
 ```bash
 uv run --locked --no-dev python crawl_harness/run_realtime_evals.py --live --max-examples 1
 ```
 
-Look in `crawl_harness/results/` for the new run. Compare `audio/cs_001/input.wav` with the original wording. The first row of `results.csv` should show `get_order_status` and order `A12345`. Review any mismatch against the recording. Delete the run directory after review to remove the recordings, traces, and grades.
+Look in `crawl_harness/results/` for the new run. Compare `audio/cs_001/input.wav` with the original wording. The first row of `results.csv` should show `get_order_status` and order `A12345`. Review any mismatch against the recording.
 
 ## Change one variable
 

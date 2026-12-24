@@ -17,6 +17,8 @@ This checks the three bundled datasets and all 11 phone recordings without an AP
 
 The following command makes a paid Realtime API call. Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-realtime-2.1`. Every runner requires `--live` to send data. Use the bundled fictional cases or data you have permission to send and record. The voices in this example are AI-generated. The support tools have no connection to a real order system.
 
+Keep the generated run directory private. Delete it after you review the recordings, traces, and grades. Leave the original recordings under `walk_harness/data/` in place.
+
 ```bash
 uv run --locked --no-dev python walk_harness/run_realtime_evals.py --live --max-examples 1
 ```
@@ -41,11 +43,12 @@ The caller and assistant default to `gpt-realtime-2.1`. The multi-turn example u
 
 Start with `--max-examples 1`. Setting it to zero or omitting it selects the whole dataset, including every enabled simulation for the run harness. Use `--data-csv` for a trusted custom dataset. Each ID must be unique and safe to use as a filename. Pass `--results-dir` to change the output root or `--run-name` to choose a new directory name. Reusing an existing run directory fails before any API call.
 
-## Inspect and clean up a run
+## Inspect a run
+
+Use only trusted local results in the viewer.
 
 - Open `summary.json` for totals and metrics. Use `results.csv` to find the exact row that failed. Check `failure_stage` and `error_type`. A failed row makes the command exit with a nonzero status. A low grade by itself does not.
 - Check `events/` and `audio/` to compare what the model received and returned. A tool-only response can have no output recording. Walk reads its input recording from the dataset. The run harness also writes transcripts under `conversations/`.
-- Keep these files private. Use only trusted local results in the viewer. Delete the generated run directory when finished. Leave the bundled recordings under `walk_harness/data/` in place.
 
 ## Test and visualize locally
 

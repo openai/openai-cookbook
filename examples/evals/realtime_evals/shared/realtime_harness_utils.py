@@ -67,7 +67,8 @@ def create_run_dir(parent: Path, name: str) -> Path:
     """Keep a failed or repeated invocation from mixing two sets of results."""
     name = name or datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
     _file_stem(name)
-    directory = parent / name
+    # The viewer can open results from a different working directory.
+    directory = parent.resolve() / name
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     return directory
 

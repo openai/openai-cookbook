@@ -18,6 +18,8 @@ uv run --locked --no-dev python shared/scripts/validate_eval_input.py --harness 
 
 The first caller asks for the status of order `A12345`. Before you run the live example, set `OPENAI_API_KEY` in your environment for a project with access to `gpt-realtime-2.1`. The next command sends one recording, the support prompt, and tool definitions to the Realtime API. It incurs charges. The voices are AI-generated. The example has no connection to an order system.
 
+Keep the run directory private. It can contain audio, transcripts, tool arguments, and event logs. Delete it after review. Use only recordings and data you have permission to send and store.
+
 ```bash
 uv run --locked --no-dev python walk_harness/run_realtime_evals.py --live --max-examples 1
 ```
@@ -27,8 +29,6 @@ Open `results.csv` in the directory the command prints. Read the row for `cs_001
 1. Check `status`. If it says `failed`, use `failure_stage` to diagnose the run before interpreting the grade.
 2. Compare `pred_tool_call` with `get_order_status`. Then check that `pred_tool_call_arg` contains the right `order_id`.
 3. If the model calls the right tool with the right argument, expect `grade` to be `1`. A tool call can end this turn without a spoken reply. Use the multi-turn simulation below to test what the agent says after receiving the result.
-
-Keep the run directory private. It can contain audio, transcripts, tool arguments, and event logs. Delete it after review. Use only recordings and data you have permission to send and store.
 
 ## Find the first point of failure
 

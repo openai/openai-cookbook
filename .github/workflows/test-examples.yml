@@ -29,6 +29,7 @@ on:
       - 'examples/gpt-5/codex_prompting_guide.md'
       - 'examples/decisions/**'
       - 'examples/evals/imagegen_evals/**'
+      - 'examples/evals/realtime_evals/**'
       - 'examples/multimodal/image_evals.md'
       - 'images/base_woman.png'
       - 'images/jacket.png'

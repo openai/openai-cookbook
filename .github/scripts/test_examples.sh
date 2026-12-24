@@ -76,6 +76,15 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
+(
+  cd examples/evals/realtime_evals
+  # Both pip fallbacks must install the versions and hashes in uv.lock.
+  uv export --locked --no-header | diff -u <(sed '/^#/d' requirements.txt) -
+  uv export --locked --no-header --group dev | diff -u <(sed '/^#/d' requirements-dev.txt) -
+  run_uv --isolated --locked ruff check .
+  run_uv --isolated --locked python -m pytest -q tests
+)
+
 # These tests arrive in separate changes. Once a suite reaches main, deleting
 # it from a pull request must fail. The first parent is the base of the PR.
 run_if_present() {

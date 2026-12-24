@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from editing_harness import run_imagegen_evals as editing
 from generation_harness import run_imagegen_evals as generation
+from shared.reporting import save_results
 from vision_harness.graders import LLMajRubricGrader, rubric_scores
 from vision_harness.storage import OutputStore
 from vision_harness.types import Artifact, ModelResponse, Score
@@ -72,6 +73,16 @@ class ImageEvalsTest(unittest.TestCase):
             ["run_imagegen_evals.py", "--results-dir", str(self.output), *args],
         ):
             module.main()
+
+    def test_csv_preserves_fields_first_seen_in_later_rows(self):
+        rows = [{"id": "first"}, {"id": "second", "details": {"count": 2}}]
+        save_results(self.output, rows)
+        with (self.output / "results.csv").open(newline="", encoding="utf-8") as report:
+            reader = csv.DictReader(report)
+            self.assertEqual(reader.fieldnames, ["id", "details"])
+            first, second = reader
+        self.assertEqual(first["details"], "")
+        self.assertEqual(json.loads(second["details"]), rows[1]["details"])
 
     def results(self, count):
         (folder,) = self.output.iterdir()

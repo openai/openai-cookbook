@@ -178,6 +178,13 @@ run_script examples/test_skills_in_api.py
 # an accidental deletion turning discovery into a successful zero-test run.
 test -f examples/decisions/test_customer_request_routing.py
 run_uv python -m unittest discover -s examples/decisions -p test_customer_request_routing.py -v
+(
+  cd examples/decisions
+  bash -n run_demo.sh
+  files=(routing.py run_customer_request_routing.py test_customer_request_routing.py)
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 "${files[@]}"
+  run_uv --with ruff==0.17.8 ruff format --check "${files[@]}"
+)
 
 (
   cd examples/audio/transcription_migration

@@ -46,6 +46,13 @@ done
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
+(
+  cd examples/agents_sdk/sandboxed-code-migration
+  test -f tests/test_migration_fixture.py
+  run_uv --with-requirements requirements.txt ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
+  run_uv --with-requirements requirements.txt python -m pytest -q tests
+)
+
 run_script examples/test_skills_in_api.py
 run_script examples/multimodal/test_transparent_image_assets.py
 

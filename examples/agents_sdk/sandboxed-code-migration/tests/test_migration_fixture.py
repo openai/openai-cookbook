@@ -1,11 +1,21 @@
 from __future__ import annotations
 
+import asyncio
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
-from src.run_migration_agent import DEFAULT_MIGRATION_TASKS, build_manifest
-
+from src.run_migration_agent import (
+    AGENT_INSTRUCTIONS,
+    DEFAULT_MIGRATION_TASKS,
+    DEFAULT_MODEL,
+    DEVELOPER_INSTRUCTIONS,
+    MigrationResult,
+    build_agent,
+    build_manifest,
+    create_sandbox,
+)
 
 EXAMPLE_ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,3 +56,28 @@ def test_migration_manifest_mounts_repo_and_agent_instructions() -> None:
     assert manifest.root == "/workspace"
     assert "repo" in manifest.entries
     assert "migration_agent/AGENTS.md" in manifest.entries
+
+
+def test_agent_uses_the_task_manifest_and_offline_instructions() -> None:
+    manifest = build_manifest(DEFAULT_MIGRATION_TASKS[0])
+    agent = build_agent(model=DEFAULT_MODEL, manifest=manifest)
+
+    assert agent.default_manifest is manifest
+    assert AGENT_INSTRUCTIONS in agent.instructions
+    assert DEVELOPER_INSTRUCTIONS in agent.instructions
+    assert {capability.type for capability in agent.capabilities} == {"shell", "filesystem"}
+    assert agent.output_type is MigrationResult
+
+
+def test_docker_runs_with_networking_disabled() -> None:
+    manifest = build_manifest()
+    with (
+        patch("src.run_migration_agent.docker_from_env"),
+        patch("src.run_migration_agent.DockerSandboxClient") as provider,
+    ):
+        create = provider.return_value.create = AsyncMock()
+        asyncio.run(create_sandbox("docker", manifest, docker_image="python:3.14-slim"))
+
+    create.assert_awaited_once()
+    assert create.await_args.kwargs["manifest"] is manifest
+    assert create.await_args.kwargs["options"].network_mode == "none"

@@ -1,22 +1,34 @@
 """Report known API shutdowns without executing examples or requiring a key."""
 
 import argparse
-from collections import Counter
-from datetime import date, datetime, timedelta, timezone
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 DATES = Path(__file__).resolve().parents[1] / "model-shutdowns.json"
 WARNING_DAYS = 30
-EXTENSIONS = {".py", ".ipynb", ".md", ".mdx", ".js", ".ts", ".jsx", ".tsx"}
+ENV_EXAMPLE = ".env.example"
+EXTENSIONS = {".py", ".ipynb", ".md", ".mdx", ".js", ".ts", ".jsx", ".tsx", ENV_EXAMPLE}
+MODEL_KEY = r"(?:\w+_)?model(?:_id|_name)?"
 # Match quoted literal defaults. Dynamic values need review by the sample owner.
 MODEL = re.compile(
-    r"""\b(?:[\w]+_)?model(?:_id|_name)?["']?\s*(?::\s*(?:str(?:ing)?|Optional\[str\])\s*)?[:=]\s*"""
+    rf"""\b{MODEL_KEY}["']?\s*(?::\s*(?:str(?:ing)?|Optional\[str\])\s*)?[:=]\s*"""
     r"""(?:(?:os\.(?:environ\.get|getenv))\(\s*["'][\w]+["']\s*,\s*)?"""
     r"""["']([\w.-]+)["']""",
+    re.IGNORECASE,
+)
+ENV_FALLBACK = re.compile(
+    rf"""\bos\.(?:environ\.get|getenv)\(\s*(?:key\s*=\s*)?["']{MODEL_KEY}["']\s*,\s*"""
+    r"""(?:default\s*=\s*)?["']([\w.-]+)["']\s*(?:,\s*)?\)""",
+    re.IGNORECASE,
+)
+ENV_SETTING = re.compile(
+    rf"""\s*(?:export\s+)?{MODEL_KEY}\s*=\s*"""
+    r"""(?:(["'])([\w.-]+)\1|([\w.-]+)(?=\s|$))\s*(?:#.*)?""",
     re.IGNORECASE,
 )
 # Up to three columns of indentation are allowed relative to the containing list item.
@@ -107,11 +119,24 @@ def code_blocks(suffix, text):
         yield text
 
 
+def model_ids(suffix, text):
+    if suffix == ENV_EXAMPLE:
+        for line in text.splitlines():
+            if match := ENV_SETTING.fullmatch(line):
+                yield match[2] or match[3]
+        return
+    for code in code_blocks(suffix, text):
+        # A model assignment may also be an environment lookup. Count its literal once.
+        matches = {
+            m.span(1): m[1] for pattern in (MODEL, ENV_FALLBACK) for m in pattern.finditer(code)
+        }
+        yield from matches.values()
+
+
 def counts(suffix, text, shutdowns, today):
     return Counter(
         model
-        for code in code_blocks(suffix, text)
-        for model in map(str.lower, MODEL.findall(code))
+        for model in map(str.lower, model_ids(suffix, text))
         if model in shutdowns and shutdowns[model] <= today
     )
 
@@ -120,9 +145,13 @@ def git(*args):
     return subprocess.check_output(["git", *args]).decode("utf-8", errors="surrogateescape")
 
 
+def file_type(path):
+    return ENV_EXAMPLE if path.name == ENV_EXAMPLE else path.suffix.lower()
+
+
 def tracked(rev):
     names = git("ls-tree", "-rz", "--name-only", rev, "--", "examples", "articles")
-    return {name for name in names.split("\0") if Path(name).suffix.lower() in EXTENSIONS}
+    return {name for name in names.split("\0") if file_type(Path(name)) in EXTENSIONS}
 
 
 def scan(changed, today):
@@ -139,7 +168,7 @@ def scan(changed, today):
         path = Path(name)
         if path.is_symlink():
             continue
-        suffix = path.suffix.lower()
+        suffix = file_type(path)
         found = counts(suffix, path.read_text(encoding="utf-8", errors="replace"), shutdowns, cutoff)
         if changed and found and name in previous:
             found -= counts(suffix, git("show", f"HEAD^1:{name}"), shutdowns, cutoff)

@@ -18,6 +18,7 @@ import shlex
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime
 from http.client import HTTPException, HTTPSConnection
 from itertools import pairwise
 from pathlib import Path
@@ -39,13 +40,15 @@ PIP = re.compile(
 UV_RUN = re.compile(r"^uv\s+run\s+")
 
 
-def arguments(command):
+def arguments(command, *, uv_options=False):
     # Ignore later commands and comments, but keep '#' inside a URL.
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
     lexer.whitespace_split = True
     lexer.commenters = ""
     for word in lexer:
         if word.startswith(("#", ";", "&", "|")):
+            break
+        if uv_options and word == "--":
             break
         yield word
 
@@ -57,7 +60,7 @@ def candidates(line):
     if UV_RUN.match(line):
         return [
             word.removeprefix("--with=")
-            for prev, word in pairwise(arguments(line))
+            for prev, word in pairwise(arguments(line, uv_options=True))
             if prev in {"--with", "-w"} or word.startswith("--with=")
         ]
     # A Python list may be unpacked into a pip call in a later cell.
@@ -87,7 +90,7 @@ def pins(suffix, text):
     return found
 
 
-def affected(name, version):
+def release_advisories(name, version):
     """Query one public release. Never follow redirects or download a distribution."""
     conn = HTTPSConnection("pypi.org", timeout=10)
     try:
@@ -110,12 +113,22 @@ def affected(name, version):
         or not isinstance(data["vulnerabilities"], list)
     ):
         raise ValueError("unexpected release metadata")
-    for entry in data["vulnerabilities"]:
-        if entry["withdrawn"] is None:
-            return True
-        if not isinstance(entry["withdrawn"], str) or not entry["withdrawn"]:
-            raise ValueError("invalid advisory status")
-    return False
+    return data["vulnerabilities"]
+
+
+def advisory_status(entries):
+    """Preserve a match even if a different record has a malformed withdrawal."""
+    hit = incomplete = False
+    for entry in entries:
+        try:
+            withdrawn = entry["withdrawn"]
+            if withdrawn is None:
+                hit = True
+            elif datetime.fromisoformat(withdrawn).tzinfo is None:
+                incomplete = True
+        except (KeyError, TypeError, ValueError):
+            incomplete = True
+    return hit, incomplete
 
 
 def documents(rev):
@@ -168,12 +181,13 @@ def scan(changed, report):
         return 2
     for (name, version), paths in sorted(sources.items()):
         try:
-            hit = affected(name, version)
+            hit, incomplete = advisory_status(release_advisories(name, version))
         except (*DATA_ERRORS, HTTPException):
+            hit, incomplete = False, True
+        if incomplete:
             failed += 1
             if not ci:
                 print(f"Could not verify {name}=={version}.", file=sys.stderr)
-            continue
         if not hit:
             continue
         matches += 1

@@ -27,6 +27,9 @@ def code_blocks(suffix, text):
         opening = None
         for match in FENCE.finditer(text):
             if opening is None:
+                # Backtick fences cannot contain a backtick in the info string.
+                if match[1][0] == "`" and "`" in match[2]:
+                    continue
                 opening = match
             elif match[1].startswith(opening[1]) and not match[2].strip():
                 yield text[opening.end() + 1 : match.start()]

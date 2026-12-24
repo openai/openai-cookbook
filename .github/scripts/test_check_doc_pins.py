@@ -67,6 +67,10 @@ class TestPins(unittest.TestCase):
             {("demo", "1"): 1, ("foo", "3"): 2, ("bar", "4"): 1, ("baz", "5"): 1},
         )
 
+    def test_inline_backticks_do_not_hide_the_next_fence(self):
+        text = "````includes ``` code````\n" + fence("pip install demo==3")
+        self.assertEqual(check.pins(".md", text), {("demo", "3"): 1})
+
     def test_notebook_uses_sources_only(self):
         content = json.dumps(
             {
@@ -118,7 +122,7 @@ class TestPins(unittest.TestCase):
             response = req.getresponse.return_value
             response.status = status
             response.read.return_value = json.dumps(payload).encode()
-            got = check.affected("tools-pkg", "1.0")
+            got = check.release_advisories("tools-pkg", "1.0")
             conn.assert_called_once_with("pypi.org", timeout=10)
             req.request.assert_called_once_with("GET", "/pypi/tools-pkg/1.0/json")
             req.close.assert_called_once()
@@ -126,11 +130,13 @@ class TestPins(unittest.TestCase):
 
     def test_release_results(self):
         pkg = {"info": {"name": "Tools_Pkg", "version": "1.0.0"}, "vulnerabilities": []}
-        self.assertFalse(self.fetch(pkg))
-        pkg["vulnerabilities"].append({"withdrawn": "2025-01-01", "id": "OLD"})
-        self.assertFalse(self.fetch(pkg))
+        self.assertEqual(check.advisory_status(self.fetch(pkg)), (False, False))
+        pkg["vulnerabilities"].append(
+            {"withdrawn": "2025-01-01T02:00:00Z", "id": "OLD"}
+        )
+        self.assertEqual(check.advisory_status(self.fetch(pkg)), (False, False))
         pkg["vulnerabilities"].append({"withdrawn": None, "id": "CURRENT"})
-        self.assertTrue(self.fetch(pkg))
+        self.assertEqual(check.advisory_status(self.fetch(pkg)), (True, False))
         for bad in [
             {},
             dict(pkg, info={"name": None, "version": "1.0"}),
@@ -142,8 +148,10 @@ class TestPins(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.fetch(pkg, status=302)
 
-    def run_scan(self, changed=False, report=False, lookup=None, posts=None):
-        before = {"examples/demo.md": fence("pip install old==1.2 same==1.0")}
+    def run_scan(
+        self, changed=False, report=False, lookup=None, posts=None, prior=None
+    ):
+        before = prior or {"examples/demo.md": fence("pip install old==1.2 same==1.0")}
         after = posts or {
             "examples/demo.md": fence("pip install old==1.2 same==1.1"),
             "articles/hello.md": fence("uv pip install same==1.1"),
@@ -162,7 +170,9 @@ class TestPins(unittest.TestCase):
         with (
             patch.object(check, "git", git),
             patch.object(
-                check, "affected", side_effect=lookup or (lambda *a: True)
+                check,
+                "release_advisories",
+                side_effect=lookup or (lambda *a: [{"withdrawn": None}]),
             ) as f,
         ):
             out = io.StringIO()
@@ -189,8 +199,18 @@ class TestPins(unittest.TestCase):
         code, _, queries = self.run_scan(changed=True, posts={"examples/demo.md": doc})
         self.assertEqual((code, queries), (1, [("old", "1.2")]))
 
+    def test_uv_program_argument_does_not_mask_a_new_install(self):
+        prior = {
+            "examples/demo.md": fence("uv run -- python app.py --with sample==1.0")
+        }
+        posts = {
+            "examples/demo.md": fence("uv run --with sample==1.0 -- python app.py")
+        }
+        code, _, queries = self.run_scan(changed=True, prior=prior, posts=posts)
+        self.assertEqual((code, queries), (1, [("sample", "1.0")]))
+
     def test_changed_healthy_pin_passes_and_unavailable_data_fails(self):
-        self.assertEqual(self.run_scan(changed=True, lookup=lambda *a: False)[0], 0)
+        self.assertEqual(self.run_scan(changed=True, lookup=lambda *a: [])[0], 0)
         code, out, _ = self.run_scan(changed=True, lookup=TimeoutError("private"))
         self.assertEqual(code, 2)
         self.assertNotIn("private", out)
@@ -201,11 +221,22 @@ class TestPins(unittest.TestCase):
         code, _, queries = self.run_scan(changed=True, posts={"examples/demo.md": doc})
         self.assertEqual((code, queries), (2, []))
 
+    def test_invalid_advisories_do_not_hide_matches_in_the_same_release(self):
+        active = {"withdrawn": None}
+        for bad in [{}, None, {"withdrawn": " "}, {"withdrawn": "not-a-date"}]:
+            for records in [[active, bad], [bad, active]]:
+                code, out, _ = self.run_scan(
+                    report=True, lookup=lambda *args, entries=records: entries
+                )
+                self.assertEqual(code, 2)
+                self.assertIn("::warning::", out)
+                self.assertNotIn("demo.md", out)
+
     def test_reports_do_not_hide_matches_when_a_check_fails(self):
         def response(name, version):
             if name == "old":
                 raise OSError("server diagnostic")
-            return True
+            return [{"withdrawn": None}]
 
         for report in (False, True):
             code, out, queries = self.run_scan(report=report, lookup=response)

@@ -352,6 +352,6 @@ def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> 
     assert "private transcript" not in turn["error_message"]
     assert not turn.get("goal_completion_grade")
     summary = json.loads((out / "summary.json").read_text())
-    assert summary["failed_simulations"] == 1
+    assert summary["total_simulations"] == summary["failed_simulations"] == 1
     assert summary["real_time"] is True
     assert summary["simulation_settings"]["sim_cs_order_status"]["max_turns"] == 3

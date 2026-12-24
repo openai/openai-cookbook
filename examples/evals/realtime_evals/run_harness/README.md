@@ -19,6 +19,8 @@ uv run --locked --no-dev python shared/scripts/validate_eval_output.py --harness
 
 ## Check the outcome
 
+The scorecard counts each simulation once. If any turn fails to run or to receive a grade, the simulation counts as failed. The turn chart counts each row separately. Check the grades to see whether the caller achieved the goal.
+
 1. Open the printed directory under `run_harness/results/`. Check each row's `status` in `results.csv` before interpreting its scores.
 2. Compare the order ID in the first tool request with the scenario. Check the assistant's answer against the mock output. A caller can finish before the turn limit.
 3. Read the turn grades and rationales. The last row of the first scenario also has `goal_completion_grade` and `goal_completion_rationale`. These reflect the judge's assessment. Human review can catch problems that the rubric misses.

@@ -1039,6 +1039,7 @@ async def run_evals() -> None:
 
     summary_path = run_dir / "summary.json"
     summary_dict = summary.to_flat_summary()
+    summary_dict["total_simulations"] = total_simulations
     record_settings(summary_dict, settings)
     summary_path.write_text(json.dumps(summary_dict, indent=2), encoding="utf-8")
     if not args.skip_plots:

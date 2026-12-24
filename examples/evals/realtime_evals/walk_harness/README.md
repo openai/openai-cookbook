@@ -1,71 +1,34 @@
-# Walk Harness
+# Compare responses to a saved call
 
-The walk harness replays saved audio to make realtime eval runs comparable.
-It streams G.711 mu-law WAV files in fixed-size chunks, commits the user turn
-manually (VAD off), and records responses, tool calls, and latency metrics.
+Replay a fixed recording to isolate a change to the model, tools, or prompt. The [bundled dataset](data/customer_service_synthetic.csv) includes AI-generated calls in 8 kHz mono G.711 μ-law WAV format. You can replay them without FFmpeg.
 
-## What it does
+Complete the [offline setup](../README.md#check-the-data-offline) and run these commands in `examples/evals/realtime_evals`. Set `OPENAI_API_KEY` in your environment. The first command sends one recording, the system prompt, and tool definitions to `gpt-realtime-2.1` and incurs charges. The second checks saved results locally.
 
-- Loads a CSV with the crawl columns (excluding `expected_keywords`) plus `audio_path`.
-- Streams saved audio in fixed chunk sizes (default 20 ms) at a deterministic cadence.
-- Commits the input buffer explicitly to avoid VAD variability.
-- Captures transcript deltas, audio deltas, tool calls, and completion events.
-- Writes `results.csv` and `summary.json` with accuracy and latency stats.
-- Renders styled PNG plots under `results/<run>/plots/` by default.
-- Stores a JSONL stream of all realtime events per example under `results/<run>/events/`.
+Keep the generated results private and delete the run directory after review. Leave the bundled phone recordings in place.
 
-## Files
-
-- `walk_harness/generate_audio.py`: Generates G.711 mu-law WAV files from the
-  crawl CSV using TTS + ffmpeg.
-- `walk_harness/data/customer_service_synthetic.csv`: Walk dataset with
-  `audio_path` pointing to WAV files.
-- `walk_harness/run_realtime_evals.py`: Runs the walk evals.
-- `walk_harness/results/<run>/events/*.jsonl`: Event logs per datapoint.
-- `walk_harness/results/<run>/audio/<example_id>/output.wav`: Assistant output audio per datapoint.
-
-## How to run
-
-1) Install ffmpeg (required for mu-law WAV encoding):
-
-```
-brew install ffmpeg
+```bash
+uv run --locked --no-dev python walk_harness/run_realtime_evals.py --live --max-examples 1
+uv run --locked --no-dev python shared/scripts/validate_eval_output.py --harness walk
 ```
 
-2) Generate audio assets:
+Inspect the printed run directory under `walk_harness/results/`. For `cs_001`, compare `pred_tool_call` and `pred_tool_call_arg` with `get_order_status` and order `A12345`. Replaying the same bytes keeps the input fixed. The model's response can vary. Listen to the original file and check the event log before changing the prompt.
 
+## Supply your own recording
+
+Add `audio_path` to the [crawl columns](../crawl_harness/README.md#change-one-variable). Keep the `user_text` column. You can leave the transcript blank when you supply a recording. Crawl and audio generation need text to synthesize speech. Relative paths start at the CSV's parent directory. Use `--data-csv` to choose the manifest. Validate it first with `shared/scripts/validate_eval_input.py --harness walk --data-path` followed by its path. Use only recordings and paths you have permission to send and store.
+
+## Generate one optional recording
+
+This example needs [FFmpeg](https://ffmpeg.org/) on your PATH. It reads the first fictional order from the bundled CSV. The generator makes a paid Realtime request for AI speech. The final command makes another paid request to test the assistant. The two calls use `gpt-realtime-2.1` by default.
+
+```bash
+work=$(mktemp -d)
+head -n 2 crawl_harness/data/customer_service_synthetic.csv > "$work/caller.csv"
+uv run --locked --no-dev python walk_harness/generate_audio.py --live \
+  --source-csv "$work/caller.csv" --output-dir "$work/audio" --output-csv "$work/replay.csv"
+uv run --locked --no-dev python shared/scripts/validate_eval_input.py --harness walk --data-path "$work/replay.csv"
+uv run --locked --no-dev python walk_harness/run_realtime_evals.py --live \
+  --data-csv "$work/replay.csv" --max-examples 1
 ```
-python walk_harness/generate_audio.py
-```
 
-3) Run the eval harness:
-
-```
-python walk_harness/run_realtime_evals.py
-```
-
-4) Quick smoke test:
-
-```
-python walk_harness/run_realtime_evals.py --max-examples 2
-```
-
-## Inputs and audio format
-
-- The dataset CSV must include an `audio_path` column pointing to WAV files.
-- This harness currently expects **G.711 mu-law** audio at **8 kHz** (`g711_ulaw`), which
-  is a common telephony format and makes runs more realistic than pure PCM.
-- Output audio is saved as **PCM16 WAV** (typically 24 kHz) for easy playback.
-
-## Adapting the harness
-
-- Change the model or voice via CLI flags (`--model`, `--voice`).
-- Override the system prompt and tools with `--system-prompt-file` and `--tools-file`.
-- Update chunking and cadence with `--chunk-ms` and `--real-time`.
-- Use `--skip-plots` if you only want CSV/JSON artifacts.
-- Swap datasets with `--data-csv` (ensure it includes `audio_path`).
-- Use a different audio format only if the Realtime API supports it. The default
-  is `g711_ulaw` at 8 kHz to match the saved WAV files. Output audio is stored
-  as PCM16 WAV for easy listening.
-- Replace `walk_harness/data/customer_service_synthetic.csv` with your own CSV
-  and regenerate audio assets using `generate_audio.py`.
+Listen to `$work/audio/cs_001.wav` and check the saved result. The generator processes every row of its input. Give it a fresh output directory under the manifest's parent. Existing targets require `--overwrite`, which regenerates all selected recordings. Keep files private and delete the temporary directory and the generated results after review.

@@ -61,6 +61,8 @@ on:
       - 'examples/gpt_live_guardrails/test_recorded_demos.py'
       - 'examples/decisions/**'
       - 'examples/evals/imagegen_evals/**'
+      - 'examples/Realtime_eval_guide.md'
+      - 'images/realtime_eval_page_*.png'
       - 'examples/evals/realtime_evals/**'
       - 'examples/multimodal/image_evals.md'
       - 'images/base_woman.png'

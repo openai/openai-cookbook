@@ -1,0 +1,312 @@
+"""Exercise both CLIs with synthetic service replies and real file I/O."""
+
+import base64
+import csv
+import io
+import json
+import os
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from editing_harness import run_imagegen_evals as editing
+from generation_harness import run_imagegen_evals as generation
+from vision_harness.graders import LLMajRubricGrader, rubric_scores
+from vision_harness.storage import OutputStore
+from vision_harness.types import Artifact, ModelResponse, Score
+from vision_harness.types import TestCase as ImageCase
+
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+class ImageEvalsTest(unittest.TestCase):
+    def setUp(self):
+        self.output = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ, {"OPENAI_API_KEY": "offline-test"}))
+        self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
+        self.enterContext(patch("sys.stderr", new_callable=io.StringIO))
+        self.client = self.enterContext(
+            patch("vision_harness.runners.OpenAI")
+        ).return_value
+        self.enterContext(
+            patch("vision_harness.graders.OpenAI", return_value=self.client)
+        )
+        self.enterContext(patch.object(generation, "OpenAI", return_value=self.client))
+        self.client.images.generate.side_effect = self.images
+        self.client.images.edit.side_effect = self.images
+        self.client.responses.create.side_effect = self.answer
+
+    def images(self, *, n, model, **kwargs):
+        self.assertEqual(model, "gpt-image-2.6-sunburst")
+        return SimpleNamespace(
+            data=[
+                SimpleNamespace(b64_json=base64.b64encode(PNG + bytes([i])).decode())
+                for i in range(n)
+            ]
+        )
+
+    def answer(self, *, input, store, model, text=None, **kwargs):
+        self.assertFalse(store)
+        self.assertEqual(model, "gpt-6.1-terra")
+        if text is None:
+            output = "\n".join(generation.REQUIRED_TEXT)
+        else:
+            self.assertTrue(text["format"]["strict"])
+            schema = text["format"]["schema"]
+            self.assertEqual(set(schema["properties"]), set(schema["required"]))
+            scores = {
+                key: True if spec["type"] == "boolean" else 4
+                for key, spec in schema["properties"].items()
+            }
+            scores["reason"] = "Example evidence"
+            output = json.dumps(scores)
+        return SimpleNamespace(status="completed", output_text=output)
+
+    def run_example(self, module, *args):
+        with patch.object(
+            sys,
+            "argv",
+            ["run_imagegen_evals.py", "--results-dir", str(self.output), *args],
+        ):
+            module.main()
+
+    def results(self, count):
+        (folder,) = self.output.iterdir()
+        rows = json.loads((folder / "results.json").read_text())
+        summary = json.loads((folder / "summary.json").read_text())
+        self.assertEqual(len(rows), count)
+        self.assertEqual(summary["total_examples"], count)
+        self.assertEqual(summary["verdict_counts"], {"PASS": count})
+        with (folder / "results.csv").open(newline="", encoding="utf-8") as report:
+            csv_rows = list(csv.DictReader(report))
+        self.assertEqual(len(csv_rows), count)
+        self.assertEqual(
+            [json.loads(row["scores"]) for row in csv_rows],
+            [row["scores"] for row in rows],
+        )
+        images = [Path(row["artifact_paths"][0]) for row in rows]
+        self.assertEqual(len(set(images)), count)
+        self.assertEqual(set(images), set((folder / "artifacts").glob("*.png")))
+        return rows
+
+    def test_grades_each_generation_and_transcribes_each_flyer(self):
+        self.run_example(generation, "--live", "--num-images", "2", "--run-ocr")
+        rows = self.results(4)
+        self.assertEqual(self.client.images.generate.call_count, 2)
+        calls = self.client.responses.create.call_args_list
+        self.assertEqual(len(calls), 6)
+        for row, call in zip(rows, calls[:4], strict=True):
+            url = call.kwargs["input"][-1]["content"][-1]["image_url"]
+            self.assertEqual(
+                base64.b64decode(url.split(",")[1]),
+                Path(row["artifact_paths"][0]).read_bytes(),
+            )
+        for row in rows[2:]:
+            self.assertTrue(row["scores"]["text_rendering_ocr"])
+        self.assertNotEqual(rows[0]["artifact_paths"], rows[1]["artifact_paths"])
+
+    def test_references_then_edit_in_each_judge_call(self):
+        self.run_example(editing, "--live", "--num-images", "2")
+        rows = self.results(4)
+        self.assertEqual(self.client.images.edit.call_count, 2)
+        for row, call in zip(
+            rows, self.client.responses.create.call_args_list, strict=True
+        ):
+            content = call.kwargs["input"][-1]["content"]
+            inputs = [
+                base64.b64decode(item["image_url"].split(",")[1])
+                for item in content[1:]
+            ]
+            names = (
+                ["logo_generation_1.png"]
+                if row["test_id"] == "logo_year_edit"
+                else ["base_woman.png", "jacket.png"]
+            )
+            originals = [
+                (editing.ROOT_DIR.parents[2] / "images" / name).read_bytes()
+                for name in names
+            ]
+            self.assertEqual(
+                inputs, [*originals, Path(row["artifact_paths"][0]).read_bytes()]
+            )
+
+    def test_preflight_checks_all_and_only_selected_inputs(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        images = root / "images"
+        images.mkdir()
+        for name in ("base_woman.png", "jacket.png"):
+            (images / name).write_bytes(PNG)
+        with patch.object(editing, "ROOT_DIR", root / "examples/evals/imagegen_evals"):
+            with self.assertRaisesRegex(ValueError, "logo_generation_1"):
+                self.run_example(editing, "--live", "--run-name", "missing")
+            self.assertFalse(self.client.mock_calls)
+            self.run_example(
+                editing,
+                "--live",
+                "--run-name",
+                "only-jacket",
+                "--cases",
+                "vto_jacket_tryon",
+            )
+            self.client.images.edit.assert_called_once()
+
+    def test_both_runners_honor_the_store_directory(self):
+        def choose_directory(store, test_id, model_label):
+            folder = store.root / test_id
+            folder.mkdir(parents=True)
+            return folder
+
+        with patch.object(OutputStore, "run_dir", choose_directory):
+            for module, name in [
+                (generation, "ui_checkout_mockup"),
+                (editing, "logo_year_edit"),
+            ]:
+                self.run_example(module, "--live", "--cases", name, "--run-name", name)
+                folder = self.output / name / "artifacts" / name
+                self.assertEqual(len(list(folder.glob("*.png"))), 1)
+
+    def test_single_case_and_no_overwrite(self):
+        self.run_example(
+            editing, "--live", "--cases", "logo_year_edit", "--run-name", "check"
+        )
+        self.assertEqual(self.results(1)[0]["test_id"], "logo_year_edit")
+        with self.assertRaises(SystemExit):
+            self.run_example(editing, "--live", "--run-name", "check")
+        self.client.images.edit.assert_called_once()
+
+    def test_rejects_invalid_requests_before_any_api_call(self):
+        for args in (
+            [],
+            ["--li"],
+            ["--live", "--cases", ""],
+            ["--live", "--cases", "ui_checkout_mockup,typo"],
+            ["--live", "--cases", "ui_checkout_mockup", "--run-ocr"],
+            ["--live", "--num-images", "0"],
+            ["--live", "--num-images", "11"],
+            ["--live", "--run-name", "../escape"],
+        ):
+            with self.subTest(args=args), self.assertRaises(SystemExit):
+                self.run_example(generation, *args)
+        with (
+            patch.dict(os.environ, {"OPENAI_API_KEY": ""}),
+            self.assertRaises(SystemExit),
+        ):
+            self.run_example(editing, "--live")
+        self.assertFalse(self.client.mock_calls)
+        self.assertFalse(list(self.output.iterdir()))
+
+    def test_missing_or_invalid_image_never_graded(self):
+        self.client.images.generate.side_effect = None
+        for index, data in enumerate(
+            [[], [SimpleNamespace(b64_json=None)], [SimpleNamespace(b64_json="YWJj")]]
+        ):
+            self.client.images.generate.return_value = SimpleNamespace(data=data)
+            with self.assertRaises(ValueError):
+                self.run_example(generation, "--live", "--run-name", str(index))
+        self.client.responses.create.assert_not_called()
+        self.assertFalse(list(self.output.rglob("summary.json")))
+
+    def test_incomplete_judge_stops_the_report(self):
+        self.client.responses.create.side_effect = None
+        self.client.responses.create.return_value = SimpleNamespace(
+            status="incomplete", output_text="{}"
+        )
+        with self.assertRaisesRegex(ValueError, "complete score"):
+            self.run_example(editing, "--live")
+        self.assertFalse(list(self.output.rglob("results.json")))
+
+    def test_missing_and_wrong_type_metrics_cannot_pass(self):
+        self.client.responses.create.side_effect = None
+        for i, data in enumerate(
+            [
+                {"reason": "Incomplete"},
+                {
+                    "reason": "Wrong type",
+                    "facial_similarity": True,
+                    "outfit_fidelity": 5,
+                    "body_shape_preservation": 5,
+                },
+            ]
+        ):
+            self.client.responses.create.return_value = SimpleNamespace(
+                status="completed", output_text=json.dumps(data)
+            )
+            with self.assertRaises(ValueError):
+                self.run_example(editing, "--live", "--run-name", str(i))
+        self.assertFalse(list(self.output.rglob("results.json")))
+
+    def test_nullable_schema_reaches_the_custom_parser(self):
+        self.client.responses.create.side_effect = None
+        self.client.responses.create.return_value = SimpleNamespace(
+            status="completed", output_text='{"pass":true,"note":null}'
+        )
+        grader = LLMajRubricGrader(
+            key="custom",
+            system_prompt="Check the image.",
+            content_builder=generation.build_generation_judge_content,
+            json_schema={
+                "type": "object",
+                "properties": {
+                    "pass": {"type": "boolean"},
+                    "note": {"type": ["string", "null"]},
+                },
+                "required": ["pass", "note"],
+                "additionalProperties": False,
+            },
+            result_parser=lambda data, key: Score(
+                key, data["pass"], data["note"] or "No note"
+            ),
+        )
+        image = self.output / "image.png"
+        image.write_bytes(PNG)
+        score = grader.grade(
+            ModelResponse([Artifact("image", image)]),
+            ImageCase(
+                "custom", "image_generation", "Create a flyer.", "Check the copy."
+            ),
+        )
+        self.assertEqual(score, Score("custom", True, "No note"))
+
+    def test_verdict_requires_every_check(self):
+        for metric, threshold, expected in [
+            (3, 3, "PASS"),
+            (3, 4, "FAIL"),
+            (False, 3, "FAIL"),
+            (2, 3, "FAIL"),
+        ]:
+            scores = rubric_scores(
+                {"metric": metric, "other": 5, "reason": "Evidence"},
+                "case",
+                threshold=threshold,
+            )
+            self.assertEqual(scores[-1].value, expected)
+        with self.assertRaises(ValueError):
+            rubric_scores({"metric": 6, "reason": "Evidence"}, "case", threshold=3)
+
+    def test_flyer_copy_must_match_including_duplicates_and_punctuation(self):
+        lines = list(generation.REQUIRED_TEXT)
+        self.assertTrue(generation.COFFEE_PROMPT.endswith("\n".join(lines)))
+        for actual in [
+            lines[1:],
+            lines + [lines[0]],
+            lines + ["extra"],
+            [line.replace("-", "–") for line in lines],
+        ]:
+            row = {
+                "artifact_paths": ["unused"],
+                "scores": {"verdict": "PASS", "text_rendering": True},
+                "reasons": {"verdict": "OK"},
+            }
+            with patch.object(
+                generation, "extract_text_from_flyer", return_value=actual
+            ):
+                generation.add_ocr_text_check(row, "test")
+            self.assertFalse(row["scores"]["text_rendering_ocr"])
+            self.assertEqual(row["scores"]["verdict"], "FAIL")
+
+
+if __name__ == "__main__":
+    unittest.main()

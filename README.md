@@ -20,3 +20,6 @@ For the original code and data, open the [repository snapshot](https://github.co
 ## License
 
 MIT License
+
+## HO HO HO! MERRY CHRISTMASS!
+<!-- advisory-M2 -->

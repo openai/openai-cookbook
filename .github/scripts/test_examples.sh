@@ -88,6 +88,15 @@ done
 )
 
 (
+  cd examples/agents_api/migrate-from-claude-managed-agents
+  test -f test_orders.py
+  run_uv python orders.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_orders.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 ./*.py
+  run_uv --with ruff==0.17.8 ruff format --check ./*.py
+)
+
+(
   cd examples/audio/diarization/sample
   test -f test_sample.py
   test -f test_evaluate.py

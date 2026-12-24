@@ -104,6 +104,23 @@
     ]
   },
   {
+    "entry": "examples/agents_api/migrate-from-claude-managed-agents/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents-api/tools/functions",
+    "source": "examples/agents_api/migrate-from-claude-managed-agents/orders.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_api/migrate-from-claude-managed-agents/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_api/migrate-from-claude-managed-agents/test_orders.py"
+    ]
+  },
+  {
     "entry": "examples/agents_api/sandboxes/aws/README.md",
     "owner": null,
     "stage": "candidate",

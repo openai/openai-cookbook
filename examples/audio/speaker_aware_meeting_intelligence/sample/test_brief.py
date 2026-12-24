@@ -79,6 +79,47 @@ class MeetingTests(unittest.TestCase):
         first, second = self.parse.call_args_list
         self.assertEqual(first, second)
 
+    def test_citations_and_hash_use_the_transcript_read_for_each_run(self):
+        first = {"speaker": "S1", "start": 0.0, "end": 2.0, "text": "Plan A"}
+        second = {"speaker": "S2", "start": 3.0, "end": 6.0, "text": "Plan B"}
+        original = json.dumps({**self.source, "segments": [first]}, indent=2).encode()
+        replacement = json.dumps({**self.source, "segments": [second]}).encode()
+        self.path.write_bytes(original)
+        # Either version supports this topic. Only one supplied the evidence.
+        self.parse.return_value.output_parsed = brief.Brief(
+            notes=[brief.Note(kind="topic", turn=1, text="Plan")]
+        )
+
+        def replace_during_request(**_):
+            self.path.write_bytes(replacement)
+            return self.parse.return_value
+
+        self.parse.side_effect = replace_during_request
+        self.run_live()
+        self.assertEqual(self.path.read_bytes(), replacement)
+        saved = self.result.read_bytes()
+        self.parse.side_effect = None
+        retry = self.root / "retry"
+        self.run_live(retry)
+        self.assertEqual(self.result.read_bytes(), saved)
+
+        initial_call, retry_call = self.parse.call_args_list
+        for call, data, turn, output in (
+            (initial_call, original, first, saved),
+            (retry_call, replacement, second, (retry / "brief.json").read_bytes()),
+        ):
+            with self.subTest(speaker=turn["speaker"]):
+                sent = json.loads(call.kwargs["input"])
+                self.assertEqual(
+                    sent,
+                    [{"turn": 1, "speaker": turn["speaker"], "text": turn["text"]}],
+                )
+                report = json.loads(output)
+                self.assertEqual(
+                    report["source_sha256"], hashlib.sha256(data).hexdigest()
+                )
+                self.assertEqual(report["notes"][0]["evidence"], turn)
+
     def test_request_and_evidence_use_masked_turns(self):
         self.source["windows"] = [{"comment": "PRIVATE_METADATA"}]
         self.turns[1]["text"] = (

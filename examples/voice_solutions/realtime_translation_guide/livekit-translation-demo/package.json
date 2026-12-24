@@ -17,7 +17,7 @@
     "@next/env": "16.1.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "livekit-client": "2.17.3",
+    "livekit-client": "2.26.3",
     "livekit-server-sdk": "2.15.0",
     "lucide-react": "^1.8.0",
     "next": "16.4.5",
@@ -43,9 +43,9 @@
     "prettier-plugin-tailwindcss": "^0.7.2",
     "tailwindcss": "^4.1.18",
     "typescript": "5.9.3",
-    "typescript-eslint": "^8.50.0"
+    "typescript-eslint": "^8.76.0"
   },
-  "packageManager": "pnpm@10.23.0",
+  "packageManager": "pnpm@10.34.10",
   "pnpm": {
     "ignoredBuiltDependencies": [
       "msw"

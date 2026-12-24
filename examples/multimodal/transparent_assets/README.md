@@ -21,7 +21,7 @@ See the [Image API guide](https://developers.openai.com/api/docs/guides/image-ge
 
 Every run creates a new `png-review-*` directory under the current directory. It contains the PNG files and, after a successful run, `index.html`. The files are local and the sample never replaces a bundled image. You can delete the generated directory after review.
 
-If a request or image check fails, inspect the partial directory before retrying. A request may have been billed. The runner disables SDK retries and keeps earlier validated PNGs. A rerun uses a fresh directory and requests each selected name again. It won't reuse partial results.
+If a request, image check or save fails, inspect the output directory before retrying. Each PNG gets its final filename only after the entire file has been written and closed. Ignore any leftover `.tmp` files. A request may have been billed. The runner disables SDK retries and keeps earlier validated PNGs. A rerun uses a fresh directory and requests each selected name again. It won't reuse partial results.
 
 The command below makes **four paid image requests** at high quality, one per name. For one request, keep only `merchandise-design` after `--generate`. See [prompts.py](prompts.py) or use `--help` for the full set of names.
 
@@ -33,7 +33,7 @@ Open the new path. Check that exactly the chosen cards show the model name. The 
 
 ## Test and maintain the sample
 
-Run these commands in this directory. Tests cover the bundled CLI, corrupt and opaque images, mock responses, credentials, and failures between requests. They make no paid calls.
+Run these commands in this directory. Tests cover the bundled CLI, corrupt and opaque images, mock responses, credentials, interrupted writes and failures between requests. They make no paid calls.
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_assets.py -v

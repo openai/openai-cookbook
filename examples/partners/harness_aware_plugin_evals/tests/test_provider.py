@@ -1,6 +1,7 @@
 """Exercise the real stdio boundary and keep CI independent of hosted services."""
 
 import contextlib
+import errno
 import io
 import json
 import os
@@ -14,7 +15,7 @@ from unittest.mock import AsyncMock, patch
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from codex_plugin import install, run_codex
+from codex_plugin import install, plugin_home, run_codex
 from evaluate import main, standalone
 from grading import CASES, HERE, grade
 from server import GUIDANCE
@@ -164,3 +165,38 @@ class EntryPointTests(unittest.TestCase):
             self.assertIn("--ephemeral", command)
             self.assertNotIn("UNRELATED", run.call_args.kwargs["env"])
             self.assertFalse(Path(run.call_args.kwargs["cwd"]).exists())
+
+    def test_cleanup_retries_without_rerunning_codex(self):
+        with (
+            TemporaryDirectory() as folder,
+            patch("codex_plugin.TemporaryDirectory") as create,
+            patch("codex_plugin.time.sleep"),
+            patch("codex_plugin.shutil.which", return_value="codex"),
+            patch("codex_plugin.subprocess.run") as run,
+            patch("codex_plugin.parse_events") as parse,
+            patch.dict(os.environ, OPENAI_API_KEY="unused"),
+        ):
+            directory = create.return_value
+            directory.name = folder
+            directory.cleanup.side_effect = [OSError(errno.ENOTEMPTY, "busy"), None]
+            run.return_value = SimpleNamespace(returncode=0, stdout="")
+            self.assertIs(run_codex("test", False), parse.return_value)
+            self.assertEqual(directory.cleanup.call_count, 2)
+            self.assertEqual(
+                [c.args[0][1] for c in run.call_args_list], ["plugin", "exec"]
+            )
+
+    def test_cleanup_surfaces_persistent_or_unrelated_errors(self):
+        for code, attempts in ((errno.ENOTEMPTY, 4), (errno.EACCES, 1)):
+            with (
+                self.subTest(code=code),
+                patch("codex_plugin.TemporaryDirectory") as create,
+                patch("codex_plugin.time.sleep"),
+            ):
+                directory = create.return_value
+                directory.name = "test-home"
+                directory.cleanup.side_effect = OSError(code, "cleanup")
+                with self.assertRaises(OSError) as failed, plugin_home():
+                    pass
+                self.assertEqual(failed.exception.errno, code)
+                self.assertEqual(directory.cleanup.call_count, attempts)

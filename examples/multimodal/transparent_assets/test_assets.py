@@ -1,12 +1,13 @@
 """Offline regression tests for the transparent PNG example."""
 
 import base64
+import errno
 import io
 import os
 import sys
 import unittest
 import zlib
-from contextlib import chdir, redirect_stderr, redirect_stdout
+from contextlib import chdir, contextmanager, redirect_stderr, redirect_stdout
 from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -214,6 +215,61 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(first.read_bytes(), fresh)
         self.assertFalse(list(self.root.rglob("design-sticker.png")))
         self.assertFalse(list(self.root.rglob("index.html")))
+
+    def test_partial_write_does_not_publish_a_png(self):
+        self.check_interrupted_save("disk full")
+
+    def test_short_write_does_not_publish_a_png(self):
+        self.check_interrupted_save("short write")
+
+    def test_close_failure_does_not_publish_a_png(self):
+        self.check_interrupted_save("close")
+
+    def check_interrupted_save(self, failure):
+        first, last = "design-app-icon", "design-sticker"
+        fresh = fixture(visible=5000)
+        self.generate.return_value.data = [
+            SimpleNamespace(b64_json=base64.b64encode(fresh).decode())
+        ]
+        open_file = Path.open
+
+        @contextmanager
+        def interrupted(file):
+            with file:
+
+                def write(data):
+                    if failure == "close":
+                        return file.write(data)
+                    count = file.write(data[:24])
+                    if failure == "disk full":
+                        raise OSError(errno.ENOSPC, "no space left")
+                    return count
+
+                yield SimpleNamespace(write=write)
+            if failure == "close":
+                raise OSError("close failed")
+
+        def open_output(path, mode="r", *args, **kwargs):
+            file = open_file(path, mode, *args, **kwargs)
+            if mode == "xb" and path.name.startswith(last + "."):
+                return interrupted(file)
+            return file
+
+        with (
+            patch.dict(
+                ASSETS, {name: ("Test pattern", "100x100") for name in (first, last)}
+            ),
+            patch.object(Path, "open", open_output),
+            self.assertRaisesRegex(SystemExit, "Review stopped"),
+        ):
+            self.cli("--generate", first, last)
+
+        self.assertEqual(self.generate.call_count, 2)
+        (directory,) = self.root.iterdir()
+        self.assertEqual((directory / f"{first}.png").read_bytes(), fresh)
+        self.assertFalse((directory / f"{last}.png").exists())
+        self.assertFalse(list(directory.glob("*.tmp")))
+        self.assertFalse((directory / "index.html").exists())
 
     def test_missing_template_prevents_spending(self):
         with patch.object(assets, "HERE", self.root), self.assertRaises(SystemExit):

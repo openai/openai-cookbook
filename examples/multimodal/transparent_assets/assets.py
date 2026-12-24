@@ -115,9 +115,19 @@ def run(names: list[str]) -> Path:
     percentages = {}
 
     def save(name: str, data: bytes, size: str | None = None) -> None:
-        percentages[name] = inspect_png(data, size)
-        with (output / f"{name}.png").open("xb") as file:
-            file.write(data)
+        percentage = inspect_png(data, size)
+        # A failed write or close must never leave a partial PNG under its final name.
+        pending = output / f"{name}.png.tmp"
+        stream = pending.open("xb")
+        try:
+            with stream as file:
+                if file.write(data) != len(data):
+                    raise OSError("Incomplete PNG write.")
+            pending.rename(output / f"{name}.png")
+        except OSError:
+            pending.unlink(missing_ok=True)
+            raise
+        percentages[name] = percentage
 
     try:
         # Check local files first so a missing fixture cannot waste a paid call.

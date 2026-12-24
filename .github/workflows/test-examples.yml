@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'examples/agents_sdk/security_scanners/**'
+      - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
       - 'examples/agents_api/**'

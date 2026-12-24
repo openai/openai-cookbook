@@ -798,11 +798,17 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/voice-agents",
-    "source": null,
-    "models": null,
+    "source": "examples/evals/realtime_evals/walk_harness/run_realtime_evals.py",
+    "models": [
+      "gpt-realtime-2.1",
+      "gpt-6.3-astra",
+      "gpt-transcribe"
+    ],
     "dependencies": [
+      "examples/evals/realtime_evals/pyproject.toml",
+      "examples/evals/realtime_evals/uv.lock",
       "examples/evals/realtime_evals/requirements.txt",
-      "examples/evals/realtime_evals/pyproject.toml"
+      "examples/evals/realtime_evals/requirements-dev.txt"
     ],
     "tests": [
       "examples/evals/realtime_evals/tests/test_dynamic_result_columns.py",
@@ -810,6 +816,7 @@
       "examples/evals/realtime_evals/tests/test_failure_rows.py",
       "examples/evals/realtime_evals/tests/test_graders.py",
       "examples/evals/realtime_evals/tests/test_plotting_utils.py",
+      "examples/evals/realtime_evals/tests/test_realtime_cli.py",
       "examples/evals/realtime_evals/tests/test_realtime_harness_utils.py",
       "examples/evals/realtime_evals/tests/test_results_viewer.py",
       "examples/evals/realtime_evals/tests/test_results_viewer_app.py",

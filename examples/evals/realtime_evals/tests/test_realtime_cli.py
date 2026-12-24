@@ -1,0 +1,319 @@
+"""CLI regressions with the bundled customer-service fixtures and no network."""
+
+import csv
+import json
+import sys
+from contextlib import nullcontext
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from crawl_harness import run_realtime_evals as crawl
+from run_harness import run_realtime_evals as run
+from shared.realtime_harness_utils import create_run_dir
+from walk_harness import generate_audio
+from walk_harness import run_realtime_evals as walk
+
+
+def write_cases(path: Path, *ids: str) -> None:
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["example_id", "user_text", "gt_tool_call", "gt_tool_call_arg"])
+        for case in ids:
+            writer.writerow([case, "Where is my order?", "", ""])
+
+
+def test_caller_ids_preserve_leading_zeros(tmp_path: Path) -> None:
+    source = tmp_path / "cases.csv"
+    write_cases(source, "01", "1")
+    assert crawl.load_dataset(source)["example_id"].tolist() == ["01", "1"]
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        ("x", "x"),
+        ("A", "a"),
+        ("café", "cafe\u0301"),
+        ("",),
+        ("a/b",),
+        ("a\\b",),
+        ("..",),
+    ],
+)
+def test_reject_ambiguous_case_names(tmp_path: Path, ids: tuple[str, ...]) -> None:
+    source = tmp_path / "cases.csv"
+    write_cases(source, *ids)
+    with pytest.raises(ValueError):
+        crawl.load_dataset(source)
+
+
+def test_existing_runs_are_never_reused(tmp_path: Path) -> None:
+    run_dir = create_run_dir(tmp_path, "replay")
+    with pytest.raises(FileExistsError):
+        create_run_dir(tmp_path, "replay")
+    assert run_dir.is_dir()
+
+
+@pytest.mark.parametrize("runner", [crawl, walk, run])
+def test_negative_limit_does_not_start_a_full_evaluation(monkeypatch, runner) -> None:
+    monkeypatch.setattr(sys, "argv", ["evaluate", "--live", "--max-examples", "-1"])
+    with pytest.raises(SystemExit) as error:
+        runner.parse_args()
+    assert error.value.code == 2
+
+
+def test_failed_caller_persists_diagnostics_and_exits_nonzero(
+    monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "crawl",
+            "--live",
+            "--max-examples",
+            "1",
+            "--skip-plots",
+            "--results-dir",
+            str(tmp_path),
+            "--run-name",
+            "demo",
+        ],
+    )
+    monkeypatch.setattr(crawl, "AsyncOpenAI", lambda: nullcontext(object()))
+    caller = AsyncMock(side_effect=ValueError("missing audio"))
+    monkeypatch.setattr(crawl, "synthesize_caller", caller)
+    with pytest.raises(SystemExit, match="evaluation failed"):
+        crawl.main()
+    caller.assert_awaited_once()
+    with (tmp_path / "demo/results.csv").open(newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert row["status"] == "failed" and row["error_type"] == "ValueError"
+    assert (tmp_path / "demo/summary.json").is_file()
+
+
+def test_failed_conversion_preserves_old_audio_and_manifest(
+    monkeypatch, tmp_path: Path
+) -> None:
+    source = tmp_path / "source.csv"
+    write_cases(source, "one")
+    destination = tmp_path / "audio"
+    destination.mkdir()
+    wav = destination / "one.wav"
+    wav.write_bytes(b"old recording")
+    manifest = tmp_path / "replay.csv"
+    manifest.write_bytes(b"old manifest")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate",
+            "--live",
+            "--source-csv",
+            str(source),
+            "--output-csv",
+            str(manifest),
+            "--output-dir",
+            str(destination),
+            "--overwrite",
+        ],
+    )
+    monkeypatch.setattr(generate_audio.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(generate_audio, "AsyncOpenAI", lambda: nullcontext(object()))
+    monkeypatch.setattr(
+        generate_audio, "synthesize_caller", AsyncMock(return_value=b"abcd")
+    )
+
+    def interrupt(pcm: bytes, file: Path, *_args: int) -> None:
+        file.write_bytes(pcm)
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(generate_audio, "encode_pcm_to_ulaw_wav", interrupt)
+    with pytest.raises(OSError, match="interrupted"):
+        generate_audio.main()
+    assert manifest.read_bytes() == b"old manifest"
+    assert wav.read_bytes() == b"old recording"
+    assert list(destination.iterdir()) == [wav]
+
+
+@pytest.mark.parametrize("runner", [crawl, walk, run, generate_audio])
+def test_existing_api_key_does_not_authorize_a_paid_run(monkeypatch, runner) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
+    monkeypatch.setattr(sys, "argv", ["evaluate"])
+    monkeypatch.setattr(
+        runner, "AsyncOpenAI", lambda: pytest.fail("Unexpected API client")
+    )
+    with pytest.raises(SystemExit) as error:
+        runner.main()
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "output", ["", "{}", '{"grade": true, "rationale": "invalid"}']
+)
+def test_failed_judge_is_an_error_and_never_a_negative_grade(
+    monkeypatch, output
+) -> None:
+    client = MagicMock()
+    client.responses.create.return_value.output_text = output
+    monkeypatch.setattr(run, "OpenAI", lambda: nullcontext(client))
+    result = run.execute_grade_job(
+        {
+            "model": run.DEFAULT_JUDGE_MODEL,
+            "criteria": "Did the agent help?",
+            "context": "Synthetic order",
+            "grader_id": "resolved",
+        }
+    )
+    client.responses.create.assert_called_once()
+    assert result["error"].failure_stage == "grading"
+    assert "grade" not in result
+
+
+def test_rejected_judge_does_not_retry_or_echo_service_error(monkeypatch) -> None:
+    client = MagicMock()
+    client.responses.create.side_effect = ValueError("private transcript")
+    monkeypatch.setattr(run, "OpenAI", lambda: nullcontext(client))
+    result = run.execute_grade_job(
+        {
+            "model": run.DEFAULT_JUDGE_MODEL,
+            "criteria": "Did the agent help?",
+            "context": "Synthetic order",
+            "grader_id": "resolved",
+        }
+    )
+    client.responses.create.assert_called_once()
+    assert "private transcript" not in result["error"].error_message
+    assert result["error"].status == "failed"
+
+
+@pytest.mark.parametrize("runner", [crawl, walk, run])
+def test_empty_chunks_fail_before_calls(monkeypatch, runner) -> None:
+    monkeypatch.setattr(sys, "argv", ["example", "--live", "--chunk-ms", "0"])
+    with pytest.raises(SystemExit) as failure:
+        runner.parse_args()
+    assert failure.value.code == 2
+
+
+def test_invalid_expected_args_are_never_treated_as_an_empty_object(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "cases.csv"
+    write_cases(source, "one")
+    source.write_text(source.read_text().replace("?,,", "?,get_order_status,[]"))
+    with pytest.raises(ValueError, match="JSON object"):
+        crawl.load_dataset(source)
+
+
+@pytest.mark.parametrize("filename", ["one.wav", "replay.csv"])
+def test_generation_will_not_reuse_old_recordings(
+    tmp_path: Path, monkeypatch, filename
+) -> None:
+    source = tmp_path / "cases.csv"
+    write_cases(source, "one")
+    target = tmp_path / filename
+    target.write_bytes(b"old")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate",
+            "--live",
+            "--source-csv",
+            str(source),
+            "--output-dir",
+            str(tmp_path),
+            "--output-csv",
+            str(tmp_path / "replay.csv"),
+        ],
+    )
+    monkeypatch.setattr(generate_audio.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(
+        generate_audio, "AsyncOpenAI", lambda: pytest.fail("Unexpected API client")
+    )
+    with pytest.raises(FileExistsError, match="fresh"):
+        generate_audio.main()
+    assert target.read_bytes() == b"old"
+
+
+def test_summary_uses_effective_audio_settings_and_keeps_mixed_runs() -> None:
+    base = {
+        "assistant_model": "assistant",
+        "simulator_model": "simulator",
+        "chunk_ms": 20,
+        "real_time": True,
+        "input_audio_format": "pcm16",
+        "output_audio_format": "pcm16",
+        "sample_rate_hz": 24000,
+    }
+    summary: dict = {"real_time": False, "chunk_ms": 20}
+    run.record_settings(summary, {"a": base, "b": {**base, "chunk_ms": 40}})
+    assert summary["assistant_model_default"] == "assistant"
+    assert summary["real_time"] is True
+    assert summary["simulation_settings"]["b"]["chunk_ms"] == 40
+    assert summary["simulation_settings"]["a"]["chunk_ms"] == 20
+
+
+def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run",
+            "--live",
+            "--max-examples",
+            "1",
+            "--max-turns",
+            "3",
+            "--results-dir",
+            str(tmp_path),
+            "--run-name",
+            "demo",
+            "--skip-plots",
+        ],
+    )
+    realtime = MagicMock()
+    connection = MagicMock()
+    connection.session.update = AsyncMock()
+    realtime.realtime.connect.return_value = nullcontext(connection)
+    monkeypatch.setattr(run, "AsyncOpenAI", lambda: nullcontext(realtime))
+    judge = MagicMock()
+    judge.responses.create.side_effect = ValueError("private transcript")
+    monkeypatch.setattr(run, "OpenAI", lambda: nullcontext(judge))
+    call = AsyncMock(
+        side_effect=[
+            {"assistant_text": "What's my order status?", "output_audio_bytes": b"ab"},
+            {
+                "assistant_text": "In transit.",
+                "output_audio_bytes": b"cd",
+                "tool_calls": [],
+                "first_audio_time_ms": 140.0,
+                "first_text_time_ms": 180.0,
+                "response_done_time_ms": 300.0,
+            },
+            {"assistant_text": "END_CALL", "output_audio_bytes": b"ef"},
+        ]
+    )
+    monkeypatch.setattr(run, "collect_realtime_response", call)
+    monkeypatch.setattr(run, "stream_audio_to_connection", AsyncMock())
+    with pytest.raises(SystemExit, match="evaluation failed"):
+        run.main()
+    assert call.await_count == 3
+    assert judge.responses.create.call_count == 2
+    out = tmp_path / "demo"
+    with (out / "results.csv").open(newline="") as stream:
+        (turn,) = csv.DictReader(stream)
+    assert turn["turn_index"] == "1" and turn["assistant_text"] == "In transit."
+    assert turn["status"] == "failed" and turn["failure_stage"] == "grading"
+    assert "private transcript" not in turn["error_message"]
+    assert not turn.get("goal_completion_grade")
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["failed_simulations"] == 1
+    assert summary["real_time"] is True
+    assert summary["simulation_settings"]["sim_cs_order_status"]["max_turns"] == 3

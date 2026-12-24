@@ -220,9 +220,15 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 (
   cd examples/evals/realtime_evals
   # Both pip fallbacks must install the versions and hashes in uv.lock.
-  uv export --locked --no-header | diff -u <(sed '/^#/d' requirements.txt) -
+  uv export --locked --no-dev --no-header | diff -u <(sed '/^#/d' requirements.txt) -
   uv export --locked --no-header --group dev | diff -u <(sed '/^#/d' requirements-dev.txt) -
+  # Verify the data and the CLI imports without installing plot or viewer packages.
+  run_uv --isolated --locked --no-dev python main.py
+  for harness in crawl walk run; do
+    run_uv --isolated --locked --no-dev python "${harness}_harness/run_realtime_evals.py" --help > /dev/null
+  done
   run_uv --isolated --locked ruff check .
+  run_uv --isolated --locked mypy --explicit-package-bases .
   run_uv --isolated --locked python -m pytest -q tests
 )
 

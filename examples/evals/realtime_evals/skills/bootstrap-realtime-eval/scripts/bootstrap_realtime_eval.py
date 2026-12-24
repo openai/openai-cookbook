@@ -10,7 +10,6 @@ from typing import Any
 
 import pandas as pd
 
-
 HARNESS_ROOT = Path(__file__).resolve().parents[3]
 ROOT_DIR = HARNESS_ROOT.parents[2]
 
@@ -385,12 +384,12 @@ def normalize_run_dataset(
         "assistant": {
             "system_prompt_file": f"{eval_dir.name}/system_prompt.txt",
             "tools_file": f"{eval_dir.name}/tools.json",
-            "model": "gpt-realtime",
+            "model": "gpt-realtime-2.1",
         },
         "simulator": {
             "system_prompt": simulator_system_prompt
             or "Replace with the simulator prompt.",
-            "model": "gpt-realtime",
+            "model": "gpt-realtime-2.1",
             "voice": "marin",
         },
         "audio": {
@@ -445,7 +444,7 @@ def build_run_commands(
     if harness == "crawl":
         data_path = repo_relative(eval_dir / "data" / "eval_dataset.csv")
         base_command = (
-            "uv run python examples/evals/realtime_evals/crawl_harness/run_realtime_evals.py "
+            "uv run --locked python examples/evals/realtime_evals/crawl_harness/run_realtime_evals.py --live "
             f"--data-csv {data_path} "
             f"--system-prompt-file {prompt_path} "
             f"--tools-file {tools_path} "
@@ -460,7 +459,7 @@ def build_run_commands(
     if harness == "walk":
         if walk_info["audio_generation_required"]:
             prep_command = (
-                "uv run python examples/evals/realtime_evals/walk_harness/generate_audio.py "
+                "uv run --locked python examples/evals/realtime_evals/walk_harness/generate_audio.py --live "
                 f"--source-csv {walk_info['source_csv_path']} "
                 f"--output-dir {walk_info['audio_dir']} "
                 f"--output-csv {walk_info['walk_csv_path']}"
@@ -469,7 +468,7 @@ def build_run_commands(
             prep_command = ""
         data_path = walk_info["walk_csv_path"]
         base_command = (
-            "uv run python examples/evals/realtime_evals/walk_harness/run_realtime_evals.py "
+            "uv run --locked python examples/evals/realtime_evals/walk_harness/run_realtime_evals.py --live "
             f"--data-csv {data_path} "
             f"--system-prompt-file {prompt_path} "
             f"--tools-file {tools_path} "
@@ -483,7 +482,7 @@ def build_run_commands(
 
     data_path = repo_relative(eval_dir / "data" / "simulations.csv")
     base_command = (
-        "uv run python examples/evals/realtime_evals/run_harness/run_realtime_evals.py "
+        "uv run --locked python examples/evals/realtime_evals/run_harness/run_realtime_evals.py --live "
         f"--data-csv {data_path} "
         f"--assistant-system-prompt-file {prompt_path} "
         f"--assistant-tools-file {tools_path} "
@@ -491,7 +490,7 @@ def build_run_commands(
     )
     return {
         "prep": "",
-        "smoke": base_command + " --run-name smoke --max-examples 1",
+        "smoke": base_command + " --run-name smoke --max-examples 1 --max-turns 3",
         "full": base_command + " --run-name full",
     }
 
@@ -594,7 +593,7 @@ def build_readme(
     if commands["prep"]:
         prep_section = (
             "## Preparation\n\n"
-            "Run this once before the eval commands:\n\n"
+            "This paid step generates audio for every input row. Start with one row and use fresh paths to regenerate audio.\n\n"
             "```bash\n"
             f"{commands['prep']}\n"
             "```\n\n"
@@ -657,11 +656,14 @@ This folder bootstraps a **{harness}** realtime eval under `examples/evals/realt
 From the repository root:
 
 ```bash
-uv venv .venv
-source .venv/bin/activate
-uv sync --group dev
-export OPENAI_API_KEY="your_api_key"
+export UV_PROJECT="$PWD/examples/evals/realtime_evals"
+uv sync --locked --group dev
 ```
+
+The commands with `--live` make paid calls and save local artifacts. Set
+`OPENAI_API_KEY` in your environment first. Review the inputs and tools,
+use synthetic data, and keep results private. Use a new `--run-name` on
+each repeat. Delete the generated run directory when you finish.
 
 {prep_section}## Smoke Test
 
@@ -678,7 +680,7 @@ export OPENAI_API_KEY="your_api_key"
 ## Harness Test Suite
 
 ```bash
-pytest examples/evals/realtime_evals/tests -q
+uv run --locked python -m pytest examples/evals/realtime_evals/tests -q
 ```
 
 ## Results Viewer
@@ -686,7 +688,7 @@ pytest examples/evals/realtime_evals/tests -q
 After a run finishes, inspect it in the shared Streamlit viewer:
 
 ```bash
-make streamlit
+make -C examples/evals/realtime_evals streamlit
 ```
 
 Then open the local Streamlit URL and use:

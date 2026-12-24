@@ -553,7 +553,7 @@
     - responses
 
 - title: Realtime Eval Guide
-  path: examples/Realtime_eval_guide.ipynb
+  path: examples/Realtime_eval_guide.md
   slug: realtime-eval-guide
   date: 2026-01-25
   authors:

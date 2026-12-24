@@ -9,8 +9,6 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from shared.scripts.validate_eval_output import validate_output
-from shared.scripts.validate_eval_input import validate_input
 from shared.result_types import (
     EvalErrorInfo,
     ExpectedToolCall,
@@ -24,6 +22,8 @@ from shared.result_types import (
     ToolCallGrade,
     ToolCallRecord,
 )
+from shared.scripts.validate_eval_input import validate_input
+from shared.scripts.validate_eval_output import validate_output
 
 
 def test_validate_input_accepts_valid_run_bundle(tmp_path: Path) -> None:

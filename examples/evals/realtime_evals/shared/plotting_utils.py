@@ -527,8 +527,8 @@ def _plot_status_donut(axis: plt.Axes, results: pd.DataFrame) -> None:
         autopct=lambda pct: f"{pct:.0f}%" if pct >= 5 else "",
         textprops={"color": TEXT, "fontsize": 11},
     )
-    wedges = pie_result[0]
-    autotexts = pie_result[2] if len(pie_result) == 3 else []
+    wedges = pie_result.wedges
+    autotexts = pie_result.texts[-1] if pie_result.texts else []
     axis.text(0, 0, "status", ha="center", va="center", fontsize=14, color=TEXT)
     axis.legend(
         wedges,

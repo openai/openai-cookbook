@@ -1,0 +1,163 @@
+import io
+import json
+import subprocess
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+import check_inline_dependencies as check
+
+
+def script(*deps):
+    return (
+        '# /// script\n# requires-python = ">=3.11"\n'
+        f"# dependencies = {json.dumps(deps)}\n# ///\n"
+        "raise RuntimeError('do not run me')\n"
+    ).encode()
+
+
+def result(code=0, findings=(), count=1):
+    report = {
+        "summary": {
+            "audited_packages": count,
+            "vulnerabilities": len(findings),
+            "adverse_statuses": 0,
+        },
+        "vulnerabilities": [
+            {"dependency": {"name": package}, "id": advisory}
+            for package, advisory in findings
+        ],
+        "adverse_statuses": [],
+    }
+    return subprocess.CompletedProcess([], code, json.dumps(report))
+
+
+class InlineTests(unittest.TestCase):
+    def setUp(self):
+        check.audit.cache_clear()
+        self.addCleanup(check.audit.cache_clear)
+
+    def test_read_script_without_executing_it(self):
+        data = b"\xef\xbb\xbf" + script("z>=1", "a[b]").replace(b"\n", b"\r\n")
+        self.assertEqual(check.requirements(data), ("a[b]", "z>=1"))
+        self.assertEqual(check.requirements(b"print('hello')"), ())
+        self.assertEqual(check.requirements(script()), ())
+
+    def test_unsupported_or_invalid_headers(self):
+        for data in [
+            script("foo @ file:///tmp/local"),
+            script("foo @ https://example.org/pkg.whl"),
+            script("foo; os_name == 'posix'"),
+            script(4),
+            script("--index-url evil"),
+            script() * 2,
+            script().replace(b"# ///\n", b""),
+            script().replace(b">=3.11", b"<3.12"),
+            script().replace(b"# ///\n", b"# [tool.uv]\n# ///\n"),
+            script().replace(b"[]", b'"foo"'),
+            b"# /// script\nimport os\n# ///\n",
+        ]:
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                check.requirements(data)
+
+    def test_only_metadata_reaches_resolver(self):
+        def resolve(command, *, cwd, env, **kwargs):
+            self.assertTrue(Path(command[0]).is_absolute())
+            self.assertEqual([Path(command[0]).stem, command[1]], ["uv", "audit"])
+            for flag in (
+                "--no-build",
+                "--no-config",
+                "--no-sources",
+                "--no-python-downloads",
+            ):
+                self.assertIn(flag, command)
+            self.assertNotIn("OPENAI_API_KEY", env)
+            data = (Path(cwd) / command[command.index("--script") + 1]).read_bytes()
+            self.assertNotIn(b"RuntimeError", data)
+            self.assertEqual(check.requirements(data), ("a",))
+            return result(1, [("transitive_Dep", "test-1")])
+
+        with (
+            patch.dict("os.environ", {"OPENAI_API_KEY": "unused-fixture"}),
+            patch.object(subprocess, "run", side_effect=resolve) as run,
+        ):
+            for _ in range(2):
+                self.assertEqual(
+                    check.audit(check.requirements(script("a"))),
+                    {("transitive-dep", "test-1")},
+                )
+            run.assert_called_once()
+
+    def test_incomplete_output_is_not_a_clean_result(self):
+        for response in [
+            result(2),
+            result(1),
+            result(count=0),
+            result(0, [("dep", "test-1")]),
+            subprocess.CompletedProcess([], 1, ""),
+        ]:
+            with (
+                patch.object(subprocess, "run", return_value=response),
+                self.assertRaises(ValueError),
+            ):
+                check.audit(("a",))
+
+    def test_partial_resolution_or_adverse_status_requires_review(self):
+        with (
+            patch.object(subprocess, "run", return_value=result(count=1)),
+            self.assertRaisesRegex(check.AuditError, "incomplete"),
+        ):
+            check.audit(("a", "b"))
+        flagged = result()
+        report = json.loads(flagged.stdout)
+        report["adverse_statuses"] = [{"name": "private-name"}]
+        flagged.stdout = json.dumps(report)
+        with (
+            patch.object(subprocess, "run", return_value=flagged),
+            self.assertRaisesRegex(check.AuditError, "^package status needs review$"),
+        ):
+            check.audit(("a",))
+
+    def compare(self, before, current, audit, changed=True):
+        name = b"examples/sub/##[warning]space name.py"
+
+        def git(*args):
+            if args[0] == "ls-tree" and "HEAD^1" in args and before is None:
+                return b""
+            if args[0] in {"ls-tree", "diff"}:
+                return name + b"\0"
+            self.assertEqual(args[:2], ("cat-file", "blob"))
+            return before if args[-1].startswith("HEAD^1:") else current
+
+        output = io.StringIO()
+        with (
+            patch.object(check, "git", git),
+            patch.object(check, "audit", side_effect=audit),
+            redirect_stdout(output),
+            redirect_stderr(output),
+        ):
+            return check.scan(changed), output.getvalue()
+
+    def test_base_comparison(self):
+        old, new = script("a==1"), script("a==2")
+        status, output = self.compare(None, script("foo @ file:///secret-name"), [])
+        self.assertEqual(status, 2)
+        self.assertNotIn("##[", output)
+        self.assertIn("manual review", output)
+        self.assertNotIn("secret-name", output)
+        existing = {("lib", "test-1")}
+        extra = existing | {("lib", "test-2")}
+        self.assertEqual(self.compare(old, old + b"# edit\n", [])[0], 0)
+        self.assertEqual(self.compare(old, new, [existing, existing])[0], 0)
+        self.assertEqual(self.compare(old, new, [set()])[0], 0)
+        self.assertEqual(self.compare(old, new, [extra, existing])[0], 1)
+        status, output = self.compare(None, new, [existing])
+        self.assertEqual(status, 1)
+        self.assertIn("space name.py", output)
+        self.assertNotIn("##[", output)
+        self.assertNotIn("test-1", output)
+        self.assertIn("test-1", self.compare(None, new, [existing], changed=False)[1])
+        self.assertEqual(
+            self.compare(None, new, [subprocess.TimeoutExpired("uv", 90)])[0], 2
+        )

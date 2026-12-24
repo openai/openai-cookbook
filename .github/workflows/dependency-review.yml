@@ -17,3 +17,23 @@ jobs:
           license-check: false
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
+
+  inline:
+    name: Review inline Python dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14'
+      - name: Install audit tools
+        run: |
+          python -I -m pip install --only-binary=:all: uv==0.13.15 packaging==26.3
+      - name: Test the inline check
+        run: python -I -m unittest discover -s .github/scripts -p test_check_inline_dependencies.py
+      - name: Check changed script requirements against the PR base
+        run: python -I .github/scripts/check_inline_dependencies.py --changed

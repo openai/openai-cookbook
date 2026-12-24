@@ -498,9 +498,9 @@
     - security
 
 - title: Migrate a Legacy Codebase with Sandbox Agents
-  path: examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb
+  path: examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.md
   slug: sandboxed-code-migration-agent
-  description: Build a sandboxed code-migration agent that splits a modernization campaign into isolated tasks and returns validated patch bundles.
+  description: Migrate two Python services to the Responses API with the Agents SDK. Review the patches and check the reported test results.
   date: 2026-04-07
   authors:
     - kkahadze-oai

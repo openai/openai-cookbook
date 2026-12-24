@@ -11,7 +11,7 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -54,6 +54,11 @@ DEVELOPER_INSTRUCTIONS = (
 )
 
 SandboxBackend = Literal["cloudflare", "docker", "e2b"]
+Outcome = Literal["passed", "failed", "not_run"]
+
+
+class CampaignInputError(ValueError):
+    """The selected tasks or their output location are unsuitable."""
 
 
 @dataclass(frozen=True)
@@ -68,14 +73,20 @@ class MigrationTask:
 
 class MigrationResult(BaseModel):
     baseline_test_command: str = Field(description="Baseline test command run from repo/.")
-    baseline_test_result: str = Field(description="Short pass/fail summary before edits.")
+    baseline_test_result: Outcome
     check_command: str = Field(description="Static check or formatting command run from repo/.")
-    check_result: str = Field(description="Short pass/fail summary for the check command.")
+    check_result: Outcome
     final_test_command: str = Field(description="Final test command run from repo/.")
-    final_test_result: str = Field(description="Short pass/fail summary after edits.")
+    final_test_result: Outcome
     changed_files: list[str] = Field(description="Workspace-relative paths changed by the agent.")
     migration_report: str = Field(description="Markdown summary of the migration.")
-    migration_patch: str = Field(description="Patch text for the migration.")
+    migration_patch: str = Field(description="One complete apply_patch update for all four files.")
+
+    @field_validator("migration_report", "migration_patch")
+    @classmethod
+    def normalize_newlines(cls, text: str) -> str:
+        # Keep the JSON fields and text files consistent on Windows, too.
+        return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 class MigrationTaskSummary(BaseModel):
@@ -84,7 +95,7 @@ class MigrationTaskSummary(BaseModel):
     report_path: str
     patch_path: str
     changed_files: list[str]
-    final_test_result: str
+    final_test_result: Outcome
 
 
 class MigrationCampaignResult(BaseModel):
@@ -305,7 +316,8 @@ async def run_migration_task(
 ) -> MigrationResult:
     output_dir.mkdir(parents=True, exist_ok=True)
     audit_log_path = output_dir / "migration_audit.jsonl"
-    audit_log_path.unlink(missing_ok=True)
+    if any(output_dir.iterdir()):
+        raise CampaignInputError("Use an empty task directory for each migration.")
 
     for event in host_audit_events or []:
         append_audit_event(audit_log_path, event)
@@ -375,6 +387,15 @@ async def run_migration_campaign(
     output_root: Path,
     enable_hosted_tracing: bool,
 ) -> MigrationCampaignResult:
+    names = [task.name for task in tasks]
+    if not names or len(names) != len(set(names)):
+        raise CampaignInputError("Select each migration task only once.")
+    output_root = output_root.absolute()
+    if output_root.exists() and (
+        not output_root.is_dir() or any(p.name != ".gitkeep" for p in output_root.iterdir())
+    ):
+        raise CampaignInputError("Choose a fresh --output-dir for each campaign.")
+
     task_summaries: list[MigrationTaskSummary] = []
 
     async with AsyncExitStack() as stack:
@@ -444,17 +465,20 @@ def main() -> None:
     args = parser.parse_args()
 
     tasks = select_migration_tasks(args.task)
-    campaign = asyncio.run(
-        run_migration_campaign(
-            tasks=tasks,
-            backend=cast(SandboxBackend, args.backend),
-            model=args.model,
-            prompt=args.prompt,
-            docker_image=args.docker_image,
-            output_root=args.output_dir,
-            enable_hosted_tracing=args.enable_hosted_tracing,
+    try:
+        campaign = asyncio.run(
+            run_migration_campaign(
+                tasks=tasks,
+                backend=cast(SandboxBackend, args.backend),
+                model=args.model,
+                prompt=args.prompt,
+                docker_image=args.docker_image,
+                output_root=args.output_dir,
+                enable_hosted_tracing=args.enable_hosted_tracing,
+            )
         )
-    )
+    except CampaignInputError as exc:
+        parser.error(str(exc))
     for task_summary in campaign.task_summaries:
         print(
             f"{task_summary.task_name}: wrote {task_summary.patch_path} "

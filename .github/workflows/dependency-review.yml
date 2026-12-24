@@ -31,7 +31,8 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install audit tools
-        run: python -I -m pip install --only-binary=:all: uv==0.13.15 packaging==26.3
+        run: |
+          python -I -m pip install --only-binary=:all: uv==0.13.15 packaging==26.3
       - name: Test the inline check
         run: python -I -m unittest discover -s .github/scripts -p test_check_inline_dependencies.py
       - name: Check changed script requirements against the PR base

@@ -49,6 +49,7 @@ class InlineTests(unittest.TestCase):
             script("foo @ file:///tmp/local"),
             script("foo @ https://example.org/pkg.whl"),
             script("foo; os_name == 'posix'"),
+            script(4),
             script("--index-url evil"),
             script() * 2,
             script().replace(b"# ///\n", b""),
@@ -62,7 +63,8 @@ class InlineTests(unittest.TestCase):
 
     def test_only_metadata_reaches_resolver(self):
         def resolve(command, *, cwd, env, **kwargs):
-            self.assertEqual(command[:2], ["uv", "audit"])
+            self.assertTrue(Path(command[0]).is_absolute())
+            self.assertEqual([Path(command[0]).stem, command[1]], ["uv", "audit"])
             for flag in (
                 "--no-build",
                 "--no-config",
@@ -76,7 +78,10 @@ class InlineTests(unittest.TestCase):
             self.assertEqual(check.requirements(data), ("a",))
             return result(1, [("transitive_Dep", "test-1")])
 
-        with patch.object(subprocess, "run", side_effect=resolve) as run:
+        with (
+            patch.dict("os.environ", {"OPENAI_API_KEY": "unused-fixture"}),
+            patch.object(subprocess, "run", side_effect=resolve) as run,
+        ):
             for _ in range(2):
                 self.assertEqual(
                     check.audit(check.requirements(script("a"))),
@@ -97,6 +102,22 @@ class InlineTests(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 check.audit(("a",))
+
+    def test_partial_resolution_or_adverse_status_requires_review(self):
+        with (
+            patch.object(subprocess, "run", return_value=result(count=1)),
+            self.assertRaisesRegex(check.AuditError, "incomplete"),
+        ):
+            check.audit(("a", "b"))
+        flagged = result()
+        report = json.loads(flagged.stdout)
+        report["adverse_statuses"] = [{"name": "private-name"}]
+        flagged.stdout = json.dumps(report)
+        with (
+            patch.object(subprocess, "run", return_value=flagged),
+            self.assertRaisesRegex(check.AuditError, "^package status needs review$"),
+        ):
+            check.audit(("a",))
 
     def compare(self, before, current, audit, changed=True):
         name = b"examples/sub/space name.py"
@@ -120,6 +141,10 @@ class InlineTests(unittest.TestCase):
 
     def test_base_comparison(self):
         old, new = script("a==1"), script("a==2")
+        status, output = self.compare(None, script("foo @ file:///secret-name"), [])
+        self.assertEqual(status, 2)
+        self.assertIn("manual review", output)
+        self.assertNotIn("secret-name", output)
         existing = {("lib", "test-1")}
         extra = existing | {("lib", "test-2")}
         self.assertEqual(self.compare(old, old + b"# edit\n", [])[0], 0)

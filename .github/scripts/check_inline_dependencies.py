@@ -9,6 +9,7 @@ This checks a fresh resolution, not installed packages or script lockfiles.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,17 @@ from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 
 
+class AuditError(ValueError):
+    """A diagnostic that can be printed without quoting script or tool output."""
+
+
+def executable(name):
+    path = shutil.which(name)
+    if not path or not os.path.isabs(path):
+        raise AuditError(f"install {name} on an absolute PATH")
+    return path
+
+
 def requirements(content):
     """Accept a single inline block with index requirements for the CI target."""
     if b"# /// script" not in content:
@@ -30,24 +42,27 @@ def requirements(content):
     if not starts:
         return ()
     if len(starts) != 1 or lines.count("# ///") != 1:
-        raise ValueError("expected one complete metadata block")
+        raise AuditError("expected one complete metadata block")
     end = lines.index("# ///", starts[0] + 1)
     block = lines[starts[0] + 1 : end]
     if not all(line == "#" or line.startswith("# ") for line in block):
-        raise ValueError("invalid metadata comment")
+        raise AuditError("invalid metadata comment")
     metadata = tomllib.loads("\n".join(line[2:] for line in block))
     if set(metadata) - {"dependencies", "requires-python"}:
-        raise ValueError("custom script settings require manual review")
-    if "3.14" not in SpecifierSet(metadata.get("requires-python", "")):
-        raise ValueError("script does not support the audit target")
+        raise AuditError("custom script settings require manual review")
+    python = metadata.get("requires-python", "")
+    if not isinstance(python, str) or "3.14" not in SpecifierSet(python):
+        raise AuditError("script does not support the audit target")
     dependencies = metadata.get("dependencies", [])
-    if not isinstance(dependencies, list):
-        raise ValueError("expected a list of requirements")
+    if not isinstance(dependencies, list) or not all(
+        isinstance(d, str) for d in dependencies
+    ):
+        raise AuditError("expected a list of requirements")
     parsed = []
     for item in dependencies:
         requirement = Requirement(item)
         if requirement.url or requirement.marker:
-            raise ValueError("direct references and markers require manual review")
+            raise AuditError("direct references and markers require manual review")
         parsed.append(str(requirement))
     return tuple(sorted(parsed))
 
@@ -79,9 +94,9 @@ def audit(dependencies):
             }
             or key.startswith(("UV_DEFAULT_INDEX", "UV_PROXY_INDEX"))
         }
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603 - fixed arguments, no script-provided flags
             [
-                "uv",
+                executable("uv"),
                 "audit",
                 "--no-build",
                 "--no-config",
@@ -100,25 +115,29 @@ def audit(dependencies):
             timeout=90,
         )
     if result.returncode not in (0, 1):
-        raise ValueError("uv audit failed")
+        raise AuditError(
+            "uv could not resolve or audit the requirements without builds"
+        )
     report = json.loads(result.stdout)
     summary = report["summary"]
     findings = report["vulnerabilities"]
+    if summary["adverse_statuses"] or report["adverse_statuses"]:
+        raise AuditError("package status needs review")
     if (
-        summary["audited_packages"] < 1
+        summary["audited_packages"]
+        < len({canonicalize_name(Requirement(d).name) for d in dependencies})
         or summary["vulnerabilities"] != len(findings)
-        or summary["adverse_statuses"]
-        or report["adverse_statuses"]
         or bool(result.returncode) != bool(findings)
     ):
-        raise ValueError("incomplete audit or adverse package status")
+        raise AuditError("incomplete uv audit report")
     return {
         (canonicalize_name(row["dependency"]["name"]), row["id"]) for row in findings
     }
 
 
 def git(*args):
-    return subprocess.check_output(["git", *args])
+    # Only fixed Git subcommands. Script paths appear inside HEAD:<path> blob IDs.
+    return subprocess.check_output([executable("git"), *args])  # noqa: S603
 
 
 def tracked(rev):
@@ -147,15 +166,25 @@ def scan(changed):
             alerts = audit(current)
             if alerts and before:
                 alerts = alerts - audit(before)
-        except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError):
-            print(
-                f"Could not audit {json.dumps(path)}. Check inline metadata and uv availability.",
-                file=sys.stderr,
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as error:
+            reason = (
+                str(error)
+                if isinstance(error, AuditError)
+                else "check metadata and uv availability"
             )
+            print(f"Could not audit {json.dumps(path)} ({reason}).", file=sys.stderr)
             return 2
         if alerts:
             print(f"Review dependencies in {json.dumps(path)}")
-            if not changed:
+            if changed:
+                print("Run the full check locally for package and advisory IDs.")
+            else:
                 for package, advisory in sorted(alerts):
                     print(f"  {package} {advisory}")
             total += len(alerts)

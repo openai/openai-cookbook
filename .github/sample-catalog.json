@@ -616,13 +616,39 @@
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": null,
-    "source": null,
-    "models": null,
+    "guide": "https://developers.openai.com/codex/enterprise/usage-limits",
+    "source": "examples/chatgpt/daily_usage_limits/src/demo.mjs",
+    "models": [],
     "dependencies": [
-      "examples/chatgpt/daily_usage_limits/package.json"
+      "examples/chatgpt/daily_usage_limits/package.json",
+      "examples/chatgpt/daily_usage_limits/package-lock.json",
+      "examples/chatgpt/daily_usage_limits/aws/package.json",
+      "examples/chatgpt/daily_usage_limits/aws/package-lock.json"
     ],
-    "tests": null
+    "tests": [
+      "examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py",
+      "examples/chatgpt/daily_usage_limits/test/admin-api.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-control.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-handler.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-integration.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-renewal.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-store.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-template-event.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/cli-selection.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/controller-batches.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/controller.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/credential-runner.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/demo.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/enrollment.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/individual-controller.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/individual-staircase.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/local.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/native-units.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/package.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/release-explorer.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/renewal.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/selection.test.mjs"
+    ]
   },
   {
     "entry": "examples/chatgpt/sharepoint_site_access/sharepoint_site_access_admin.py",

@@ -149,6 +149,13 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Check the ChatGPT usage budget starter
+        working-directory: examples/chatgpt/daily_usage_limits
+        run: |
+          python scripts/package_starter.py --check
+          uv run --no-env-file --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
+          for script in src/*.mjs; do node --check "$script"; done
+          node --test test/*.test.mjs
       - name: Grade the agent improvement demo locally
         working-directory: examples/agents_sdk/agent_improvement
         run: |

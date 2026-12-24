@@ -68,6 +68,9 @@ on:
       - 'images/NotRealCorp_chart.png'
       - 'examples/agent_optimization/**'
       - 'LICENSE'
+      - 'articles/per_run_spending_controller_responses_api.md'
+      - 'examples/responses/run_budget/**'
+      - 'images/per_run_spending_controller/**'
 
 permissions:
   contents: read

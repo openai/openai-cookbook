@@ -123,7 +123,8 @@ def num_tokens_consumed_from_request(
                 request_json.get(k) is not None for k in ("tools", "functions", "audio")
             )
             or request_json.get("modalities") not in (None, ["text"])
-            or request_json.get("response_format") not in (None, {"type": "text"})
+            or request_json.get("response_format")
+            not in (None, {"type": "text"}, {"type": "json_object"})
         ):
             raise ValueError("Only text chat messages are supported.")
         count = 2  # Approximate framing overhead, which varies by model.
@@ -167,7 +168,11 @@ def num_tokens_consumed_from_request(
         positive_int(request_json.get("n", 1)),
         positive_int(request_json.get("best_of", 1)),
     )
-    return count + size * candidates * positive_int(request_json.get("max_tokens", 16))
+    cap = request_json.get("max_tokens", 16)
+    # Legacy prompt scoring can echo a prompt without generating new tokens.
+    if request_json.get("echo") is True and type(cap) is int and cap == 0:
+        return count
+    return count + size * candidates * positive_int(cap)
 
 
 class Budget:

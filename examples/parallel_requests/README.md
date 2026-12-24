@@ -53,10 +53,10 @@ Use one endpoint and token encoding per file. Set `--request_url` to the full HT
 | Endpoint | What to include |
 | --- | --- |
 | `/v1/embeddings` | A string, token IDs, a list of strings or a list of token ID lists in `input`. |
-| `/v1/chat/completions` | Text messages with a role and content. Set `max_completion_tokens` or the legacy `max_tokens`. |
+| `/v1/chat/completions` | Use strings for `role` and `content`. Specify a positive `max_completion_tokens` or the legacy `max_tokens`. |
 | `/v1/completions` | A text or tokenized `prompt`, or a batch of prompts, for existing integrations. |
 
-Choose `--token_encoding_name` for the model. The default `cl100k_base` fits the bundled embeddings. Chat framing costs vary by model. This example excludes streaming, multimodal inputs and tools. The input file supplies the model. For Azure deployment paths under `/openai/deployments/`, the deployment selects the model.
+Choose `--token_encoding_name` for the model. The default `cl100k_base` fits the bundled embeddings. Chat framing costs vary by model. The estimator supports plain text and JSON mode. It excludes schema definitions, streaming, multimodal content and tools. The processor passes optional fields through to the API. Check the model's supported parameters and omit `modalities` for ordinary text requests. The input file supplies the model. For Azure deployment paths under `/openai/deployments/`, the deployment selects the model.
 
 The default key is for `api.openai.com` only. Use `AZURE_OPENAI_API_KEY` for Azure deployment URLs with a host ending in `.openai.azure.com` and `OPENAI_COMPATIBLE_API_KEY` for a trusted custom endpoint. Verify the destination before setting a key. The processor rejects redirects.
 
@@ -64,7 +64,7 @@ The default key is for `api.openai.com` only. Use `AZURE_OPENAI_API_KEY` for Azu
 
 - Keep both per-minute budgets below your project limits. Each starts full and refills continuously. Four workers share both by default. A burst can still hit a shorter service limit. Reduce `--concurrency` or lower the budgets if you see rate-limit errors.
 - Each attempt spends one request and the estimated input and output tokens. Split a row that cannot fit. Use `--dry_run` before sending a large file.
-- `--max_attempts` includes the initial call and defaults to five. Temporary errors use the service's retry delay when available, or exponential backoff with jitter. A 401 response, insufficient quota or a server delay over 60 seconds stops the job. A timeout can occur after the service accepted a request. Retries can incur additional charges.
+- `--max_attempts` includes the initial call and defaults to five. Temporary errors use the service's retry delay when available, or exponential backoff with jitter. A 401 response, insufficient quota or a retry delay over 60 seconds on a transient HTTP error stops the job. A timeout can occur after the service accepted a request. Retries can incur additional charges.
 - The processor creates a new file and refuses to append to existing results. Without `--save_filepath`, it puts `_results.jsonl` after the input filename stem. If the job stops early, check the completed rows before retrying. A request in flight can still incur charges without producing a result.
 
 This Python utility is a [candidate](../../.github/sample-catalog.json) pending a maintainer and review date. It has no TypeScript counterpart. Repeat the offline and live checks when the API, model, tokenizer or HTTP client changes.

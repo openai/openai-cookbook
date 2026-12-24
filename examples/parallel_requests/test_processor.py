@@ -86,6 +86,7 @@ class InputTests(unittest.TestCase):
         self.assertEqual(count, 2 + 4 + 4 + 5 + 2048)
         for explicit in [
             {"response_format": {"type": "text"}},
+            {"response_format": {"type": "json_object"}},
             {"modalities": ["text"]},
         ]:
             with self.subTest(explicit=explicit):
@@ -112,6 +113,14 @@ class InputTests(unittest.TestCase):
                 processor.num_tokens_consumed_from_request(
                     row | key, "chat/completions", "stub"
                 )
+
+    def test_zero_output_for_legacy_prompt_scoring(self):
+        estimate = processor.num_tokens_consumed_from_request
+        job = {"prompt": "abc", "echo": True, "logprobs": 1, "max_tokens": 0}
+        self.assertEqual(estimate(job, "completions", "stub"), 3)
+        for invalid in ({"max_tokens": False}, {"max_tokens": -1}, {"echo": False}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                estimate(job | invalid, "completions", "stub")
 
     def test_completion_suffix_counts_once_per_prompt(self):
         estimate = processor.num_tokens_consumed_from_request

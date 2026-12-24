@@ -4,13 +4,17 @@ const { Blob, resolveObjectURL } = require("node:buffer");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const html = fs.readFileSync(process.argv[2], "utf8");
+function readText(file) {
+  return fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+}
+
+const html = readText(process.argv[2]);
 const dataTag = '<script id="viewer-data" type="application/json">';
 const start = html.indexOf(dataTag);
 const end = html.indexOf("</script>", start);
 assert.ok(start >= 0 && end > start, "missing exported report data");
 const payload = JSON.parse(html.slice(start + dataTag.length, end));
-const script = fs.readFileSync(path.join(__dirname, "../visualization/templates/viewer.js"), "utf8");
+const script = readText(path.join(__dirname, "../visualization/templates/viewer.js"));
 assert.ok(html.includes("<script>" + script + "</script>"), "export should include the viewer template");
 
 class Element {
@@ -128,24 +132,32 @@ checkMetrics(scenario.finalMetrics, []);
 assert.equal(renderedPaths.has("audio.metrics_version"), false, "schema version is not a customer-facing signal");
 assert.equal(scenario.finalMetrics.audio.metrics_version, "2.0", "schema metadata remains in the saved evidence");
 assert.match(document.getElementById("metric-list").textContent, /Actual \/ expected/);
-const select = document.getElementById("scenario-select");
-const play = document.getElementById("play-button");
-const expected = Buffer.from(scenario.audioData.split(",")[1], "base64");
-for (let n = 1; n <= invalid.length; n++) {
-  const previous = audio.src;
-  const clip = resolveObjectURL(previous);
-  assert.equal(clip?.type, "audio/wav");
-  assert.equal(clip.size, expected.length);
-  select.value = String(n);
-  select.dispatch("change");
-  assert.equal(resolveObjectURL(previous), undefined);
-  assert.equal(audio.src, undefined);
-  assert.equal(play.disabled, true);
-  assert.ok(transcript.children.length > 0, "the transcript remains available");
-  select.value = "0";
-  select.dispatch("change");
-  assert.equal(play.disabled, false);
-  assert.notEqual(audio.src, previous);
+
+async function checkRecordings() {
+  const select = document.getElementById("scenario-select");
+  const play = document.getElementById("play-button");
+  const expected = Buffer.from(scenario.audioData.split(",")[1], "base64");
+  for (let n = 1; n <= invalid.length; n++) {
+    const previous = audio.src;
+    const clip = resolveObjectURL(previous);
+    assert.equal(clip?.type, "audio/wav");
+    assert.ok(expected.equals(Buffer.from(await clip.arrayBuffer())), "play the exact exported WAV");
+    select.value = String(n);
+    select.dispatch("change");
+    assert.equal(resolveObjectURL(previous), undefined);
+    assert.equal(audio.src, undefined);
+    assert.equal(play.disabled, true);
+    assert.ok(transcript.children.length > 0, "the transcript remains available");
+    select.value = "0";
+    select.dispatch("change");
+    assert.equal(play.disabled, false);
+    assert.notEqual(audio.src, previous);
+  }
+  URL.revokeObjectURL(audio.src);
+  console.log("Viewer DOM: playback, response groups, marker navigation and visible signals passed.");
 }
-URL.revokeObjectURL(audio.src);
-console.log("Viewer DOM: playback, response groups, marker navigation and visible signals passed.");
+
+checkRecordings().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

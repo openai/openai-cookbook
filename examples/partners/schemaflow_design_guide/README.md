@@ -17,6 +17,8 @@ bash check_fields.sh out-demo/review.json
 bash check_postgres.sh out-demo/review.sql
 ```
 
+Both Bash scripts accept absolute paths and paths relative to your current directory. For example, from the repository root, run `bash examples/partners/schemaflow_design_guide/check_fields.sh examples/partners/schemaflow_design_guide/out-demo/review.json`.
+
 Expect five passing field checks. The SQL test checks four target rows, three null tiers, a non-unique index in the requested column order, and rollback. It rejects duplicate current rows and an oversized tier. The test creates and removes a temporary cluster on a private socket. It ignores PostgreSQL connection settings. It never executes the file you pass in.
 
 To try a failure, change `change.only_current` to `false` in a copy of `review.json`. Point `check_fields.sh` at the copy. The backfill check should fail. The script generates a fixed Promptfoo suite from local comparisons and sends only `match` or `drift` to its echo provider.

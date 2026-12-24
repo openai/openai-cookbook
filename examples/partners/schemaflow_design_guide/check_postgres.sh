@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Rehearse only the reviewed template. Never run a file supplied by an agent.
 set -euo pipefail
-cd "$(dirname "$0")"
 if [[ $# != 1 ]]; then
   echo "Pass the path to the generated SQL for comparison." >&2
   exit 2
 fi
-cmp rehearsal.sql "$1"
+candidate=$1
+[[ $candidate == /* ]] || candidate="$PWD/$candidate"
+CDPATH='' cd -- "$(dirname -- "$0")"
+cmp rehearsal.sql "$candidate"
 
 # Ignore connection defaults, startup files and ambient credentials.
 for name in "${!PG@}"; do

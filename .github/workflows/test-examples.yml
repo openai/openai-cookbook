@@ -82,8 +82,8 @@ jobs:
           python verify.py > replay.txt
           grep -Fx 'Replay matched all 3 saved grades (2 passed).' replay.txt
       - name: Rehearse the SchemaFlow example in a disposable database
-        working-directory: examples/partners/schemaflow_design_guide
         run: |
-          uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-ci
-          bash check_fields.sh out-ci/review.json
-          bash check_postgres.sh out-ci/review.sql
+          example=examples/partners/schemaflow_design_guide
+          (cd "$example" && uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-ci)
+          bash "$example/check_fields.sh" "$example/out-ci/review.json"
+          bash "$example/check_postgres.sh" "$example/out-ci/review.sql"

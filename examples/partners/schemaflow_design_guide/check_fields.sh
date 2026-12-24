@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Build a fixed local Promptfoo config. Never execute configuration from a report.
 set -euo pipefail
-cd "$(dirname "$0")"
 if [[ $# != 1 ]]; then
   echo "Pass the generated review.json path." >&2
   exit 2
 fi
+report=$1
+[[ $report == /* ]] || report="$PWD/$report"
+CDPATH='' cd -- "$(dirname -- "$0")"
 runner="$PWD/../../agents_sdk/agent_improvement/node_modules/promptfoo/dist/src/entrypoint.js"
 if [[ ! -f "$runner" ]]; then
   echo "Install the locked Promptfoo dependency as described in the README." >&2
@@ -14,7 +16,7 @@ fi
 umask 077
 work="$(mktemp -d /tmp/schemaflow-evals.XXXXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
-node - "$1" > "$work/checks.json" <<'JS'
+node - "$report" > "$work/checks.json" <<'JS'
 const fs = require('node:fs')
 const {isDeepStrictEqual: same} = require('node:util')
 const {change, impact, plan} = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))

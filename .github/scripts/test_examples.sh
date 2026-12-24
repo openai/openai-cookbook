@@ -92,6 +92,14 @@ run_script examples/test_skills_in_api.py
 )
 
 (
+  cd examples/agents_sdk/session_memory
+  test -f test_session_memory.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_session_memory.py -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
   cd examples/agents_sdk/deployment_manager
   test -f tests/test_request_validation.py
   run_uv --isolated --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v

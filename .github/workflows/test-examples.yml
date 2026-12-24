@@ -19,6 +19,8 @@ on:
       - 'examples/agents_sdk/deployment_manager/**'
       - 'examples/agents_sdk/sandboxed-code-migration/**'
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'
+      - 'examples/agents_sdk/session_memory.md'
+      - 'examples/agents_sdk/session_memory/**'
       - 'examples/audio/audio_understanding_voice_tuning.ipynb'
       - 'examples/audio/audio_understanding_voice_tuning/**'
       - 'examples/audio/duplex_voice_agent_evaluation/recorded-example/view-results.html'

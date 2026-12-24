@@ -16,6 +16,7 @@ import asyncio
 import concurrent.futures
 import json
 import sys
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any, Dict, List, cast
 
@@ -105,7 +106,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--real-time", action="store_true", help="Send audio at real-time cadence."
     )
-    parser.add_argument("--max-turns", type=int, default=0)
+    parser.add_argument(
+        "--max-turns",
+        type=int,
+        default=0,
+        help="Cap each simulation at this many turns. Zero keeps the configured limit.",
+    )
     parser.add_argument("--max-examples", type=int, default=0)
     parser.add_argument("--judge-model", type=str, default=DEFAULT_JUDGE_MODEL)
     parser.add_argument(
@@ -203,20 +209,21 @@ def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
     )
 
 
-def build_failed_simulation_result(
-    simulation_row: pd.Series,
-    args: argparse.Namespace,
+def build_failed_turn(
     run_dir: Path,
+    simulation_id: str,
+    turn_index: int,
+    assistant_model: str,
+    simulator_model: str,
     error_info: EvalErrorInfo,
-) -> RunSimulationResult:
-    simulation_id = str(simulation_row.get("simulation_id", "")).strip() or "unknown"
+) -> RunTurnResult:
     run_audio_dir = run_dir / "audio" / simulation_id
     trace_path = run_dir / "events" / f"{simulation_id}.jsonl"
-    row = RunTurnResult(
+    return RunTurnResult(
         simulation_id=simulation_id,
-        assistant_model=args.assistant_model or args.model or "",
-        simulator_model=args.simulator_model or "",
-        turn_index=0,
+        assistant_model=assistant_model,
+        simulator_model=simulator_model,
+        turn_index=turn_index,
         user_text="",
         assistant_text="",
         expected_tool_call=ExpectedToolCall(),
@@ -224,13 +231,31 @@ def build_failed_simulation_result(
         tool_outputs=[],
         tool_call_grade=ToolCallGrade(),
         artifact_paths=RunTurnArtifactPaths(
-            user_audio_path=run_audio_dir / "turn_00_user.wav",
-            assistant_audio_path=run_audio_dir / "turn_00_assistant.wav",
+            user_audio_path=run_audio_dir / f"turn_{turn_index:02d}_user.wav",
+            assistant_audio_path=run_audio_dir / f"turn_{turn_index:02d}_assistant.wav",
             event_log_path=trace_path,
         ),
         latencies=ResultLatencies(),
         output_tokens=OutputTokenUsage(),
         error_info=error_info,
+    )
+
+
+def build_failed_simulation_result(
+    simulation_row: pd.Series,
+    args: argparse.Namespace,
+    run_dir: Path,
+    error_info: EvalErrorInfo,
+) -> RunSimulationResult:
+    simulation_id = str(simulation_row.get("simulation_id", "")).strip() or "unknown"
+    # Turn zero is reserved for failures before any turn starts.
+    row = build_failed_turn(
+        run_dir,
+        simulation_id,
+        0,
+        args.assistant_model or args.model or "",
+        args.simulator_model or "",
+        error_info,
     )
     return RunSimulationResult(
         rows=[row],
@@ -546,10 +571,9 @@ async def run_simulation(
     override = simulation_row.get("max_turns_override", 0)
     if override > 0:
         max_turns = override
+    max_turns = max(1, max_turns)
     if args.max_turns > 0:
-        max_turns = args.max_turns
-    if max_turns <= 0:
-        max_turns = 1
+        max_turns = min(max_turns, args.max_turns)
 
     fixed_first_turn = turns_config.get("fixed_first_user_turn", "")
     tool_mocks_list = simulation.get("tool_mocks", [])
@@ -642,10 +666,13 @@ async def run_simulation(
     event_index_state = {"value": 0}
 
     # Keep both sessions open across turns; rely on server-side conversation state.
-    async with (
-        async_client.realtime.connect(model=simulator_model) as simulator_connection,
-        async_client.realtime.connect(model=assistant_model) as assistant_connection,
-    ):
+    async with AsyncExitStack() as stack:
+        simulator_connection = await stack.enter_async_context(
+            async_client.realtime.connect(model=simulator_model)
+        )
+        assistant_connection = await stack.enter_async_context(
+            async_client.realtime.connect(model=assistant_model)
+        )
         await simulator_connection.session.update(
             session=cast(RealtimeSessionCreateRequestParam, simulator_session)
         )
@@ -653,8 +680,9 @@ async def run_simulation(
             session=cast(RealtimeSessionCreateRequestParam, assistant_session)
         )
 
-        with trace_path.open("w", encoding="utf-8") as trace_file:
-            for turn_index in range(1, max_turns + 1):
+        trace_file = stack.enter_context(trace_path.open("w", encoding="utf-8"))
+        for turn_index in range(1, max_turns + 1):
+            try:
                 if turn_index == 1 and not fixed_first_turn:
                     raise ValueError(
                         f"Missing fixed_first_user_turn for {simulation_id}"
@@ -835,11 +863,11 @@ async def run_simulation(
                     tool_call_grader_ids,
                     tool_call_args_grader_ids,
                 )
-                results_rows.append(row_data)
+                pending_grades = []
                 for grader in turn_level_graders:
                     if grader_type(grader) != "llm_as_judge":
                         continue
-                    turn_grade_requests.append(
+                    pending_grades.append(
                         {
                             "simulation_id": simulation_id,
                             "turn_index": turn_index,
@@ -849,6 +877,22 @@ async def run_simulation(
                             "context": turn_context,
                         }
                     )
+            except Exception as exc:
+                results_rows.append(
+                    build_failed_turn(
+                        run_dir,
+                        simulation_id,
+                        turn_index,
+                        assistant_model,
+                        simulator_model,
+                        build_error_info(exc, "turn_execution"),
+                    )
+                )
+                # Keep completed turns and their grades. Never grade a partial trace.
+                trace_level_graders = []
+                break
+            results_rows.append(row_data)
+            turn_grade_requests.extend(pending_grades)
 
     trace_context = build_trace_context(
         simulation_id, scenario, transcript_lines, tool_summaries

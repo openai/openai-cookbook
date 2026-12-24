@@ -4,6 +4,7 @@ import csv
 import errno
 import json
 import runpy
+import shlex
 import sys
 from contextlib import nullcontext
 from pathlib import Path
@@ -19,6 +20,8 @@ if str(ROOT_DIR) not in sys.path:
 from crawl_harness import run_realtime_evals as crawl
 from run_harness import run_realtime_evals as run
 from shared.realtime_harness_utils import create_run_dir
+from shared.scripts.validate_eval_input import validate_input
+from shared.scripts.validate_eval_output import validate_output
 from walk_harness import generate_audio
 from walk_harness import run_realtime_evals as walk
 
@@ -54,6 +57,29 @@ def test_reject_ambiguous_case_names(tmp_path: Path, ids: tuple[str, ...]) -> No
     write_cases(source, *ids)
     with pytest.raises(ValueError):
         crawl.load_dataset(source)
+
+
+def test_only_synthesis_needs_a_caller_transcript(tmp_path: Path) -> None:
+    path = tmp_path / "recording.csv"
+    wav = ROOT_DIR / "walk_harness/data/audio/cs_001.wav"
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            [
+                "example_id",
+                "user_text",
+                "gt_tool_call",
+                "gt_tool_call_arg",
+                "audio_path",
+            ]
+        )
+        writer.writerow(["01", "", "", "", wav])
+    validate_input("walk", path)
+    assert walk.load_dataset(path).at[0, "user_text"] == ""
+    with pytest.raises(ValueError, match="user_text"):
+        validate_input("crawl", path)
+    with pytest.raises(ValueError, match="user_text"):
+        generate_audio.load_dataset(path)
 
 
 def test_existing_runs_are_never_reused(tmp_path: Path) -> None:
@@ -298,7 +324,34 @@ def test_summary_uses_effective_audio_settings_and_keeps_mixed_runs() -> None:
     assert summary["simulation_settings"]["a"]["chunk_ms"] == 20
 
 
-def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> None:
+def mock_turns(
+    monkeypatch, *, count: int = 1, last_caller: str | None = None
+) -> AsyncMock:
+    realtime = MagicMock()
+    connection = MagicMock()
+    connection.session.update = AsyncMock()
+    realtime.realtime.connect.return_value = nullcontext(connection)
+    monkeypatch.setattr(run, "AsyncOpenAI", lambda: nullcontext(realtime))
+    responses = [
+        {"assistant_text": "What's my order status?", "output_audio_bytes": b"ab"},
+        {
+            "assistant_text": "In transit.",
+            "output_audio_bytes": b"cd",
+            "tool_calls": [],
+            "first_audio_time_ms": 140.0,
+            "first_text_time_ms": 180.0,
+            "response_done_time_ms": 300.0,
+        },
+    ] * count
+    if last_caller is not None:
+        responses.append({"assistant_text": last_caller, "output_audio_bytes": b"ef"})
+    call = AsyncMock(side_effect=responses)
+    monkeypatch.setattr(run, "collect_realtime_response", call)
+    monkeypatch.setattr(run, "stream_audio_to_connection", AsyncMock())
+    return call
+
+
+def use_bundled_simulation(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(
         sys,
         "argv",
@@ -316,30 +369,14 @@ def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> 
             "--skip-plots",
         ],
     )
-    realtime = MagicMock()
-    connection = MagicMock()
-    connection.session.update = AsyncMock()
-    realtime.realtime.connect.return_value = nullcontext(connection)
-    monkeypatch.setattr(run, "AsyncOpenAI", lambda: nullcontext(realtime))
+
+
+def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> None:
+    use_bundled_simulation(monkeypatch, tmp_path)
+    call = mock_turns(monkeypatch, last_caller="END_CALL")
     judge = MagicMock()
     judge.responses.create.side_effect = ValueError("private transcript")
     monkeypatch.setattr(run, "OpenAI", lambda: nullcontext(judge))
-    call = AsyncMock(
-        side_effect=[
-            {"assistant_text": "What's my order status?", "output_audio_bytes": b"ab"},
-            {
-                "assistant_text": "In transit.",
-                "output_audio_bytes": b"cd",
-                "tool_calls": [],
-                "first_audio_time_ms": 140.0,
-                "first_text_time_ms": 180.0,
-                "response_done_time_ms": 300.0,
-            },
-            {"assistant_text": "END_CALL", "output_audio_bytes": b"ef"},
-        ]
-    )
-    monkeypatch.setattr(run, "collect_realtime_response", call)
-    monkeypatch.setattr(run, "stream_audio_to_connection", AsyncMock())
     with pytest.raises(SystemExit, match="evaluation failed"):
         run.main()
     assert call.await_count == 3
@@ -355,6 +392,78 @@ def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> 
     assert summary["total_simulations"] == summary["failed_simulations"] == 1
     assert summary["real_time"] is True
     assert summary["simulation_settings"]["sim_cs_order_status"]["max_turns"] == 3
+
+
+def test_incomplete_turn_keeps_completed_audio_and_queued_grade(
+    monkeypatch, tmp_path: Path
+) -> None:
+    use_bundled_simulation(monkeypatch, tmp_path)
+    call = mock_turns(monkeypatch, last_caller=" ")
+    judge = MagicMock(return_value={"grade": 1, "rationale": "Correct."})
+    monkeypatch.setattr(run, "execute_grade_job", judge)
+    with pytest.raises(SystemExit, match="evaluation failed"):
+        run.main()
+    assert call.await_count == 3
+    judge.assert_called_once()
+    out = tmp_path / "demo"
+    validate_output("run", out)
+    with (out / "results.csv").open(newline="") as stream:
+        first, second = csv.DictReader(stream)
+    assert first["turn_index"] == "1" and first["status"] == "ok"
+    assert first["assistant_text"] == "In transit."
+    assert float(first["status_response_quality_grade"]) == 1
+    assert Path(first["assistant_audio_path"]).is_file()
+    assert second["turn_index"] == "2" and second["status"] == "failed"
+    assert second["failure_stage"] == "turn_execution"
+    assert "Missing caller transcript" in second["error_message"]
+    assert not second["status_response_quality_grade"]
+    assert not second.get("goal_completion_grade")
+    assert second["assistant_model"] == first["assistant_model"]
+    assert second["user_audio_path"].endswith("turn_02_user.wav")
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["failed_simulations"] == summary["total_simulations"] == 1
+
+
+@pytest.mark.parametrize(
+    ("turns", "override", "expected"), [(1, 0, 1), (6, 1, 1), (6, 0, 3)]
+)
+def test_generated_smoke_command_caps_paid_turns(
+    monkeypatch, tmp_path: Path, turns: int, override: int, expected: int
+) -> None:
+    script = (
+        ROOT_DIR / "skills/bootstrap-realtime-eval/scripts/bootstrap_realtime_eval.py"
+    )
+    scaffold = runpy.run_path(str(script))
+    command = scaffold["build_run_commands"]("run", scaffold["ROOT_DIR"] / "demo", {})[
+        "smoke"
+    ]
+    monkeypatch.chdir(tmp_path)
+    data = Path("demo/data")
+    data.mkdir(parents=True)
+    Path("demo/system_prompt.txt").write_text("Help the caller.", encoding="utf-8")
+    Path("demo/tools.json").write_text("[]", encoding="utf-8")
+    case = json.loads(
+        (run.DEFAULT_DATA_CSV.parent / "sim_cs_order_status.json").read_text()
+    )
+    case["turns"]["max_turns"] = turns
+    case["graders"] = {}
+    (data / "sim.json").write_text(json.dumps(case), encoding="utf-8")
+    (data / "simulations.csv").write_text(
+        "simulation_id,simulation_path,max_turns_override\n"
+        f"sim_cs_order_status,sim.json,{override}\n",
+        encoding="utf-8",
+    )
+    argv = shlex.split(command)
+    monkeypatch.setattr(
+        sys, "argv", [*argv[argv.index("python") + 1 :], "--skip-plots"]
+    )
+    call = mock_turns(monkeypatch, count=3)
+    run.main()
+    assert call.await_count == 2 * expected
+    summary = json.loads(Path("demo/results/smoke/summary.json").read_text())
+    assert (
+        summary["simulation_settings"]["sim_cs_order_status"]["max_turns"] == expected
+    )
 
 
 def test_legacy_turn_overrides_preserve_ids_and_defaults(tmp_path: Path) -> None:

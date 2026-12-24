@@ -155,9 +155,13 @@ def load_tools(path: Path) -> List[Dict[str, Any]]:
 
 
 def load_dataset(path: Path) -> pd.DataFrame:
-    return load_cases(
+    cases = load_cases(
         path, "example_id", {"user_text", "gt_tool_call", "gt_tool_call_arg"}
     )
+    # Crawl and the audio generator synthesize speech. Walk replays an existing WAV.
+    if cases["user_text"].str.strip().eq("").any():
+        raise ValueError("Every caller needs a nonempty user_text.")
+    return cases
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:

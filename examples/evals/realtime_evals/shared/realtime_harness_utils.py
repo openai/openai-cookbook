@@ -46,8 +46,6 @@ def load_cases(path: Path, id_column: str, required: set[str]) -> pd.DataFrame:
         raise ValueError("Select at least one case.")
     if data[id_column].map(_file_stem).duplicated().any():
         raise ValueError(f"{id_column} values must be unique across filesystems.")
-    if "user_text" in required and data["user_text"].str.strip().eq("").any():
-        raise ValueError("Every caller needs a nonempty user_text.")
     if "gt_tool_call_arg" in required:
         for i, value in enumerate(data["gt_tool_call_arg"], start=2):
             if not value.strip():

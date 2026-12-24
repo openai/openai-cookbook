@@ -15,7 +15,7 @@ Inspect the printed run directory under `walk_harness/results/`. For `cs_001`, c
 
 ## Supply your own recording
 
-Add `audio_path` to the [crawl columns](../crawl_harness/README.md#change-one-variable). Relative paths start at the CSV's parent directory. Use `--data-csv` to choose the manifest. Validate it first with `shared/scripts/validate_eval_input.py --harness walk --data-path` followed by its path. Use only recordings and paths you have permission to send and store.
+Add `audio_path` to the [crawl columns](../crawl_harness/README.md#change-one-variable). Keep the `user_text` column. You can leave the transcript blank when you supply a recording. Crawl and audio generation need text to synthesize speech. Relative paths start at the CSV's parent directory. Use `--data-csv` to choose the manifest. Validate it first with `shared/scripts/validate_eval_input.py --harness walk --data-path` followed by its path. Use only recordings and paths you have permission to send and store.
 
 ## Generate one optional recording
 

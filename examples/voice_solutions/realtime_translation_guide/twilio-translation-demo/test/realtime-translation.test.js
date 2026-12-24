@@ -82,6 +82,11 @@ describe("Realtime Translation bridge", () => {
     socket.emit("open");
     expect(sentToRealtime[0]).toEqual(buildSessionUpdate("es"));
 
+    bridge.sendTwilioMedia(Buffer.alloc(160, 0xff).toString("base64"));
+    expect(sentToRealtime[1].type).toBe("session.input_audio_buffer.append");
+    expect(Buffer.from(sentToRealtime[1].audio, "base64")).toHaveLength(960);
+    expect(sentToTwilio).toHaveLength(0);
+
     socket.emit(
       "message",
       JSON.stringify({

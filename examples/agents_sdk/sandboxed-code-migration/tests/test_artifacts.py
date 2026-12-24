@@ -90,7 +90,7 @@ def test_check_batch_and_individual_bundle(campaign: Path) -> None:
 @pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
 def test_end_of_file_update_survives_writing(campaign: Path, newline: str) -> None:
     out = campaign / "support_reply_service"
-    record = json.loads((out / "migration_result.json").read_text())
+    record = json.loads((out / "migration_result.json").read_text(encoding="utf-8"))
     patch = record["migration_patch"].replace(
         "+    return completion.output_text\n",
         "+    return completion.output_text\n*** End of File\n",
@@ -98,7 +98,7 @@ def test_end_of_file_update_survives_writing(campaign: Path, newline: str) -> No
     record["migration_patch"] = patch.replace("\n", newline)
     record["migration_report"] = f"Responses migration{newline}Tests passed."
     write_host_artifacts(out, MigrationResult.model_validate(record))
-    assert "*** End of File" in (out / "migration.patch").read_text()
+    assert "*** End of File" in (out / "migration.patch").read_text(encoding="utf-8")
     validate_output_root(campaign)
 
 
@@ -122,9 +122,9 @@ def test_only_an_explicit_pass_counts(
 ) -> None:
     out = campaign / "support_reply_service"
     path = out / "migration_result.json"
-    record = json.loads(path.read_text())
+    record = json.loads(path.read_text(encoding="utf-8"))
     record[field] = value
-    path.write_text(json.dumps(record))
+    path.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError, match="explicit pass"):
         validate_output_root(out)
 
@@ -132,16 +132,16 @@ def test_only_an_explicit_pass_counts(
 def test_wrong_command(campaign: Path) -> None:
     out = campaign / "support_reply_service"
     path = out / "migration_result.json"
-    record = json.loads(path.read_text())
+    record = json.loads(path.read_text(encoding="utf-8"))
     record["check_command"] = "echo compileall"
-    path.write_text(json.dumps(record))
+    path.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError, match="command"):
         validate_output_root(out)
 
 
 def test_patch_must_match_the_result(campaign: Path) -> None:
     path = campaign / "support_reply_service/migration.patch"
-    path.write_text(path.read_text() + "stale copy")
+    path.write_text(path.read_text(encoding="utf-8") + "stale copy", encoding="utf-8")
     with pytest.raises(ValueError):
         validate_output_root(campaign)
 
@@ -166,11 +166,13 @@ def test_patch_must_match_the_result(campaign: Path) -> None:
 def test_invalid_edits(campaign: Path, before: str, after: str) -> None:
     out = campaign / "support_reply_service"
     path = out / "migration.patch"
-    path.write_text(path.read_text().replace(before, after))
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(before, after), encoding="utf-8"
+    )
     result = out / "migration_result.json"
-    record = json.loads(result.read_text())
-    record["migration_patch"] = path.read_text()
-    result.write_text(json.dumps(record))
+    record = json.loads(result.read_text(encoding="utf-8"))
+    record["migration_patch"] = path.read_text(encoding="utf-8")
+    result.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError):
         validate_output_root(out)
 
@@ -180,7 +182,7 @@ def test_invalid_edits(campaign: Path, before: str, after: str) -> None:
 )
 def test_inconsistent_summary(campaign: Path, change: str) -> None:
     path = campaign / "batch_summary.json"
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     task = data["task_summaries"][0]
     if change == "duplicate":
         data["task_summaries"].append(task)
@@ -192,7 +194,7 @@ def test_inconsistent_summary(campaign: Path, change: str) -> None:
         task["final_test_result"] = "failed"
     else:
         task["task_name"] = "case_summary_service"
-    path.write_text(json.dumps(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError):
         validate_output_root(campaign)
 

@@ -135,6 +135,8 @@ The keys are not interchangeable:
 Install:
 
 - [Git](https://git-scm.com/downloads)
+- Python 3.11 or later for JupyterLab, notebook conversion, and `pip-audit`.
+  The agent itself also supports Python 3.10.
 - Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, including npm
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 - AWS CLI v2
@@ -839,7 +841,7 @@ Stop only a process you recognize.
 
 ## Optional notebook and developer checks
 
-Launch the notebook from the repository root:
+Use Python 3.11 or later to launch the notebook from the repository root.
 
 ```bash
 uv run --project runtime-agent --locked --extra dev --env-file .env \

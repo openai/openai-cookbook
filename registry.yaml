@@ -38,8 +38,8 @@
     - agents-sdk
     - evals
 
-- title: Audio Understanding Diarization Cookbook
-  path: examples/audio/diarization/audio_understanding_diarization.ipynb
+- title: Review speaker labels and timing with audio understanding
+  path: examples/audio/diarization/audio_understanding_diarization.md
   slug: audio-understanding-diarization
   description: Replay unclear speech, compare voices, and check changes to speaker labels, timing, and words against an annotated meeting transcript.
   date: '2026-12-11'
@@ -257,6 +257,17 @@
     - planning
     - automation
     - documentation
+
+- title: Give a support ticket a model-token budget
+  path: examples/responses/run_budget/README.md
+  slug: responses-support-ticket-budget
+  description: Run a Python example that drafts one reply, checks the estimated cost, and blocks a second draft that would exceed the ticket budget.
+  date: '2026-12-24'
+  authors:
+    - jbeckwith-oai
+  tags:
+    - responses
+    - cost-management
 
 - title: Build a per-run spending controller with the Responses API
   path: articles/per_run_spending_controller_responses_api.md
@@ -759,7 +770,7 @@
 - title: Modernizing your Codebase with Codex
   path: examples/codex/code_modernization.md
   slug: code-modernization
-  description: Cookbook to modernize legacy codebases using the OpenAI Codex CLI.
+  description: Find a rounding error with Codex, compare a new reporting job with a fixed reference, and plan a COBOL migration around parity tests.
   date: 2025-11-19
   authors:
     - derrickchoi-openai

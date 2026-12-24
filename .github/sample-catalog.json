@@ -403,15 +403,24 @@
     ]
   },
   {
-    "entry": "examples/audio/diarization/audio_understanding_diarization.ipynb",
+    "entry": "examples/audio/diarization/sample/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/audio-understanding",
-    "source": "examples/audio/diarization/audio_understanding_diarization.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/audio/diarization/sample/diarize.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/audio/diarization/sample/requirements.txt",
+      "examples/audio/diarization/sample/requirements-eval.txt",
+      "examples/audio/diarization/sample/requirements-tools.txt"
+    ],
+    "tests": [
+      "examples/audio/diarization/sample/test_sample.py",
+      "examples/audio/diarization/sample/test_evaluate.py"
+    ]
   },
   {
     "entry": "examples/audio/duplex_voice_agent_evaluation/README.md",
@@ -569,6 +578,21 @@
     "dependencies": [],
     "tests": [
       "examples/codex/workflow_review/test_review_plan.py"
+    ]
+  },
+  {
+    "entry": "examples/codex/reporting_parity/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/reporting_parity/report.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/reporting_parity/test_report.py"
     ]
   },
   {
@@ -759,6 +783,23 @@
     ],
     "tests": [
       "examples/multimodal/transparent_assets/test_assets.py"
+    ]
+  },
+  {
+    "entry": "examples/responses/run_budget/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/spend-limits",
+    "source": "examples/responses/run_budget/controller.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/responses/run_budget/requirements.txt"
+    ],
+    "tests": [
+      "examples/responses/run_budget/test_controller.py"
     ]
   },
   {

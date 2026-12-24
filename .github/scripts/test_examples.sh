@@ -62,6 +62,15 @@ for app in document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
 
+(
+  cd examples/audio/diarization/sample
+  test -f test_sample.py
+  test -f test_evaluate.py
+  run_uv --with-requirements requirements.txt --with-requirements requirements-eval.txt python -m unittest discover -v
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I --target-version py312 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
 for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b modal oci vercel; do
   run_script "examples/agents_api/sandboxes/$provider/application_managed/test_${provider}_lifecycle.py"
 done
@@ -186,6 +195,7 @@ test_codex_example() (
 
 test_codex_example goals test_checkout.py
 test_codex_example workflow_review test_review_plan.py
+test_codex_example reporting_parity test_report.py
 
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
   --with-requirements examples/decisions/product_content_review/requirements.txt
@@ -210,6 +220,14 @@ run_if_present examples/multimodal/test_document_understanding.py \
 
 (
   cd examples/decisions/product_content_review
+  run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_uv --with ruff==0.17.8 ruff format --check .
+)
+
+(
+  cd examples/responses/run_budget
+  test -f test_controller.py
+  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_controller.py -v
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_uv --with ruff==0.17.8 ruff format --check .
 )

@@ -8,55 +8,31 @@ windows, carrying voice examples forward to help preserve speaker labels.
 This sample adapts the audio handling, prompts, speaker examples, and acoustic
 checks from an executed AMI diarization harness. The API loop is a small Python
 application using function calls. See [PROVENANCE.md](PROVENANCE.md) for the
-changes and [VALIDATION.md](VALIDATION.md) for what has been tested.
+changes and [VALIDATION.md](VALIDATION.md) for the original benchmark checks.
 
-Start with [diarize.py](diarize.py) for the review loop and [audio_tools.py](audio_tools.py) for the tool definitions. [evaluate.py](evaluate.py) scores the draft and final transcripts against a reference. To try the evaluator without API access, [run the offline demo](#try-the-viewer-without-a-model).
+Start with [diarize.py](diarize.py) for the review loop and [audio_tools.py](audio_tools.py) for the tool definitions. [evaluate.py](evaluate.py) scores the draft and final transcripts against a reference. To try the evaluator without API access, [run the offline demo](#run-offline-first).
 
-## Set up
+## Run offline first
 
-Use Python **3.11 or 3.12** and install [FFmpeg](https://ffmpeg.org/download.html)
-on your PATH. The basic run needs only the OpenAI Python SDK and FFmpeg.
-
-Your API project must have access to a model that supports **audio input on the
-Responses API and function calling**. This sample sends a WAV data URL in
-`input_audio.audio_url`. Check that your model accepts this format and set
-`OPENAI_AUDIO_MODEL` to its ID. The sample has no default model.
-
-From the root of your Cookbook checkout, run the following commands.
+Start in `examples/audio/diarization/sample` with Python 3.14 and [uv](https://docs.astral.sh/uv/). The offline evaluator uses synthetic fixtures and needs no API credentials. The first run installs the dependencies.
 
 ```bash
-cd examples/audio/diarization/sample
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-
-export OPENAI_API_KEY="your-api-key"
-export OPENAI_AUDIO_MODEL="your-enabled-audio-understanding-model"
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python evaluate.py --reference examples/reference.json --prediction examples/final.json --draft examples/draft.json --out outputs/evaluation-demo
 ```
 
-Set `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID` if your key needs an explicit
-organization or project. `.env.example` lists the settings; the sample reads
-the process environment and does not load `.env` files automatically.
-On Windows, activate `.venv\Scripts\Activate.ps1` and use PowerShell environment
-variables such as `$env:OPENAI_API_KEY = "your-api-key"`.
+Open `outputs/evaluation-demo/report.html`. Expect a draft word error rate of 28.57% and an exact diarization error rate of 60%. The final fixture matches the reference. Choose a fresh `--out` directory each time.
 
 ## Try the bundled AMI worked example
 
-The [AMI sample folder](samples/ami/) includes four eight-minute AMI excerpts and the separate **16-second
-worked-example clip** from IS1009a (06:59–07:15 in the original meeting).
-Each WAV has a matching human reference JSON. See [the sample inventory](samples/ami/README.md)
-for filenames, original timestamps, and attribution.
+Install [FFmpeg](https://ffmpeg.org/download.html) on your PATH. Set `OPENAI_API_KEY` in the environment. The default model is `gpt-6.3-astra`. Use `OPENAI_AUDIO_MODEL` or `--model` only for another model that supports [audio input](https://developers.openai.com/api/docs/guides/audio-understanding) and function calling on the Responses API.
 
-After setup, run the short clip and evaluate the result:
+The first command sends the [16-second AMI recording](samples/ami/README.md) and replays to the API. It makes up to five paid calls. The second command scores the draft and final transcript locally. Only send audio you have permission to share. Keep recordings, traces, reports and transcripts private.
+
+When you finish reviewing the results, delete the output directories you created. The commands below save local audio, transcripts, traces and scores in `outputs/ami-worked-example` and `outputs/ami-worked-example-review`.
 
 ```bash
-python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav \
-  --out outputs/ami-worked-example
-python -m pip install -r requirements-eval.txt
-python evaluate.py --run outputs/ami-worked-example \
-  --reference samples/ami/IS1009a-06m59s-07m15s.reference.json \
-  --audio samples/ami/IS1009a-06m59s-07m15s.wav \
-  --out outputs/ami-worked-example-review
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python evaluate.py --run outputs/ami-worked-example --reference samples/ami/IS1009a-06m59s-07m15s.reference.json --audio samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example-review
 ```
 
 Open `outputs/ami-worked-example-review/report.html` to compare the reference,
@@ -69,6 +45,8 @@ The worked-example passage begins at 240 seconds in that file. Running the
 16-second clip alone omits the earlier speaker context, so its predictions can differ.
 
 ## Run your recording
+
+For the remaining commands, activate a Python 3.12 virtual environment and install the base dependencies with `python -m pip install -r requirements.txt`. The `diarize.py` commands send the specified recording to the API and incur charges. Use trusted local files. The sample reads settings from your environment, without loading `.env` files.
 
 Start with 15–60 seconds of speech. WAV, MP3, M4A, and FLAC inputs are normalized
 to mono, 16 kHz PCM WAV before sending audio to the API.
@@ -106,7 +84,7 @@ an acoustic tool's output. Alignment preserves words and speaker labels; it
 cannot repair missing words or resolve overlapping voices. Speaker similarities
 are not identity probabilities, and voice examples can carry a wrong label.
 
-These tools run on CPU. The first speaker-comparison or alignment call downloads
+These optional tools run on CPU. The pinned PyTorch build on Apple silicon requires macOS 14 or later. The first speaker-comparison or alignment call downloads
 public model weights; allow several minutes and roughly 1 GB for the weights,
 in addition to the installed dependencies.
 The cache is `.cache/` beside the source files. Set `AUDIO_TOOL_CACHE` to use
@@ -126,8 +104,11 @@ outputs/my-recording/
     last-valid.json         Most recent usable candidate
     trace.jsonl             Model calls, usage, tool arguments, and results
     responses/              API responses, including incomplete responses
-    replays/                Audio clips actually returned to the model
+    replays/                Audio clips saved by the replay tool
 ```
+
+A run can stop after saving a clip. To check which clips the model received,
+match their SHA-256 hashes to `replay_hashes_delivered` in `trace.jsonl`.
 
 Check `transcript.json.status` before using the result. `complete` means all
 windows finished; `partial` retains usable drafts or earlier windows after a
@@ -193,18 +174,9 @@ For another harness, use **--prediction final.json --draft draft.json** in place
 of --run. Both files must use recording-relative timestamps. No API key is
 needed for evaluation.
 
-### Try the viewer without a model
-
-~~~bash
-python evaluate.py --reference examples/reference.json \
-  --prediction examples/final.json --draft examples/draft.json \
-  --out outputs/evaluation-demo
-~~~
-
-These small fixtures are synthetic. Their known draft scores are WER 28.57%,
-exact DER 60%, and DER ±250 ms 64.29%; their final scores are all zero.
-
 ### Prepare an AMI reference
+
+Install `requirements-eval.txt` first. Each XML member the converter reads can be at most 16 MiB.
 
 To prepare additional excerpts, obtain the [AMI manual annotations](https://groups.inf.ed.ac.uk/ami/corpus/)
 and the matching [word-only RTTM and UEM files](https://github.com/pyannote/AMI-diarization-setup).
@@ -270,13 +242,16 @@ for the tool loop and conversation history.
 
 ## Run the tests
 
-From this folder, install the evaluation dependencies and run the test suite.
+Use FFmpeg and uv from this folder. These tests run offline after dependency installation.
 
 ```bash
-python -m pip install -r requirements-eval.txt
-python -m unittest discover -v
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python -m unittest discover -v
+uv run --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I --target-version py312 .
+uv run --with ruff==0.17.8 ruff format --check .
 ```
 
-The tests use synthetic fixtures and scripted responses. They make no API calls.
+The tests use synthetic transcripts, a bundled AMI recording and scripted responses. They make no API calls.
 Keep credentials and generated transcripts out of version control. The output
 folder can contain clips and transcripts from your recording.
+
+This sample is a maintenance candidate. A maintainer and review date are pending.

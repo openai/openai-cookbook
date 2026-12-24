@@ -158,6 +158,30 @@ class InlineTests(unittest.TestCase):
                     self.assertIn("Audited 1 scripts", output)
                     self.assertIn(f"Found {count} total", output)
 
+    def test_incomplete_report_includes_matches_before_and_after_a_failure(self):
+        findings = [
+            {("private-one", "private-id")},
+            subprocess.TimeoutExpired("uv", 90),
+            {("private-two", "private-id")},
+        ]
+        paths = {f"examples/private-{i}.py" for i in range(3)}
+        output = io.StringIO()
+        with (
+            patch.object(check, "tracked", return_value=paths),
+            patch.object(
+                check, "git", side_effect=[script(f"lib{i}") for i in range(3)]
+            ),
+            patch.object(check, "audit", side_effect=findings),
+            redirect_stdout(output),
+            redirect_stderr(output),
+        ):
+            self.assertEqual(check.scan(False, report=True), 2)
+        text = output.getvalue()
+        self.assertIn("::warning::Found 2 advisory matches", text)
+        self.assertIn("Incomplete audit", text)
+        self.assertIn("2 checked, 1 failed", text)
+        self.assertNotIn("private-", text)
+
     def test_base_comparison(self):
         old, new = script("a==1"), script("a==2")
         status, output = self.compare(None, script("foo @ file:///secret-name"), [])

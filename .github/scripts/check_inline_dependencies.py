@@ -4,6 +4,7 @@ Install the pinned uv and packaging versions from dependency-review.yml.
 Run this file from the repository root for a full audit of HEAD. In PRs,
 --changed checks new advisories against the merge commit's first parent.
 The weekly --report checks every script and warns without publishing details.
+An incomplete report still warns about known matches and exits with status 2.
 Run without flags locally to see the affected dependencies and advisory IDs.
 This checks a fresh resolution, not installed packages or script lockfiles.
 """
@@ -155,10 +156,10 @@ def scan(changed, *, report=False):
         previous = tracked("HEAD^1")
         diff = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
         files &= {os.fsdecode(p) for p in diff.split(b"\0")}
-    checked = total = 0
+    checked = total = failed = 0
     for path in sorted(files):
         # The Actions runner recognizes legacy workflow commands anywhere on a line.
-        label = "a script" if report else json.dumps(path).replace("#", r"\u0023")
+        label = json.dumps(path).replace("#", r"\u0023")
         try:
             current = requirements(git("cat-file", "blob", f"HEAD:{path}"))
             if not current:
@@ -168,10 +169,10 @@ def scan(changed, *, report=False):
                 before = requirements(git("cat-file", "blob", f"HEAD^1:{path}"))
             if current == before:
                 continue
-            checked += 1
             alerts = audit(current)
             if alerts and before:
                 alerts = alerts - audit(before)
+            checked += 1
         except (
             OSError,
             subprocess.SubprocessError,
@@ -179,6 +180,9 @@ def scan(changed, *, report=False):
             TypeError,
             ValueError,
         ) as error:
+            if report:
+                failed += 1
+                continue
             reason = (
                 str(error)
                 if isinstance(error, AuditError)
@@ -196,16 +200,22 @@ def scan(changed, *, report=False):
             else:
                 for package, advisory in sorted(alerts):
                     print(f"  {package} {advisory}")
-    print(
-        f"Audited {checked} scripts. Found {total} {'new' if changed else 'total'} advisory matches."
-    )
     if report and total:
         print(
             f"::warning::Found {total} advisory matches in inline dependencies. Run "
             "python -I .github/scripts/check_inline_dependencies.py locally for details."
         )
-        return 0
-    return int(total > 0)
+    if failed:
+        print(
+            f"Incomplete audit. {checked} checked, {failed} failed. "
+            "Run python -I .github/scripts/check_inline_dependencies.py locally.",
+            file=sys.stderr,
+        )
+        return 2
+    print(
+        f"Audited {checked} scripts. Found {total} {'new' if changed else 'total'} advisory matches."
+    )
+    return int(total > 0 and not report)
 
 
 if __name__ == "__main__":

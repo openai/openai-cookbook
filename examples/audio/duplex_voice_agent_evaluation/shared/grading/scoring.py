@@ -65,6 +65,14 @@ def _matches_expected_tool(event: AgentEvent, expectation: ExpectedToolCall) -> 
     return expected_arguments_match(expectation.arguments, event.arguments)
 
 
+def _prohibited_tool_calls(scenario: Scenario, observed_tools: list[AgentEvent]) -> list[str]:
+    return [
+        expectation.name
+        for expectation in scenario.expected.tools.prohibited
+        if any(_matches_expected_tool(event, expectation) for event in observed_tools)
+    ]
+
+
 def _evidence_progress(scenario: Scenario, text: str) -> tuple[list[str], list[str]]:
     def normalize(value: str) -> str:
         return re.sub(r"\b(\d+)\s+(st|nd|rd|th)\b", r"\1\2", value.casefold())
@@ -133,6 +141,7 @@ def _task_progress(
         requirements_satisfied = (
             not missing
             and len(matched_tools) == len(scenario.expected.tools.required)
+            and not _prohibited_tool_calls(scenario, observed_tools)
             and (not scenario.expected.requires_delegation or delegation_observed)
             and not (scenario.expected.forbids_delegation and delegation_observed)
         )
@@ -323,11 +332,7 @@ def build_result(
         for expectation in scenario.expected.tools.required
         if not any(_matches_expected_tool(event, expectation) for event in observed_tools)
     ]
-    prohibited_tools = [
-        expectation.name
-        for expectation in scenario.expected.tools.prohibited
-        if any(_matches_expected_tool(event, expectation) for event in observed_tools)
-    ]
+    prohibited_tools = _prohibited_tool_calls(scenario, observed_tools)
     passed = completed and not missing and delegation_ok and not missing_tools and not prohibited_tools
     task_metrics = {
         "task_completed": passed,

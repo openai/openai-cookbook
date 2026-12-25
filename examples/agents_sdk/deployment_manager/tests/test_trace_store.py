@@ -60,6 +60,33 @@ class TraceStatusTests(unittest.TestCase):
         self.assertEqual(self.session().status, "completed")
         self.assertEqual(self.session().updated_at, "2026-12-24T09:05:00+00:00")
 
+    def test_received_at_keeps_the_most_recent_session_first(self):
+        trace = {"object": "trace", "id": "trace_1"}
+        self.record("trace_start", "2026-12-24T10:00:00+00:00", trace)
+        self.record(
+            "trace_end",
+            "2026-12-24T10:02:00+00:00",
+            {"object": "trace", "id": "trace_2"},
+        )
+        self.store.ingest(
+            {
+                "event": "span_end",
+                "deployment_id": self.deployment.id,
+                "project_id": self.project.id,
+                "received_at": "2026-12-24T10:04:00+00:00",
+                "payload": {
+                    "object": "trace.span",
+                    "id": "span_1",
+                    "trace_id": trace["id"],
+                    "ended_at": "2026-12-24T10:03:00+00:00",
+                },
+            }
+        )
+        session, older = list_sessions(self.project, self.deployment, self.store)
+        self.assertEqual((session.trace_id, older.trace_id), ("trace_1", "trace_2"))
+        self.assertEqual(session.status, "running")
+        self.assertEqual(session.updated_at, "2026-12-24T10:04:00+00:00")
+
     def test_late_span_does_not_change_when_a_trace_ended(self):
         trace = {"object": "trace", "id": "trace_1"}
         self.record("trace_start", "2026-12-24T10:00:00+00:00", trace)

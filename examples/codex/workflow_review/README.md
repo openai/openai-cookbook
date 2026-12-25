@@ -17,7 +17,7 @@ Run `python3 review_plan.py` to see the exact prompt, including the synthetic da
 
 ## Run the live correction
 
-Use Bash and a signed-in [Codex CLI](https://developers.openai.com/codex/cli) with access to `gpt-6.3-astra`. This step consumes your Codex allowance or incurs API charges. Stay in this directory.
+Use Bash and a signed-in [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) with access to `gpt-6.3-astra`. This step consumes your Codex allowance or incurs API charges. Stay in this directory.
 
 ```bash
 (
@@ -31,7 +31,7 @@ Use Bash and a signed-in [Codex CLI](https://developers.openai.com/codex/cli) wi
 )
 ```
 
-Codex reads the prompt from standard input. It runs in a fresh empty directory with a read-only sandbox and skips the Git check for that directory. The command ignores user configuration for this run. If your setup relies on a custom provider or model, check the [CLI configuration](https://developers.openai.com/codex/non-interactive-mode) and select a model you can use. The tested command uses the default provider.
+Codex reads the prompt from standard input. It runs in a fresh empty directory with a read-only sandbox and skips the Git check for that directory. The command ignores user configuration for this run. If your setup relies on a custom provider or model, check the [CLI configuration](https://learn.chatgpt.com/docs/non-interactive-mode) and select a model you can use. The tested command uses the default provider.
 
 The final response goes to the checker as data. The checker prints the six proposed paths only if every required path appears exactly once, without extra lines. A match doesn't validate file contents or authorize changes. If the check fails, first look for a CLI error on standard error. Otherwise inspect the proposed output and compare it with the walkthrough. The shell removes the temporary directory on exit if it is still empty.
 

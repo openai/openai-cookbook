@@ -24,7 +24,7 @@ Check how the legacy report prints zero before adapting this example. For one ac
 
 ## Run the live diagnosis
 
-Inspect `python3 report.py --prompt` before sending the synthetic data. Use Bash with a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli) and access to `gpt-6.3-astra`. From the example directory, run this command. It consumes your allowance or incurs charges.
+Inspect `python3 report.py --prompt` before sending the synthetic data. Use Bash with a current, signed-in [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) and access to `gpt-6.3-astra`. From the example directory, run this command. It consumes your allowance or incurs charges.
 
 ```bash
 (
@@ -38,7 +38,7 @@ Inspect `python3 report.py --prompt` before sending the synthetic data. Use Bash
 )
 ```
 
-The Git check is skipped for the empty temporary directory. The CLI uses a read-only sandbox and ignores user configuration for this run. For other providers or models, check your [non-interactive CLI settings](https://developers.openai.com/codex/non-interactive-mode). The checker accepts two words from standard input. It maps them to local decimal operations. It never executes a generated program.
+The Git check is skipped for the empty temporary directory. The CLI uses a read-only sandbox and ignores user configuration for this run. For other providers or models, check your [non-interactive CLI settings](https://learn.chatgpt.com/docs/non-interactive-mode). The checker accepts two words from standard input. It maps them to local decimal operations. It never executes a generated program.
 
 Expect `All 4 accounts match with rule: account away`. If the pipeline fails, look for a CLI error first. Exit status 2 from the checker means the suggested rule was malformed. A valid rule that disagrees with the reference yields status 1. Keep the reference fixed while diagnosing mismatches.
 

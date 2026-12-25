@@ -49,6 +49,6 @@ from the provider directory.
 ## References
 
 - [Cloudflare Sandbox documentation](https://developers.cloudflare.com/sandbox/)
-- [Background processes](https://developers.cloudflare.com/sandbox/guides/background-processes/)
+- [Background processes](https://developers.cloudflare.com/sandbox/sdk/guides/background-processes/)
 - [Webhook-managed example](../webhook_managed/README.md)
 - [Webhook setup and lifecycle](../../webhook_managed.md#set-up-once)

@@ -4,9 +4,18 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from unittest.mock import Mock
 
 import pytest
 from agents.tool_context import ToolContext
+from agents.tracing import (
+    custom_span,
+    get_current_trace,
+    get_trace_provider,
+    set_trace_provider,
+    trace,
+)
+from agents.tracing.provider import DefaultTraceProvider
 from agents.usage import Usage
 
 from agentic_commerce.agent import (
@@ -181,3 +190,36 @@ def test_scripted_model_runs_the_real_agents_sdk_tool_loop() -> None:
     assert merchant.request_count == 2
     assert payments.charge_count == 1
     assert result.output.receipt_id == result.purchase.receipt.receipt_id
+
+
+def test_commerce_spans_stay_out_of_the_callers_trace() -> None:
+    previous = get_trace_provider()
+    provider = DefaultTraceProvider()
+    provider.set_disabled(False)
+    processor = Mock()
+    provider.set_processors([processor])
+
+    async def run_in_host_trace() -> None:
+        now = datetime.now(UTC)
+        application, _, payments = build_demo(now)
+        with trace("host") as parent:
+            await run_supplier_research(
+                application,
+                model=ScriptedCommerceLearningModel(),
+                request_id="request-agent-001",
+                idempotency_key="purchase-agent-001",
+                approval=make_approval(now),
+            )
+            assert payments.charge_count == 1
+            processor.on_span_start.assert_not_called()
+            assert get_trace_provider() is provider
+            assert get_current_trace() is parent
+            with custom_span("after purchase"):
+                pass
+            processor.on_span_start.assert_called_once()
+
+    try:
+        set_trace_provider(provider)
+        asyncio.run(run_in_host_trace())
+    finally:
+        set_trace_provider(previous)

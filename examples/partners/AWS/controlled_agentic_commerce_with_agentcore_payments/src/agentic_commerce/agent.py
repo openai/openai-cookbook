@@ -12,6 +12,7 @@ from agents import (
     RunConfig,
     Runner,
 )
+from agents.tracing import get_trace_provider
 from openai.types.shared import Reasoning
 from pydantic import BaseModel, ConfigDict
 
@@ -158,15 +159,13 @@ async def run_supplier_research(
         approval=approval,
         recorder=recorder,
     )
-    result = await Runner.run(
-        agent,
-        prompt,
-        max_turns=4,
-        run_config=RunConfig(
-            tracing_disabled=True,
-            workflow_name="Synthetic Agentic Commerce",
-        ),
+    config = RunConfig(
+        tracing_disabled=True,
+        workflow_name="Synthetic Agentic Commerce",
     )
+    # Runner otherwise reuses an active caller trace, even with tracing disabled.
+    with get_trace_provider().create_trace(name=config.workflow_name, disabled=True):
+        result = await Runner.run(agent, prompt, max_turns=4, run_config=config)
     output = result.final_output
     if not isinstance(output, SupplierResearchOutput):
         raise AgentResultInvalid(

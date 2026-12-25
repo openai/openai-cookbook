@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import subprocess
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -306,6 +306,24 @@ def _captured_traces(
     return trace_store.traces_for_deployment(deployment.id)
 
 
+def _open_capture_status(trace: dict[str, Any], deployment: Deployment) -> str:
+    # A trace may end before one of its spans delivers its final callback.
+    if trace.get("ended_at") or deployment.status in {"stopped", "failed"}:
+        return "incomplete"
+    # Restarts reuse the deployment ID. Only the current launch can still be active.
+    first = trace.get("first_recorded_at")
+    if first and deployment.started_at:
+        try:
+            # Older deployments stored the manager's local time without an offset.
+            captured = datetime.fromisoformat(first).astimezone(UTC)
+            launched = datetime.fromisoformat(deployment.started_at).astimezone(UTC)
+        except (ValueError, OverflowError, OSError):
+            return "running"
+        if captured < launched:
+            return "incomplete"
+    return "running"
+
+
 def _captured_trace_sessions(
     trace_store: TraceStore | None, project: Project, deployment: Deployment
 ) -> dict[str, SessionInfo]:
@@ -318,7 +336,8 @@ def _captured_trace_sessions(
         # The most recently updated trace comes first. The timeline opens that one.
         if key in sessions:
             continue
-        events = _timeline_events_for_captured_trace(key, trace)
+        open_status = _open_capture_status(trace, deployment)
+        events = _timeline_events_for_captured_trace(key, trace, open_status)
         updated_at = str(
             trace.get("ended_at")
             or trace.get("updated_at")
@@ -333,7 +352,7 @@ def _captured_trace_sessions(
             deployment_name=deployment.name,
             project_name=project.name,
             expense_id=key,
-            status="completed" if trace.get("ended_at") else "running",
+            status="completed" if trace.get("ended_at") else open_status,
             event_count=len(events),
             error_count=_error_count(events),
             trace_id=trace_id,
@@ -355,7 +374,9 @@ def _captured_timeline_for_session(
             _captured_trace_session_key(trace),
             str(trace.get("trace_id") or ""),
         }:
-            return _timeline_events_for_captured_trace(session_key, trace)
+            return _timeline_events_for_captured_trace(
+                session_key, trace, _open_capture_status(trace, deployment)
+            )
     return []
 
 
@@ -382,7 +403,7 @@ def _latest_trace_recorded_at(trace: dict[str, Any]) -> str | None:
 
 
 def _timeline_events_for_captured_trace(
-    session_key: str, trace: dict[str, Any]
+    session_key: str, trace: dict[str, Any], open_status: str
 ) -> list[TimelineEvent]:
     events: list[TimelineEvent] = []
     span_order = trace.get("span_order", [])
@@ -411,6 +432,9 @@ def _timeline_events_for_captured_trace(
                 "trace_id": trace.get("trace_id"),
                 "trace_url": _platform_trace_url(str(trace.get("trace_id"))),
                 "span_id": payload.get("id"),
+                "capture_status": "completed"
+                if payload.get("ended_at") or span.get("ended_recorded_at")
+                else open_status,
                 "parent_id": payload.get("parent_id"),
                 "started_at": payload.get("started_at"),
                 "ended_at": payload.get("ended_at"),
@@ -452,6 +476,7 @@ def _timeline_events_for_captured_trace(
                 "trace_id": trace_id,
                 "trace_url": _platform_trace_url(trace_id),
                 "group_id": trace.get("group_id"),
+                "capture_status": "completed" if trace.get("ended_at") else open_status,
                 "metadata": trace.get("metadata"),
             },
         )

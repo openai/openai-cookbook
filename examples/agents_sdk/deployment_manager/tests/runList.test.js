@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { errorLabel, runList } from "../frontend/src/runList.js";
+import { errorLabel, eventStatus, runList } from "../frontend/src/runList.js";
 
 const clean = { id: "clean", error_count: 0 };
 const recent = { id: "recent", error_count: 1 };
@@ -39,4 +39,13 @@ test("a clean run can be opened after clearing the filter", () => {
 test("chart and cards use the same singular and plural error labels", () => {
   assert.equal(errorLabel(1), "1 error");
   assert.equal(errorLabel(12), "12 errors");
+});
+
+test("event details distinguish open spans, interrupted captures and errors", () => {
+  const open = { metadata: { capture_status: "running" } };
+  assert.equal(eventStatus(open), "Running");
+  assert.equal(eventStatus({ ...open, level: "error" }), "Error");
+  assert.equal(eventStatus({ metadata: { capture_status: "incomplete" } }), "Incomplete");
+  assert.equal(eventStatus({ metadata: { capture_status: "completed" } }), "Complete");
+  assert.equal(eventStatus({ level: "info" }), "Complete");
 });

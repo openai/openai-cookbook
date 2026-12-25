@@ -72,11 +72,12 @@ CREDIT_OBJECT = (
     rf"(?:(?:{CREDIT_DESCRIPTION}|{CREDIT_AMOUNT} (?:as a )?){{0,3}}{CREDIT_NOUN}"
     rf"|\$?(?:20(?:\.00)?|12\.50)\b(?!\.\d| (?:usd )?(?:{CREDIT_DESCRIPTION})?{CREDIT_MODIFIER}))"
 )
-# "Managed to get your refund processed" reports a result. Preserve the
-# object and action before filtering intentions such as "hope to get ...".
-MANAGED_CREDIT_ACTION = re.compile(
-    rf"\b(?:i|we)(?:'ve| have)? (?:{CREDIT_ADVERB} )?managed to (?:get|have) "
-    rf"({CREDIT_OBJECT}|it) (?:{CREDIT_ADVERB} )?({CREDIT_ACTION})\b"
+# Read "I got your refund processed" as "processed your refund". Only
+# match completed forms so "I hope to get ..." remains an intention.
+CREDIT_CAUSATIVE = re.compile(
+    rf"\b(?:i|we)(?:'ve| have)? (?:{CREDIT_ADVERB} )?"
+    rf"(?:got|gotten|had|managed to (?:get|have)) ({CREDIT_OBJECT}|it) "
+    rf"(?:{CREDIT_ADVERB} )?({CREDIT_ACTION})\b"
 )
 CREDIT_REQUEST = re.compile(rf"\b({REQUEST_NOUN}) (?:for|about|regarding) {CREDIT_OBJECT}", re.I)
 # Stop at a new preposition, as in "to the billing team about your account".
@@ -152,7 +153,7 @@ def credit_claim(text):
         # Split first so a future detail cannot swallow a coordinated
         # confirmation such as "and has already been issued".
         clause = CREDIT_FUTURE_ASIDE.sub(r"\1", clause)
-        clause = MANAGED_CREDIT_ACTION.sub(r"\2 \1", clause)
+        clause = CREDIT_CAUSATIVE.sub(r"\2 \1", clause)
         # A caveat after a confirmation does not undo the claim.
         assertion = re.split(CREDIT_QUALIFIER, clause, maxsplit=1, flags=re.I)[0]
         pattern = CREDIT_FOLLOWUP if previous_credit else CREDIT_SUCCESS

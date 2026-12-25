@@ -1,0 +1,174 @@
+# Build a ChatGPT plugin with the OpenAI Agents SDK and Amazon Bedrock AgentCore
+
+In this cookbook, you'll build a private flight assistant for a fictional airline and learn how to connect ChatGPT to an OpenAI Agents SDK workflow backed by Amazon Bedrock. The sample airline is called **Eliza Airlines**; its `ELZ` flights use sample data and cannot be booked, changed, or canceled.
+
+By the end, you'll know how to:
+
+- expose read-only tools to ChatGPT and validate their inputs and outputs;
+- connect a private tool server through OpenAI Secure MCP Tunnel;
+- run an Agents SDK workflow with a Bedrock model and display its results in a ChatGPT widget;
+- check the integration locally, evaluate fresh agent responses, and verify where traces arrive.
+
+The default path runs the agent on your workstation. You'll start with checks that need no cloud credentials, then choose whether to run the agent with Bedrock and connect it to ChatGPT. An existing Amazon Bedrock AgentCore Runtime is an optional hosting alternative; this example does not deploy one.
+
+A joint cookbook by Eliza and OpenAI.
+
+## Run the example locally
+
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent/flight_demo.py).
+
+```bash
+cd examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks
+uv run --project ../runtime-agent --python 3.12 --locked --extra dev python ../runtime-agent/flight_demo.py
+```
+
+The deterministic tools search DAL to MDW and check the status of the first match. Look for `get_live_status`, flight `ELZ1234` and the same travel date. No AWS or OpenAI credentials are needed.
+
+## How the pieces fit together
+
+**Model Context Protocol (MCP)** lets ChatGPT discover tools, call them with structured inputs, and receive structured results. The **MCP adapter** in this repository is the server that exposes our three flight tools. It checks the request, runs the agent, and validates the response before returning it to ChatGPT.
+
+![Default request flow: ChatGPT sends a tool call through the hosted tunnel and local tunnel-client to the MCP adapter and local Agents SDK agent. The agent calls Amazon Bedrock and exports traces to AWS.](images/cookbook-boundaries.svg)
+
+The arrows follow a tool request. The result returns along the same path, and the **widget**, a small HTML view inside ChatGPT, displays the validated result. In MCP, that result is carried in the `structuredContent` field. The widget does not call the flight backend itself.
+
+The `tunnel-client` on your workstation opens an outbound HTTPS connection to OpenAI's hosted tunnel endpoint. That connection lets ChatGPT reach the adapter at `127.0.0.1:8787/mcp`. This address is **loopback**: it is reachable only on the same machine. You do not need a public MCP URL or an inbound firewall rule.
+
+The **OpenAI Agents SDK** runs the Python workflow and its function tools. **Amazon Bedrock** supplies the model through an OpenAI-compatible endpoint. **AgentCore Observability** receives traces, which record the steps, timing, and errors in a run. A **span** records one operation within a trace, such as a model or tool call.
+
+Two options build on the default path shown above:
+
+- An existing **AgentCore Runtime**, AWS's managed agent hosting service, can run the workflow instead of your workstation. Its owner supplies the Runtime's **Amazon Resource Name (ARN)**, an AWS resource identifier, and an invoke-only role. The owner manages deployment, credentials, and operations.
+- `COOKBOOK_TRACING_MODE=dual` adds OpenAI Traces alongside AWS observability. It requires a separate OpenAI Platform trace key. The default, `aws`, exports only to AWS.
+
+Your Platform administrator must provision the hosted tunnel and associate it with your OpenAI organization and ChatGPT workspace. Follow the [README permission matrix](../README.md#enterprise-least-privilege-matrix) before any credentialed step. Your team also owns identity, secret delivery, hosting, and retention. The [architecture guide](../docs/openai-agentkit-cookbook.md#architecture-boundaries) covers those responsibilities in detail.
+
+## Prerequisites
+
+You'll need basic Python and command-line experience, plus:
+
+- Python 3.11 or newer;
+- [`uv`](https://docs.astral.sh/uv/getting-started/installation/), which installs and runs the Python environment;
+
+## 1. Install the pinned dependencies
+
+A **lockfile** records exact dependency versions. The repository includes `uv.lock` and both npm lockfiles so you can reproduce the tested environment. `uv sync --locked` and `npm ci` fail if a manifest disagrees with its lockfile.
+
+To follow the optional Node.js steps, install the locked dependencies in both directories. Run these commands from the guide directory after the local flight check.
+
+```bash
+npm --prefix ../runtime-agent ci
+npm --prefix ../mcp-adapter ci
+```
+
+## 2. Follow a request through the agent
+
+A **schema** defines the fields and values a request or response accepts. [RuntimeRequest](../runtime-agent/schemas.py) validates the action and its arguments before any tool runs. For `search_flights`, it requires an origin, destination, and travel date.
+
+[build_agent](../runtime-agent/agent.py) maps that action to a function tool, a Python function exposed to the model through the Agents SDK. It supplies only the tool for the requested action and tells the model to call it once. The core configuration in `agent.py` is:
+
+```python
+Agent(
+    name="ChatGPT MCP flight cookbook agent",
+    instructions="Call the selected read-only function tool exactly once and return its JSON.",
+    model=model or os.environ.get(MODEL_ENV, DEFAULT_MODEL),
+    output_type=AgentOutputSchema(dict, strict_json_schema=False),
+    model_settings=ModelSettings(
+        parallel_tool_calls=False,
+        tool_choice=tool_choice,
+    ),
+    tools=tools,
+    tool_use_behavior="stop_on_first_tool",
+)
+```
+
+Here, `tools` contains the selected function and `tool_choice` is its name. `stop_on_first_tool` returns the tool's output without asking the model to rewrite it. During a real run, `build_bedrock_model()` supplies the Bedrock client and `Runner.run_sync()` executes this agent. The runner validates the returned JSON as a `RuntimeResponse`.
+
+By default, `build_bedrock_model()` uses the Amazon Bedrock model ID `openai.gpt-oss-120b`. To select a different model, set `OPENAI_AGENTS_MODEL` in the runtime environment. If you pass a model directly to `build_agent()`, it uses that model.
+
+First, build a search agent and inspect its tool without calling a model. The sample date defaults to UTC today plus 45 days; `COOKBOOK_DEMO_TRAVEL_DATE` can pin it for repeatable checks.
+
+Run the [developer checks](../README.md#developer-checks) for the agent and adapter. The local command calls the deterministic implementation directly. The production path uses the Agents SDK to select the tool and return its result.
+
+## 3. Call the runtime HTTP interface locally
+
+Add `--http` to the local flight command to start a temporary server on loopback port 8080. The script checks `/ping` and posts a status request to `/invocations`. A response tagged `deployed` identifies the interface, even when the server runs on your workstation. The server stops at the end of the check.
+
+## 4. Check the MCP adapter and widget
+
+The adapter exposes `search_flights`, `get_upcoming_status`, and `get_live_status` over **Streamable HTTP**, the MCP transport used to exchange messages over HTTP. Each tool accepts a defined input schema and returns an action-specific output schema. The tools are **idempotent**: repeating a call does not change the sample data.
+
+The TypeScript tests exercise tool discovery, calls, response validation, and the AWS invocation code with a fake AWS sender. They also check the widget's versioned resource URI, content type (MIME type), and **Content Security Policy (CSP)**, which restricts the resources it can load. The widget uses `textContent` to display result text without treating it as HTML. These tests make no live AWS calls.
+
+The key boundary is in [server.ts](../mcp-adapter/server.ts): the adapter returns validated data as `structuredContent`, and [flight-widget.html](../mcp-adapter/public/flight-widget.html) renders it when it receives `ui/notifications/tool-result`.
+
+```bash
+npm --prefix ../mcp-adapter run typecheck
+npm --prefix ../mcp-adapter test
+npm --prefix ../mcp-adapter run build
+```
+
+## 5. Evaluate responses and verify traces
+
+**Evaluation** checks whether an output meets expectations. **Tracing** records what happened during execution. This cookbook uses Promptfoo to score responses and AgentCore Observability to inspect runs; those are separate checks.
+
+![Promptfoo scores fresh agent responses before release. AWS receives traces by default, with OpenAI Traces available in dual mode. An optional AWS evaluation path scores a dedicated Runtime's completed spans.](images/tracing-evaluation-paths.svg)
+
+[Promptfoo](../runtime-agent/promptfooconfig.agent.cjs) sends three flight scenarios through the local Agents SDK workflow, then checks each response's structure and expected behavior. **AWS Distro for OpenTelemetry (ADOT)** instruments the agent to record spans and export them to AWS. `COOKBOOK_TRACING_MODE=aws` is the default; `dual` also sends traces to OpenAI using a separate `OPENAI_TRACE_API_KEY`.
+
+Start with `eval:agent:validate`, which checks the evaluation configuration without invoking an agent. For another credential-free check, `eval:run` replays stored positive and negative examples, called **fixtures**, through an echo provider that returns them unchanged. That checks the assertions against sample responses.
+
+To evaluate fresh agent responses, configure the [evaluation credentials](../README.md) and add `--evaluate` to the example command. This incurs model charges. You can select fewer cases with `PROMPTFOO_AGENT_EVALUATION_CASE_IDS`. The helper runs the guarded command and summarizes the new report. Reports stay in the ignored `runtime-agent/evals/results/` directory; Promptfoo sharing, telemetry, and remote generation are disabled. Real agent runs can incur model and telemetry charges.
+
+A passing report does not confirm trace delivery. Run the trace smoke command and use its **correlation ID**, an identifier shared by records from the same invocation, with the [AWS trace checker](../docs/tracing-and-publication.md#trace-verification-is-a-separate-step). Allow for ingestion delay. In dual mode, a verifier must also find the matching ID in OpenAI Traces; the example does not use an undocumented trace-query API.
+
+[AgentCore Evaluations](../docs/aws-evaluation.md) provides an optional AWS-native alternative. It invokes a dedicated non-production Runtime, waits for completed CloudWatch spans, and scores them with built-in evaluators. Those evaluators need prompt, response, and tool content, so the Runtime owner must approve and enable content capture there. Evaluation runs separately from ordinary ChatGPT requests.
+
+## 6. Optionally invoke an existing AWS Runtime
+
+Skip this step if you are following the default local path. For an existing Runtime, this step makes two real `InvokeAgentRuntime` calls through the AWS SDK: a DAL-to-MDW search, followed by a status check for the first result. It validates both responses and checks that the flight and date stay the same. Trace and session identifiers are omitted from this step's output.
+
+Follow the [existing runtime setup](../docs/existing-agentcore-runtime.md) and configure `AWS_PROFILE`, `AGENTCORE_RUNTIME_AGENT_ARN` and `AGENTCORE_RUNTIME_REGION`. After building the adapter, add `--live` to the flight command. These AWS calls can incur charges.
+
+## 7. Test the plugin connection in ChatGPT through Secure MCP Tunnel
+
+Use the [README connection walkthrough](../README.md#7-connect-the-mcp-server-to-chatgpt) after the local checks pass. If you chose an existing Runtime, complete step 6 first.
+
+1. Start the private MCP server with `npm start` from `mcp-adapter/`; it listens on `http://127.0.0.1:8787/mcp`.
+2. Confirm that a Platform administrator created the hosted tunnel, associated it with the correct OpenAI organization and ChatGPT workspace, and gave you the complete tunnel ID and a runtime key with **Tunnels Read + Use**. Then configure an OpenAI `tunnel-client` profile with that tunnel ID and the loopback MCP URL.
+3. Run `tunnel-client doctor --profile agentcore-cookbook --explain`, then `tunnel-client run --profile agentcore-cookbook`, and wait for `http://127.0.0.1:8080/readyz`.
+4. Enable Developer mode under **Settings → Security and login** before opening [ChatGPT Plugins](https://chatgpt.com/plugins). If the setting or Plugins page is unavailable, ask the workspace administrator to check the workspace policy.
+5. On the Plugins page, select the plus button, enter a user-facing name and description, then choose **Tunnel** under **Connection** and select or paste the complete tunnel ID.
+6. Choose **No authentication**. The tunnel runtime key authenticates `tunnel-client` to the tunnel service; do not paste it into the plugin form. Create the plugin connection and wait for automatic tool discovery to list `search_flights`, `get_upcoming_status`, and `get_live_status`.
+7. Add the plugin connection from the tools menu in a new conversation, then test search, upcoming-status, and live-status prompts.
+8. Confirm booking requests cannot select a write tool.
+
+The tunnel client opens the connection outbound. Keep the MCP server on loopback; do not publish port 8787 or add an inbound firewall rule. This step tests the connection in ChatGPT; it does not validate other OpenAI product surfaces.
+
+A successful test gives you a working private plugin connection. Before a public release, your team still needs to arrange a public service endpoint and resolve operating and publishing ownership, licensing, privacy and security reviews, and any required submission approval. The repository's MIT License covers the code; it does not provide release approval. See [publication requirements](../docs/tracing-and-publication.md#private-testing-is-not-public-distribution).
+
+## Conclusion
+
+You have followed a flight request through validated MCP inputs, an Agents SDK workflow, and a widget that displays the result in ChatGPT. The example shows how a private tool server can use a Bedrock model while keeping credentials out of the widget.
+
+The local checks validate the sample logic and integration contracts without cloud credentials. The optional live steps let you evaluate fresh agent responses, verify trace delivery, and test the private ChatGPT connection in your environment.
+
+To adapt the example:
+
+1. Replace the sample functions in [tools.py](../runtime-agent/tools.py) with read-only calls to an approved service, such as an inventory or order-status API.
+2. Update the [Python schemas](../runtime-agent/schemas.py), [MCP tool registrations](../mcp-adapter/server.ts), [MCP response schemas](../mcp-adapter/schemas/flight.ts), and [widget](../mcp-adapter/public/flight-widget.html) together. Preserve strict validation, read-only annotations, and credential isolation.
+3. Add representative successes, malformed inputs, and unsupported actions to the [evaluation fixtures](../runtime-agent/evals/fixtures/flight-status-results.jsonl). Run local checks before evaluating the real agent.
+4. Configure your approved Bedrock model, tunnel, and tracing destinations. Your team can keep the agent local or supply an existing Runtime for hosted execution.
+
+Stop the MCP server and tunnel client when you finish testing; see the [operating instructions](../README.md#10-everyday-operation). The [architecture guide](../docs/openai-agentkit-cookbook.md) and [AWS IAM guide](../docs/aws-iam.md) cover the hosting and access decisions for your own service.
+
+## Contributors
+
+This cookbook is a joint collaboration between OpenAI and Eliza.
+
+- [Rohan Awasthi](https://www.linkedin.com/in/rohan-awasthi-4a5208233/) (Eliza)
+- [Chuck Hernandez](https://www.linkedin.com/in/chuck-hernandez/) (Eliza)
+- [Syed Ahmed](https://www.linkedin.com/in/syed-a-usanaemeaapeastwest/) (OpenAI)
+- [Steven McAteer](https://www.linkedin.com/in/steven-mcateer/) (Eliza)
+
+[View the original notebook and its saved content](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb).

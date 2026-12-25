@@ -1,6 +1,6 @@
 # Build a ChatGPT plugin with the OpenAI Agents SDK and Amazon Bedrock AgentCore
 
-[OpenAI Cookbook](https://github.com/openai/openai-cookbook) · [Notebook](../notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb) · [Optional Runtime ARN](existing-agentcore-runtime.md)
+[OpenAI Cookbook](https://github.com/openai/openai-cookbook) · [Walkthrough](../notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md) · [Optional Runtime ARN](existing-agentcore-runtime.md)
 
 This guide describes the repository's default private-MCP topology. ChatGPT
 reaches a locally hosted MCP adapter through OpenAI Secure MCP Tunnel. The
@@ -96,7 +96,7 @@ service availability, logging, and retention behind that seam.
 
 ## Install and configure
 
-Follow the root [README](../README.md) for locked installation, notebook
+Follow the root [README](../README.md) for locked installation, example
 launch, AWS CLI authentication, and the complete `.env` field list. The
 essential local setting is:
 

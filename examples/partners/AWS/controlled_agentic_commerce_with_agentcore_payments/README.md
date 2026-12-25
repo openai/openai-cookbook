@@ -14,7 +14,7 @@ AgentCore Payments provides the bounded payment session for the connected AWS
 testnet workflow. A local simulation demonstrates the same application
 controls before AWS resources are configured.
 
-The notebook also shows how to run the same application-controlled tool loop
+The example also shows how to run the same application-controlled tool loop
 directly through the Responses API without using the OpenAI Agents SDK for
 orchestration. AgentCore Payments remains the payment provider for the
 connected AWS workflow.
@@ -32,7 +32,7 @@ merchant accepted one paid retry with HTTP `200`, the temporary session was
 deleted, and the instrument balance decreased by exactly `0.002` test USDC.
 The validated provider path used AgentCore Payments with a Coinbase CDP
 testnet connector and embedded wallet. Coinbase credentials and wallet setup
-remained outside the notebook and were not displayed or stored by the example.
+remained outside the example and were not displayed or stored by the example.
 This evidence does not independently verify on-chain settlement or finality.
 
 ![Controlled agentic-commerce business flow and authority boundaries](../../../../images/partners/AWS/controlled-agentic-commerce-overview.png)
@@ -42,7 +42,7 @@ This evidence does not independently verify on-chain settlement or finality.
 ![Local simulation and connected AgentCore Payments testnet architecture](../../../../images/partners/AWS/controlled-agentic-commerce-local-and-testnet.png)
 
 The local simulation uses synthetic payment proof. The connected AWS workflow
-runs from the notebook and calls Amazon Bedrock plus AgentCore Payments.
+runs from the example and calls Amazon Bedrock plus AgentCore Payments.
 AgentCore Runtime is not used by this example; it remains a possible future
 deployment option outside the current validation boundary.
 
@@ -79,29 +79,15 @@ direct network environment; do not bypass a required corporate proxy.
 | AgentCore Payments | Payment-header generation inside a bounded session | Business authorization |
 | Testnet wallet provider | Delegated testnet signing | Model reasoning or approval policy |
 
-## Run the local notebook
+## Run the local example
 
 ```bash
-cd /path/to/openai-cookbook
-unset VIRTUAL_ENV
-uv run \
-  --project examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments \
-  --group dev --with jupyter \
-  jupyter lab --port=8899 \
-  --ServerApp.root_dir="$PWD" \
-  --ServerApp.default_url="/lab/tree/examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.ipynb"
+cd examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments
+uv run --python 3.12 --group dev python purchase.py
 ```
 
-Stop any older Jupyter server before running this command. Start Jupyter from
-the repository root as shown. The notebook diagrams live
-under the repository-level `images/` directory, which a server started inside
-the nested example directory cannot serve. A standalone notebook copied to
-another directory also will not contain those image files.
+Expect one synthetic payment, an audit trail, a blocked purchase and a rejected receipt. See the [walkthrough](controlled_agentic_commerce.md) for the optional Bedrock and testnet paths.
 
-Run all notebook cells in order. By default, the observable result is one synthetic
-`402 -> proof -> 200` exchange, one typed agent proposal, an ordered audit
-trail, a rejected fabricated proposal, and a skipped live section. No live
-service call is enabled by default.
 
 ## Run the tests
 
@@ -127,23 +113,23 @@ configuration, unsanitized failures, and cleanup.
 Keep every live gate disabled until the merchant, amount, network, asset,
 wallet provider, payment instrument, and short-lived session are reviewed.
 Never put provider credentials, wallet secrets, payment proofs, session IDs,
-or account identifiers in the notebook or repository. The notebook reads
+or account identifiers in the example or repository. The example reads
 configuration only from its process environment and never displays configured
 values.
 
-The public notebook does not collect payment-provider or wallet credentials.
+The public example does not collect payment-provider or wallet credentials.
 Complete the one-time credential-provider, connector, payment-manager,
-instrument, testnet-funding, and signing-permission steps outside Jupyter by
-using the current AgentCore console, CLI, or SDK. The executable notebook path
+instrument, testnet-funding, and signing-permission steps outside the script by
+using the current AgentCore console, CLI, or SDK. The executable example path
 starts from those approved resources and covers their read-only verification,
 the bounded session lifecycle, model inference, payment proof, merchant retry,
 evidence checks, and cleanup.
 
-The offline notebook path imports and runs on Windows. The optional live
+The offline example path imports and runs on Windows. The optional live
 session-administration path requires POSIX file locking and must be run from
 macOS or Linux.
 
-1. Configure a supported testnet wallet connector outside the notebook, then
+1. Configure a supported testnet wallet connector outside the example, then
    create and fund one dedicated Base Sepolia instrument for a synthetic user.
    Enable the provider's project-level delegated-signing setting and complete
    the separate per-wallet grant for the exact wallet linked to the instrument.
@@ -175,7 +161,7 @@ macOS or Linux.
    `RUN_AGENTCORE_E2E`, `ALLOW_AGENTCORE_SESSION_ADMIN`,
    `ALLOW_PAID_INFERENCE`, `ALLOW_AGENTCORE_TESTNET`, and
    `APPROVE_AGENTCORE_TESTNET_PURCHASE`.
-7. Run the managed notebook cell. It creates a 15-minute session capped at the
+7. Run `uv run --python 3.12 --extra agentcore python purchase.py --testnet`. It creates a 15-minute session capped at the
    approved request amount, runs one combined Agents SDK -> AgentCore Payments
    -> x402 merchant request, and deletes the session in `finally`.
 8. Confirm `result=PASSED`, `model_run_completed=true`,
@@ -191,7 +177,7 @@ macOS or Linux.
 
 The connected testnet path is intentionally disabled by default. A live run requires a fresh human approval, reviewed testnet configuration, all documented safety gates, and a bounded AgentCore payment session.
 
-Use the gated workflow in the notebook to perform readiness checks before any live action. Do not enable the live path as part of the default Cookbook run.
+Use the gated workflow in the example to perform readiness checks before any live action. Do not enable the live path as part of the default Cookbook run.
 
 The readiness check itself must not create a payment session, invoke the model, contact the merchant, generate payment proof, or transfer testnet value.
 

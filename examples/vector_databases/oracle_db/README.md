@@ -5,7 +5,7 @@ search and durable agent memory.
 
 ## Files in this folder
 
-- `deep_research_openai_agents.ipynb` - builds a deep-research agent with the
+- [Deep research walkthrough](deep_research_openai_agents.md) - builds a deep-research agent with the
   OpenAI Agents SDK, Oracle-backed session persistence, durable memory, and
   Tavily web search
 - `oracle_vector_search_langchain.ipynb` - demonstrates semantic search with

@@ -22,6 +22,37 @@ run_uv() {
   run_uv --isolated --locked --extra dev python -m pytest -q tests
 )
 
+# The policy and commerce examples use Python 3.12. Isolate their SDK versions.
+(
+  unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+  unset AWS_REGION AWS_DEFAULT_REGION AGENTCORE_EXECUTION_ROLE_ARN BEDROCK_BASE_URL
+  export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
+  run_example_312() {
+    uv run --python 3.12 --isolated --no-env-file "$@"
+  }
+  run_example_312 --with-requirements examples/partners/AWS/bedrock-requirements.txt \
+    python -m unittest discover -s examples/partners/AWS/tests -p test_bedrock_prompt_caching.py
+  (cd examples/partners/AWS
+    run_example_312 --with-requirements prior_authorization_agentcore/requirements.txt python test_prior_authorization.py
+    run_example_312 --with-requirements aml-requirements.txt python test_aml_review.py
+    run_example_312 --with-requirements aml-requirements.txt python aml_review.py
+    run_example_312 --with-requirements bedrock-requirements.txt python test_bedrock_responses.py
+    run_example_312 --with-requirements bedrock-requirements.txt python bedrock_responses.py
+    cd controlled_agentic_commerce_with_agentcore_payments
+    run_example_312 --group dev python purchase.py
+    run_example_312 --group dev python -m pytest -q tests
+  )
+  (cd examples/agents_sdk/computer_use_with_daytona
+    run_example_312 --with-requirements requirements.txt python test_register.py
+    run_example_312 --with-requirements requirements.txt python register.py
+  )
+  run_example_312 python examples/vector_databases/oracle_db/test_research_memory.py
+  run_example_312 python examples/vector_databases/oracle_db/research_memory.py
+  run_example_312 python examples/gpt-oss/test_examples.py
+  run_example_312 python examples/gpt-oss/fact_check.py
+  run_example_312 python examples/gpt-oss/finetune.py plan
+)
+
 # Exercise all 992 synthetic traces without calling the embeddings API.
 (
   cd examples/partners/macro_evals_for_agentic_systems

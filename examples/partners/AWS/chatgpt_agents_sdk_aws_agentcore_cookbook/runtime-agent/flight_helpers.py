@@ -1,6 +1,6 @@
 """Process, service, and report utilities for the executable cookbook.
 
-The notebook keeps requests, responses, and the agent configuration visible;
+The example keeps requests, responses, and the agent configuration visible;
 this module owns subprocess limits, environment filtering, and cleanup.
 """
 
@@ -11,6 +11,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -254,19 +255,19 @@ def run(
 
 
 @contextmanager
-def local_runtime_service(uv: str, runtime_dir: Path) -> Iterator[dict]:
-    """Start the credential-free HTTP service and stop it even if a cell fails."""
+def local_runtime_service(runtime_dir: Path) -> Iterator[dict]:
+    """Start the credential-free HTTP service and stop it even if a check fails."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as port_check:
         port_check.settimeout(0.5)
         if port_check.connect_ex(("127.0.0.1", 8080)) == 0:
             raise RuntimeError(
-                "Port 8080 is already in use; stop that process before running this cell."
+                "Port 8080 is already in use; stop that process before running this step."
             )
 
     service_env = selected_environment(overrides={"COOKBOOK_FORCE_LOCAL_TOOLS": "1"})
     with tempfile.TemporaryFile(mode="w+b") as service_log:
         service = subprocess.Popen(
-            [uv, "run", "python", "runtime.py"],
+            [sys.executable, "runtime.py"],
             cwd=runtime_dir,
             env=service_env,
             stdout=service_log,

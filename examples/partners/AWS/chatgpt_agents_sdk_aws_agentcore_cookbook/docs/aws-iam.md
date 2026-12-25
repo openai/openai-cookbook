@@ -18,11 +18,11 @@ Official references checked for this package:
 
 ## Local Tools
 
-Install these before running the notebook or sample checks:
+Install these before running the example or sample checks:
 
 - `uv`
 - Node.js 24 or later and `npm`
-- Python 3.11 or later for the notebook and `pip-audit`. The agent also supports Python 3.10.
+- Python 3.11 or later for the example and `pip-audit`. The agent also supports Python 3.10.
 - AWS CLI v2 with SSO, environment credentials, or an assumed role
 
 ## Local-agent telemetry publisher
@@ -374,7 +374,7 @@ developer setup and commands.
 
 ## Runtime-owner deployment outside this repository
 
-This repository contains no Runtime provisioning stack and the notebook never
+This repository contains no Runtime provisioning stack and the example never
 assumes a deploy/bootstrap identity. The AWS platform or Runtime-owning team
 chooses and maintains its CDK, Terraform, AgentCore CLI, CodeZip, ECR, or
 internal deployment process. That team should use a separate operator identity
@@ -386,7 +386,7 @@ and prefix. Enable Block Public Access and encryption, define lifecycle and
 cleanup ownership, grant the deployment operator only the required object
 read/write permissions on that prefix, and grant `s3:ListBucket` only with a
 matching prefix condition when the deployment tool requires it. Do not grant
-the notebook developer, MCP caller, or evaluation role `s3:CreateBucket`.
+the example developer, MCP caller, or evaluation role `s3:CreateBucket`.
 Grant the Runtime execution role read access only to the exact artifact objects
 when the chosen deployment pattern requires it.
 
@@ -403,7 +403,7 @@ For this cookbook, that means:
 - `bedrock:InvokeModel` and, if streaming is enabled, `bedrock:InvokeModelWithResponseStream` for the selected AWS Bedrock OpenAI-compatible model.
 - Access to the AgentCore credential provider or secret path that stores the OpenAI-compatible API key.
 
-Do not put the API key in the ChatGPT widget, MCP response, notebook output, committed `.env`, or README examples.
+Do not put the API key in the ChatGPT widget, MCP response, example output, committed `.env`, or README examples.
 
 ## MCP Caller Invoke Role
 

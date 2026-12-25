@@ -665,12 +665,12 @@
     ]
   },
   {
-    "entry": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb",
+    "entry": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/workspace-agents/trigger-runs",
-    "source": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb",
+    "source": "examples/chatgpt/workspace_agents/trigger.py",
     "models": [],
     "dependencies": [],
     "tests": [
@@ -1123,6 +1123,164 @@
     ],
     "tests": [
       "examples/agents_sdk/deployment_manager/tests/test_request_validation.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/AWS/policy_to_review_prior_authorization_agents_sdk_agentcore.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/partners/AWS/prior_authorization.py",
+    "models": [
+      "openai.gpt-5.6-luna",
+      "openai.gpt-5.6-terra",
+      "openai.gpt-5.6-sol"
+    ],
+    "dependencies": [
+      "examples/partners/AWS/prior_authorization_agentcore/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/AWS/test_prior_authorization.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/AWS/evidence_grounded_aml_agent_with_bedrock.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/partners/AWS/aml_review.py",
+    "models": [
+      "openai.gpt-5.6-sol"
+    ],
+    "dependencies": [
+      "examples/partners/AWS/aml-requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/AWS/test_aml_review.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/purchase.py",
+    "models": [
+      "openai.gpt-5.6-sol"
+    ],
+    "dependencies": [
+      "examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/pyproject.toml"
+    ],
+    "tests": [
+      "examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/tests/test_publication_contract.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent/flight_demo.py",
+    "models": [
+      "openai.gpt-oss-120b"
+    ],
+    "dependencies": [
+      "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent/pyproject.toml",
+      "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent/uv.lock"
+    ],
+    "tests": [
+      "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent/tests/test_flight_demo.py"
+    ]
+  },
+  {
+    "entry": "examples/vector_databases/oracle_db/deep_research_openai_agents.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/vector_databases/oracle_db/research_memory.py",
+    "models": [
+      "gpt-5.4",
+      "text-embedding-3-small"
+    ],
+    "dependencies": [
+      "examples/vector_databases/oracle_db/research-requirements.txt"
+    ],
+    "tests": [
+      "examples/vector_databases/oracle_db/test_research_memory.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/AWS/openai_models_with_amazon_bedrock.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/partners/AWS/bedrock_responses.py",
+    "models": [
+      "openai.gpt-5.4"
+    ],
+    "dependencies": [
+      "examples/partners/AWS/bedrock-requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/AWS/test_bedrock_responses.py",
+      "examples/partners/AWS/tests/test_bedrock_prompt_caching.py"
+    ]
+  },
+  {
+    "entry": "examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/agents_sdk/computer_use_with_daytona/register.py",
+    "models": [
+      "gpt-5.4"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/computer_use_with_daytona/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/computer_use_with_daytona/test_register.py"
+    ]
+  },
+  {
+    "entry": "examples/gpt-oss/fact_check.py",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/gpt-oss/fact_check.py",
+    "models": [
+      "gpt-oss-120b"
+    ],
+    "dependencies": [
+      "examples/gpt-oss/fact_check.py"
+    ],
+    "tests": [
+      "examples/gpt-oss/test_examples.py"
+    ]
+  },
+  {
+    "entry": "examples/gpt-oss/finetune.py",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": null,
+    "source": "examples/gpt-oss/finetune.py",
+    "models": [
+      "gpt-oss-20b"
+    ],
+    "dependencies": [
+      "examples/gpt-oss/training-requirements.txt"
+    ],
+    "tests": [
+      "examples/gpt-oss/test_examples.py"
     ]
   }
 ]

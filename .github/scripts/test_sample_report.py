@@ -68,7 +68,7 @@ class EvidenceTests(unittest.TestCase):
         paths = workflow_paths()
         self.assertIn("examples/chatgpt/sharepoint_site_access/**", paths)
         self.assertIn("examples/audio/duplex_voice_agent_evaluation/**", paths)
-        self.assertIn("examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/**", paths)
+        self.assertIn("examples/partners/AWS/**", paths)
 
     def test_manifests_outside_catalog_are_data_only(self):
         known = "examples/demo/pyproject.toml"

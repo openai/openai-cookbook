@@ -198,7 +198,7 @@ run_script examples/test_skills_in_api.py
   cd examples/agents_sdk/deployment_manager
   test -f tests/test_request_validation.py
   run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
-  for suite in test_timeline test_run_errors; do
+  for suite in test_timeline test_run_errors test_trace_store; do
     test -f "tests/$suite.py"
     run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p "$suite.py" -v
   done

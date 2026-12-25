@@ -320,7 +320,10 @@ def _captured_trace_sessions(
             continue
         events = _timeline_events_for_captured_trace(key, trace)
         updated_at = str(
-            trace.get("ended_at") or _latest_trace_recorded_at(trace) or ""
+            trace.get("ended_at")
+            or trace.get("updated_at")
+            or _latest_trace_recorded_at(trace)
+            or ""
         )
         started_at = str(trace.get("started_at") or updated_at)
         sessions[key] = SessionInfo(

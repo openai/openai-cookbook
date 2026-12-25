@@ -379,6 +379,7 @@ class TraceStore:
             "group_id": row["group_id"],
             "started_at": row["started_at"],
             "ended_at": row["ended_at"],
+            "updated_at": row["updated_at"],
         }
         events = connection.execute(
             "select * from trace_events where trace_id = ? order by id",

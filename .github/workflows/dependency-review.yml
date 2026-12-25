@@ -50,3 +50,6 @@ jobs:
         run: |
           python -I -m unittest discover -s .github/scripts -p test_check_doc_pins.py
           python -I .github/scripts/check_doc_pins.py ${{ github.event_name == 'pull_request' && '--changed' || '--report' }}
+      - name: Audit locked Python projects including extras and development groups
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.tools.outcome == 'success' }}
+        run: python -I .github/scripts/check_inline_dependencies.py --locks --report

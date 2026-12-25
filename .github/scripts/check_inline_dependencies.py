@@ -1,4 +1,4 @@
-"""Audit PEP 723 dependencies in committed Python examples on Python 3.14.
+"""Audit PEP 723 dependencies on Python 3.14 or check tracked uv projects.
 
 Install the pinned uv and packaging versions from dependency-review.yml.
 Run this file from the repository root for a full audit of HEAD. In PRs,
@@ -6,7 +6,9 @@ Run this file from the repository root for a full audit of HEAD. In PRs,
 The weekly --report warns on the first match without publishing details.
 Both full scans continue past individual failures and exit 2 if incomplete.
 Run without flags locally to see the affected dependencies and advisory IDs.
-This checks a fresh resolution, not installed packages or script lockfiles.
+The default checks a fresh resolution, not installed packages or script lockfiles.
+Use --locks instead to audit project locks, including extras and dev groups,
+in a clean checkout. Combine it with --report for summary-only weekly CI.
 """
 
 import argparse
@@ -85,42 +87,46 @@ def audit(dependencies):
             f"# dependencies = {json.dumps(dependencies)}\n# ///\n",
             encoding="utf-8",
         )
-        # Keep the runner's network settings without passing application credentials.
-        env = {
-            key: value
-            for key, value in os.environ.items()
-            if key
-            in {
-                "PATH",
-                "HTTPS_PROXY",
-                "HTTP_PROXY",
-                "ALL_PROXY",
-                "NO_PROXY",
-                "SSL_CERT_FILE",
-                "UV_CACHE_DIR",
-            }
-            or key.startswith(("UV_DEFAULT_INDEX", "UV_PROXY_INDEX"))
-        }
-        result = subprocess.run(  # noqa: S603 - fixed arguments, no script-provided flags
-            [
-                executable("uv"),
-                "audit",
-                "--no-build",
-                "--no-config",
-                "--no-sources",
-                "--no-python-downloads",
-                "--python-version",
-                "3.14",
-                "--script",
-                "metadata.py",
-                "--output-format",
-                "json",
-            ],
-            cwd=tmp,
-            env=env,
-            capture_output=True,
-            timeout=90,
+        minimum = len({canonicalize_name(Requirement(d).name) for d in dependencies})
+        return run_audit(
+            tmp, ["--python-version", "3.14", "--script", "metadata.py"], minimum
         )
+
+
+def run_audit(cwd, args, minimum):
+    # Keep the runner's network settings without passing application credentials.
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key
+        in {
+            "PATH",
+            "HTTPS_PROXY",
+            "HTTP_PROXY",
+            "ALL_PROXY",
+            "NO_PROXY",
+            "SSL_CERT_FILE",
+            "UV_CACHE_DIR",
+        }
+        or key.startswith(("UV_DEFAULT_INDEX", "UV_PROXY_INDEX"))
+    }
+    result = subprocess.run(  # noqa: S603 - fixed arguments, no script-provided flags
+        [
+            executable("uv"),
+            "audit",
+            "--no-build",
+            "--no-config",
+            "--no-sources",
+            "--no-python-downloads",
+            *args,
+            "--output-format",
+            "json",
+        ],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        timeout=90,
+    )
     if result.returncode not in (0, 1):
         raise AuditError(
             "uv could not resolve or audit the requirements without builds"
@@ -128,11 +134,12 @@ def audit(dependencies):
     report = json.loads(result.stdout)
     summary = report["summary"]
     findings = report["vulnerabilities"]
-    if summary["adverse_statuses"] or report["adverse_statuses"]:
+    if summary["adverse_statuses"] != 0 or report["adverse_statuses"] != []:
         raise AuditError("package status needs review")
     if (
-        summary["audited_packages"]
-        < len({canonicalize_name(Requirement(d).name) for d in dependencies})
+        not isinstance(findings, list)
+        or type(summary["audited_packages"]) is not int
+        or summary["audited_packages"] < minimum
         or summary["vulnerabilities"] != len(findings)
         or bool(result.returncode) != bool(findings)
     ):
@@ -152,6 +159,60 @@ def git(*args):
 def tracked(rev):
     paths = git("ls-tree", "-rz", "--name-only", rev, "--", "examples")
     return {os.fsdecode(path) for path in paths.split(b"\0") if path.endswith(b".py")}
+
+
+def scan_locks(*, report=False):
+    """Audit every tracked project, without printing findings in CI."""
+    try:
+        paths = git("ls-files", "-z", "--", ":(glob)examples/**/uv.lock").split(b"\0")
+    except (OSError, subprocess.SubprocessError, AuditError):
+        print("Could not list project locks.", file=sys.stderr)
+        return 2
+
+    checked = failed = matches = 0
+    for name in filter(None, paths):
+        lock = Path(os.fsdecode(name))
+        try:
+            for path in (lock, lock.with_name("pyproject.toml")):
+                if not path.is_file() or path.resolve() != path.absolute():
+                    raise AuditError("expected regular project files")
+            packages = tomllib.loads(lock.read_text(encoding="utf-8"))["package"]
+            releases = {
+                (pkg["name"], pkg["version"])
+                for pkg in packages
+                if "registry" in pkg["source"]
+            }
+            alerts = run_audit(lock.parent, ["--locked"], max(1, len(releases)))
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            KeyError,
+            RecursionError,
+            TypeError,
+            ValueError,
+        ):
+            failed += 1
+            if not report:
+                print("Could not audit", json.dumps(str(lock)), file=sys.stderr)
+            continue
+        checked += 1
+        matches += len(alerts)
+        if alerts and not report:
+            print(json.dumps(str(lock)))
+            for package, advisory in sorted(alerts):
+                print(f"  {package} {advisory}")
+
+    print(
+        f"Audited {checked} locks. {failed} failed. Found {matches} advisory matches."
+    )
+    if report and (matches or failed or not checked):
+        level = "error" if failed or not checked else "warning"
+        print(
+            f"::{level}::Run python -I .github/scripts/check_inline_dependencies.py --locks locally."
+        )
+    if failed or not checked:
+        return 2
+    return int(matches > 0 and not report)
 
 
 def scan(changed, *, report=False):
@@ -246,5 +307,12 @@ if __name__ == "__main__":
     mode.add_argument(
         "--report", action="store_true", help="Warn on matches and omit finding details"
     )
+    parser.add_argument(
+        "--locks", action="store_true", help="Audit all tracked uv projects"
+    )
     args = parser.parse_args()
+    if args.locks:
+        if args.changed:
+            parser.error("--locks requires a full scan")
+        raise SystemExit(scan_locks(report=args.report))
     raise SystemExit(scan(args.changed, report=args.report))

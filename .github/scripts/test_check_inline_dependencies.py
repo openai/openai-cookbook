@@ -4,6 +4,7 @@ import subprocess
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import check_inline_dependencies as check
@@ -118,6 +119,50 @@ class InlineTests(unittest.TestCase):
             self.assertRaisesRegex(check.AuditError, "^package status needs review$"),
         ):
             check.audit(("a",))
+
+    def test_project_locks_include_dev_and_transitive_packages(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve()
+            lock = folder / "uv.lock"
+            lock.write_text(
+                'package = [{ name="sample", source={ virtual="." } },'
+                '{ name="direct", version="1", source={ registry="https://pypi.org" } },'
+                '{ name="dev-only", version="2", source={ registry="https://pypi.org" } }]'
+            )
+            (folder / "pyproject.toml").touch()
+            output = io.StringIO()
+            affected = result(1, [("dev-only", "private-id")], count=2)
+            with (
+                patch.object(check, "git", return_value=str(lock).encode() + b"\0"),
+                patch.object(subprocess, "run", return_value=affected) as run,
+                redirect_stdout(output),
+            ):
+                self.assertEqual(check.scan_locks(report=True), 0)
+                self.assertIn("::warning::", output.getvalue())
+                self.assertNotIn("private-id", output.getvalue())
+                self.assertNotIn(tmp, output.getvalue())
+                self.assertEqual(run.call_args.kwargs["cwd"], folder)
+                args = run.call_args.args[0]
+                self.assertIn("--locked", args)
+                self.assertIn("--no-build", args)
+                self.assertNotIn("--no-dev", args)
+                self.assertEqual(check.scan_locks(), 1)
+                self.assertIn("private-id", output.getvalue())
+                run.return_value = result(count=1)
+                self.assertEqual(check.scan_locks(report=True), 2)
+                run.return_value = result(count=2)
+                self.assertEqual(check.scan_locks(report=True), 0)
+                lock.rename(folder / "target")
+                lock.symlink_to(folder / "target")
+                self.assertEqual(check.scan_locks(report=True), 2)
+                self.assertEqual(run.call_count, 4)
+
+    def test_no_project_locks_is_incomplete(self):
+        with (
+            patch.object(check, "git", return_value=b""),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(check.scan_locks(report=True), 2)
 
     def compare(self, before, current, audit, changed=True, report=False):
         name = b"examples/sub/##[warning]space name.py"

@@ -21,6 +21,7 @@ import {
   Trash2,
 } from "lucide-react";
 import openaiLogo from "./openai-logomark.svg";
+import { errorLabel, runList } from "./runList.js";
 import "./styles.css";
 
 const views = ["apps", "traces", "logs", "system"];
@@ -266,6 +267,7 @@ function App() {
   const [deployments, setDeployments] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
+  const [errorsOnly, setErrorsOnly] = useState(false);
   const [timelineEvents, setTimelineEvents] = useState([]);
   const [containers, setContainers] = useState([]);
   const [containerCounts, setContainerCounts] = useState({});
@@ -282,6 +284,8 @@ function App() {
   const [detailPaneWidth, setDetailPaneWidth] = useState(detailPaneDefaultWidth);
   const [detail, setDetail] = useState({ title: "App logs", text: "", format: "text" });
   const selectedSessionIdRef = useRef(null);
+  const errorsOnlyRef = useRef(false);
+  const timelineRequest = useRef(0);
   const deploymentIdRef = useRef(null);
   const currentViewRef = useRef(currentView);
   const currentAppTabRef = useRef(currentAppTab);
@@ -292,11 +296,10 @@ function App() {
     [sessions, deployment?.id],
   );
 
-  const visibleRunSessions = currentView === "traces" ? sessions : deploymentSessions;
-
-  const selectedSession = useMemo(
-    () => visibleRunSessions.find((session) => session.id === selectedSessionId) || visibleRunSessions[0] || null,
-    [visibleRunSessions, selectedSessionId],
+  const runSessions = currentView === "traces" ? sessions : deploymentSessions;
+  const { sessions: visibleRunSessions, selectedSession, errorRunCount } = useMemo(
+    () => runList(runSessions, selectedSessionId, errorsOnly),
+    [runSessions, selectedSessionId, errorsOnly],
   );
 
   const runEvents = timelineEvents;
@@ -395,6 +398,8 @@ function App() {
 
   async function applyUrlState({ keepDetail = false } = {}) {
     const urlState = readUrlState();
+    // History navigation should open the requested run, even when it is clean.
+    updateErrorsOnly(false);
     const nextView = urlState.view;
     const nextAppTab = nextView === "apps" ? urlState.appTab : "list";
     currentViewRef.current = nextView;
@@ -461,27 +466,28 @@ function App() {
     const sessionsPayload = await api("/api/sessions");
     const nextSessions = sessionsPayload.sessions;
     setSessions(nextSessions);
-    const wantsSpecificRun = Boolean(urlState.traceId || urlState.sessionId);
-    const activeSessions = currentViewRef.current === "traces" || wantsSpecificRun
+    // A selection can change while the requests above are in flight.
+    const runUrl = readUrlState();
+    const filterActive = errorsOnlyRef.current;
+    const wantsSpecificRun = Boolean(runUrl.traceId || runUrl.sessionId);
+    const activeSessions = currentViewRef.current === "traces" || (wantsSpecificRun && !filterActive)
       ? nextSessions
       : latestDeployment
       ? nextSessions.filter((session) => session.deployment_id === latestDeployment.id)
       : nextSessions;
-    const selectedByUrl = findSessionByUrlState(activeSessions, urlState);
-    const nextSelected =
-      selectedByUrl
-      || activeSessions.find((session) => session.id === selectedSessionIdRef.current)
-      || activeSessions[0]
-      || null;
+    const selectedByUrl = findSessionByUrlState(activeSessions, runUrl);
+    const { selectedSession: nextSelected } = runList(
+      activeSessions,
+      selectedByUrl?.id || selectedSessionIdRef.current,
+      filterActive,
+    );
     updateSelectedSessionId(nextSelected?.id || null);
+    const replaceSelection = filterActive && (!selectedByUrl || selectedByUrl !== nextSelected);
+    if (replaceSelection || (currentViewRef.current === "traces" && !wantsSpecificRun && nextSelected)) {
+      writeUrlState(sessionUrlPatch(nextSelected), { replace: true });
+    }
     if (nextSelected) {
-      await loadTimeline(nextSelected, { eventId: urlState.eventId });
-      if (currentViewRef.current === "traces" && !urlState.traceId && !urlState.sessionId) {
-        writeUrlState({
-          view: "traces",
-          ...sessionUrlPatch(nextSelected),
-        }, { replace: true });
-      }
+      await loadTimeline(nextSelected, { eventId: replaceSelection ? "" : runUrl.eventId });
     } else {
       setTimelineEvents([]);
       setSelectedEventKey(null);
@@ -499,8 +505,26 @@ function App() {
   }
 
   function updateSelectedSessionId(sessionId) {
+    if (selectedSessionIdRef.current !== sessionId) {
+      timelineRequest.current += 1;
+      setTimelineEvents([]);
+      setSelectedEventKey(null);
+    }
     selectedSessionIdRef.current = sessionId;
     setSelectedSessionId(sessionId);
+  }
+
+  function updateErrorsOnly(active) {
+    errorsOnlyRef.current = active;
+    setErrorsOnly(active);
+  }
+
+  function toggleErrorsOnly() {
+    const { selectedSession: next } = runList(runSessions, selectedSessionId, !errorsOnly);
+    updateErrorsOnly(!errorsOnly);
+    if (next && next.id !== selectedSession?.id) {
+      selectSession(next.id).catch((err) => showError("Run error", err));
+    }
   }
 
   function showError(title, err) {
@@ -508,6 +532,7 @@ function App() {
   }
 
   function switchView(view, { appTab = "list", loadViewData = true, urlPatch = {}, replace = false } = {}) {
+    updateErrorsOnly(false);
     const nextView = normalizeView(view);
     const nextAppTab = nextView === "apps" ? appTab : "list";
     const defaultRunPatch = nextView === "traces" && !urlPatch.traceId && !urlPatch.sessionId
@@ -733,13 +758,16 @@ function App() {
   async function loadTimeline(session, { eventId = "" } = {}) {
     const activeSession = session || selectedSession;
     if (!activeSession) return;
+    const request = ++timelineRequest.current;
     if (deployment?.id !== activeSession.deployment_id) {
       const detailPayload = await api(`/api/deployments/${activeSession.deployment_id}`);
+      if (request !== timelineRequest.current) return;
       setDeployment(detailPayload.deployment);
       setProject(detailPayload.project);
       deploymentIdRef.current = detailPayload.deployment.id;
     }
     const timeline = await api(`/api/sessions/${activeSession.deployment_id}/${activeSession.expense_id}/timeline`);
+    if (request !== timelineRequest.current) return;
     setTimelineEvents(timeline.events);
     setSelectedEventKey(eventKeyFromUrlId(timeline.events, eventId));
   }
@@ -749,12 +777,12 @@ function App() {
     updateSelectedSessionId(sessionId);
     setSelectedEventKey(null);
     if (session) {
-      await loadTimeline(session);
       writeUrlState({
         view: currentViewRef.current,
         appTab: currentViewRef.current === "apps" ? currentAppTabRef.current : null,
         ...sessionUrlPatch(session),
       });
+      await loadTimeline(session);
     }
   }
 
@@ -954,7 +982,10 @@ function App() {
                   <>
                     <RunsPanel
                       selectedSession={selectedSession}
-                      sessions={deploymentSessions}
+                      sessions={visibleRunSessions}
+                      errorsOnly={errorsOnly}
+                      errorRunCount={errorRunCount}
+                      onToggleErrorsOnly={toggleErrorsOnly}
                       events={runEvents}
                       allEvents={timelineEvents}
                       selectedEvent={selectedEvent}
@@ -1001,7 +1032,10 @@ function App() {
             <RunsPanel
               eyebrow="Traces"
               selectedSession={selectedSession}
-              sessions={sessions}
+              sessions={visibleRunSessions}
+              errorsOnly={errorsOnly}
+              errorRunCount={errorRunCount}
+              onToggleErrorsOnly={toggleErrorsOnly}
               events={runEvents}
               allEvents={timelineEvents}
               selectedEvent={selectedEvent}
@@ -1995,7 +2029,10 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
                     >
                       <span aria-hidden="true" />
                       <strong>{item.timeLabel}</strong>
-                      <em>Run ID {runId(item.session)} · {runCounts(item.session)}</em>
+                      <em>Run ID {runId(item.session)} · {item.session.event_count} events</em>
+                      {item.session.error_count > 0 && (
+                        <b className="trace-run-errors">{errorLabel(item.session.error_count)}</b>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -2011,6 +2048,9 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
 }
 
 function RunsPanel({
+  errorsOnly,
+  errorRunCount,
+  onToggleErrorsOnly,
   eyebrow = "Traces",
   selectedSession,
   sessions,
@@ -2021,12 +2061,6 @@ function RunsPanel({
   onSelectSession,
 }) {
   const [collapsedTraceNodes, setCollapsedTraceNodes] = useState(() => new Set());
-  const [errorsOnly, setErrorsOnly] = useState(false);
-  const errorSessions = sessions.filter((session) => session.error_count);
-  // Keep the open run listed even when it has no errors, so the picker matches the timeline.
-  const visibleSessions = errorsOnly
-    ? sessions.filter((session) => session.error_count || session.id === selectedSession?.id)
-    : sessions;
   const traceId = findTraceId(selectedSession, allEvents);
   const traceUrl = traceId ? `https://platform.openai.com/traces/trace?trace_id=${encodeURIComponent(traceId)}` : "";
   const canExportTrace = Boolean(selectedSession && traceEventsForExport(selectedSession, allEvents).length);
@@ -2052,11 +2086,6 @@ function RunsPanel({
     setCollapsedTraceNodes(new Set());
   }, [selectedSession?.id]);
 
-  function toggleErrorsOnly() {
-    setErrorsOnly(!errorsOnly);
-    if (!errorsOnly && !selectedSession?.error_count) onSelectSession(errorSessions[0].id);
-  }
-
   function toggleTraceNode(nodeId) {
     setCollapsedTraceNodes((collapsed) => {
       const next = new Set(collapsed);
@@ -2074,16 +2103,16 @@ function RunsPanel({
       <div className="panel-head">
         <div className="run-selector-block">
           <p className="eyebrow">{eyebrow}</p>
-          <SessionSelect sessions={visibleSessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
+          <SessionSelect sessions={sessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
         </div>
         <div className="trace-head-actions">
           <button
             type="button"
             className="ghost trace-icon-button errors-toggle"
             aria-pressed={errorsOnly}
-            disabled={!errorsOnly && !errorSessions.length}
-            title={`Runs with errors: ${errorSessions.length}`}
-            onClick={toggleErrorsOnly}
+            disabled={!errorsOnly && !errorRunCount}
+            title={`Runs with errors: ${errorRunCount}`}
+            onClick={onToggleErrorsOnly}
           >
             <CircleAlert aria-hidden="true" size={15} strokeWidth={1.8} />
             Errors only
@@ -2110,7 +2139,7 @@ function RunsPanel({
           )}
         </div>
       </div>
-      <SessionLanes sessions={visibleSessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
+      <SessionLanes sessions={sessions} selectedSession={selectedSession} onSelectSession={onSelectSession} />
       <dl className="run-overview">
         {overviewItems.map(([label, value]) => (
           <div key={label}>
@@ -2196,7 +2225,9 @@ function RunsPanel({
             );
           })
         ) : (
-          <div className="run-empty">No events recorded for this run.</div>
+          <div className="run-empty">
+            {errorsOnly && !selectedSession ? "No runs with errors." : "No events recorded for this run."}
+          </div>
         )}
       </div>
     </section>
@@ -2740,7 +2771,7 @@ function runCounts(session) {
   const events = `${session.event_count} events`;
   if (!session.error_count) return events;
   // Errors come first because narrow run cards cut off the end of this line.
-  return `${session.error_count} error${session.error_count === 1 ? "" : "s"} · ${events}`;
+  return `${errorLabel(session.error_count)} · ${events}`;
 }
 
 function sessionTitle(session) {

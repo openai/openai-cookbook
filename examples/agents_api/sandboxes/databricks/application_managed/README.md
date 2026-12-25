@@ -61,5 +61,5 @@ provisioning webhook handler to sessions this application manages.
 
 - [Databricks Sandbox product docs](https://docs.databricks.com/aws/en/compute/serverless/sandbox)
 - [Databricks SDK sandbox API](https://databricks-sdk-py.readthedocs.io/en/latest/workspace/sandbox/sandbox.html)
-- [Databricks SDK sandbox command execution](https://databricks-sdk-py.readthedocs.io/en/latest/sandbox-command-execution.html)
+- [Databricks SDK sandbox command execution](https://databricks-sdk-py.readthedocs.io/en/latest/sandbox.html#run-a-command)
 - [Self-hosted sandboxes](https://developers.openai.com/api/docs/guides/agents-api/environments/self-hosted)

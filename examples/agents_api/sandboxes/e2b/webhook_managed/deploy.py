@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "e2b>=2.67.1",
+#     "e2b>=2.68.1",
 # ]
 # ///
 

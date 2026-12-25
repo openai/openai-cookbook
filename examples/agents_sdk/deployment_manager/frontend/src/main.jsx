@@ -285,7 +285,7 @@ function App() {
   const [detail, setDetail] = useState({ title: "App logs", text: "", format: "text" });
   const selectedSessionIdRef = useRef(null);
   const errorsOnlyRef = useRef(false);
-  const timelineRequest = useRef(0);
+  const timelineRequest = useRef(null);
   const deploymentIdRef = useRef(null);
   const currentViewRef = useRef(currentView);
   const currentAppTabRef = useRef(currentAppTab);
@@ -506,7 +506,7 @@ function App() {
 
   function updateSelectedSessionId(sessionId) {
     if (selectedSessionIdRef.current !== sessionId) {
-      timelineRequest.current += 1;
+      timelineRequest.current = null;
       setTimelineEvents([]);
       setSelectedEventKey(null);
     }
@@ -535,9 +535,11 @@ function App() {
     updateErrorsOnly(false);
     const nextView = normalizeView(view);
     const nextAppTab = nextView === "apps" ? appTab : "list";
-    const defaultRunPatch = nextView === "traces" && !urlPatch.traceId && !urlPatch.sessionId
-      ? sessionUrlPatch(selectedSession)
-      : {};
+    // Clearing the filter can restore a selection even when the previous list was empty.
+    const traceSession = nextView === "traces"
+      ? findSessionByUrlState(sessions, urlPatch) || selectedSession || sessions[0]
+      : null;
+    if (nextView === "traces") updateSelectedSessionId(traceSession?.id || null);
     currentViewRef.current = nextView;
     currentAppTabRef.current = nextAppTab;
     setCurrentView(nextView);
@@ -551,7 +553,7 @@ function App() {
         ...(nextView === "traces" || (nextView === "apps" && nextAppTab === "runs")
           ? {}
           : { traceId: null, sessionId: null, eventId: null }),
-        ...defaultRunPatch,
+        ...(nextView === "traces" ? sessionUrlPatch(traceSession) : {}),
         ...urlPatch,
       },
       { replace },
@@ -560,19 +562,21 @@ function App() {
       loadLogs().catch((err) => showError("Logs error", err));
     } else if (loadViewData && nextView === "apps" && nextAppTab === "logs") {
       loadLogs().catch((err) => showError("Logs error", err));
-    } else if (loadViewData && nextView === "traces" && selectedSession) {
-      loadTimeline(selectedSession).catch((err) => showError("Trace error", err));
+    } else if (loadViewData && traceSession) {
+      loadTimeline(traceSession).catch((err) => showError("Trace error", err));
     }
   }
 
   async function switchAppTab(tab) {
     if (!appTabs.includes(tab)) return;
+    const nextRun = selectedSession || deploymentSessions[0];
+    if (tab === "runs") updateSelectedSessionId(nextRun?.id || null);
     switchView("apps", {
       appTab: tab,
       loadViewData: false,
       urlPatch: {
         appId: deployment?.id || project?.id || "",
-        ...(tab === "runs" ? sessionUrlPatch(selectedSession) : { traceId: null, sessionId: null, eventId: null }),
+        ...sessionUrlPatch(tab === "runs" ? nextRun : null),
       },
     });
     if (tab === "logs") {
@@ -582,8 +586,8 @@ function App() {
       if (tab === "overview") {
         await loadDockerfile();
       }
-    } else if (tab === "runs" && selectedSession) {
-      await loadTimeline(selectedSession);
+    } else if (tab === "runs" && nextRun) {
+      await loadTimeline(nextRun);
     }
   }
 
@@ -725,11 +729,9 @@ function App() {
     switchView("apps");
   }
 
-  async function openRunSession(session) {
+  function openRunSession(session) {
     if (!session) return;
-    updateSelectedSessionId(session.id);
     setSelectedEventKey(null);
-    await loadTimeline(session);
     switchView("traces", { urlPatch: sessionUrlPatch(session) });
   }
 
@@ -758,18 +760,34 @@ function App() {
   async function loadTimeline(session, { eventId = "" } = {}) {
     const activeSession = session || selectedSession;
     if (!activeSession) return;
-    const request = ++timelineRequest.current;
-    if (deployment?.id !== activeSession.deployment_id) {
-      const detailPayload = await api(`/api/deployments/${activeSession.deployment_id}`);
-      if (request !== timelineRequest.current) return;
-      setDeployment(detailPayload.deployment);
-      setProject(detailPayload.project);
-      deploymentIdRef.current = detailPayload.deployment.id;
+    // A slow timeline can span multiple polls. Share it until the run or trace changes.
+    const traceId = sessionTraceId(activeSession);
+    let request = timelineRequest.current;
+    if (!request || request.id !== activeSession.id || request.traceId !== traceId) {
+      request = {
+        id: activeSession.id,
+        traceId,
+        timeline: api(`/api/sessions/${activeSession.deployment_id}/${activeSession.expense_id}/timeline`),
+        detail: deployment?.id !== activeSession.deployment_id
+          ? api(`/api/deployments/${activeSession.deployment_id}`)
+          : null,
+      };
+      timelineRequest.current = request;
     }
-    const timeline = await api(`/api/sessions/${activeSession.deployment_id}/${activeSession.expense_id}/timeline`);
-    if (request !== timelineRequest.current) return;
-    setTimelineEvents(timeline.events);
-    setSelectedEventKey(eventKeyFromUrlId(timeline.events, eventId));
+    request.eventId = eventId;
+    try {
+      const [timeline, detailPayload] = await Promise.all([request.timeline, request.detail]);
+      if (request !== timelineRequest.current) return;
+      if (detailPayload) {
+        setDeployment(detailPayload.deployment);
+        setProject(detailPayload.project);
+        deploymentIdRef.current = detailPayload.deployment.id;
+      }
+      setTimelineEvents(timeline.events);
+      setSelectedEventKey(eventKeyFromUrlId(timeline.events, request.eventId));
+    } finally {
+      if (request === timelineRequest.current) timelineRequest.current = null;
+    }
   }
 
   async function selectSession(sessionId) {
@@ -974,7 +992,7 @@ function App() {
                     docs={appDocs}
                     dockerfile={dockerfileText}
                     sessions={deploymentSessions}
-                    onOpenRun={(session) => openRunSession(session).catch((err) => showError("Run error", err))}
+                    onOpenRun={openRunSession}
                   />
                 )}
 
@@ -1021,7 +1039,7 @@ function App() {
                 sessions={sessions}
                 rangeHours={runActivityRange}
                 onRangeChange={selectRunActivityRange}
-                onOpenRun={(session) => openRunSession(session).catch((err) => showError("Run error", err))}
+                onOpenRun={openRunSession}
               />
             )}
           </>

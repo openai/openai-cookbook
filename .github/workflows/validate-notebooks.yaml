@@ -79,5 +79,8 @@ jobs:
       - name: Install notebook validator
         run: 'python -I -m pip install --only-binary=:all: nbformat==5.11.1'
 
+      - name: Test notebook validation
+        run: python -m unittest discover -s .github/scripts/tests -v
+
       - name: Validate changed .ipynb files
         run: python .github/scripts/check_notebooks.py

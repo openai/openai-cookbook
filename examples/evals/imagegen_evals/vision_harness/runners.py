@@ -6,19 +6,9 @@ from typing import Optional
 
 from openai import OpenAI
 
+from .io import image_mime_type
 from .storage import OutputStore
 from .types import Artifact, ModelResponse, ModelRun, TestCase
-
-
-def _mime_for_path(path) -> str:
-    suffix = str(path).lower()
-    if suffix.endswith(".png"):
-        return "image/png"
-    if suffix.endswith(".jpg") or suffix.endswith(".jpeg"):
-        return "image/jpeg"
-    if suffix.endswith(".webp"):
-        return "image/webp"
-    return "application/octet-stream"
 
 
 def _save_images(response, expected, store, run_cfg, run_dir):
@@ -80,6 +70,10 @@ class ImageEditRunner:
         if not case.image_inputs or not case.image_inputs.image_paths:
             raise ValueError("Image edits need a reference.")
 
+        references = [(p, image_mime_type(p)) for p in case.image_inputs.image_paths]
+        mask = case.image_inputs.mask_path
+        mask_mime = image_mime_type(mask) if mask else None
+
         params = dict(run_cfg.params)
         model = params.pop("model")
         n = int(params.pop("n", 1))
@@ -88,18 +82,13 @@ class ImageEditRunner:
 
         with ExitStack() as stack:
             image_files = []
-            for p in case.image_inputs.image_paths:
+            for p, mime in references:
                 f = stack.enter_context(p.open("rb"))
-                image_files.append((p.name, f, _mime_for_path(p)))
+                image_files.append((p.name, f, mime))
 
             mask_file = None
-            if case.image_inputs.mask_path:
-                mf = stack.enter_context(case.image_inputs.mask_path.open("rb"))
-                mask_file = (
-                    case.image_inputs.mask_path.name,
-                    mf,
-                    _mime_for_path(case.image_inputs.mask_path),
-                )
+            if mask:
+                mask_file = (mask.name, stack.enter_context(mask.open("rb")), mask_mime)
 
             edit_kwargs = dict(
                 model=model,

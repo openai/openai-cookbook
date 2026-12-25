@@ -94,17 +94,23 @@ repository access before processing untrusted issue content.
 
 ### 2. Create a session and attach the checkout
 
-Inside `investigate_issue`, create a session with instructions to investigate,
-not change, the repository:
+Inside `investigate_issue`, choose an unused per-run report path, then create a
+session with instructions to investigate, not change, the repository:
 
 ```python
 from openai import AsyncOpenAI
+from examples.agents_api.apps.github_issues.agent import (
+    new_report_path,
+    workspace_report_path,
+)
 
+report = new_report_path(workspace)
+report_path = workspace_report_path(report)
 client = AsyncOpenAI()
-instructions = """\
+instructions = f"""\
 Investigate the reported bug and inspect the repository.
 Run relevant tests and identify the likely root cause.
-Write /workspace/investigation.md without modifying source files.
+Write {report_path} without modifying source files.
 """
 session = await client.beta.agents.sessions.create(
     agent={
@@ -145,7 +151,7 @@ Investigate issue #{issue['number']}: {issue['title']}
 
 {issue.get('body', '')}
 
-Run the relevant tests and write /workspace/investigation.md.
+Run the relevant tests and write {report_path}.
 """
 async with client.beta.agents.sessions.stream(session.id, input=prompt) as events:
     async for stream_event in events:
@@ -157,7 +163,7 @@ async with client.beta.agents.sessions.stream(session.id, input=prompt) as event
         }:
             raise RuntimeError(f"Investigation did not finish: {stream_event.to_dict()}")
 
-report = (workspace / "investigation.md").read_text()
+findings = report.read_text()
 ```
 
 The included issue should lead to findings like these:

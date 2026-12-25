@@ -249,13 +249,17 @@ export function getListenHost(env = process.env) {
   return env.HOST || "127.0.0.1";
 }
 
-if (import.meta.main) {
+// Node 24.0 and 24.1 support native TypeScript but lack import.meta.main.
+if (process.argv[1] === import.meta.filename) {
   loadEnvFiles();
   const port = Number.parseInt(process.env.PORT ?? "5173", 10);
   const host = getListenHost(process.env);
   const server = buildServer();
 
   server.listen(port, host, () => {
-    console.log(`Browser Realtime Translation demo listening at http://${host}:${port}`);
+    const address = server.address();
+    if (address && typeof address !== "string") {
+      console.log(`Browser Realtime Translation demo listening at http://${host}:${address.port}`);
+    }
   });
 }

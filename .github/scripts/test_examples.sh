@@ -248,8 +248,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 
 (
   cd examples/audio/duplex_voice_agent_evaluation
-  node --check run_harness/visualization/templates/viewer.ts
-  node --check run_harness/tests/viewer_dom_test.ts
+  node run_harness/tests/viewer_dom_test.ts recorded-example/view-results.html
   # Exercise deterministic contracts in each harness alongside the viewer.
   run_uv --locked pytest -q \
     assistants/tests/test_restaurant_baseline.py \

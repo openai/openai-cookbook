@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { createInterface } from "node:readline";
 import test from "node:test";
 
 import { buildServer, getListenHost } from "../src/server.ts";
@@ -20,6 +22,30 @@ async function withServer(
     await once(server, "close");
   }
 }
+
+test("the TypeScript entry point serves the compiled ESM assets", { timeout: 15_000 }, async (t) => {
+  const server = spawn(process.execPath, ["src/server.ts"], {
+    cwd: new URL("../", import.meta.url),
+    env: { ...process.env, HOST: "127.0.0.1", PORT: "0" },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  t.after(() => { server.kill(); });
+  const lines = createInterface({ input: server.stdout });
+  const { value: line, done } = await lines[Symbol.asyncIterator]().next();
+  assert.equal(done, false, "The server exited before listening");
+  const url = line.match(/http:\/\/127\.0\.0\.1:[1-9]\d*$/)?.[0];
+  assert.ok(url, "Expected the CLI to start a server and report its bound port");
+
+  for (const name of ["app", "source"]) {
+    const response: Response = await fetch(`${url}/${name}.js`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type") ?? "", /javascript/);
+    const source = await response.text();
+    assert.match(source, /from ["']\.\/element\.js["']/);
+    assert.doesNotMatch(source, /from ["'][^"']+\.ts["']/);
+    assert.equal((await fetch(`${url}/${name}.ts`)).status, 404);
+  }
+});
 
 test("serves the browser app from the root route", async () => {
   await withServer({ env: { OPENAI_API_KEY: "sk-test" } }, async (baseUrl) => {

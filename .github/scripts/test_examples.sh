@@ -254,6 +254,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   run_uv --locked pytest -q \
     assistants/tests/test_restaurant_baseline.py \
     crawl_harness/tests/test_harness_config.py \
+    crawl_harness/tests/test_required_tool_progress.py \
     walk_harness/tests/test_walk_harness.py::test_walk_dataset_reuses_crawl_restaurant_examples_and_explicit_recordings \
     run_harness/tests/test_result_schema.py \
     run_harness/tests/test_viewer_activity.py run_harness/tests/test_viewer_delegations.py \

@@ -6,6 +6,7 @@
 """Run with uv run test_cloudflare_lifecycle.py. Set RUN_LIVE_CLOUDFLARE=1 for a paid run."""
 
 import importlib.util
+import json
 import os
 import unittest
 from pathlib import Path
@@ -25,6 +26,19 @@ def turn(status, child=None):
     return SimpleNamespace(
         type=f"agent.session.turn.{status}", turn=SimpleNamespace(subagent_id=child)
     )
+
+
+class RuntimeTests(unittest.TestCase):
+    def test_sandbox_shim_matches_sdk(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / "package.json").read_text(encoding="utf-8"))
+        version = manifest["dependencies"]["@cloudflare/sandbox"]
+        dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn(
+            f"COPY --from=docker.io/cloudflare/sandbox:{version} "
+            "/usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim",
+            dockerfile.splitlines(),
+        )
 
 
 class LifecycleTests(unittest.IsolatedAsyncioTestCase):

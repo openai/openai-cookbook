@@ -13,9 +13,15 @@ configuration because authentication and lifecycle management differ.
 
 ## Prerequisites
 
-Use a Cloudflare account with Workers Paid and Containers enabled, Node.js, and
-Docker running for image builds. Use separate Worker names for the two modes and
-for tests; do not deploy over an existing application.
+Use a Cloudflare account with Workers Paid and Containers enabled, Node.js 24,
+and Docker running for image builds. In each mode's `wrangler.jsonc`, choose
+unique names for both the Worker (`name`) and its container application
+(`containers[0].name`). Each Worker allows up to four active sandboxes.
+
+Deploy to a fresh Worker. Switching an existing Sandbox 0.12 deployment to
+Durable Object scheduling ends running commands and leaves files behind in the
+old containers. Review [Cloudflare's migration guide](https://developers.cloudflare.com/sandbox/sdk/migrate/plan-the-move/)
+before moving an existing deployment. The switch is irreversible.
 
 Install and check both Workers from this directory:
 
@@ -25,8 +31,9 @@ npm run check
 npx wrangler login
 ```
 
-The pinned Sandbox SDK version matches the Docker image. When upgrading it,
-update both together. Set a separate restricted `OPENAI_EXECUTOR_API_KEY` for
-the sandbox. Keep the application/session-read key out of the container.
+Keep the `@cloudflare/sandbox` version in `package.json` and the image tag
+that supplies `sandbox-shim` in the `Dockerfile` in sync. The Worker passes
+a separate, restricted `OPENAI_EXECUTOR_API_KEY` only to the executor process.
+Keep the application and session-read keys out of the container.
 
 Follow a mode's README for its configuration, deployment, and cleanup commands.

@@ -127,9 +127,14 @@ export function buildApp(env = process.env, logger = console) {
             socket,
             streamSid,
           });
-          if (!room.addCaller(caller)) {
-            socket.close(1008, "Call unavailable");
+          try {
+            if (room.addCaller(caller)) return;
+          } catch (error) {
+            leaveRoom();
+            logger.error?.("[twilio] failed to pair callers", error);
+            return;
           }
+          socket.close(1008, "Call unavailable");
           return;
         }
 

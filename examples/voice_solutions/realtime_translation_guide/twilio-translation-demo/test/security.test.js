@@ -201,6 +201,44 @@ describe("Twilio Media Streams", () => {
     }
   });
 
+  it("closes both signed streams on setup failure and accepts a new pair", async () => {
+    const logger = { error: vi.fn() };
+    const app = buildApp({ ...config, MAX_ACTIVE_CALLERS: "2" }, logger);
+    await app.ready();
+    const sockets = [];
+    const open = async () => {
+      const socket = await connect(app);
+      sockets.push(socket);
+      return socket;
+    };
+    const status = async () => (await app.inject({ url: "/status" })).json();
+    try {
+      const partial = { close: vi.fn() };
+      createRealtimeTranslationBridge
+        .mockReturnValueOnce(partial)
+        .mockImplementationOnce(() => {
+          throw new Error("setup failed");
+        });
+      const a = await open();
+      const b = await open();
+      const closed = Promise.all([once(a, "close"), once(b, "close")]);
+      start(a, "CA1");
+      await vi.waitFor(async () => expect((await status()).waiting).toBe(1));
+      start(b, "CA2");
+      await closed;
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(partial.close).toHaveBeenCalledTimes(1);
+      expect(await status()).toEqual({ activeCallers: 0, activePairs: 0, waiting: 0 });
+
+      start(await open(), "CA1");
+      start(await open(), "CA2");
+      await vi.waitFor(async () => expect((await status()).activePairs).toBe(1));
+    } finally {
+      for (const socket of sockets) socket.terminate();
+      await app.close();
+    }
+  });
+
   it("admits distinct signed streams and protects the active pair", async () => {
     const app = buildApp({ ...config, MAX_ACTIVE_CALLERS: "2" }, {});
     await app.ready();

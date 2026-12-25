@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import stat
 import sys
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,36 @@ def start_executor(workspace: Path, environment_id: str, remote_url: str) -> Con
         detach=True,
         auto_remove=True,
     )
+
+
+def read_report(workspace: Path) -> str:
+    """Read a regular report file after the executor has stopped."""
+    report = workspace / "investigation.md"
+
+    def open_report(path: str, flags: int) -> int:
+        # Where supported, refuse links and avoid blocking on a named pipe.
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        return os.open(path, flags)
+
+    try:
+        expected = report.lstat()
+        if not stat.S_ISREG(expected.st_mode):
+            raise RuntimeError(
+                "Expected /workspace/investigation.md to be a regular file."
+            )
+        with open(report, encoding="utf-8", opener=open_report) as stream:
+            opened = os.fstat(stream.fileno())
+            if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(
+                expected, opened
+            ):
+                raise RuntimeError("/workspace/investigation.md changed during open.")
+            return stream.read()
+    except FileNotFoundError as error:
+        raise RuntimeError(
+            "The agent did not create /workspace/investigation.md."
+        ) from error
+    except OSError as error:
+        raise RuntimeError("Could not read /workspace/investigation.md.") from error
 
 
 async def investigate_issue(issue: dict[str, Any], workspace: Path) -> dict[str, Any]:
@@ -92,18 +123,6 @@ Inspect /workspace, run relevant tests, identify the root cause, and write
                         )
                     if event.type == "agent.session.turn.cancelled":
                         raise RuntimeError("Issue investigation was cancelled.")
-
-            report = workspace / "investigation.md"
-            if not report.exists():
-                raise RuntimeError(
-                    "The agent did not create /workspace/investigation.md."
-                )
-            return {
-                "issue_number": issue.get("number"),
-                "session_id": session.id,
-                "summary": "".join(parts),
-                "findings": report.read_text(),
-            }
         finally:
             original_error = sys.exception()
             cleanup_errors: list[Exception] = []
@@ -130,3 +149,10 @@ Inspect /workspace, run relevant tests, identify the root cause, and write
                     f"Could not clean up session {session.id} and its sandbox",
                     cleanup_errors,
                 )
+
+    return {
+        "issue_number": issue.get("number"),
+        "session_id": session.id,
+        "summary": "".join(parts),
+        "findings": read_report(workspace),
+    }

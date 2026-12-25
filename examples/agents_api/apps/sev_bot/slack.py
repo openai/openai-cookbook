@@ -44,10 +44,14 @@ class SlackChannel:
 def approval_blocks(incident: Incident) -> list[dict[str, Any]]:
     if incident.action is None:
         raise ValueError("No rollback has been proposed.")
-    # Bind the buttons to this proposal so an older message cannot decide a
-    # rollback that a replacement session proposed later.
+    # A replacement session can reuse a call ID. Bind both buttons to this
+    # specific proposal without exposing the session ID in the Slack message.
     approval = json.dumps(
-        {"incident_id": incident.id, "call_id": incident.action["call_id"]},
+        {
+            "incident_id": incident.id,
+            "call_id": incident.action["call_id"],
+            "proposal_id": incident.action["id"],
+        },
         separators=(",", ":"),
     )
     return [

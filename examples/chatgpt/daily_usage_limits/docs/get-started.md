@@ -23,13 +23,13 @@ The included local service uses macOS or Linux. Windows admins can use their org
 With Node.js 24 or later installed, open a terminal or PowerShell in the extracted folder and run:
 
 ```bash
-node src/demo.mjs --unit credit
+node src/demo.ts --unit credit
 ```
 
 For the dollar example, run:
 
 ```bash
-node src/demo.mjs --unit usd
+node src/demo.ts --unit usd
 ```
 
 On Windows, open the extracted folder in File Explorer, right-click its background, and choose **Open in Terminal**. On macOS or Linux, open Terminal, type `cd `, drag the extracted folder into the window, and press Enter. Paste the command above.
@@ -44,8 +44,8 @@ Open the extracted **chatgpt-usage-budget-starter** folder as a project in the C
 
 ```text
 Help me choose credits or US dollars to match my workspace's billing unit.
-Run this starter kit's fictional example with node src/demo.mjs --unit credit
-or node src/demo.mjs --unit usd, using an available Node.js 24 or later runtime.
+Run this starter kit's fictional example with node src/demo.ts --unit credit
+or node src/demo.ts --unit usd, using an available Node.js 24 or later runtime.
 Show me each person's starting limit,
 first release, next release, and monthly maximum. Keep this session local
 and use the example data.
@@ -65,7 +65,7 @@ Run the starter kit on a managed computer, virtual machine, or cloud environment
 
 Give your technology team the starter kit and this setup request:
 
-> Set up a ChatGPT usage-budget pilot with Node.js 24 or later. Run `node src/demo.mjs` to walk through the weekly plan with example data. For the pilot, we will choose the participants, monthly budgets, release schedule, credential storage, and operating owner together.
+> Set up a ChatGPT usage-budget pilot with Node.js 24 or later. Run `node src/demo.ts` to walk through the weekly plan with example data. For the pilot, we will choose the participants, monthly budgets, release schedule, credential storage, and operating owner together.
 
 Choose the [managed host guide](local.md) for macOS or Linux, or the [AWS deployment guide](aws.md) for the included cloud template. Your team can adapt the program to other managed infrastructure.
 

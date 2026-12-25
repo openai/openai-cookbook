@@ -4,15 +4,16 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+    "node": "^22.18.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
+    "start": "node src/server.ts",
+    "dev": "node --watch src/server.ts",
     "test": "vitest run",
-    "test:live": "node scripts/live.mjs --live",
+    "test:live": "node scripts/live.ts --live",
     "lint": "biome lint --error-on-warnings src test scripts",
-    "verify": "npm run lint && npm test"
+    "verify": "npm run typecheck && npm run lint && npm test",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fastify/formbody": "9.0.2",
@@ -22,6 +23,9 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "typescript": "7.1.2",
+    "@types/node": "^24",
+    "@types/ws": "^8"
   }
 }

@@ -21,9 +21,9 @@ dual-mode opt-in, not a default destination.
   HTTP at `/mcp`.
 - `mcp-adapter/public/flight-widget.html` is a self-contained, versioned Apps
   SDK resource.
-- `runtime-agent/promptfooconfig.cjs` checks sample Runtime-response fixtures
+- `runtime-agent/promptfooconfig.ts` checks sample Runtime-response fixtures
   locally with Promptfoo's echo provider.
-- `runtime-agent/promptfooconfig.agent.cjs` runs the three canonical cases
+- `runtime-agent/promptfooconfig.agent.ts` runs the three canonical cases
   through the instrumented local Agents SDK workflow and scores each fresh
   output with deterministic contract and expected-behavior assertions.
 - The optional AWS evaluation command reads explicitly tagged canonical cases

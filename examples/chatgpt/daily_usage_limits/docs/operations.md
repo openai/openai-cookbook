@@ -120,7 +120,7 @@ Confirm each person's current limit before including them. The [API contract](ap
 1. Create a local configuration template. This example combines all three selection types. Replace the example values and omit any selector you do not need:
 
    ```bash
-   node src/cli.mjs init --dir .private/pilot --workspace-id WORKSPACE_ID --pattern fixed_release --cohort selected --user-id USER_ID --email alex@example.com --group-id GROUP_ID --unit credit --interval-hours 168
+   node src/cli.ts init --dir .private/pilot --workspace-id WORKSPACE_ID --pattern fixed_release --cohort selected --user-id USER_ID --email alex@example.com --group-id GROUP_ID --unit credit --interval-hours 168
    ```
 
    Repeat `--user-id`, `--email`, or `--group-id` to add selections. To capture all current members, use `--cohort all` and omit those three flags. You can also edit the arrays in `config.json` before capture.
@@ -147,14 +147,14 @@ Confirm each person's current limit before including them. The [API contract](ap
 4. Read the cohort and current settings, then inspect the saved enrollment and its printed hash. This command performs read-only API requests:
 
    ```bash
-   node src/cli.mjs snapshot --config .private/pilot/config.json --out .private/pilot/enrollment.json
+   node src/cli.ts snapshot --config .private/pilot/config.json --out .private/pilot/enrollment.json
    ```
 
 5. After reviewing the workspace, member list, source settings, period, policy, and any reduction, approve that exact local snapshot. Replace `REVIEWED_SHA256` with the printed hash:
 
    ```bash
-   node src/cli.mjs approve --enrollment .private/pilot/enrollment.json --hash REVIEWED_SHA256
-   node src/cli.mjs run --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state
+   node src/cli.ts approve --enrollment .private/pilot/enrollment.json --hash REVIEWED_SHA256
+   node src/cli.ts run --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state
    ```
 
    `approve` records the review locally. `run` without `--apply` previews targets. Review its before and after values before proceeding. The first apply must occur within `initialReviewMaxAgeMinutes` of capture start and in the same interval slot. The default is 15 minutes. Capture records both its start and completion times; a slow capture does not extend the review deadline. A new initial operation checks freshness through its first write attempt. Recovery can retry an already saved exact increase after that window for fixed releases or observed headroom. Initial reductions and all first writes for individual starting limits remain bound to both the review age and their original slot. If a review expires before any operation was saved, capture and review a new snapshot. For a saved, unapplied initial operation that has expired, use the [read-only cancellation procedure](local.md#cancel-an-unapplied-initial-operation) before a new review. Reconcile any already-committed change. After a controller has applied changes, stop and restore before changing its budget policy or membership. Retain that state and use a new private pilot directory for a replacement local pilot. To continue the same policy into the next period on AWS, use [guided renewal](aws.md#7-renew-the-next-period).
@@ -162,8 +162,8 @@ Confirm each person's current limit before including them. The [API contract](ap
 ## Stop, restore, and renew
 
 1. Pause the chosen scheduler and set `liveWrites: false`. Confirm no run is active. Keep the private state directory: it contains the original settings and any pending operation.
-2. Inspect receipts with `node src/cli.mjs inspect --state .private/pilot/state`. Reconcile an ambiguous write against current API state before another change. Do not delete a lock or journal to force progress.
-3. Preview restoration with `node src/cli.mjs restore --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state`. After authorizing restoration, temporarily enable the live write gate and repeat with `--apply`. Restore only while the confirmed period is current and the observed state matches this controller's last change. A later manual edit requires review. Verify both the original cap and its original override/inherited source, then turn the write gate off again.
+2. Inspect receipts with `node src/cli.ts inspect --state .private/pilot/state`. Reconcile an ambiguous write against current API state before another change. Do not delete a lock or journal to force progress.
+3. Preview restoration with `node src/cli.ts restore --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state`. After authorizing restoration, temporarily enable the live write gate and repeat with `--apply`. Restore only while the confirmed period is current and the observed state matches this controller's last change. A later manual edit requires review. Verify both the original cap and its original override/inherited source, then turn the write gate off again.
 4. Remove only this pilot's scheduler and disposable infrastructure using the chosen walkthrough. Revoke its dedicated key when no longer needed. Retain private receipts according to your organization's policy.
 
 At the confirmed period end, the controller stops and its temporary limits expire. Confirm the settings that apply afterward. On AWS, [guided renewal](aws.md#7-renew-the-next-period) carries the existing policy and people forward, reads their current settings, and prepares the opening limits for review. Confirm the next period dates and approve that review, then preview and enable the renewed plan on the same deployment. The Admin API does not provide next-period dates, so the helper does not guess them. A billing-unit change requires a separate policy review.

@@ -15,7 +15,7 @@ Twilio Media Streams are already server-side WebSocket connections. The server r
 
 ## Install and test offline
 
-Use Node.js 24 and npm. From the Cookbook root, install the locked dependencies and run the same lint and unit tests as CI. These checks need no API key or Twilio account.
+Use Node.js 24 and npm. From the Cookbook root, install the locked dependencies and run the same TypeScript 7 checks, lint, and unit tests as CI. These checks need no API key or Twilio account.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/twilio-translation-demo

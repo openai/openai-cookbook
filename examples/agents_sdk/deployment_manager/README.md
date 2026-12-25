@@ -141,7 +141,7 @@ Run the offline tests from this directory:
 
 ```bash
 uv run --locked python -m unittest tests.test_run_errors
-node --test tests/runList.test.js
+node --test tests/runList.test.ts
 ```
 
 ## Make Targets

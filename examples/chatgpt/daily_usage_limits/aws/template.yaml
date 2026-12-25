@@ -22,7 +22,7 @@ Parameters:
   ControlSha256:
     Type: String
     AllowedPattern: '[a-f0-9]{64}'
-    Description: SHA-256 of the chunked control manifest printed by prepare-control.mjs.
+    Description: SHA-256 of the chunked control manifest printed by prepare-control.ts.
   AdminSecretArn:
     Type: String
     AllowedPattern: 'arn:[^:]+:secretsmanager:[^:]+:[0-9]{12}:secret:.+'

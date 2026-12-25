@@ -1,0 +1,38 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "Preserve",
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "moduleDetection": "force",
+    "rootDir": ".",
+    "outDir": "dist",
+    "newLine": "lf",
+    "rewriteRelativeImportExtensions": true,
+    "noEmitOnError": true
+  },
+  "include": [
+    "scripts/build-browser-examples.ts",
+    "examples/audio/**/*.ts",
+    "examples/agents_api/apps/data_analyst/index.ts",
+    "examples/agents_sdk/computer_use_with_daytona/form.ts",
+    "examples/chatgpt/daily_usage_limits/assets/release-explorer.ts",
+    "examples/gpt_live_guardrails/recorded-example/example1_demo.ts",
+    "examples/gpt_live_guardrails/recorded-example/input-guardrails.ts",
+    "examples/multimodal/transparent-design-template-demo.ts",
+    "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/mcp-adapter/public/flight-widget.ts"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/.venv",
+    "**/dist"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "cookbook-browser-examples",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node dist/scripts/build-browser-examples.js"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "@types/node": "^24"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

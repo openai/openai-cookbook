@@ -60,13 +60,13 @@ You need **Node.js 24 or later** to run the local example on **Windows, macOS, o
 Run the credit example:
 
 ```bash
-node src/demo.mjs --unit credit
+node src/demo.ts --unit credit
 ```
 
 Or run the dollar example:
 
 ```bash
-node src/demo.mjs --unit usd
+node src/demo.ts --unit usd
 ```
 
 The program previews the first release, applies it in the local simulator, and advances to the next weekly release. Each fictional person's limits follow the selected plan:
@@ -107,7 +107,7 @@ This configuration excerpt expresses the 500-credit weekly plan. Include these f
 
 `startCap` sets the first monthly limit. Every 168 hours, the controller adds `increment` to the scheduled target, up to `ceiling`. The resulting monthly limits are **500, 1,000, 1,500, and 2,000 credits**. A repeated run in the same week keeps the same target; a missed run catches up to the current week's target.
 
-For the second release, the [API adapter](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/daily_usage_limits/src/admin-api.mjs) sends a request with this shape after the enrollment and proposed changes have been reviewed. `WORKSPACE_ID` and `USER_ID` below stand for the selected workspace and enrolled person:
+For the second release, the [API adapter](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/daily_usage_limits/src/admin-api.ts) sends a request with this shape after the enrollment and proposed changes have been reviewed. `WORKSPACE_ID` and `USER_ID` below stand for the selected workspace and enrolled person:
 
 ```http
 PATCH /v1/manage/workspaces/WORKSPACE_ID/usage_limits/users/USER_ID

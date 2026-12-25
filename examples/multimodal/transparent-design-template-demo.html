@@ -209,13 +209,14 @@
       </div>
     </main>
 
-    <script>
-      const template = document.querySelector(".template");
-      for (const button of document.querySelectorAll(".theme-button")) {
-        button.addEventListener("click", () => {
-          template.dataset.theme = button.dataset.theme;
-        });
-      }
-    </script>
+    <script type="module">
+// Generated from examples/multimodal/transparent-design-template-demo.ts by npm run build.
+const template = document.querySelector(".template");
+for (const button of document.querySelectorAll(".theme-button")) {
+    button.addEventListener("click", () => {
+        template.dataset.theme = button.dataset.theme;
+    });
+}
+</script>
   </body>
 </html>

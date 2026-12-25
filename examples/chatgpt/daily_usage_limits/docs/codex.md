@@ -7,7 +7,7 @@ The demonstration runs on Windows, macOS, and Linux. The commands below for save
 If the folder is already open in Codex, paste:
 
 ```text
-Run node src/demo.mjs in this starter folder using an available Node.js 24 or later
+Run node src/demo.ts in this starter folder using an available Node.js 24 or later
 runtime. If this is the full Cookbook repository, use
 examples/chatgpt/daily_usage_limits. Honor stated restrictions and current
 execution controls. Show the fictional users' current limits, first release,
@@ -27,8 +27,8 @@ Local automation requires the desktop app and its host to be available. Use orga
 Run these commands to inspect each stage of the two-person fictional rehearsal. Use Node.js 24 or later under the current execution controls and the same local folder across runs. Run from the starter kit's root, or from `examples/chatgpt/daily_usage_limits` in the full repository:
 
 ```bash
-node src/cli.mjs init --dir .private/codex-rehearsal --pattern fixed_release --cohort selected --unit credit --interval-hours 168 --synthetic --allow-initial-reduction
-node src/cli.mjs snapshot --config .private/codex-rehearsal/config.json --out .private/codex-rehearsal/enrollment.json --synthetic
+node src/cli.ts init --dir .private/codex-rehearsal --pattern fixed_release --cohort selected --unit credit --interval-hours 168 --synthetic --allow-initial-reduction
+node src/cli.ts snapshot --config .private/codex-rehearsal/config.json --out .private/codex-rehearsal/enrollment.json --synthetic
 ```
 
 This rehearsal gives each person a 2,000-credit monthly target, released in 500-credit weekly portions. `--allow-initial-reduction` lets the first reviewed change move the fictional users from their original 2,000-credit limit to the first 500-credit portion. Inspect both members and their proposed limits in `enrollment.json`.
@@ -38,11 +38,11 @@ To rehearse in dollars, initialize a separate directory with `--unit usd` and fo
 Replace `REVIEWED_SHA256` below with the snapshot command's printed hash:
 
 ```bash
-node src/cli.mjs approve --enrollment .private/codex-rehearsal/enrollment.json --hash REVIEWED_SHA256
-node src/cli.mjs run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic
-node src/cli.mjs run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic --apply
-node src/cli.mjs run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic --apply
-node src/cli.mjs inspect --state .private/codex-rehearsal/state
+node src/cli.ts approve --enrollment .private/codex-rehearsal/enrollment.json --hash REVIEWED_SHA256
+node src/cli.ts run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic
+node src/cli.ts run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic --apply
+node src/cli.ts run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic --apply
+node src/cli.ts inspect --state .private/codex-rehearsal/state
 ```
 
 The first `run` previews the targets. The next applies them to the simulator. Expect the repeat to report `duplicate_slot` for both users and leave their caps unchanged. Verify scheduled execution separately in step 3. This rehearsal uses the default 15-minute review window. If the first apply is more than 15 minutes after capture starts, or crosses an interval boundary, capture and review a fresh snapshot before applying. For a live setup, choose `initialReviewMaxAgeMinutes` before capture to cover the reviewed workflow.
@@ -53,7 +53,7 @@ Paste this prompt into the project task, replacing `ABSOLUTE_EXAMPLE_DIRECTORY` 
 
 ```text
 In ABSOLUTE_EXAMPLE_DIRECTORY, run exactly:
-node src/cli.mjs run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic
+node src/cli.ts run --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic
 
 Read the command's receipt. Report its mode, users processed, current slot,
 proposed targets, and any attention codes. Treat this as a synthetic preview.
@@ -83,9 +83,9 @@ Pause the scheduled task in the app and confirm its saved paused status. Set the
 For the synthetic rehearsal, the equivalent restore check is:
 
 ```bash
-node src/cli.mjs restore --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic
-node src/cli.mjs restore --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic --apply
-node src/cli.mjs inspect --state .private/codex-rehearsal/state
+node src/cli.ts restore --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic
+node src/cli.ts restore --config .private/codex-rehearsal/config.json --enrollment .private/codex-rehearsal/enrollment.json --state .private/codex-rehearsal/state --synthetic --apply
+node src/cli.ts inspect --state .private/codex-rehearsal/state
 ```
 
 Expect a restore preview, then `restored` receipts for the fictional users. Restoration closes the enrollment. Use a new directory and reviewed enrollment for another pilot.

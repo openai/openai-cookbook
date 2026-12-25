@@ -16,9 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "assets/chatgpt-usage-budget-starter.zip"
 PREFIX = "chatgpt-usage-budget-starter/"
 SOURCE_PATTERNS = (
-    ".gitignore", "README.md", "package.json", "package-lock.json",
-    "assets/*.svg", "assets/release-explorer.html", "docs/*.md", "src/*.mjs",
-    "test/*.test.mjs", "aws/*.mjs", "aws/template.yaml",
+    ".gitignore", "README.md", "tsconfig.json", "package.json", "package-lock.json",
+    "assets/*.svg", "assets/release-explorer.html", "assets/release-explorer.ts", "docs/*.md", "src/*.ts",
+    "test/*.test.ts", "aws/*.ts", "aws/template.yaml",
     "aws/parameters.example.json", "aws/package.json", "aws/package-lock.json",
 )
 EXCLUDED_PARTS = {".private", ".local", "node_modules", "dist", ".git"}

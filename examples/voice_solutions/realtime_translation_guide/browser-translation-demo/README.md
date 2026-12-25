@@ -1,8 +1,8 @@
 # Translate browser tab audio with the Realtime API
 
 Play an English recording in one Chrome tab and hear Spanish speech with
-live captions in another. The [local server](src/server.js) creates a
-short-lived client secret. The [browser](src/public/app.js) sends the
+live captions in another. The [local server](src/server.ts) creates a
+short-lived client secret. The [browser](src/public/app.ts) sends the
 selected tab's audio to OpenAI over WebRTC. The API key stays on the server.
 
 See the [Realtime translation guide](https://developers.openai.com/api/docs/guides/realtime-translation)
@@ -54,7 +54,8 @@ npm run setup:browser
 npm run test:browser
 ```
 
-The first command runs Biome and Node tests. The setup command installs
+The first command checks types with TypeScript 7, runs Biome, builds the
+browser modules, and runs Node tests. The setup command installs
 Playwright's headless Chromium build. The browser test checks the sample
 captions and stops a simulated tab selection and session request without
 sharing a real tab.
@@ -67,7 +68,7 @@ To start one **paid** WebSocket translation session, run the next command.
 npm run smoke
 ```
 
-The [live test](scripts/smoke-realtime.mjs) sends the bundled English
+The [live test](scripts/smoke-realtime.ts) sends the bundled English
 recording once. It checks that the session acknowledges the target language,
 returns audio above a silence threshold and produces caption text before it
 closes. Look for `"ok":true` and positive counts for `activeSamples` and

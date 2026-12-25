@@ -49,7 +49,9 @@ pnpm dev --hostname 127.0.0.1
 ## Validation
 
 After installation, `pnpm verify` runs the same tests, lint checks, and type
-checks as CI. Run it and the production build from the demo directory.
+checks as CI. The `typecheck` script uses TypeScript 7 via the `typescript7`
+alias. Next.js and the ESLint parser still use TypeScript 5.9 for compiler
+API compatibility. Run verification and the production build from the demo directory.
 
 ```bash
 pnpm verify

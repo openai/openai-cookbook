@@ -7,7 +7,7 @@
     "node": ">=24 <27"
   },
   "scripts": {
-    "package": "node package.mjs"
+    "package": "node package.ts"
   },
   "dependencies": {
     "@aws-sdk/client-cloudwatch": "3.1130.0",

@@ -53,32 +53,6 @@
       </section>
     </main>
 
-    <script>
-      const sourceAudio = document.querySelector("#sourceAudio");
-      const playButton = document.querySelector("#playButton");
-      const stopSourceButton = document.querySelector("#stopSourceButton");
-      const lineText = document.querySelector("#lineText");
-      const caption = document.querySelector("#caption");
-      const english = sourceAudio.textTracks[0];
-      english.mode = "hidden";
-      english.addEventListener("cuechange", () => {
-        caption.textContent = english.activeCues?.[0]?.text ?? "";
-      });
-
-      playButton.addEventListener("click", async () => {
-        await sourceAudio.play();
-        lineText.textContent = "Playing the looping source audio file.";
-      });
-
-      stopSourceButton.addEventListener("click", () => {
-        sourceAudio.pause();
-        sourceAudio.currentTime = 0;
-        lineText.textContent = "Stopped.";
-      });
-
-      sourceAudio.addEventListener("play", () => {
-        lineText.textContent = "Playing. Share this tab and enable tab audio.";
-      });
-    </script>
+    <script src="/source.js" type="module"></script>
   </body>
 </html>

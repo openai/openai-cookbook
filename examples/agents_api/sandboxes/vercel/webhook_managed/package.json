@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "@types/node": "^24",
-    "typescript": "^5.9"
+    "typescript": "7.1.2"
   },
   "overrides": {
     "@vercel/cli-config": {

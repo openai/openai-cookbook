@@ -5,13 +5,23 @@ Run these commands from `examples/chatgpt/daily_usage_limits` in the repository.
 ```sh
 python3 scripts/test_package_starter.py
 python3 scripts/package_starter.py --check
-node --test test/*.test.mjs
-node src/demo.mjs --unit credit
-node src/demo.mjs --unit usd
+node --test test/*.test.ts
+node src/demo.ts --unit credit
+node src/demo.ts --unit usd
 ```
 
 Both demos should finish with `Demo complete. All simulated state stayed in memory.` The packaging tests build in a temporary directory. They check the file hashes, reject stale downloads, and verify that a failed build leaves the previous ZIP intact.
 
+If you edit `assets/release-explorer.ts`, run `npm ci --ignore-scripts` and `npm run build` from the repository root to regenerate its standalone HTML page. Then return to this example's directory.
+
 After editing a file included in the starter, rebuild the ZIP once with `python3 scripts/package_starter.py`. Run `--check` again and include the rebuilt ZIP with the source changes. The packaging scripts themselves stay outside the download.
+
+To check the TypeScript sources, install both sets of dependencies and run the compiler from the same directory.
+
+```bash
+npm ci --ignore-scripts
+npm ci --prefix aws --ignore-scripts
+npm run typecheck
+```
 
 For the full release check, [verify the extracted starter](../docs/verification.md#verify-the-starter-download).

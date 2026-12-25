@@ -49,7 +49,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(list(self.archive.parent.iterdir()), [self.archive])
 
     def test_repeated_builds_have_identical_bytes(self):
-        files = {"src/demo.mjs": b"// demo", "README.md": b"guide"}
+        files = {"src/demo.ts": b"// demo", "README.md": b"guide"}
         self.assertEqual(
             starter.build_archive(files),
             starter.build_archive(dict(reversed(files.items()))),

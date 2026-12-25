@@ -206,7 +206,7 @@ run_script examples/test_skills_in_api.py
   run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
   run_uv --isolated --locked ruff format --check "${files[@]}"
   run_uv --isolated --locked --no-dev python -m unittest tests.test_trace_capture -v
-  node --test tests/runList.test.js
+  node --test tests/runList.test.ts
 )
 
 # Discovery puts the example's own modules on the import path. Guard against
@@ -248,8 +248,8 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 
 (
   cd examples/audio/duplex_voice_agent_evaluation
-  node --check run_harness/visualization/templates/viewer.js
-  node --check run_harness/tests/viewer_dom_test.cjs
+  node --check run_harness/visualization/templates/viewer.ts
+  node --check run_harness/tests/viewer_dom_test.ts
   # Exercise deterministic contracts in each harness alongside the viewer.
   run_uv --locked pytest -q \
     assistants/tests/test_restaurant_baseline.py \

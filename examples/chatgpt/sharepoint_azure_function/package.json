@@ -1,0 +1,20 @@
+{
+  "name": "cookbook-sharepoint-azure-function",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "@types/node": "^24",
+    "@azure/functions": "^3.6.0"
+  },
+  "dependencies": {
+    "@microsoft/microsoft-graph-client": "^3",
+    "axios": "^1",
+    "pdf-parse": "^2",
+    "openai": "^7"
+  }
+}

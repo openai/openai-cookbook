@@ -516,7 +516,7 @@ def build_view_data(results_path: Path, scenario_id: str | None = None) -> dict[
 
 def _render_html(data: dict[str, Any]) -> str:
     css = (TEMPLATE_DIR / "viewer.css").read_text(encoding="utf-8")
-    javascript = (TEMPLATE_DIR / "viewer.js").read_text(encoding="utf-8")
+    viewer_script = (TEMPLATE_DIR / "viewer.html").read_text(encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     return f"""<!doctype html>
 <html lang="en">
@@ -615,7 +615,7 @@ def _render_html(data: dict[str, Any]) -> str:
   </div>
   <audio id="conversation-audio" preload="metadata"></audio>
   <script id="viewer-data" type="application/json">{payload}</script>
-  <script>{javascript}</script>
+  {viewer_script}
 </body>
 </html>
 """

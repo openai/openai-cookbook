@@ -93,6 +93,23 @@ readers can copy the commands on their own.
 
 Read credentials from environment variables such as `OPENAI_API_KEY`; never commit API keys, tokens, or other secrets. List required variables and setup steps in the example. If an example calls an external service, explain the dependency and any credentials or cost involved. Mock responses or make service-dependent cells clearly opt-in where practical.
 
+### Build the standalone browser examples
+
+Edit the TypeScript source named in each inline module. From the repository
+root, use Node.js 24 or later to check the types and regenerate the embedded
+ES modules. Commit the updated pages alongside their sources so readers can
+still open the standalone examples offline.
+
+```bash
+npm ci --ignore-scripts
+npm run build
+```
+
+The root build covers the pages listed in
+[`scripts/build-browser-examples.ts`](scripts/build-browser-examples.ts).
+For an app with its own `package.json`, follow the setup and test commands
+in that example's README.
+
 ## Open a pull request
 
 Use the [pull request template](.github/pull_request_template.md) to explain what changed and why. Include the validation you ran, link related issues, and add screenshots or output snippets when they help reviewers check the result.

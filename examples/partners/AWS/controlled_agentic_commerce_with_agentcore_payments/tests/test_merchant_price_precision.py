@@ -20,7 +20,7 @@ def test_synthetic_merchant_preserves_exact_usdc_atomic_amounts() -> None:
     assert normal_price.requirement.amount == "250000"
 
 
-@pytest.mark.parametrize("price", [Decimal("0"), Decimal("-0.01")])
+@pytest.mark.parametrize("price", [Decimal(0), Decimal("-0.01")])
 def test_synthetic_merchant_rejects_non_positive_prices(price: Decimal) -> None:
     with pytest.raises(ValueError, match="price must be positive"):
         SyntheticMerchant(LocalPaymentProcessor(), price=price)

@@ -52,7 +52,7 @@ Use only trusted local results in the viewer.
 
 ## Test and visualize locally
 
-Install the development group to run the same offline checks as CI, including the failure cases. The Makefile also supports a pip fallback on systems without uv. It installs the complete hashed `requirements-dev.txt` in `.venv`.
+Use Make and uv to install the development group and run the same Ruff, ty, and pytest checks as CI. The Makefile uses `uv run --locked --group dev` for these tools.
 
 ```bash
 make install
@@ -63,4 +63,4 @@ To plot a saved run without another API call, pass its directory to `uv run --lo
 
 Start the [local results viewer](results_viewer/README.md) with `make streamlit`. Open the local URL it prints. Compare scores across runs, then inspect individual conversations. Stop the viewer with Ctrl+C. The viewer reads saved files without calling the models.
 
-If you use uv, run `uv sync --locked --no-dev` to return to the runtime dependencies when you're done. This removes other packages from the project environment, including the development tools.
+Run `uv sync --locked --no-dev` to return to the runtime dependencies when you're done. This removes other packages from the project environment, including the development tools.

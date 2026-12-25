@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling>=1.27,<2"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
 
 [project]
 name = "policy-to-review-agent"
@@ -15,5 +15,7 @@ dependencies = [
   "pydantic==2.12.5",
 ]
 
-[tool.hatch.build.targets.wheel]
-packages = ["policy_to_review"]
+[tool.uv.build-backend]
+source-exclude = ["**/.env", "**/.env.*", "**/.venv/**"]
+module-name = "policy_to_review"
+module-root = ""

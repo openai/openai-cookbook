@@ -437,9 +437,8 @@ async def run_evals() -> None:
     total_examples = int(dataset.shape[0])
     print(f"Running crawl evals: {total_examples} examples -> {run_dir}")
     async with AsyncOpenAI() as async_client:
-        for _, row in tqdm(
-            dataset.iterrows(), total=total_examples, desc="Crawl evals"
-        ):
+        for position in tqdm(range(total_examples), desc="Crawl evals"):
+            row = dataset.iloc[position]
             try:
                 result = await run_single_eval(
                     async_client,

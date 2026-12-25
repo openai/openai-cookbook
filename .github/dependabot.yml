@@ -14,6 +14,7 @@ updates:
     open-pull-requests-limit: 1
   - package-ecosystem: uv
     directories:
+      - "/.github"
       - "/examples/**/*"
     exclude-paths:
       - "**/requirements*.txt"
@@ -22,8 +23,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 1
   - package-ecosystem: pip
-    # Add new pip example trees here. Under evals, select projects individually
-    # so pip never scans the generated requirements in realtime_evals.
+    # Dependabot uses the pip ecosystem for standalone requirements files read by uv.
     directories:
       - "/examples/agent_optimization"
       - "/examples/agents_api/**/*"
@@ -33,7 +33,7 @@ updates:
       - "/examples/completions_usage_api"
       - "/examples/csv_insights_skill"
       - "/examples/decisions/**/*"
-      - "/examples/evals/imagegen_evals"
+      - "/examples/evals/**/*"
       - "/examples/gpt_live_guardrails"
       - "/examples/harmony_response_format"
       - "/examples/multimodal/**/*"
@@ -46,8 +46,3 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 1
-
-# After reviewing a uv change in examples/evals/realtime_evals, refresh both
-# pip fallbacks from that directory. The offline suite checks their hashes.
-# uv export --locked --no-dev --format requirements-txt --output-file requirements.txt
-# uv export --locked --format requirements-txt --group dev --output-file requirements-dev.txt

@@ -135,7 +135,7 @@ def live_websocket_client():
         import websocket
     except ImportError as error:
         raise RuntimeError(
-            "Install websocket-client with python -m pip install -r requirements.txt "
+            "Install websocket-client with uv pip install -r requirements.txt "
             "in the voice tuning directory before a live run."
         ) from error
     if not callable(getattr(websocket, "create_connection", None)) or not hasattr(

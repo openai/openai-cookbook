@@ -17,8 +17,8 @@ The first command prints JSON. Expect 8 runner errors, 992 graded traces, 539 or
 The [loader](helpers/data_prep.py) verifies the packaged archive digest and reads members in memory. The CI suite checks the entire dataset. It also tests malformed responses, missing grades, time ordering, repeated handoffs, and traces that don't fit any group. To reproduce lint and format checks, run these commands from this directory.
 
 ```bash
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 ## Compare live embeddings

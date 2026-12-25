@@ -58,10 +58,10 @@ The timing covers the consent request only. Tracking, eligibility checks and a c
 
 ## Try the same case
 
-From the companion package, inspect the store and run the reference without an API key. The last two commands make paid requests using `OPENAI_API_KEY`. The paired run compares Terra and Luna on one case. The holdout run repeats ten cases twice per model. Fresh runs use `gpt-6.2-sol` for credit reviews. The tables above describe the original runs. Choose a new output directory for each run.
+From the [companion package](../README.md#run-a-replacement-offline) with its virtual environment active, inspect the store and run the reference without an API key. The last two commands make paid requests using `OPENAI_API_KEY`. The paired run compares Terra and Luna on one case. The holdout run repeats ten cases twice per model. Fresh runs use `gpt-6.2-sol` for credit reviews. The tables above describe the original runs. Choose a new output directory for each run.
 
 ```sh
-python -m pip install -r requirements-dev.txt
+uv pip install -r requirements-dev.txt
 python -m pytest -q delivery
 python -m delivery.runner --reference --out runs/blossom-reference
 python -m delivery.runner --live --ids status_to_damage --models gpt-6-luna gpt-6.1-terra --out runs/blossom-paired

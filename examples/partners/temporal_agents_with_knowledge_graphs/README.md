@@ -42,8 +42,8 @@ CI runs the offline [tests](test_temporal_agents.py), Ruff lint and formatting. 
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_temporal_agents.py -v
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 This candidate needs an agreed maintainer and review date. Repeat the offline tests and live comparison after changing the model, SDK, statements or extraction schema. Review updated facts against their sources before changing any expected result.

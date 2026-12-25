@@ -151,7 +151,9 @@ def _validate_crawl_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_number, (_, row) in enumerate(results.iterrows(), start=2):
+    for position in range(len(results)):
+        row_number = position + 2
+        row = results.iloc[position]
         row_status = str(row.get("status", "")).strip()
         _parse_json_list(row.get("tool_calls", "[]"), field_name="tool_calls", row_number=row_number)
         _optional_existing_path(
@@ -188,7 +190,9 @@ def _validate_walk_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_number, (_, row) in enumerate(results.iterrows(), start=2):
+    for position in range(len(results)):
+        row_number = position + 2
+        row = results.iloc[position]
         row_status = str(row.get("status", "")).strip()
         _parse_json_list(row.get("tool_calls", "[]"), field_name="tool_calls", row_number=row_number)
         _optional_existing_path(
@@ -230,7 +234,9 @@ def _validate_run_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_number, (_, row) in enumerate(results.iterrows(), start=2):
+    for position in range(len(results)):
+        row_number = position + 2
+        row = results.iloc[position]
         row_status = str(row.get("status", "")).strip()
         try:
             int(row.get("turn_index", ""))

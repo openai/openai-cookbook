@@ -81,6 +81,8 @@ direct network environment; do not bypass a required corporate proxy.
 
 ## Run the local notebook
 
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) with Python 3.11 through 3.13. This example has no committed lockfile. The first `uv run` resolves its dependencies and creates the project environment.
+
 ```bash
 cd /path/to/openai-cookbook
 unset VIRTUAL_ENV

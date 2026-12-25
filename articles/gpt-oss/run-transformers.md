@@ -26,10 +26,12 @@ If you use `bfloat16` instead of MXFP4, memory consumption will be larger (\~48 
 ## Quick setup
 
 1. **Install dependencies**  
-   It’s recommended to create a fresh Python environment. Install transformers, accelerate, as well as the Triton kernels for MXFP4 compatibility:
+   Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create a fresh Python environment and install Transformers, Accelerate, and the Triton kernels for MXFP4 compatibility.
 
 ```bash
-pip install -U transformers accelerate torch triton==3.4 kernels
+uv venv
+source .venv/bin/activate
+uv pip install -U transformers accelerate torch triton==3.4 kernels
 ```
 
 2. **(Optional) Enable multi-GPU**  
@@ -159,7 +161,7 @@ print(tokenizer.decode(generated[0][inputs["input_ids"].shape[-1] :]))
 To integrate the [`openai-harmony`](https://github.com/openai/harmony) library to prepare prompts and parse responses, first install it like this:
 
 ```bash
-pip install openai-harmony
+uv pip install openai-harmony
 ```
 
 Here’s an example of how to use the library to build your prompts and encode them to tokens:

@@ -15,7 +15,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
@@ -254,7 +254,7 @@ def run(
 
 
 @contextmanager
-def local_runtime_service(uv: str, runtime_dir: Path) -> Iterator[dict]:
+def local_runtime_service(uv: str, runtime_dir: Path) -> Generator[dict, None, None]:
     """Start the credential-free HTTP service and stop it even if a cell fails."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as port_check:
         port_check.settimeout(0.5)

@@ -106,7 +106,7 @@ def resolve_tracing_mode(explicit_mode: str | None = None) -> TracingMode:
     selected_mode = values[0] if values else "aws"
     if selected_mode not in {"aws", "dual"}:
         raise RuntimeError("COOKBOOK_TRACING_MODE must be aws or dual")
-    return cast(TracingMode, selected_mode)
+    return selected_mode
 
 
 def run_deterministic(

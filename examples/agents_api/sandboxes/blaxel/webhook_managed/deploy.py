@@ -47,7 +47,11 @@ async def main() -> None:
     )
     setup = await sandbox.process.exec(
         {
-            "command": "apk add --no-cache python3 py3-pip && python3 -m venv /opt/controller && /opt/controller/bin/pip install uv && mkdir -p /app/webhook_managed",
+            "command": (
+                "apk add --no-cache python3 uv && "
+                "uv venv --allow-existing --python python3 /opt/controller && "
+                "mkdir -p /app/webhook_managed"
+            ),
             "wait_for_completion": True,
             "timeout": 180,
         }
@@ -62,7 +66,10 @@ async def main() -> None:
     )
     install = await sandbox.process.exec(
         {
-            "command": "/opt/controller/bin/uv pip install --python /opt/controller/bin/python -r /app/webhook_managed/handler.py",
+            "command": (
+                "uv pip install --python /opt/controller/bin/python "
+                "-r /app/webhook_managed/handler.py"
+            ),
             "wait_for_completion": True,
             "timeout": 180,
         }

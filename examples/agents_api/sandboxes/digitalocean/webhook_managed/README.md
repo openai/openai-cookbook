@@ -24,10 +24,10 @@ using the [shared setup](../../webhook_managed.md#set-up-once) with this provide
 
 Use [PyDo 0.49.0 or later](https://github.com/digitalocean/pydo/releases) with
 async support. The script declares this dependency inline.
-To install it separately:
+To install it separately, run this command in an active virtual environment with [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-pip install "pydo[aio]>=0.49.0"
+uv pip install "pydo[aio]>=0.49.0"
 ```
 
 App Platform deploys from a Git repository. Push a copy of these examples

@@ -44,12 +44,10 @@ npm run package --prefix aws
 
 The tests use injected AWS transports and a synthetic Admin API. They cover control integrity, queued work, progress, duplicate delivery, recovery, and restoration. The `npm ci` command installs the pinned SDK dependencies needed by the upload and status helpers later in this guide. Packaging installs its own dependencies in a temporary staging directory and writes `aws/dist/controller.zip`, its SHA-256, and `source-manifest.json`. Review the manifest: private configuration, enrollment, credentials, fixtures, and receipts belong outside the deployment ZIP.
 
-Packaging works in PowerShell or a terminal on Windows, macOS, and Linux. Continue the preparation and deployment steps in Bash on macOS or Linux. For an optional local CloudFormation schema check:
+Packaging works in PowerShell or a terminal on Windows, macOS, and Linux. Continue the preparation and deployment steps in Bash on macOS or Linux. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) for an optional local CloudFormation schema check.
 
 ```bash
-python3 -m venv .private/cfn-validation
-.private/cfn-validation/bin/pip install cfn-lint==1.40.4
-.private/cfn-validation/bin/cfn-lint -t aws/template.yaml
+uv run --with cfn-lint==1.40.4 cfn-lint -t aws/template.yaml
 ```
 
 ## 2. Prepare a disabled deployment

@@ -48,9 +48,9 @@ async def main() -> None:
             sandbox = await daytona.create(
                 CreateSandboxFromImageParams(
                     name=NAME,
-                    image=Image.base("python:3.12-slim").run_commands(
-                        "mkdir -p /app/webhook_managed"
-                    ),
+                    image=Image.base(
+                        "ghcr.io/astral-sh/uv:0.14.0-python3.12-trixie-slim"
+                    ).run_commands("mkdir -p /app/webhook_managed"),
                     os_user="root",
                     public=True,
                     env_vars=values,
@@ -73,7 +73,7 @@ async def main() -> None:
             ROOT.parent.joinpath("sandbox.py").read_bytes(), "/app/sandbox.py"
         )
         install = await sandbox.process.exec(
-            "python -m pip install uv && uv pip install --system -r /app/webhook_managed/handler.py",
+            "uv pip install --system -r /app/webhook_managed/handler.py",
             timeout=180,
         )
         if install.exit_code != 0:

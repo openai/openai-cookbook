@@ -8,14 +8,16 @@ the agent and review the patches.
 
 ## Check the examples offline
 
-Use Python 3.10 or newer in a fresh virtual environment. Run these commands
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) with Python 3.10 or newer. Run these commands
 from this directory. The tests use the bundled services and need no Docker
 daemon or API key.
 
 ```bash
-python -m pip install -r requirements.txt
+uv venv
+source .venv/bin/activate
+uv pip install -r requirements.txt
 python -m pytest -q tests
-python -m ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
+ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
 ```
 
 ## Run a paid migration

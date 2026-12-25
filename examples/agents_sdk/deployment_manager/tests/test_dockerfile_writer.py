@@ -11,6 +11,20 @@ from app.dockerfile_writer import ensure_dockerfile
 from app.models import Project
 
 
+class DockerfileTests(unittest.TestCase):
+    def test_startup_reuses_the_runtime_environment_built_without_dev_tools(
+        self,
+    ) -> None:
+        with TemporaryDirectory() as directory:
+            project = Project(id="demo", name="demo", path=directory)
+            dockerfile = ensure_dockerfile(project).read_text(encoding="utf-8")
+            self.assertIn("RUN uv sync --no-dev", dockerfile.splitlines())
+            self.assertIn(
+                'CMD ["uv", "run", "--no-sync", "python", "main.py"]',
+                dockerfile.splitlines(),
+            )
+
+
 class DockerIgnoreTests(unittest.TestCase):
     def test_generated_rules_cover_git_metadata_at_any_depth(self) -> None:
         with TemporaryDirectory() as directory:

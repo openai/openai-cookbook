@@ -39,8 +39,8 @@ The final response goes to the checker as data. The checker prints the six propo
 
 ```bash
 python3 -m unittest discover -s . -p test_review_plan.py -v
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 CI runs the offline tests and Ruff on relevant pull requests and weekly. The lint commands require [uv](https://docs.astral.sh/uv/). Repeat the live run when the CLI, model, prompt or planning rules change. This Python candidate still needs a maintainer and review date.

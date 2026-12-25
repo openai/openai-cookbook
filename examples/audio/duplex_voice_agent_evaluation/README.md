@@ -402,7 +402,7 @@ It is not a measurement of live model or semantic-judge quality.
 
 README commands assume the harness directory. For an installed package,
 build with `uv build`, then install the wheel into a Python 3.12+ virtual
-environment using `python -m pip install /path/to/gpt_live_evals-0.1.0-py3-none-any.whl`.
+environment using `uv pip install /path/to/gpt_live_evals-0.1.0-py3-none-any.whl`.
 Obtain source or wheels through your approved distribution channel; this filename
 does not imply a public package release. The source lockfile uses public PyPI.
 Use the installed console commands without `uv run`, or their `python -m`
@@ -1056,9 +1056,9 @@ Run these commands from a source checkout. Node.js is needed for the optional
 viewer DOM tests, but not for evaluation or viewing exported HTML.
 
 ```bash
-uv run ruff format --check .
-uv run ruff check .
-uv run pytest -q
+uv run --locked ruff format --check .
+uv run --locked ruff check .
+uv run --locked pytest -q
 ```
 
 For operational details, see the

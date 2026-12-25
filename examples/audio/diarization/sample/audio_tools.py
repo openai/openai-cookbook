@@ -89,7 +89,7 @@ def check_dependencies(enabled):
             importlib.import_module(name)
         except (ImportError, OSError) as exc:
             raise RuntimeError(
-                "Install optional tools with: pip install -r requirements-tools.txt"
+                "Install optional tools with uv pip install -r requirements-tools.txt"
             ) from exc
 
 

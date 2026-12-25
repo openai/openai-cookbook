@@ -25,13 +25,13 @@ def dockerfile_text(project: Project) -> str:
 ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
-RUN pip install --no-cache-dir uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 
 COPY . .
 RUN uv sync --no-dev
 
 ENV HOST=0.0.0.0
-CMD ["uv", "run", "python", "{entrypoint}"]
+CMD ["uv", "run", "--no-sync", "python", "{entrypoint}"]
 """
 
 

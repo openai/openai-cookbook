@@ -11,6 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from agentic_commerce.application import CommerceApplication
+from agentic_commerce.audit import Clock, utc_now
 from agentic_commerce.codec import encode_model
 from agentic_commerce.errors import (
     IdempotencyConflict,
@@ -35,6 +36,7 @@ from agentic_commerce.policy import PolicyEngine
 from agentic_commerce.tool import build_x402_fetch_tool
 
 NOW = datetime(2026, 7, 30, 16, 0, tzinfo=UTC)
+ONE_SECOND_LATER = NOW + timedelta(seconds=1)
 
 
 def make_system(
@@ -45,6 +47,7 @@ def make_system(
     threshold: Decimal = Decimal("0.10"),
     session_expires_at: datetime | None = None,
     malformed_challenge: bool = False,
+    clock: Clock = utc_now,
 ) -> tuple[CommerceApplication, SyntheticMerchant, LocalPaymentProcessor]:
     payments = LocalPaymentProcessor()
     merchant = SyntheticMerchant(
@@ -67,6 +70,7 @@ def make_system(
         client=merchant.client(),
         policy=policy,
         payments=payments,
+        clock=clock,
     )
     return app, merchant, payments
 
@@ -259,6 +263,61 @@ def test_expired_session_denies_before_http() -> None:
     assert exc_info.value.code == "session_expired"
     assert merchant.request_count == 0
     assert payments.charge_count == 0
+
+
+def test_challenge_issued_during_request_is_valid_on_arrival() -> None:
+    before_issue = NOW - timedelta(microseconds=1)
+    app, merchant, payments = make_system(
+        price=Decimal("0.05"),
+        clock=lambda: NOW if merchant.request_count else before_issue,
+    )
+
+    result = app.purchase(request())
+
+    assert result.status == "completed"
+    assert merchant.request_count == 2
+    assert payments.charge_count == 1
+
+
+def test_fixed_time_before_issuance_still_denies_after_response() -> None:
+    app, merchant, payments = make_system(price=Decimal("0.05"), clock=lambda: NOW)
+
+    with pytest.raises(PolicyDenied) as exc_info:
+        app.purchase(request(), now=NOW - timedelta(microseconds=1))
+
+    assert exc_info.value.code == "challenge_not_yet_valid"
+    assert merchant.request_count == 1
+    assert payments.charge_count == 0
+    assert app.policy.spent == Decimal(0)
+
+
+@pytest.mark.parametrize(
+    ("received_at", "session_expiry", "approval_expiry", "code"),
+    [
+        (NOW + timedelta(minutes=5), None, None, "challenge_expired"),
+        (ONE_SECOND_LATER, ONE_SECOND_LATER, None, "session_expired"),
+        (ONE_SECOND_LATER, None, ONE_SECOND_LATER, "approval_expired"),
+    ],
+)
+def test_expiry_during_request_denies_before_payment(
+    received_at: datetime,
+    session_expiry: datetime | None,
+    approval_expiry: datetime | None,
+    code: str,
+) -> None:
+    app, merchant, payments = make_system(
+        session_expires_at=session_expiry,
+        clock=lambda: received_at if merchant.request_count else NOW,
+    )
+    purchase = request()
+
+    with pytest.raises(PolicyDenied) as exc_info:
+        app.purchase(purchase, approval=approval(purchase, expires_at=approval_expiry))
+
+    assert exc_info.value.code == code
+    assert merchant.request_count == 1
+    assert payments.charge_count == 0
+    assert app.policy.spent == Decimal(0)
 
 
 def test_expired_challenge_denies_before_payment() -> None:

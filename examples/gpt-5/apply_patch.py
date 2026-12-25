@@ -1,3 +1,10 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pydantic==2.14.4"]
+# ///
+
+"""Apply trusted patch text in a disposable workspace. File operations are not sandboxed."""
+
 from enum import Enum
 from typing import Optional
 

@@ -35,8 +35,8 @@ The workflow publishes an evidence summary on relevant changes and every
 Tuesday. Run these commands locally for the summary and individual records.
 
 ```bash
-uv run --with jsonschema==4.25.1 python .github/scripts/sample_report.py
-uv run --with jsonschema==4.25.1 python .github/scripts/sample_report.py --json
+uv run --with jsonschema==4.25.1 --with PyYAML==6.0.3 python .github/scripts/sample_report.py
+uv run --with jsonschema==4.25.1 --with PyYAML==6.0.3 python .github/scripts/sample_report.py --json
 ```
 
 A recorded source points the reviewer to the code to check for duplication.
@@ -44,3 +44,28 @@ A dependency list helps the reviewer reproduce the setup. Neither establishes
 that the sample works. Always review safe defaults, simplicity, public access,
 and language coverage by hand. Review dates become overdue the following UTC day.
 The report surfaces gaps without blocking a contribution for missing evidence.
+
+### Triage the weekly report
+
+1. Check overdue dates and reviews due within 30 days, including today.
+   Confirm who will act on gaps. Leave missing owners and dates unset until
+   someone agrees to take responsibility and schedules the next review.
+2. Check the [shutdown dates](model-shutdowns.json) for recorded models.
+   Run the [lifecycle check](model-checks.md) to find defaults in the code.
+   Recheck the sample when a model, API or SDK changes.
+3. Review any missing CI paths. The report compares the entry, source, tests
+   and dependencies with exact paths and recursive directory filters in
+   [example CI](workflows/test-examples.yml), usage budget and translation
+   workflows. Check the actual jobs to see which tests ran.
+4. Check unlisted Python and Node.js manifests for new samples or missing
+   dependencies. Some belong to optional components outside the catalog.
+   The list covers `pyproject.toml`, `requirements*.txt` and `package.json`.
+
+### Add offline coverage
+
+Document a clean install and an offline test command in the sample. Include
+the runtime version, lockfile when available, expected result and a failure
+case. Add the command to the [offline suites](scripts/test_examples.sh) or
+the relevant existing workflow. Include the sample directory and any shared
+inputs in its pull request filters. Keep live calls opt-in. Never run commands
+read from the catalog.

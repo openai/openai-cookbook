@@ -8,14 +8,14 @@
     "required": ["entry", "owner", "stage", "review_by", "guide", "source", "models", "dependencies", "tests"],
     "properties": {
       "entry": {"$ref": "#/$defs/path"},
-      "owner": {"type": ["string", "null"], "pattern": "^@[A-Za-z0-9-]+(/[A-Za-z0-9-]+)?$"},
+      "owner": {"type": ["string", "null"], "$ref": "#/$defs/singleLine", "pattern": "^@[A-Za-z0-9-]+(/[A-Za-z0-9-]+)?$"},
       "stage": {"enum": ["candidate", "maintained", "deprecated"]},
       "review_by": {"type": ["string", "null"], "format": "date"},
-      "guide": {"type": ["string", "null"], "pattern": "^https://developers[.]openai[.]com/[a-zA-Z0-9_./#-]+$"},
+      "guide": {"type": ["string", "null"], "$ref": "#/$defs/singleLine", "pattern": "^https://developers[.]openai[.]com/[a-zA-Z0-9_./#-]+$"},
       "source": {"anyOf": [{"$ref": "#/$defs/path"}, {"type": "null"}]},
       "models": {
         "type": ["array", "null"], "uniqueItems": true,
-        "items": {"type": "string", "pattern": "^[a-zA-Z0-9._:-]+$"}
+        "items": {"type": "string", "$ref": "#/$defs/singleLine", "pattern": "^[a-zA-Z0-9._:-]+$"}
       },
       "dependencies": {"$ref": "#/$defs/files"},
       "tests": {"$ref": "#/$defs/files", "minItems": 1}
@@ -31,7 +31,8 @@
     }
   },
   "$defs": {
-    "path": {"type": "string", "pattern": "^examples/[a-zA-Z0-9_./-]+$"},
+    "singleLine": {"not": {"type": "string", "pattern": "[\\r\\n]"}},
+    "path": {"type": "string", "$ref": "#/$defs/singleLine", "pattern": "^examples/[a-zA-Z0-9_./-]+$"},
     "files": {"type": ["array", "null"], "uniqueItems": true, "items": {"$ref": "#/$defs/path"}}
   }
 }

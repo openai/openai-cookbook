@@ -107,12 +107,12 @@ lms get openai/gpt-oss-safeguard-120b
 
 ### Running gpt-oss-safeguard with vLLM
 
-[vLLM](https://docs.vllm.ai/) recommends using [uv](https://docs.astral.sh/uv/) for Python dependency management. The following command will automatically download the model and start the server.
+On a supported GPU host, start in a fresh Python 3.12 virtual environment with [uv](https://docs.astral.sh/uv/). Install [vLLM](https://docs.vllm.ai/), then download the model and serve it on the loopback interface. Use trusted inputs and keep this example private.
 
 ```shell
-uv pip install vllm==0.10.2 --torch-backend=auto
+uv pip install vllm==0.32.0 --torch-backend=auto
 
-vllm serve openai/gpt-oss-safeguard-120b
+vllm serve openai/gpt-oss-safeguard-120b --host 127.0.0.1
 ```
 
 [Learn more about how to use gpt-oss with vLLM.](https://docs.vllm.ai/projects/recipes/en/latest/OpenAI/GPT-OSS.html#gpt-oss-vllm-usage-guide)

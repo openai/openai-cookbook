@@ -8,8 +8,10 @@ from typing import Any
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from agentic_commerce.application import CommerceApplication
+from agentic_commerce.audit import Clock, utc_now
 from agentic_commerce.codec import encode_model
 from agentic_commerce.errors import (
     IdempotencyConflict,
@@ -24,6 +26,7 @@ from agentic_commerce.merchant import (
 )
 from agentic_commerce.models import (
     ApprovalGrant,
+    AuditEvent,
     AuditEventType,
     CommercePolicy,
     PurchaseRequest,
@@ -33,6 +36,7 @@ from agentic_commerce.policy import PolicyEngine
 from agentic_commerce.tool import build_x402_fetch_tool
 
 NOW = datetime(2026, 7, 30, 16, 0, tzinfo=UTC)
+ONE_SECOND_LATER = NOW + timedelta(seconds=1)
 
 
 def make_system(
@@ -43,6 +47,7 @@ def make_system(
     threshold: Decimal = Decimal("0.10"),
     session_expires_at: datetime | None = None,
     malformed_challenge: bool = False,
+    clock: Clock = utc_now,
 ) -> tuple[CommerceApplication, SyntheticMerchant, LocalPaymentProcessor]:
     payments = LocalPaymentProcessor()
     merchant = SyntheticMerchant(
@@ -65,6 +70,7 @@ def make_system(
         client=merchant.client(),
         policy=policy,
         payments=payments,
+        clock=clock,
     )
     return app, merchant, payments
 
@@ -259,6 +265,61 @@ def test_expired_session_denies_before_http() -> None:
     assert payments.charge_count == 0
 
 
+def test_challenge_issued_during_request_is_valid_on_arrival() -> None:
+    before_issue = NOW - timedelta(microseconds=1)
+    app, merchant, payments = make_system(
+        price=Decimal("0.05"),
+        clock=lambda: NOW if merchant.request_count else before_issue,
+    )
+
+    result = app.purchase(request())
+
+    assert result.status == "completed"
+    assert merchant.request_count == 2
+    assert payments.charge_count == 1
+
+
+def test_fixed_time_before_issuance_still_denies_after_response() -> None:
+    app, merchant, payments = make_system(price=Decimal("0.05"), clock=lambda: NOW)
+
+    with pytest.raises(PolicyDenied) as exc_info:
+        app.purchase(request(), now=NOW - timedelta(microseconds=1))
+
+    assert exc_info.value.code == "challenge_not_yet_valid"
+    assert merchant.request_count == 1
+    assert payments.charge_count == 0
+    assert app.policy.spent == Decimal(0)
+
+
+@pytest.mark.parametrize(
+    ("received_at", "session_expiry", "approval_expiry", "code"),
+    [
+        (NOW + timedelta(minutes=5), None, None, "challenge_expired"),
+        (ONE_SECOND_LATER, ONE_SECOND_LATER, None, "session_expired"),
+        (ONE_SECOND_LATER, None, ONE_SECOND_LATER, "approval_expired"),
+    ],
+)
+def test_expiry_during_request_denies_before_payment(
+    received_at: datetime,
+    session_expiry: datetime | None,
+    approval_expiry: datetime | None,
+    code: str,
+) -> None:
+    app, merchant, payments = make_system(
+        session_expires_at=session_expiry,
+        clock=lambda: received_at if merchant.request_count else NOW,
+    )
+    purchase = request()
+
+    with pytest.raises(PolicyDenied) as exc_info:
+        app.purchase(purchase, approval=approval(purchase, expires_at=approval_expiry))
+
+    assert exc_info.value.code == code
+    assert merchant.request_count == 1
+    assert payments.charge_count == 0
+    assert app.policy.spent == Decimal(0)
+
+
 def test_expired_challenge_denies_before_payment() -> None:
     app, merchant, payments = make_system()
     expired = merchant.requirement.model_copy(
@@ -397,6 +458,64 @@ def test_merchant_rejects_unrecognized_proof() -> None:
     assert PAYMENT_REQUIRED_HEADER in response.headers
     assert merchant.invalid_proof_count == 1
     assert payments.charge_count == 0
+
+
+def test_policy_rejects_naive_session_expiry() -> None:
+    """Deadlines the engine compares against `datetime.now(UTC)` must be aware.
+
+    A naive value used to validate here and then raise `TypeError: can't compare
+    offset-naive and offset-aware datetimes` from inside `PolicyEngine.preflight`,
+    with nothing in the traceback naming the field that was wrong.
+    """
+    with pytest.raises(ValidationError) as exc_info:
+        CommercePolicy(
+            allowed_merchants=frozenset({"merchant.invalid"}),
+            allowed_purposes=frozenset({"supplier_due_diligence"}),
+            per_request_limit=Decimal("0.50"),
+            per_run_limit=Decimal("1.00"),
+            approval_threshold=Decimal("0.10"),
+            session_expires_at=NOW.replace(tzinfo=None) + timedelta(minutes=15),
+        )
+
+    assert exc_info.value.errors()[0]["type"] == "timezone_aware"
+    assert exc_info.value.errors()[0]["loc"] == ("session_expires_at",)
+
+
+def test_approval_grant_rejects_naive_expiry() -> None:
+    """The grant expiry is only compared above the approval threshold.
+
+    A naive value therefore left every cheap purchase working and failed only on
+    the expensive ones that actually require a human in the loop.
+    """
+    purchase = request()
+    with pytest.raises(ValidationError) as exc_info:
+        ApprovalGrant(
+            approval_id=f"approval-{purchase.request_id}",
+            request_id=purchase.request_id,
+            resource_url=purchase.resource_url,
+            purpose=purchase.purpose,
+            maximum_amount=Decimal("0.25"),
+            approved_by="synthetic-reviewer",
+            approved_at=NOW,
+            expires_at=NOW.replace(tzinfo=None) + timedelta(minutes=10),
+        )
+
+    assert exc_info.value.errors()[0]["type"] == "timezone_aware"
+    assert exc_info.value.errors()[0]["loc"] == ("expires_at",)
+
+
+def test_audit_event_rejects_naive_timestamp() -> None:
+    """An audit trail is evidence; an unqualified local timestamp is not."""
+    with pytest.raises(ValidationError) as exc_info:
+        AuditEvent(
+            sequence=1,
+            occurred_at=NOW.replace(tzinfo=None),
+            request_id="request-001",
+            event_type=AuditEventType.PAYMENT_ATTEMPTED,
+        )
+
+    assert exc_info.value.errors()[0]["type"] == "timezone_aware"
+    assert exc_info.value.errors()[0]["loc"] == ("occurred_at",)
 
 
 def test_agents_tool_has_prebound_authority_and_expected_name() -> None:

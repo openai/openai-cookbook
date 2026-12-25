@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import math
 import re
 import unicodedata
 import wave
@@ -164,9 +165,10 @@ def audio_format_config(audio_format: str, sample_rate_hz: int) -> Dict[str, Any
 def compute_bytes_per_chunk(
     sample_rate_hz: int, chunk_ms: int, bytes_per_sample: int
 ) -> int:
-    # Ensure we always send at least one byte even for tiny chunk sizes.
-    computed = int(sample_rate_hz * (chunk_ms / 1000.0) * bytes_per_sample)
-    return max(1, computed)
+    # Keep chunk boundaries on complete samples so multi-byte formats such as
+    # PCM16 are never split between append events.
+    samples_per_chunk = max(1, (sample_rate_hz * chunk_ms) // 1000)
+    return samples_per_chunk * bytes_per_sample
 
 
 def chunk_audio_bytes(audio_bytes: bytes, bytes_per_chunk: int) -> List[bytes]:
@@ -195,9 +197,9 @@ async def stream_audio_to_connection(
     minimum_duration_seconds: float = 0.0,
 ) -> None:
     bytes_per_sample = bytes_per_sample_for_format(input_audio_format)
-    minimum_audio_bytes = int(
-        sample_rate_hz * minimum_duration_seconds * bytes_per_sample
-    )
+    # Round the minimum up to a whole sample before converting to bytes.
+    minimum_samples = math.ceil(sample_rate_hz * minimum_duration_seconds)
+    minimum_audio_bytes = minimum_samples * bytes_per_sample
     if minimum_audio_bytes > 0 and len(audio_bytes) < minimum_audio_bytes:
         # Very short turns can be ignored by the model; pad with silence when requested.
         padding_bytes = minimum_audio_bytes - len(audio_bytes)

@@ -5,11 +5,11 @@ from unittest.mock import patch
 
 import pytest
 
-from notebook_helpers import evaluation_environment
+from flight_helpers import evaluation_environment
 
 
 @pytest.mark.parametrize("tracing_mode", [None, "aws", "dual"])
-def test_notebook_evaluation_preserves_tracing_mode_and_limits_environment(
+def test_flight_evaluation_preserves_tracing_mode_and_limits_environment(
     tracing_mode: str | None,
 ) -> None:
     allowed_environment = {

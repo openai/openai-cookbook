@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'articles/gpt-oss/**'
+      - 'examples/gpt-oss/**'
+      - 'examples/vector_databases/oracle_db/**'
+      - 'examples/agents_sdk/computer_use_with_daytona/**'
+      - 'examples/partners/AWS/**'
       - 'examples/agents_sdk/security_scanners/**'
       - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
       - 'examples/partners/harness_aware_plugin_evals/**'
@@ -42,7 +47,6 @@ on:
       - 'examples/evaluation/**'
       - 'examples/chatgpt/workspace_agents/**'
       - 'examples/chatgpt/sharepoint_site_access/**'
-      - 'examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/**'
       - 'examples/codex/Build_iterative_repair_loops_with_Codex.md'
       - 'examples/codex/iterative_repair/**'
       - 'images/codex_iterative_repair_loop.png'

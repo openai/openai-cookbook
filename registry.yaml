@@ -127,7 +127,7 @@
     - automation
 
 - title: Build a prior authorization review assistant with the OpenAI Agents SDK and Amazon Bedrock AgentCore
-  path: examples/partners/AWS/policy_to_review_prior_authorization_agents_sdk_agentcore.ipynb
+  path: examples/partners/AWS/policy_to_review_prior_authorization_agents_sdk_agentcore.md
   slug: prior-authorization-review-agentcore
   description: Build and deploy a prior authorization review assistant that retrieves public CMS policy documents with a Bedrock Managed Knowledge Base, maps submitted evidence to policy criteria with the OpenAI Agents SDK, validates citations and review routing in code, and runs on Amazon Bedrock AgentCore.
   date: 2026-08-10
@@ -296,7 +296,7 @@
     - whisper
 
 - title: AML Analysis with the Agents SDK on Amazon Bedrock
-  path: examples/partners/AWS/evidence_grounded_aml_agent_with_bedrock.ipynb
+  path: examples/partners/AWS/evidence_grounded_aml_agent_with_bedrock.md
   slug: evidence-grounded-aml-agent-amazon-bedrock
   description: Run a synthetic AML analysis with the OpenAI Agents SDK and GPT-5.6 Sol on Amazon Bedrock, verify structured claims against deterministic evidence, test failure cases, and enforce an application-owned human review gate.
   date: 2026-07-23
@@ -312,7 +312,7 @@
     - security
 
 - title: Controlled Agentic Commerce with AgentCore Payments
-  path: examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.ipynb
+  path: examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.md
   slug: controlled-agentic-commerce-agentcore-payments
   description: Build a controlled agentic-commerce workflow with the OpenAI Agents SDK, x402, application-owned payment authority, deterministic validation, and an optional gated Amazon Bedrock AgentCore Payments testnet path.
   date: 2026-08-13
@@ -328,7 +328,7 @@
     - payments
 
 - title: Build a ChatGPT plugin with the OpenAI Agents SDK and Amazon Bedrock AgentCore
-  path: examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb
+  path: examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md
   slug: chatgpt-agents-sdk-amazon-bedrock-agentcore
   description: Build a private ChatGPT flight-assistant plugin with the OpenAI Agents SDK on Amazon Bedrock, connect it through Secure MCP Tunnel, and validate tracing and Promptfoo evaluations.
   date: 2026-09-03
@@ -348,7 +348,7 @@
     - evals
 
 - title: Enabling Long-Term Agent Memory with Oracle AI Agent Memory
-  path: examples/vector_databases/oracle_db/deep_research_openai_agents.ipynb
+  path: examples/vector_databases/oracle_db/deep_research_openai_agents.md
   slug: deep-research-openai-agents
   description: Build a deep-research agent with the OpenAI Agents SDK, Oracle-backed session persistence, durable memory, and Tavily web search.
   date: 2026-07-16
@@ -376,7 +376,7 @@
   description: Build a meeting brief from a saved transcript and check each note against the speaker, timestamp, and words from the recording.
 
 - title: Trigger a Workspace Agent from the API
-  path: examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb
+  path: examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md
   slug: workspace-agents-api-trigger
   description: Configure a Workspace Agent, add an API channel, and send a live trigger that writes to the agent's configured destination.
   date: 2026-06-18
@@ -411,7 +411,7 @@
     - structured-outputs
 
 - title: Getting Started with OpenAI Models on Amazon Bedrock
-  path: examples/partners/AWS/openai_models_with_amazon_bedrock.ipynb
+  path: examples/partners/AWS/openai_models_with_amazon_bedrock.md
   slug: openai-models-with-amazon-bedrock
   description: Learn how to invoke an OpenAI-compatible Amazon Bedrock endpoint using the OpenAI Python SDK, along with equivalent cURL examples, and leverage Responses API capabilities available through Amazon Bedrock.
   date: 2026-05-31
@@ -485,7 +485,7 @@
     - security
 
 - title: Computer Use Agents in Daytona Sandboxes
-  path: examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.ipynb
+  path: examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.md
   slug: computer-use-with-daytona
   description: Build an Agents SDK agent that uses Computer Use on a Daytona sandbox desktop to fill a multi-section web form end to end.
   date: 2026-04-19
@@ -566,7 +566,7 @@
     - evals
 
 - title: Build your own content fact checker with gpt-oss-120B, Cerebras, and Parallel
-  path: articles/gpt-oss/build-your-own-fact-checker-cerebras.ipynb
+  path: articles/gpt-oss/build-your-own-fact-checker-cerebras.md
   slug: build-your-own-fact-checker-cerebras
   description: Cookbook to build a content fact checker with gpt-oss-120B on Cerebras using Parallel.
   date: 2026-01-13
@@ -624,7 +624,7 @@
     - gpt-oss-providers
 
 - title: Fine-tuning with gpt-oss and Hugging Face Transformers
-  path: articles/gpt-oss/fine-tune-transfomers.ipynb
+  path: articles/gpt-oss/fine-tune-transfomers.md
   slug: fine-tune-transfomers
   date: 2025-08-05
   authors:

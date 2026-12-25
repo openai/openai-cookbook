@@ -18,7 +18,7 @@ The resolver should pass 5/5. The [recordings](data/) should score 5/5 for the s
 
 This sends the [five fixed questions](cases.json) and fictional tool results to OpenAI and **incurs API charges**. Use a project key with access to `gpt-6-luna`. Set `OPENAI_API_KEY` through your normal secret manager. The script ignores local `.env` files. Use a clean shell with the standard OpenAI API endpoint.
 
-Install a trusted [Codex CLI](https://developers.openai.com/codex/cli/) on your `PATH` with local plugin support. Check that `codex plugin add --help` and `codex exec --help` work. The runner needs `--no-subagents`, `--ephemeral`, `--web-search disabled` and JSON events with structured MCP results. Review [the plugin](marketplace/plugins/bls/.codex-plugin/plugin.json) and [server](server.py) before running. MCP tools execute local code outside the model's read-only workspace.
+Install a trusted [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) on your `PATH` with local plugin support. Check that `codex plugin add --help` and `codex exec --help` work. The runner needs `--no-subagents`, `--ephemeral`, `--web-search disabled` and JSON events with structured MCP results. Review [the plugin](marketplace/plugins/bls/.codex-plugin/plugin.json) and [server](server.py) before running. MCP tools execute local code outside the model's read-only workspace.
 
 From the same example directory, run the following command once. It makes up to 25 standalone Responses requests and starts **10 separate Codex turns**. Each turn can make several billable requests. Each uses a temporary home and a new instance of the bundled plugin. Cleanup happens on normal exit and handled errors. The runner prints scores and tool counts and keeps no new trace files.
 

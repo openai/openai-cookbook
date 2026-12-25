@@ -1,6 +1,6 @@
 # Repair three stale Python examples with Codex
 
-Use [Codex in non-interactive mode](https://developers.openai.com/codex/non-interactive-mode) to select one reviewed edit at a time. Check which examples pass, which need another edit, and why. The [walkthrough](../Build_iterative_repair_loops_with_Codex.md) explains how the feedback loop works.
+Use [Codex in non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode) to select one reviewed edit at a time. Check which examples pass, which need another edit, and why. The [walkthrough](../Build_iterative_repair_loops_with_Codex.md) explains how the feedback loop works.
 
 ## Test offline
 
@@ -14,7 +14,7 @@ The tests script the decisions and run the local Python checks. A successful run
 
 ## Run with Codex
 
-Use a trusted [Codex CLI](https://developers.openai.com/codex/cli) on your `PATH`. We tested CLI `0.180.0-alpha.5` on macOS with access to `gpt-6.3-astra`. Set `CODEX_API_KEY` in your environment, or use `OPENAI_API_KEY` if the first variable is unset. Keep keys out of command arguments and source control.
+Use a trusted [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) on your `PATH`. We tested CLI `0.180.0-alpha.5` on macOS with access to `gpt-6.3-astra`. Set `CODEX_API_KEY` in your environment, or use `OPENAI_API_KEY` if the first variable is unset. Keep keys out of command arguments and source control.
 
 The live command sends public example code, findings and local check results to Codex. Expect API charges for up to 12 CLI invocations. A single invocation can use multiple API requests. The command writes scripts and records to a new local directory. Keep the records private and delete that directory when you're done. Choose a fresh path for another run.
 

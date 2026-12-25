@@ -134,7 +134,7 @@ The keys are not interchangeable:
 
 Install:
 
-- [Git](https://git-scm.com/downloads)
+- [Git](https://git-scm.com/install/)
 - Python 3.11 or later for JupyterLab, notebook conversion, and `pip-audit`.
   The agent itself also supports Python 3.10.
 - Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, including npm
@@ -896,4 +896,4 @@ the MCP server and tunnel client with `Ctrl+C` when you finish testing.
 - [AWS IAM policy shapes](docs/aws-iam.md)
 - [Executable notebook](notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb)
 - [OpenAI Secure MCP Tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
-- [OpenAI Platform project roles](https://help.openai.com/en/articles/9186755-managing-your-work-in-the-api-platform-with-projects)
+- [OpenAI Platform project roles](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)

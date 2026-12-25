@@ -93,6 +93,22 @@ readers can copy the commands on their own.
 
 Read credentials from environment variables such as `OPENAI_API_KEY`; never commit API keys, tokens, or other secrets. List required variables and setup steps in the example. If an example calls an external service, explain the dependency and any credentials or cost involved. Mock responses or make service-dependent cells clearly opt-in where practical.
 
+### Run and edit browser examples
+
+Use Node.js 24 or later with npm. At the repository root, run
+`npm ci --ignore-scripts` once and `npm start` to preview the pages listed in
+[`vite.config.ts`](vite.config.ts). The preview serves only the build in
+`dist/preview/`. Restart it to see changes.
+
+For web apps, edit the TypeScript entry and reference it from HTML with
+`<script type="module" src="./main.ts"></script>`. Keep build output in
+`dist/` and out of Git. Document `npm start` for TypeScript apps or `uv run`
+for Python apps that serve their own frontend.
+
+Keep standalone recordings, exported reports, and HTML that a notebook uploads
+as a single document usable without Node.js. Edit their inline ES modules
+directly. Avoid maintaining a second copy of the same script in TypeScript.
+
 ## Open a pull request
 
 Use the [pull request template](.github/pull_request_template.md) to explain what changed and why. Include the validation you ran, link related issues, and add screenshots or output snippets when they help reviewers check the result.

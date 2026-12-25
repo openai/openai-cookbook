@@ -15,16 +15,20 @@
   },
   "scripts": {
     "demo-date": "uv run --locked --env-file ../.env python demo_date.py",
-    "eval:agent": "node --env-file=../.env evals/run-agent-evaluation.cjs",
-    "eval:agent:validate": "node evals/run-promptfoo-command.cjs agent-validate",
+    "eval:agent": "node --env-file=../.env evals/run-agent-evaluation.ts",
+    "eval:agent:validate": "node evals/run-promptfoo-command.ts agent-validate",
     "eval:aws": "uv run --locked --env-file ../.env python aws_evaluation.py",
     "eval:aws:validate": "uv run --locked python aws_evaluation.py --validate-only",
-    "eval:run": "node evals/run-promptfoo-command.cjs offline-run",
-    "eval:validate": "node evals/run-promptfoo-command.cjs offline-validate",
-    "test": "node --test evals/*.test.cjs",
-    "trace:run": "npm --prefix ../mcp-adapter run --silent trace:run"
+    "eval:run": "node evals/run-promptfoo-command.ts offline-run",
+    "eval:validate": "node evals/run-promptfoo-command.ts offline-validate",
+    "test": "node --test evals/*.test.ts",
+    "trace:run": "npm --prefix ../mcp-adapter run --silent trace:run",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "promptfoo": "0.128.0"
-  }
+    "promptfoo": "0.128.0",
+    "typescript": "7.1.2",
+    "@types/node": "^24"
+  },
+  "type": "module"
 }

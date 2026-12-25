@@ -7,6 +7,14 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'vite.config.ts'
+      - 'examples/_frontend.py'
+      - 'examples/test_frontend.py'
+      - 'examples/multimodal/transparent-design-template-demo.*'
+      - 'examples/agents_sdk/computer_use_with_daytona/form.*'
       - 'examples/agents_sdk/security_scanners/**'
       - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
       - 'examples/partners/harness_aware_plugin_evals/**'
@@ -141,12 +149,22 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
-      - name: Run offline suites
-        run: bash .github/scripts/test_examples.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Build the browser preview
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          test -s dist/preview/index.html
+      - name: Build the data analyst frontend
+        working-directory: examples/agents_api/apps/data_analyst/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: Run offline suites
+        run: bash .github/scripts/test_examples.sh
       - name: Build the Agents SDK Deployment Manager
         working-directory: examples/agents_sdk/deployment_manager
         run: |
@@ -157,8 +175,11 @@ jobs:
         run: |
           python scripts/package_starter.py --check
           uv run --no-env-file --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
-          for script in src/*.mjs; do node --check "$script"; done
-          node --test test/*.test.mjs
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix aws --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm run build
+          node --test test/*.test.ts
       - name: Grade the agent improvement demo locally
         working-directory: examples/agents_sdk/agent_improvement
         run: |

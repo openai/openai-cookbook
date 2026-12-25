@@ -25,7 +25,7 @@ Use Bash on macOS or Linux for this walkthrough. From Windows, use your organiza
 1. Open CloudShell in the approved account and region, then select Bash.
 2. Run `node --version`, `npm --version`, and `aws --version`. Use Node.js 24 or later and AWS CLI v2. Your technology team can provide the approved Node.js runtime if needed.
 3. Upload the starter ZIP using **Actions > Upload file**, then run `unzip chatgpt-usage-budget-starter.zip` followed by `cd chatgpt-usage-budget-starter`.
-4. Run `node src/demo.mjs`. Look for the fictional limits moving from 2,000 to 500, then 1,000, before restoration to 2,000.
+4. Run `node src/demo.ts`. Look for the fictional limits moving from 2,000 to 500, then 1,000, before restoration to 2,000.
 
 Use CloudShell for setup and inspection. The deployed AWS services run after your browser session ends. Preserve private enrollment and configuration records in your organization's approved storage.
 
@@ -37,7 +37,7 @@ Use a fresh extraction of the starter download for these checks. Record its SHA-
 umask 077
 mkdir -p .private
 npm test
-node src/demo.mjs
+node src/demo.ts
 npm ci --prefix aws --ignore-scripts --no-audit --no-fund
 npm run package --prefix aws
 ```
@@ -105,7 +105,7 @@ These settings control processing capacity. `maxMembers` in the policy remains a
 Run a manual probe. It records a receipt without accessing the Admin API:
 
 ```bash
-node aws/event.mjs probe .private/aws-probe.json
+node aws/event.ts probe .private/aws-probe.json
 aws lambda invoke --function-name "$DAILY_LIMIT_FUNCTION" --cli-binary-format raw-in-base64-out --payload file://.private/aws-probe.json .private/aws-probe-result.json
 ```
 
@@ -126,7 +126,7 @@ Before configuring budgets or capturing members, verify access from the deployed
 Set the nonsecret `DAILY_LIMIT_WORKSPACE` variable to the exact workspace ID. Confirm that `PilotExpiresAt` is still in the future, then generate and invoke a fresh event:
 
 ```bash
-node aws/event.mjs check_connection .private/aws-connection.json "$DAILY_LIMIT_WORKSPACE"
+node aws/event.ts check_connection .private/aws-connection.json "$DAILY_LIMIT_WORKSPACE"
 aws lambda invoke --function-name "$DAILY_LIMIT_FUNCTION" --cli-binary-format raw-in-base64-out --payload file://.private/aws-connection.json .private/aws-connection-result.json
 cat .private/aws-connection-result.json
 ```
@@ -155,16 +155,16 @@ The [Admin key access guide](https://help.openai.com/en/articles/20001407-managi
 Rehearse preparing the private controls:
 
 ```bash
-node src/cli.mjs init --dir .private/aws-rehearsal --pattern fixed_release --cohort all --unit credit --interval-hours 168 --synthetic --allow-initial-reduction
-node src/cli.mjs snapshot --config .private/aws-rehearsal/config.json --out .private/aws-rehearsal/enrollment.json --synthetic
+node src/cli.ts init --dir .private/aws-rehearsal --pattern fixed_release --cohort all --unit credit --interval-hours 168 --synthetic --allow-initial-reduction
+node src/cli.ts snapshot --config .private/aws-rehearsal/config.json --out .private/aws-rehearsal/enrollment.json --synthetic
 ```
 
 Review the three fictional members and their proposed weekly releases. Replace `REVIEWED_SHA256` with the snapshot command's printed hash:
 
 ```bash
-node src/cli.mjs approve --enrollment .private/aws-rehearsal/enrollment.json --hash REVIEWED_SHA256
-node aws/prepare-control.mjs .private/aws-rehearsal/config.json .private/aws-rehearsal/enrollment.json cookbook-usage-limits .private/aws-rehearsal/controls
-node aws/event.mjs probe .private/aws-rehearsal/probe.json
+node src/cli.ts approve --enrollment .private/aws-rehearsal/enrollment.json --hash REVIEWED_SHA256
+node aws/prepare-control.ts .private/aws-rehearsal/config.json .private/aws-rehearsal/enrollment.json cookbook-usage-limits .private/aws-rehearsal/controls
+node aws/event.ts probe .private/aws-rehearsal/probe.json
 ```
 
 The preparation command creates a new private directory containing `part-00000000.json` and any additional numbered parts, plus `manifest.json`. The printed `ControlSha256` binds the manifest and its verified chain of parts to the complete configuration and approved enrollment. Each stored part stays below DynamoDB's item-size limit. Keep rehearsal controls separate from live controls.
@@ -175,14 +175,14 @@ Prepare a live read-only preview:
 2. Prepare its controls in a new directory:
 
    ```bash
-   node aws/prepare-control.mjs .private/aws-live/config.json .private/aws-live/enrollment.json "$DAILY_LIMIT_DEPLOYMENT" .private/aws-live/controls
+   node aws/prepare-control.ts .private/aws-live/config.json .private/aws-live/enrollment.json "$DAILY_LIMIT_DEPLOYMENT" .private/aws-live/controls
    ```
 
    Set `DAILY_LIMIT_CONTROL_SHA` to the printed `ControlSha256`. Put the same value in `.private/aws-parameters.json`.
 3. Upload with the deployment identity. The helper validates the local parts, accepts identical previously uploaded parts, and installs the manifest last:
 
    ```bash
-   node aws/upload-control.mjs .private/aws-live/controls "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_CONTROL_SHA"
+   node aws/upload-control.ts .private/aws-live/controls "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_CONTROL_SHA"
    ```
 
    Set `WorkProcessingEnabled=true` in the parameters while leaving the recurring schedule and write gate off. Apply and inspect the stack update:
@@ -196,14 +196,14 @@ Prepare a live read-only preview:
 4. Start a preview run:
 
    ```bash
-   node aws/event.mjs preview .private/aws-preview.json
+   node aws/event.ts preview .private/aws-preview.json
    aws lambda invoke --function-name "$DAILY_LIMIT_FUNCTION" --cli-binary-format raw-in-base64-out --payload file://.private/aws-preview.json .private/aws-preview-result.json
    ```
 
    A successful response means the run was accepted. Set `DAILY_LIMIT_RUN` to its `runId`, then inspect processing:
 
    ```bash
-   node aws/run-status.mjs "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_DEPLOYMENT" "$DAILY_LIMIT_RUN"
+   node aws/run-status.ts "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_DEPLOYMENT" "$DAILY_LIMIT_RUN"
    ```
 
 ### Read run progress
@@ -227,17 +227,17 @@ Use the DynamoDB console's item explorer to query `PK = RECEIPT#<DeploymentId>` 
 2. Finish or cancel existing runs using the stop procedure below. Keep the schedule and work processing disabled while replacing controls. Set `liveWrites: true` in the reviewed configuration, then prepare a **new** output directory. The policy approval hash stays the same, but the AWS control hash changes:
 
    ```bash
-   node aws/prepare-control.mjs .private/aws-live/config.json .private/aws-live/enrollment.json "$DAILY_LIMIT_DEPLOYMENT" .private/aws-live/controls-apply
+   node aws/prepare-control.ts .private/aws-live/config.json .private/aws-live/enrollment.json "$DAILY_LIMIT_DEPLOYMENT" .private/aws-live/controls-apply
    ```
 
 3. Set `DAILY_LIMIT_PREVIOUS_SHA` to the installed control hash, and `DAILY_LIMIT_CONTROL_SHA` to the newly printed hash. Upload the replacement with an explicit check of the old version:
 
    ```bash
-   node aws/upload-control.mjs .private/aws-live/controls-apply "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_CONTROL_SHA" "$DAILY_LIMIT_PREVIOUS_SHA"
+   node aws/upload-control.ts .private/aws-live/controls-apply "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_CONTROL_SHA" "$DAILY_LIMIT_PREVIOUS_SHA"
    ```
 
    Set the new `ControlSha256`, `ApplyEnabled=true`, `AllowedWriteAction=apply`, and `WorkProcessingEnabled=true` in the stack parameters, keeping `ScheduleState=DISABLED`. Set `RunEventsNotBefore` to the current UTC time so earlier start events remain excluded. Apply the stack update using the command under “Prepare the budget and preview the limits,” and verify its settings. A replacement conflict requires reading and reviewing the current controls before another attempt.
-4. Generate an `apply` event with `node aws/event.mjs apply .private/aws-apply.json`, invoke it as in the preview, and track its new `runId` to completion. Verify each absolute cap and temporary expiry by independent API readback. Repeat the current-slot run and confirm that no additional budget is released. Resolve attention results before expanding.
+4. Generate an `apply` event with `node aws/event.ts apply .private/aws-apply.json`, invoke it as in the preview, and track its new `runId` to completion. Verify each absolute cap and temporary expiry by independent API readback. Repeat the current-slot run and confirm that no additional budget is released. Resolve attention results before expanding.
 5. With recurring delivery still disabled, complete a supervised restoration trial using the stop and restore procedure below. Restoration closes that pilot. For ongoing operation within the same period, use a separate reviewed enrollment and fresh state, retaining the trial records. Prove its bounded manual apply, then set `ScheduledAction=apply` and `ScheduleState=ENABLED` through a reviewed stack update. Keep `AllowedWriteAction=apply` and a current `RunEventsNotBefore` cutoff. Verify a real hourly trigger and completed member outcomes. Later monthly renewals use the same ongoing deployment, as described next.
 
 The policy's `intervalHours` determines release frequency. Keep the same state table throughout an enrollment; it contains reconciliation records and original settings.
@@ -264,19 +264,19 @@ Keep the existing AWS stack, state table, code package, credentials, and operati
 3. With your AWS deployment identity and approved credential provider supplying `CHATGPT_ADMIN_API_KEY`, prepare the next review. Point `--config` and `--enrollment` to the prior period's installed controls and choose a new private output directory:
 
    ```bash
-   node aws/renew-period.mjs prepare --stack "$DAILY_LIMIT_STACK" --config .private/aws-live/config.json --enrollment .private/aws-live/enrollment.json --period .private/aws-next-period.json --out .private/aws-renewal
+   node aws/renew-period.ts prepare --stack "$DAILY_LIMIT_STACK" --config .private/aws-live/config.json --enrollment .private/aws-live/enrollment.json --period .private/aws-next-period.json --out .private/aws-renewal
    ```
 
    This command verifies the stopped stack and waits for old workers to finish before capturing current settings. It makes read-only AWS and Admin API requests, saves `config.json`, `enrollment.json`, and `activation.json` locally, and prints the review hash. Review the period, each person's current settings and opening limit, and any reductions. Replace `REVIEWED_SHA256` with that exact hash:
 
    ```bash
-   node src/cli.mjs approve --enrollment .private/aws-renewal/enrollment.json --hash REVIEWED_SHA256
+   node src/cli.ts approve --enrollment .private/aws-renewal/enrollment.json --hash REVIEWED_SHA256
    ```
 
 4. Activate the reviewed controls on the existing stack:
 
    ```bash
-   node aws/renew-period.mjs activate --stack "$DAILY_LIMIT_STACK" --dir .private/aws-renewal
+   node aws/renew-period.ts activate --stack "$DAILY_LIMIT_STACK" --dir .private/aws-renewal
    ```
 
    Activation verifies that the deployed schedule, workers, and write gates remain off. It reuses the completed worker wait when the stopped configuration is unchanged, uploads the reviewed controls conditionally, and updates the same stack's control hash, expiry, and cutoff. The code package, resources, and saved history remain in place. Expect `activated: true`, `schedule: DISABLED`, `workers: Disabled`, `writes: false`, and `capWrites: 0`.
@@ -323,9 +323,9 @@ State, original settings, controls, and unresolved intents persist. Receipt and 
 2. Explicitly cancel each unfinished run you are closing before resuming processing for another action. Set `DAILY_LIMIT_RUN` to the run being stopped:
 
    ```bash
-   node aws/event.mjs cancel_run .private/aws-cancel-run.json "$DAILY_LIMIT_RUN"
+   node aws/event.ts cancel_run .private/aws-cancel-run.json "$DAILY_LIMIT_RUN"
    aws lambda invoke --function-name "$DAILY_LIMIT_FUNCTION" --cli-binary-format raw-in-base64-out --payload file://.private/aws-cancel-run.json .private/aws-cancel-run-result.json
-   node aws/run-status.mjs "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_DEPLOYMENT" "$DAILY_LIMIT_RUN"
+   node aws/run-status.ts "$DAILY_LIMIT_TABLE" "$DAILY_LIMIT_DEPLOYMENT" "$DAILY_LIMIT_RUN"
    ```
 
    Expect `status: cancelled`. Cancellation stops remaining queued work for that run; it preserves completed changes and pending controller state. Keep all run IDs from starts and receipts so every unfinished run can be accounted for.

@@ -31,8 +31,12 @@ Run these commands from the Cookbook repository root.
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/livekit-translation-demo
 pnpm install --frozen-lockfile --ignore-scripts
-pnpm dev --hostname 127.0.0.1
+npm start
 ```
+
+The lockfile uses pnpm. After installation, `npm start` starts the Next.js
+development server on the loopback interface. To test the production server,
+run `pnpm build` followed by `npm run start:production`.
 
 1. Open the local URL in two browser windows. The demo requests camera and
    microphone access. Turn off any devices you don't want to share and keep
@@ -49,7 +53,9 @@ pnpm dev --hostname 127.0.0.1
 ## Validation
 
 After installation, `pnpm verify` runs the same tests, lint checks, and type
-checks as CI. Run it and the production build from the demo directory.
+checks as CI. The `typecheck` script uses TypeScript 7 via the `typescript7`
+alias. Next.js and the ESLint parser still use TypeScript 5.9 for compiler
+API compatibility. Run verification and the production build from the demo directory.
 
 ```bash
 pnpm verify

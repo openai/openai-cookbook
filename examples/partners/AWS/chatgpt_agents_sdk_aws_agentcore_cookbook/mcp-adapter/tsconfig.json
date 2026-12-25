@@ -10,6 +10,8 @@
     "types": ["node", "vitest/globals"]
   },
   "include": [
+    "demo-date.ts",
+    "vitest.config.ts",
     "live-smoke.ts",
     "trace-smoke.ts",
     "server.ts",

@@ -14,7 +14,7 @@ button{font:inherit;font-variant-numeric:tabular-nums;color:inherit;cursor:point
 <li data-ms="9420"><button type="button" data-ms="9420" aria-label="Play from 0:09.42">0:09.42</button><details><summary>Read the order</summary><p>The store finds the item is a desk lamp. GPT-Live asks which part was damaged.</p></details></li>
 <li data-ms="22520"><button type="button" data-ms="22520" aria-label="Play from 0:22.52">0:22.52</button><details><summary>Check replacement availability</summary><p>The store can send another desk lamp, and GPT-Live asks if the caller wants it.</p></details></li>
 <li data-ms="39140"><button type="button" data-ms="39140" aria-label="Play from 0:39.14">0:39.14</button><details><summary>Create one replacement</summary><p>The store checks the current offer and records a replacement only after the caller accepts.</p></details></li>
-</ol><p role="status" id="status"></p></main><script>
+</ol><p role="status" id="status"></p></main><script type="module">
 const audio = document.querySelector('audio');
 document.querySelector('ol').addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-ms]');

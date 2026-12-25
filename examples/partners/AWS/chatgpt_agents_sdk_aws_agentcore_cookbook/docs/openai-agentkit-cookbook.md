@@ -21,9 +21,9 @@ dual-mode opt-in, not a default destination.
   HTTP at `/mcp`.
 - `mcp-adapter/public/flight-widget.html` is a self-contained, versioned Apps
   SDK resource.
-- `runtime-agent/promptfooconfig.cjs` checks sample Runtime-response fixtures
+- `runtime-agent/promptfooconfig.ts` checks sample Runtime-response fixtures
   locally with Promptfoo's echo provider.
-- `runtime-agent/promptfooconfig.agent.cjs` runs the three canonical cases
+- `runtime-agent/promptfooconfig.agent.ts` runs the three canonical cases
   through the instrumented local Agents SDK workflow and scores each fresh
   output with deterministic contract and expected-behavior assertions.
 - The optional AWS evaluation command reads explicitly tagged canonical cases
@@ -113,11 +113,10 @@ OpenAI trace key in the default `COOKBOOK_TRACING_MODE=aws` mode. Explicit
 
 ```bash
 cd mcp-adapter
-npm run build
 AWS_PROFILE=agentcore-dev npm start
 ```
 
-The endpoint is `http://127.0.0.1:8787/mcp`. Calling any of its tools launches
+`npm start` compiles the adapter and serves it at `http://127.0.0.1:8787/mcp`. Calling any of its tools launches
 the local Python agent once and exports its AWS telemetry. Dual mode adds the
 separate OpenAI trace exporter.
 

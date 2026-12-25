@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "vite build"
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
     "lucide-react": "1.94.0",
@@ -13,6 +15,10 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "6.4.0",
-    "vite": "8.4.5"
+    "vite": "8.4.5",
+    "typescript": "7.1.2",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
   }
 }

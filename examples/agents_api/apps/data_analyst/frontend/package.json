@@ -1,0 +1,13 @@
+{
+  "name": "cookbook-data-analyst-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite --host 127.0.0.1"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

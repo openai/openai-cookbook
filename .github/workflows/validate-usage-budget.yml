@@ -42,24 +42,29 @@ jobs:
         with:
           python-version: '3.12'
       - name: Test source
-        run: node --test test/*.test.mjs
+        run: node --test test/*.test.ts
       - name: Run fictional demonstration
-        run: node src/demo.mjs
+        run: node src/demo.ts
       - name: Run dollar demonstration
-        run: node src/demo.mjs --unit usd
+        run: node src/demo.ts --unit usd
       - name: Verify starter contents
         run: python scripts/package_starter.py --check
       - name: Extract starter download
         run: python -m zipfile -e assets/chatgpt-usage-budget-starter.zip .private/download-check
       - name: Test downloaded starter
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
-        run: node --test test/*.test.mjs
+        run: node --test test/*.test.ts
+      - name: Build downloaded explorer
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
       - name: Run downloaded demonstration
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
-        run: node src/demo.mjs
+        run: node src/demo.ts
       - name: Run downloaded dollar demonstration
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
-        run: node src/demo.mjs --unit usd
+        run: node src/demo.ts --unit usd
       - name: Build downloaded AWS package
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
         run: npm run package --prefix aws

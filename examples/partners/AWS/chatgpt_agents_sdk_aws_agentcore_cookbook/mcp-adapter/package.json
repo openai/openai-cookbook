@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.build.json",
     "smoke:agent": "node --env-file=../.env dist/live-smoke.js",
     "smoke:live": "node --env-file=../.env dist/live-smoke.js",
+    "prestart": "npm run build",
     "start": "node --env-file=../.env dist/server.js",
     "trace:run": "node --env-file=../.env dist/trace-smoke.js",
     "typecheck": "tsc --noEmit",
@@ -25,7 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "typescript": "^5.8.0",
+    "typescript": "7.1.2",
     "vitest": "4.1.12"
   }
 }

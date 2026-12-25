@@ -11,8 +11,8 @@ Prepare a fictional rehearsal and **uninstalled preview templates**. Review serv
 ## 1. Rehearse the all-members workflow
 
 ```bash
-node src/cli.mjs init --dir .private/local-rehearsal --pattern fixed_release --cohort all --unit credit --interval-hours 168 --synthetic --allow-initial-reduction
-node src/cli.mjs snapshot --config .private/local-rehearsal/config.json --out .private/local-rehearsal/enrollment.json --synthetic
+node src/cli.ts init --dir .private/local-rehearsal --pattern fixed_release --cohort all --unit credit --interval-hours 168 --synthetic --allow-initial-reduction
+node src/cli.ts snapshot --config .private/local-rehearsal/config.json --out .private/local-rehearsal/enrollment.json --synthetic
 ```
 
 Review the three fictional members: each has a 2,000-credit monthly target and will receive 500 credits each week. `--allow-initial-reduction` permits the first reviewed change from the original 2,000-credit limit to the first 500-credit portion. The membership snapshot fixes the enrolled users. The controller reports new members; include them through a fresh enrollment review. Removed or ineligible members produce attention receipts.
@@ -22,11 +22,11 @@ For the dollar rehearsal, use a new directory and replace `--unit credit` with `
 Replace `REVIEWED_SHA256` with the printed snapshot hash, then run:
 
 ```bash
-node src/cli.mjs approve --enrollment .private/local-rehearsal/enrollment.json --hash REVIEWED_SHA256
-node src/cli.mjs run --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic
-node src/cli.mjs run --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic --apply
-node src/cli.mjs run --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic --apply
-node src/cli.mjs inspect --state .private/local-rehearsal/state
+node src/cli.ts approve --enrollment .private/local-rehearsal/enrollment.json --hash REVIEWED_SHA256
+node src/cli.ts run --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic
+node src/cli.ts run --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic --apply
+node src/cli.ts run --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic --apply
+node src/cli.ts inspect --state .private/local-rehearsal/state
 ```
 
 Expect preview receipts, then simulator changes, then `duplicate_slot` for all three members. The configured increment is per week in this rehearsal. This rehearsal uses the default 15-minute review window, measured from capture start. The first apply must also stay in the same interval slot. Set `initialReviewMaxAgeMinutes` before a live capture to cover the reviewed workflow.
@@ -36,7 +36,7 @@ To rehearse observed headroom, initialize a separate directory using `--pattern 
 To try [individual starting limits](operations.md#individual-starting-limits) for a midmonth rollout, initialize another private rehearsal:
 
 ```bash
-node src/cli.mjs init --dir .private/individual-rehearsal --pattern individual_staircase --cohort all --unit credit --interval-hours 24 --synthetic --allow-initial-reduction
+node src/cli.ts init --dir .private/individual-rehearsal --pattern individual_staircase --cohort all --unit credit --interval-hours 24 --synthetic --allow-initial-reduction
 ```
 
 Review `initialHeadroom`, `minimumInitialHeadroom`, `increment`, and `ceiling` in its configuration, then repeat the snapshot, approval, preview, apply, duplicate, and restore steps with `.private/individual-rehearsal`. The snapshot records a separate starting cap for each fictional person based on their observed monthly usage.
@@ -46,7 +46,7 @@ Review `initialHeadroom`, `minimumInitialHeadroom`, `increment`, and `ceiling` i
 Find the runtime's absolute path with `command -v node`. Substitute that path for `/ABSOLUTE/PATH/TO/node`:
 
 ```bash
-node src/cli.mjs render-local --dir .private/local-rehearsal --node /ABSOLUTE/PATH/TO/node --interval-minutes 60 --synthetic
+node src/cli.ts render-local --dir .private/local-rehearsal --node /ABSOLUTE/PATH/TO/node --interval-minutes 60 --synthetic
 ```
 
 The generated files are:
@@ -64,7 +64,7 @@ For the credential-free rehearsal, confirm the generated runner contains `--synt
 
 ```bash
 sh .private/local-rehearsal/run-preview.sh
-node src/cli.mjs inspect --state .private/local-rehearsal/state
+node src/cli.ts inspect --state .private/local-rehearsal/state
 ```
 
 Check the macOS syntax with `plutil -lint .private/local-rehearsal/launchd.plist.disabled`. On Linux, review the generated service and timer with your installed systemd tooling. After installation, verify a receipt produced by a timed trigger.
@@ -89,14 +89,14 @@ These steps use the live configuration in `.private/pilot/config.json`. Complete
    ```bash
    pilot_dir="$PWD/.private/pilot"
    node_path="$(command -v node)"
-   node src/credential-runner.mjs snapshot --provider keychain --service chatgpt-usage-limits --account daily-limit --config "$pilot_dir/config.json" --out "$pilot_dir/enrollment.json"
+   node src/credential-runner.ts snapshot --provider keychain --service chatgpt-usage-limits --account daily-limit --config "$pilot_dir/config.json" --out "$pilot_dir/enrollment.json"
    ```
 
-   Review the snapshot and approve its printed hash with `node src/cli.mjs approve --enrollment "$pilot_dir/enrollment.json" --hash REVIEWED_SHA256`. If Keychain requests access, review the exact program and item. Test credential access while the login keychain is locked. Do not broaden Keychain access for all applications.
+   Review the snapshot and approve its printed hash with `node src/cli.ts approve --enrollment "$pilot_dir/enrollment.json" --hash REVIEWED_SHA256`. If Keychain requests access, review the exact program and item. Test credential access while the login keychain is locked. Do not broaden Keychain access for all applications.
 3. Generate and manually run the Keychain-backed preview. The renderer refuses to overwrite existing files; use a fresh pilot directory if templates were already created there:
 
    ```bash
-   node src/cli.mjs render-local --dir "$pilot_dir" --node "$node_path" --interval-minutes 60 --credential-provider keychain --keychain-service chatgpt-usage-limits --keychain-account daily-limit
+   node src/cli.ts render-local --dir "$pilot_dir" --node "$node_path" --interval-minutes 60 --credential-provider keychain --keychain-service chatgpt-usage-limits --keychain-account daily-limit
    sh "$pilot_dir/run-preview.sh"
    plutil -lint "$pilot_dir/launchd.plist.disabled"
    ```
@@ -127,7 +127,7 @@ These steps use the live configuration in `.private/pilot/config.json`. Complete
 5. To allow real changes later, pause and unload the preview job using the commands below. Complete the bounded live trial, first with a fresh approved snapshot, the scheduler paused, and `liveWrites: true`. This command changes the reviewed users' real caps:
 
    ```bash
-   node src/credential-runner.mjs run --provider keychain --service chatgpt-usage-limits --account daily-limit --config "$pilot_dir/config.json" --enrollment "$pilot_dir/enrollment.json" --state "$pilot_dir/state" --apply
+   node src/credential-runner.ts run --provider keychain --service chatgpt-usage-limits --account daily-limit --config "$pilot_dir/config.json" --enrollment "$pilot_dir/enrollment.json" --state "$pilot_dir/state" --apply
    ```
 
    Inspect independent readback and complete the restore procedure below. After restoration, prepare a fresh reviewed pilot. In its generated script, append `--apply` to the final controller invocation only after reviewing the exact command. Reinstall that pilot and verify independent readback from a real scheduled run.
@@ -149,7 +149,7 @@ launchctl print-disabled "$agent_domain"
 Follow the reviewed restore procedure. The credential-runner invocation for its preview is:
 
 ```bash
-node src/credential-runner.mjs restore --provider keychain --service chatgpt-usage-limits --account daily-limit --config "$pilot_dir/config.json" --enrollment "$pilot_dir/enrollment.json" --state "$pilot_dir/state"
+node src/credential-runner.ts restore --provider keychain --service chatgpt-usage-limits --account daily-limit --config "$pilot_dir/config.json" --enrollment "$pilot_dir/enrollment.json" --state "$pilot_dir/state"
 ```
 
 After authorized restore/readback and with the gate off again, move the installed plist into the private pilot archive. Confirm `retired-launchd.plist` does not already exist before the move:
@@ -184,14 +184,14 @@ The service also uses `PrivateTmp`, which requires user-namespace support for a 
 2. Run a read-only enrollment snapshot as a temporary user service, so credential access is tested in the service context:
 
    ```bash
-   systemd-run --user --wait --pipe --collect -p "LoadCredentialEncrypted=chatgpt-admin-key:$pilot_dir/chatgpt-admin-key.cred" "$node_path" "$PWD/src/credential-runner.mjs" snapshot --provider systemd --config "$pilot_dir/config.json" --out "$pilot_dir/enrollment.json"
+   systemd-run --user --wait --pipe --collect -p "LoadCredentialEncrypted=chatgpt-admin-key:$pilot_dir/chatgpt-admin-key.cred" "$node_path" "$PWD/src/credential-runner.ts" snapshot --provider systemd --config "$pilot_dir/config.json" --out "$pilot_dir/enrollment.json"
    ```
 
    Review the snapshot and approve its printed hash using the same local `approve` command as above. This temporary process reads the enrollment and exits.
 3. Generate the preview service with its encrypted credential reference, then inspect the files:
 
    ```bash
-   node src/cli.mjs render-local --dir "$pilot_dir" --node "$node_path" --interval-minutes 60 --credential-provider systemd --encrypted-credential "$pilot_dir/chatgpt-admin-key.cred"
+   node src/cli.ts render-local --dir "$pilot_dir" --node "$node_path" --interval-minutes 60 --credential-provider systemd --encrypted-credential "$pilot_dir/chatgpt-admin-key.cred"
    ```
 
    Confirm `LoadCredentialEncrypted=chatgpt-admin-key:…` names the intended encrypted file. The runner reads the fixed `chatgpt-admin-key` file from systemd's `CREDENTIALS_DIRECTORY`. Keep the credential path in the service definition.
@@ -237,7 +237,7 @@ systemctl --user status usage-limit.service
 Wait for the service to finish, set `liveWrites: false`, and preview restoration through a temporary service using the same encrypted credential:
 
 ```bash
-systemd-run --user --wait --pipe --collect -p "LoadCredentialEncrypted=chatgpt-admin-key:$pilot_dir/chatgpt-admin-key.cred" "$node_path" "$PWD/src/credential-runner.mjs" restore --provider systemd --config "$pilot_dir/config.json" --enrollment "$pilot_dir/enrollment.json" --state "$pilot_dir/state"
+systemd-run --user --wait --pipe --collect -p "LoadCredentialEncrypted=chatgpt-admin-key:$pilot_dir/chatgpt-admin-key.cred" "$node_path" "$PWD/src/credential-runner.ts" restore --provider systemd --config "$pilot_dir/config.json" --enrollment "$pilot_dir/enrollment.json" --state "$pilot_dir/state"
 ```
 
 After review, temporarily enable the write gate and repeat that exact command with `--apply`. Verify the original cap and source, then turn the gate off again.
@@ -277,10 +277,10 @@ Configure the operator's attention route separately. Test delivery and agree wha
 After repairing authentication, clear an authorization halt with a read-only reconciliation. With the approved secret provider supplying the key, run:
 
 ```bash
-node src/cli.mjs resume-auth --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state
+node src/cli.ts resume-auth --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state
 ```
 
-The command checks the saved pending operation against current API state and clears the halt only when they agree. It preserves the cap and updates the local recovery record. For Keychain or systemd, use `src/credential-runner.mjs resume-auth` with the same provider and path flags shown above. Preview before retrying an authorized apply; keep the existing journal. Initial reductions and first writes for individual starting limits retain their original configured review deadline and policy slot after authentication recovery. A previously saved exact increase for fixed releases or observed headroom can be retried after that window; its target is preserved.
+The command checks the saved pending operation against current API state and clears the halt only when they agree. It preserves the cap and updates the local recovery record. For Keychain or systemd, use `src/credential-runner.ts resume-auth` with the same provider and path flags shown above. Preview before retrying an authorized apply; keep the existing journal. Initial reductions and first writes for individual starting limits retain their original configured review deadline and policy slot after authentication recovery. A previously saved exact increase for fixed releases or observed headroom can be retried after that window; its target is preserved.
 
 ### Cancel an unapplied initial operation
 
@@ -290,11 +290,11 @@ A failed API request can leave a saved initial operation. Initial reductions and
 2. Run the following with the approved credential provider supplying the key. Do not add `--apply`:
 
    ```bash
-   node src/cli.mjs cancel-initial --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state
-   node src/cli.mjs inspect --state .private/pilot/state
+   node src/cli.ts cancel-initial --config .private/pilot/config.json --enrollment .private/pilot/enrollment.json --state .private/pilot/state
+   node src/cli.ts inspect --state .private/pilot/state
    ```
 
-   The command reads the current cap and source, and checks that they still match the saved before-state. It sends no cap changes. A matching untouched member receives `initial_intent_cancelled`, and its enrollment is closed locally. Other members receive `no_unapplied_initial_intent` when there is nothing eligible to cancel. Keychain and systemd users can invoke `src/credential-runner.mjs cancel-initial` with their usual provider and path flags.
+   The command reads the current cap and source, and checks that they still match the saved before-state. It sends no cap changes. A matching untouched member receives `initial_intent_cancelled`, and its enrollment is closed locally. Other members receive `no_unapplied_initial_intent` when there is nothing eligible to cancel. Keychain and systemd users can invoke `src/credential-runner.ts cancel-initial` with their usual provider and path flags.
 3. Review every member's result. Successful changes for the rest of the cohort remain in place. Preserve their original settings and pending records. Complete their reviewed reconciliation or restoration separately before creating a replacement pilot. Do not delete the state directory or overwrite the enrollment to bypass this review.
 
 If the current cap differs from the saved before-state, cancellation stops with `CANCEL_REQUIRES_UNCHANGED_BEFORE_STATE`. Inspect whether the saved request committed or another administrator edited the cap, then use the matching reconciliation procedure. A timeout leaves the write outcome unresolved until readback. A new pilot needs a new snapshot, approval, and state directory.
@@ -304,9 +304,9 @@ If the current cap differs from the saved before-state, cancellation stops with 
 For the synthetic rehearsal:
 
 ```bash
-node src/cli.mjs restore --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic
-node src/cli.mjs restore --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic --apply
-node src/cli.mjs inspect --state .private/local-rehearsal/state
+node src/cli.ts restore --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic
+node src/cli.ts restore --config .private/local-rehearsal/config.json --enrollment .private/local-rehearsal/enrollment.json --state .private/local-rehearsal/state --synthetic --apply
+node src/cli.ts inspect --state .private/local-rehearsal/state
 ```
 
 Expect `restored` for each fictional member. The rehearsal leaves scheduler templates uninstalled.

@@ -1,6 +1,6 @@
 # Understand the public API requirements
 
-The [adapter](../src/admin-api.mjs) uses the public ChatGPT Admin API at `https://api.chatgpt.com/v1`. Supply a workspace-scoped ChatGPT Admin key through the caller. The adapter keeps the key out of saved state and logs. API Platform inference keys cannot authenticate these requests.
+The [adapter](../src/admin-api.ts) uses the public ChatGPT Admin API at `https://api.chatgpt.com/v1`. Supply a workspace-scoped ChatGPT Admin key through the caller. The adapter keeps the key out of saved state and logs. API Platform inference keys cannot authenticate these requests.
 
 The request and response mappings were checked against the [public OpenAPI specification](https://chatgpt.com/public/admin/api-reference/openapi.json) on September 21, 2026. For access setup, see [Managing Admin keys](https://help.openai.com/en/articles/20001407-managing-admin-keys-in-admin-console/).
 

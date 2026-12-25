@@ -123,7 +123,7 @@ codex_review:
             grab
           ' > "${TMP_OUT}"
       # If extracted content is empty/invalid or still contains placeholders, replace with []
-      if ! node -e 'const f=process.argv[1]; const s=require("fs").readFileSync(f,"utf8").trim(); if(!s || /(<JSON ARRAY HERE>|BEGIN_CODE_QUALITY_JSON|END_CODE_QUALITY_JSON)/.test(s)) process.exit(2); JSON.parse(s);' "${TMP_OUT}"; then
+      if ! node --input-type=module-typescript -e 'import { readFileSync } from "node:fs"; const file: string = process.argv[1]; const s=readFileSync(file,"utf8").trim(); if(!s || /(<JSON ARRAY HERE>|BEGIN_CODE_QUALITY_JSON|END_CODE_QUALITY_JSON)/.test(s)) process.exit(2); JSON.parse(s);' "${TMP_OUT}"; then
         echo "WARNING: Extracted content empty/invalid; writing empty [] report."
         echo "[]" > "${TMP_OUT}"
       fi

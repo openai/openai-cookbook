@@ -158,10 +158,10 @@ describe("selected-route trace smoke", () => {
         join(repository, "mcp-adapter/node_modules"),
         "junction"
       );
-      const uv = join(repository, "fake-uv.cjs");
+      const uv = join(repository, "fake-uv.ts");
       writeFileSync(uv, `#!/usr/bin/env node
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
+import assert from "node:assert/strict";
+import fs from "node:fs";
 assert.deepEqual(process.argv.slice(2), ["run", "--locked", "opentelemetry-instrument", "python", "local_invoke.py"]);
 const payload = JSON.parse(fs.readFileSync(0, "utf8"));
 assert.equal(payload.execution_mode, "local");

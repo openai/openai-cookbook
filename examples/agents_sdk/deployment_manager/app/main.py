@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import uuid
 from pathlib import Path
 from typing import Any
@@ -463,6 +464,11 @@ def frontend_fallback(frontend_path: str) -> Response:
 
 
 def main() -> None:
+    # uv runs this module from the example directory.
+    sys.path.insert(0, str(ROOT.parents[2]))
+    from examples._frontend import ensure_frontend
+
+    ensure_frontend(ROOT, ROOT / "frontend")
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8732"))
     print(f"Agents SDK Deployment Manager running at http://{host}:{port}")

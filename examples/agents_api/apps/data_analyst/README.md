@@ -31,7 +31,10 @@ uv run --no-env-file examples/agents_api/apps/data_analyst/main.py --demo --prom
 
 Look for **5 paid signups** and the SQL that produced the count. The table contains eight rows. Five have `paid = 1`.
 
-To test a follow-up, start the local web application.
+To test a follow-up, install Node.js 24 or later with npm and start the web app.
+The first launch installs the locked UI dependencies and builds the TypeScript
+frontend with Vite. Later launches reuse that build until the inputs change.
+The terminal command with `--prompt` and the offline Python tests need only Python and uv.
 
 ```bash
 uv run --no-env-file examples/agents_api/apps/data_analyst/main.py --demo
@@ -41,6 +44,13 @@ uv run --no-env-file examples/agents_api/apps/data_analyst/main.py --demo
 2. Ask “Only include enterprise signups. Run a new SQL count with a segment filter.” You should now see **3**. Check that the query includes both the paid and enterprise conditions.
 3. Enter `Remember: Count only paid signups when I ask for conversions.` Check that the personal correction appears in the memory panel.
 4. Stop the server with Ctrl+C. If the process terminates abruptly, check for any sessions that still need cleanup.
+
+### Edit the frontend
+
+After the first launch, leave the Python server running and run `npm run dev`
+from [`frontend/`](frontend/). Open the URL Vite prints to see edits as you save.
+Vite forwards `/api` requests to the local analyst. Questions still incur API
+charges. For a normal run, FastAPI serves both the UI and the API on port 8000.
 
 ## Connect a warehouse
 

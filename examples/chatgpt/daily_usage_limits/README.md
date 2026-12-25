@@ -25,7 +25,15 @@ Usage limits reset on the first day of each month in UTC by default. A workspace
 
 ## Try a release plan in your browser
 
-Open the [interactive example](assets/release-explorer.html). Choose **Credits**, **US dollars (USD)**, or **Both** to compare two separate example plans. Change the budgets and release schedules, and see how usage affects the amount available.
+With Node.js 24 or later, run these commands from `examples/chatgpt/daily_usage_limits`
+or the extracted starter folder. The explorer uses fictional data and needs no API key.
+
+```bash
+npm ci --ignore-scripts
+npm start
+```
+
+Open the local URL Vite prints. Choose **Credits**, **US dollars (USD)**, or **Both** to compare two separate example plans. Change the budgets and release schedules, and see how usage affects the amount available.
 
 | Release date | New credits available | Monthly limit after release |
 | --- | ---: | ---: |
@@ -54,19 +62,19 @@ These are separate illustrative budgets. Choose amounts for your organization in
 You need **Node.js 24 or later** to run the local example on **Windows, macOS, or Linux**. It uses three fictional people and keeps all changes in memory. You do not need an Admin API key.
 
 1. [Download the starter ZIP](https://raw.githubusercontent.com/openai/openai-cookbook/main/examples/chatgpt/daily_usage_limits/assets/chatgpt-usage-budget-starter.zip) and extract it.
-2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `src`, and `assets`.
+2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `frontend`, `src`, and `assets`.
 3. Open a terminal in that folder. On Windows, right-click the folder's background in File Explorer and choose **Open in Terminal**. On macOS or Linux, open Terminal, type `cd `, drag the extracted folder into the window, and press Enter.
 
 Run the credit example:
 
 ```bash
-node src/demo.mjs --unit credit
+node src/demo.ts --unit credit
 ```
 
 Or run the dollar example:
 
 ```bash
-node src/demo.mjs --unit usd
+node src/demo.ts --unit usd
 ```
 
 The program previews the first release, applies it in the local simulator, and advances to the next weekly release. Each fictional person's limits follow the selected plan:
@@ -107,7 +115,7 @@ This configuration excerpt expresses the 500-credit weekly plan. Include these f
 
 `startCap` sets the first monthly limit. Every 168 hours, the controller adds `increment` to the scheduled target, up to `ceiling`. The resulting monthly limits are **500, 1,000, 1,500, and 2,000 credits**. A repeated run in the same week keeps the same target; a missed run catches up to the current week's target.
 
-For the second release, the [API adapter](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/daily_usage_limits/src/admin-api.mjs) sends a request with this shape after the enrollment and proposed changes have been reviewed. `WORKSPACE_ID` and `USER_ID` below stand for the selected workspace and enrolled person:
+For the second release, the [API adapter](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/daily_usage_limits/src/admin-api.ts) sends a request with this shape after the enrollment and proposed changes have been reviewed. `WORKSPACE_ID` and `USER_ID` below stand for the selected workspace and enrolled person:
 
 ```http
 PATCH /v1/manage/workspaces/WORKSPACE_ID/usage_limits/users/USER_ID

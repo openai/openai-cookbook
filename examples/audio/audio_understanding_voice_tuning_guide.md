@@ -437,7 +437,7 @@ In these two five-turn calls, the same tuned GPT-Live 1.1 voice helps a caller c
 <iframe id="arabic-comparison" src="audio_understanding_voice_tuning/recorded-listening-examples/arabic.html" title="Khaleeji Arabic conversation comparison" width="100%" height="740" style="border:0; display:block; margin-bottom:24px;" loading="lazy" sandbox="allow-scripts"></iframe>
 
 <!-- Keep each comparison's existing styling while following its content height. -->
-<script id="audio-comparison-resize">
+<script type="module" id="audio-comparison-resize">
 (() => {
   const frames = new Map(['hindi-comparison', 'spanish-comparison', 'arabic-comparison']
     .map(id => [id, document.getElementById(id)]));
@@ -537,11 +537,10 @@ Reaching that development target leads back to the [validation process above](#4
 <!-- Embedded comparison assets (build-only; not displayed).
 The Cookbook website copies assets referenced in this Markdown, but does not
 follow dependencies inside iframe HTML. Keep these references when changing the
-viewers. Image-reference syntax also includes their shared CSS and JavaScript in
+viewers. Image-reference syntax also includes their shared CSS in
 the asset copy; the HTML comment keeps them out of the rendered article.
 
 ![Listening example stylesheet](audio_understanding_voice_tuning/recorded-listening-examples/listening.css)
-![Listening example script](audio_understanding_voice_tuning/recorded-listening-examples/listening.js)
 [Hindi baseline recording](audio_understanding_voice_tuning/fixtures/audio/lakshmi-before.wav)
 [Hindi pronunciation cue recording](audio_understanding_voice_tuning/fixtures/audio/lakshmi-after.wav)
 [Spanish baseline recording](audio_understanding_voice_tuning/fixtures/audio/spanish-baseline.wav)

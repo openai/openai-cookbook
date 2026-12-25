@@ -57,7 +57,7 @@ colors and label arrows use the exact DER mapping. Overlap is included unless ex
 cards use word-bearing segments. Rates depend on the reference annotations and scoring settings.</p>
 <pre id="settings"></pre></details>
 <script type="application/json" id="data">__DATA__</script>
-<script>
+<script type="module">
 const data=JSON.parse(document.getElementById('data').textContent);
 const colors=['#276da6','#bd692b','#6e55b6','#25836c','#a74377','#5c7683'];
 const refLabels=[...new Set((data.reference.diarization_segments||data.reference.segments).map(s=>s.speaker))].sort();

@@ -156,3 +156,7 @@ examples/coding-agent-workspace
 /examples/agents_sdk/agent_improvement_loop_artifacts/
 
 /examples/agents_api/sandboxes/aws/*/.local/
+
+# Node dependencies and TypeScript build cache
+node_modules/
+*.tsbuildinfo

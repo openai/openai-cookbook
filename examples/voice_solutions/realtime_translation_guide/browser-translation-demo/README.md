@@ -1,8 +1,8 @@
 # Translate browser tab audio with the Realtime API
 
 Play an English recording in one Chrome tab and hear Spanish speech with
-live captions in another. The [local server](src/server.js) creates a
-short-lived client secret. The [browser](src/public/app.js) sends the
+live captions in another. The [local server](src/server.ts) creates a
+short-lived client secret. The [browser](src/public/app.ts) sends the
 selected tab's audio to OpenAI over WebRTC. The API key stays on the server.
 
 See the [Realtime translation guide](https://developers.openai.com/api/docs/guides/realtime-translation)
@@ -11,7 +11,7 @@ for other ways to connect audio.
 
 ## Run locally
 
-Use desktop Chrome and Node.js 26 LTS with npm. The demo has no runtime
+Use desktop Chrome and Node.js 24 or 26 with npm. The demo has no runtime
 package dependencies. From the repository root, run the following commands.
 
 ```bash
@@ -24,8 +24,12 @@ Use [.env.example](.env.example) as a template. Shell variables take precedence.
 The server also looks in the parent folder for missing settings.
 
 ```bash
-npm run dev
+npm start
 ```
+
+`npm start` uses Vite to build both pages, then serves them and the session
+endpoint from one Node.js process. For live frontend edits, use `npm run dev`
+instead. Both commands keep the API key on the server.
 
 Keep the server on its default loopback address. The demo has no user
 authentication or spending limits. Live translation and transcription use
@@ -54,7 +58,8 @@ npm run setup:browser
 npm run test:browser
 ```
 
-The first command runs Biome and Node tests. The setup command installs
+The first command checks types with TypeScript 7, runs Biome, builds the
+browser modules, and runs Node tests. The setup command installs
 Playwright's headless Chromium build. The browser test checks the sample
 captions and stops a simulated tab selection and session request without
 sharing a real tab.
@@ -67,7 +72,7 @@ To start one **paid** WebSocket translation session, run the next command.
 npm run smoke
 ```
 
-The [live test](scripts/smoke-realtime.mjs) sends the bundled English
+The [live test](scripts/smoke-realtime.ts) sends the bundled English
 recording once. It checks that the session acknowledges the target language,
 returns audio above a silence threshold and produces caption text before it
 closes. Look for `"ok":true` and positive counts for `activeSamples` and

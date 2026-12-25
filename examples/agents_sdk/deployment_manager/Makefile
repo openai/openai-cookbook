@@ -36,10 +36,10 @@ build: setup
 	$(MAKE) py-compile
 	$(NPM) run build
 
-run: build
+run:
 	HOST="$(HOST)" PORT="$(PORT)" $(PYTHON) -m app.main
 
-start: build
+start:
 	@mkdir -p $(LOG_DIR)
 	@if curl -fsS http://$(HOST):$(PORT)/api/health >/dev/null 2>&1; then \
 		echo "Deployment Manager already running at http://$(HOST):$(PORT)"; \

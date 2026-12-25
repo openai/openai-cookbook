@@ -6,7 +6,6 @@
       "dom.iterable",
       "es2022"
     ],
-    "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
@@ -18,7 +17,10 @@
     "jsx": "react-jsx",
     "incremental": true,
     "noUncheckedIndexedAccess": true,
-    "baseUrl": ".",
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ],
     "paths": {
       "@/*": [
         "./*"
@@ -28,7 +30,8 @@
       {
         "name": "next"
       }
-    ]
+    ],
+    "allowJs": false
   },
   "include": [
     "next-env.d.ts",

@@ -38,7 +38,7 @@ The complete demo apps live in the accompanying folders:
 You need:
 
 - An OpenAI API key.
-- Node.js for the browser and Twilio demos.
+- Node.js 24 with npm for all three demos. Enable pnpm with `corepack enable pnpm` to install the LiveKit demo.
 - A Twilio phone number if you want to run the phone-call demo.
 - A LiveKit project or self-hosted LiveKit server if you want to run the video-room demo.
 
@@ -215,8 +215,8 @@ Run the complete demo:
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/browser-translation-demo
-npm install
-npm run dev
+npm ci --ignore-scripts
+npm start
 ```
 
 Then open the local URL, choose a tab with audio, pick the target language, and start translation.
@@ -381,7 +381,7 @@ cp .env.example .env
 
 Set `OPENAI_API_KEY`, `TWILIO_AUTH_TOKEN`, and `PUBLIC_URL` in `.env`. Use the public HTTPS origin of your tunnel or deployment for `PUBLIC_URL`, such as `https://voice.example.com`. Set `ALLOWED_CALLER_NUMBERS` to the two test numbers you control, separated by a comma.
 
-Run `npm run dev` and configure the Twilio number's Voice webhook to send a POST request to `/incoming-call` on that origin. For example, use `https://voice.example.com/incoming-call`. Twilio and OpenAI charges apply.
+Run `npm start` and configure the Twilio number's Voice webhook to send a POST request to `/incoming-call` on that origin. For example, use `https://voice.example.com/incoming-call`. Twilio and OpenAI charges apply.
 
 ## Video chat with LiveKit
 
@@ -501,8 +501,8 @@ Run the complete demo:
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/livekit-translation-demo
-pnpm install
-pnpm dev
+pnpm install --frozen-lockfile --ignore-scripts
+npm start
 ```
 
 Use the same meeting code in two browser windows to join the same LiveKit room. Enable translation in one window, choose the language that listener wants to hear, and speak from the other window.

@@ -29,6 +29,8 @@
     ],
     "dependencies": [
       "examples/agents_api/apps/data_analyst/main.py",
+      "examples/agents_api/apps/data_analyst/frontend/package.json",
+      "examples/agents_api/apps/data_analyst/frontend/package-lock.json",
       "examples/agents_api/apps/data_analyst/test_data_analyst.py"
     ],
     "tests": [
@@ -618,7 +620,7 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/codex/enterprise/usage-limits",
-    "source": "examples/chatgpt/daily_usage_limits/src/demo.mjs",
+    "source": "examples/chatgpt/daily_usage_limits/src/demo.ts",
     "models": [],
     "dependencies": [
       "examples/chatgpt/daily_usage_limits/package.json",
@@ -628,27 +630,27 @@
     ],
     "tests": [
       "examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py",
-      "examples/chatgpt/daily_usage_limits/test/admin-api.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/aws-control.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/aws-handler.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/aws-integration.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/aws-renewal.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/aws-store.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/aws-template-event.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/cli-selection.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/controller-batches.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/controller.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/credential-runner.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/demo.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/enrollment.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/individual-controller.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/individual-staircase.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/local.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/native-units.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/package.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/release-explorer.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/renewal.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/selection.test.mjs"
+      "examples/chatgpt/daily_usage_limits/test/admin-api.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/aws-control.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/aws-handler.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/aws-integration.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/aws-renewal.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/aws-store.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/aws-template-event.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/cli-selection.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/controller-batches.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/controller.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/credential-runner.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/demo.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/enrollment.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/individual-controller.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/individual-staircase.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/local.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/native-units.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/package.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/release-explorer.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/renewal.test.ts",
+      "examples/chatgpt/daily_usage_limits/test/selection.test.ts"
     ]
   },
   {
@@ -1087,7 +1089,7 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/realtime-translation",
-    "source": "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/src/server.js",
+    "source": "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/src/server.ts",
     "models": [
       "gpt-realtime-translate",
       "gpt-realtime-whisper"
@@ -1097,14 +1099,14 @@
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package-lock.json"
     ],
     "tests": [
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-chunks.test.js",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-mix.test.js",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/browser.mjs",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/capture-options.test.js",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/server.test.js",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/session.test.js",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/translation-smoke.test.js",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/scripts/smoke-realtime.mjs"
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-chunks.test.ts",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-mix.test.ts",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/browser.ts",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/capture-options.test.ts",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/server.test.ts",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/session.test.ts",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/translation-smoke.test.ts",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/scripts/smoke-realtime.ts"
     ]
   },
   {

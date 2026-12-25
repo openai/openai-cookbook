@@ -358,7 +358,7 @@ def run_agent_evaluation(node: str, runtime_dir: Path) -> dict:
     reports_before = set(results_directory.glob("promptfoo-agent-*.json"))
     # Bypass the npm --env-file wrapper so it cannot add unrelated credentials.
     run(
-        [node, "evals/run-agent-evaluation.cjs"],
+        [node, "evals/run-agent-evaluation.ts"],
         runtime_dir,
         evaluation_environment(),
         timeout_seconds=2_000,

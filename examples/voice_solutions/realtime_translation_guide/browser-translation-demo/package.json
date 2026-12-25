@@ -4,20 +4,28 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^22.15.0 || ^24.0.0 || >=26.0.0"
+    "node": "^22.18.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js",
+    "start": "node src/server.ts",
+    "dev": "vite --host 127.0.0.1",
+    "test": "node --test test/*.test.ts",
     "setup:browser": "playwright-core install chromium --only-shell",
-    "test:browser": "node --test test/browser.mjs",
-    "smoke": "node scripts/smoke-realtime.mjs --live",
+    "test:browser": "node --test test/browser.ts",
+    "smoke": "node scripts/smoke-realtime.ts --live",
     "lint": "biome lint --error-on-warnings src scripts test",
-    "verify": "npm run lint && npm test"
+    "verify": "npm run typecheck && npm run lint && npm test",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "prestart": "npm run build",
+    "pretest": "npm run build",
+    "pretest:browser": "npm run build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "playwright-core": "1.66.0"
+    "playwright-core": "1.66.0",
+    "typescript": "7.1.2",
+    "@types/node": "^24",
+    "vite": "8.4.5"
   }
 }

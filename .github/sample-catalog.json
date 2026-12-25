@@ -890,20 +890,20 @@
     ]
   },
   {
-    "entry": "examples/gpt-5/personalities/README.md",
+    "entry": "examples/prompting/personalities/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/prompt-engineering",
-    "source": "examples/gpt-5/personalities/compare.py",
+    "source": "examples/prompting/personalities/compare.py",
     "models": [
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/gpt-5/personalities/requirements.txt"
+      "examples/prompting/personalities/requirements.txt"
     ],
     "tests": [
-      "examples/gpt-5/personalities/test_compare.py"
+      "examples/prompting/personalities/test_compare.py"
     ]
   },
   {

@@ -46,7 +46,7 @@ run_script() {
 }
 
 (
-  cd examples/gpt-5/personalities
+  cd examples/prompting/personalities
   test -f test_compare.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_compare.py -v
   run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .

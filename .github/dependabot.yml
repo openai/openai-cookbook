@@ -34,11 +34,11 @@ updates:
       - "/examples/csv_insights_skill"
       - "/examples/decisions/**/*"
       - "/examples/evals/imagegen_evals"
-      - "/examples/gpt-5/**/*"
       - "/examples/gpt_live_guardrails"
       - "/examples/harmony_response_format"
       - "/examples/multimodal/**/*"
       - "/examples/partners/**/*"
+      - "/examples/prompting/**/*"
       - "/examples/responses/**/*"
     # uv owns project metadata.
     exclude-paths:

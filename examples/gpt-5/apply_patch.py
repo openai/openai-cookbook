@@ -452,7 +452,7 @@ def process_patch(text: str, open_fn: Callable, write_fn: Callable, remove_fn: C
 
 
 def open_file(path: str) -> str:
-    with open(path, "rt") as f:
+    with open(path, "rt", encoding="utf-8") as f:
         return f.read()
 
 
@@ -463,7 +463,7 @@ def write_file(path: str, content: str) -> None:
     if "/" in path:
         parent = "/".join(path.split("/")[:-1])
         os.makedirs(parent, exist_ok=True)
-    with open(path, "wt") as f:
+    with open(path, "wt", encoding="utf-8") as f:
         f.write(content)
 
 

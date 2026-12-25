@@ -198,6 +198,10 @@ run_script examples/test_skills_in_api.py
   cd examples/agents_sdk/deployment_manager
   test -f tests/test_request_validation.py
   run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
+  for suite in test_timeline test_run_errors; do
+    test -f "tests/$suite.py"
+    run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p "$suite.py" -v
+  done
   files=(app/main.py scripts/start_manager.py tests/test_request_validation.py)
   run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
   run_uv --isolated --locked ruff format --check "${files[@]}"

@@ -3282,6 +3282,16 @@ body[data-view="logs"] .workspace {
   color: var(--gray-0);
 }
 
+.session-lane:not(.active) small.has-errors {
+  color: var(--danger);
+}
+
+button.errors-toggle[aria-pressed="true"],
+button.errors-toggle[aria-pressed="true"]:hover {
+  background: var(--gray-1000);
+  color: var(--gray-0);
+}
+
 .session-lane.active strong {
   color: var(--gray-0);
 }

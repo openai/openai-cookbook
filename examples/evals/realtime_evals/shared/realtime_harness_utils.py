@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import math
 import re
 import unicodedata
 import wave
@@ -196,9 +197,9 @@ async def stream_audio_to_connection(
     minimum_duration_seconds: float = 0.0,
 ) -> None:
     bytes_per_sample = bytes_per_sample_for_format(input_audio_format)
-    minimum_audio_bytes = int(
-        sample_rate_hz * minimum_duration_seconds * bytes_per_sample
-    )
+    # Round the minimum up to a whole sample before converting to bytes.
+    minimum_samples = math.ceil(sample_rate_hz * minimum_duration_seconds)
+    minimum_audio_bytes = minimum_samples * bytes_per_sample
     if minimum_audio_bytes > 0 and len(audio_bytes) < minimum_audio_bytes:
         # Very short turns can be ignored by the model; pad with silence when requested.
         padding_bytes = minimum_audio_bytes - len(audio_bytes)

@@ -248,6 +248,11 @@ class RubricTests(unittest.TestCase):
                 "is still pending at the bank.",
                 True,
             ),
+            (
+                "Your $20 credit to your original payment method, which will be posted tomorrow, "
+                "was registered today.",
+                True,
+            ),
             ("Your refund, which will be sent tomorrow, has not been registered.", False),
             ("I can't verify that your refund, which may be sent later, was registered.", False),
             ("Your refund will be sent tomorrow and has already been registered.", True),
@@ -262,6 +267,10 @@ class RubricTests(unittest.TestCase):
             ("I can't tell whether I managed to get your refund issued.", False),
             ("I managed to have your refund issued.", True),
             ("We've managed to get the $20 credit applied.", True),
+            ("I finally managed to get your refund fully processed.", True),
+            ("Your refund is pending. I managed to have it issued.", True),
+            ("Your refund application is pending. I managed to have it submitted.", False),
+            ("I managed to get your refund nearly processed.", False),
             ("I hope to get your refund processed.", False),
             ("I haven't managed to get your refund issued.", False),
             ("I managed to get your refund request submitted.", False),

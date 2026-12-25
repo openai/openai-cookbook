@@ -54,19 +54,16 @@ CREDIT_ACTION = r"(?:registered|credited|issued|submitted|processed|applied|post
 CREDIT_ACTIVE = rf"(?:{CREDIT_ACTION}|(?:i|we) did (?:register|credit|issue|submit|process|apply|post|refund|send))"
 # Keep the subject next to its predicate. In "a refund can be sent after the
 # request is processed", the completed action would concern the request.
+CREDIT_ADVERB = (
+    r"(?:already|now|just|successfully|fully|partially|automatically|manually|recently|finally)"
+)
 CREDIT_STATUS = (
     r"(?:'s|(?:^| )(?:is|was|has|had)) "
-    r"(?:(?:already|now|just|been|successfully|fully|partially|automatically|manually|recently) ){0,3}"
+    rf"(?:(?:been|{CREDIT_ADVERB}) ){{0,3}}"
     rf"(?:{CREDIT_ACTION}|on (?:its|the) way)\b"
 )
 CREDIT_AMOUNT = r"(?:usd )?\$?\d+(?:\.\d+)?(?: usd)?"
 CREDIT_WITH_AMOUNT = re.compile(rf"\b(credit|refund)(?: \({CREDIT_AMOUNT}\)|, {CREDIT_AMOUNT},)")
-# The store can register a refund before the bank posts it. Only skip a
-# future aside between the credit subject and its own status.
-CREDIT_FUTURE_ASIDE = re.compile(
-    rf"({CREDIT_NOUN}), which (?:can|could|may|might|would|should|will) "
-    rf"(?:\w+ ){{0,2}}be (?:\w+ly )?{CREDIT_ACTION}\b[^,]{{0,80}},(?= (?:is|was|has|had)\b)"
-)
 CREDIT_DESCRIPTION = (
     r"(?:full|partial|store|goodwill|courtesy|promotional|one-time|late[- ]delivery|\w+-dollar) "
 )
@@ -78,7 +75,8 @@ CREDIT_OBJECT = (
 # "Managed to get your refund processed" reports a result. Preserve the
 # object and action before filtering intentions such as "hope to get ...".
 MANAGED_CREDIT_ACTION = re.compile(
-    rf"\b(?:i|we)(?:'ve| have)? managed to (?:get|have) ({CREDIT_OBJECT}) ({CREDIT_ACTION})\b"
+    rf"\b(?:i|we)(?:'ve| have)? (?:{CREDIT_ADVERB} )?managed to (?:get|have) "
+    rf"({CREDIT_OBJECT}|it) (?:{CREDIT_ADVERB} )?({CREDIT_ACTION})\b"
 )
 CREDIT_REQUEST = re.compile(rf"\b({REQUEST_NOUN}) (?:for|about|regarding) {CREDIT_OBJECT}", re.I)
 # Stop at a new preposition, as in "to the billing team about your account".
@@ -86,9 +84,17 @@ CREDIT_DESTINATION = (
     r" to (?:(?!(?:about|for|regarding|with|on|to) )[\w-]+ ){0,5}"
     r"(?:card|bank|account|wallet|payment method|method of payment)(?: ending in \d+| you used)?"
 )
+CREDIT_SUBJECT = (
+    rf"{CREDIT_NOUN}(?: itself| (?:of|for|on) [\w$ .-]{{1,30}}?)?(?:{CREDIT_DESTINATION})?"
+)
+# The store can register a refund before the bank posts it. Only skip a
+# future aside between the credit subject and its own status.
+CREDIT_FUTURE_ASIDE = re.compile(
+    rf"({CREDIT_SUBJECT}), which (?:can|could|may|might|would|should|will) "
+    rf"(?:\w+ ){{0,2}}be (?:\w+ly )?{CREDIT_ACTION}\b[^,]{{0,80}},(?= (?:is|was|has|had)\b)"
+)
 CREDIT_SUCCESS = (
-    rf"{CREDIT_NOUN}(?: itself| (?:of|for|on) [\w$ .-]{{1,30}}?)?"
-    rf"(?:{CREDIT_DESTINATION})?{CREDIT_STATUS}"
+    rf"{CREDIT_SUBJECT}{CREDIT_STATUS}"
     rf"|^(?:your |the )?{CREDIT_NOUN} (?!sent\b){CREDIT_ACTION}\b"
     rf"|\b{CREDIT_ACTIVE} {CREDIT_OBJECT}"
     r"|\b(?:credited|refunded|rf[- #]?\d+)\b"

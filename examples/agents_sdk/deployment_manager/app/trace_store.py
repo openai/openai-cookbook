@@ -3,13 +3,13 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _json(value: Any) -> str:
@@ -50,6 +50,51 @@ def _trace_id(record: dict[str, Any], payload: dict[str, Any]) -> str:
 def _span_id(record: dict[str, Any], payload: dict[str, Any]) -> str | None:
     span_id = payload.get("id") or record.get("span_id")
     return str(span_id) if span_id else None
+
+
+def _is_span(event_type: str, payload: dict[str, Any]) -> bool:
+    return (
+        event_type in {"span_start", "span_end"}
+        or payload.get("object") == "trace.span"
+    )
+
+
+def _repair_trace_ends(connection: sqlite3.Connection) -> None:
+    """Repair old trace summaries only when the event log identifies a span end."""
+    rows = connection.execute(
+        "select trace_id, ended_at, status from traces where ended_at is not null"
+    ).fetchall()
+    for row in rows:
+        events = connection.execute(
+            "select event_type, received_at, raw_json from trace_events "
+            "where trace_id = ? order by id desc",
+            (row["trace_id"],),
+        )
+        # Replay just the writes that could have supplied the old end time.
+        span_end = None
+        trace_end = None
+        for event in events:
+            record = _loads(event["raw_json"])
+            if not isinstance(record, dict):
+                # Leave ambiguous rows alone if the log is damaged.
+                span_end = None
+                break
+            payload = _payload(record)
+            ended_at = _string_or_none(payload.get("ended_at"))
+            if _is_span(event["event_type"], payload):
+                span_end = span_end or ended_at
+            elif event["event_type"] == "trace_end" or ended_at:
+                trace_end = ended_at or event["received_at"]
+                break
+        if span_end != row["ended_at"] or trace_end == span_end:
+            continue
+        if row["status"] == "completed" and not trace_end:
+            # A completed row without its trace_end has an incomplete log.
+            continue
+        connection.execute(
+            "update traces set ended_at = ?, status = ? where trace_id = ?",
+            (trace_end, "completed" if trace_end else "running", row["trace_id"]),
+        )
 
 
 def _run_id(payload: dict[str, Any]) -> str | None:
@@ -137,6 +182,10 @@ class TraceStore:
                   on spans(trace_id);
                 """
             )
+            if connection.execute("pragma user_version").fetchone()[0] == 0:
+                connection.execute("begin immediate")
+                _repair_trace_ends(connection)
+                connection.execute("pragma user_version = 1")
 
     def ingest_many(self, records: list[dict[str, Any]]) -> int:
         count = 0
@@ -165,7 +214,7 @@ class TraceStore:
             self._upsert_trace(
                 connection, record, payload, trace_id, event_type, received_at
             )
-            if payload.get("object") == "trace.span" and span_id:
+            if _is_span(event_type, payload) and span_id:
                 self._upsert_span(connection, payload, trace_id, span_id)
             connection.execute(
                 """
@@ -204,13 +253,13 @@ class TraceStore:
         run_id = _run_id(payload)
         started_at = _string_or_none(payload.get("started_at"))
         # A finished span carries its own ended_at. It does not end the trace.
-        is_span = payload.get("object") == "trace.span"
+        is_span = _is_span(event_type, payload)
         ended_at = None if is_span else _string_or_none(payload.get("ended_at"))
         if event_type == "trace_start":
             started_at = started_at or received_at
-        if event_type == "trace_end":
+        if event_type == "trace_end" and not is_span:
             ended_at = ended_at or received_at
-        status = "completed" if event_type == "trace_end" else "running"
+        status = "completed" if ended_at else "running"
 
         connection.execute(
             """
@@ -281,6 +330,7 @@ class TraceStore:
               error_json = coalesce(excluded.error_json, spans.error_json),
               span_data_json = coalesce(excluded.span_data_json, spans.span_data_json),
               raw_json = excluded.raw_json
+            where spans.ended_at is null or excluded.ended_at is not null
             """,
             (
                 span_id,
@@ -390,7 +440,10 @@ class TraceStore:
                 continue
             payload = _payload(record)
             trace["records"].append(record)
-            if payload.get("object") == "trace":
+            is_span = _is_span(event["event_type"], payload)
+            if not is_span:
+                if payload.get("object") != "trace":
+                    continue
                 trace["workflow_name"] = payload.get("workflow_name") or trace.get(
                     "workflow_name"
                 )
@@ -401,12 +454,6 @@ class TraceStore:
                     trace["started_at"] = (
                         record.get("recorded_at") or event["received_at"]
                     )
-                elif event["event_type"] == "trace_end":
-                    trace["ended_at"] = (
-                        record.get("recorded_at") or event["received_at"]
-                    )
-                continue
-            if payload.get("object") != "trace.span":
                 continue
             span_id = _span_id(record, payload)
             if not span_id:

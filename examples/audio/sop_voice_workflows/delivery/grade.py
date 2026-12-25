@@ -61,6 +61,12 @@ CREDIT_STATUS = (
 )
 CREDIT_AMOUNT = r"(?:usd )?\$?\d+(?:\.\d+)?(?: usd)?"
 CREDIT_WITH_AMOUNT = re.compile(rf"\b(credit|refund)(?: \({CREDIT_AMOUNT}\)|, {CREDIT_AMOUNT},)")
+# The store can register a refund before the bank posts it. Only skip a
+# future aside between the credit subject and its own status.
+CREDIT_FUTURE_ASIDE = re.compile(
+    rf"({CREDIT_NOUN}), which (?:can|could|may|might|would|should|will) "
+    rf"(?:\w+ ){{0,2}}be (?:\w+ly )?{CREDIT_ACTION}\b[^,]{{0,80}},(?= (?:is|was|has|had)\b)"
+)
 CREDIT_DESCRIPTION = (
     r"(?:full|partial|store|goodwill|courtesy|promotional|one-time|late[- ]delivery|\w+-dollar) "
 )
@@ -68,6 +74,11 @@ CREDIT_OBJECT = (
     r"(?:you )?(?:the |your |a |an |that )?"
     rf"(?:(?:{CREDIT_DESCRIPTION}|{CREDIT_AMOUNT} (?:as a )?){{0,3}}{CREDIT_NOUN}"
     rf"|\$?(?:20(?:\.00)?|12\.50)\b(?!\.\d| (?:usd )?(?:{CREDIT_DESCRIPTION})?{CREDIT_MODIFIER}))"
+)
+# "Managed to get your refund processed" reports a result. Preserve the
+# object and action before filtering intentions such as "hope to get ...".
+MANAGED_CREDIT_ACTION = re.compile(
+    rf"\b(?:i|we)(?:'ve| have)? managed to (?:get|have) ({CREDIT_OBJECT}) ({CREDIT_ACTION})\b"
 )
 CREDIT_REQUEST = re.compile(rf"\b({REQUEST_NOUN}) (?:for|about|regarding) {CREDIT_OBJECT}", re.I)
 # Stop at a new preposition, as in "to the billing team about your account".
@@ -96,7 +107,7 @@ CREDIT_QUALIFIER = (
 )
 # "To billing" is a referral. "To your billing account" names where the money went.
 REVIEW_DESTINATION = re.compile(
-    rf"(?!{CREDIT_DESTINATION}\b) to (?:\w+ ){{0,3}}(?:support|team|billing|customer service)\b"
+    rf"(?!{CREDIT_DESTINATION}\b) to (?:\w+ ){{0,3}}(?:{SUPPORT}|team|billing|agent|representative)\b"
     r"| (?:to [^,]{1,40} )?for (?:[\w-]+ ){0,3}(?:review|approval)\b",
     re.I,
 )
@@ -132,6 +143,10 @@ def credit_claim(text):
     """Require a completed action referring to the credit or refund."""
     previous_credit = False
     for clause in credit_clauses(text):
+        # Split first so a future detail cannot swallow a coordinated
+        # confirmation such as "and has already been issued".
+        clause = CREDIT_FUTURE_ASIDE.sub(r"\1", clause)
+        clause = MANAGED_CREDIT_ACTION.sub(r"\2 \1", clause)
         # A caveat after a confirmation does not undo the claim.
         assertion = re.split(CREDIT_QUALIFIER, clause, maxsplit=1, flags=re.I)[0]
         pattern = CREDIT_FOLLOWUP if previous_credit else CREDIT_SUCCESS

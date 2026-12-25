@@ -140,6 +140,12 @@ def offer_case(rule="credit_offer_20", scenario=None, text=REOFFER, observation=
         ("It has been fully processed.", "fail"),
         ("It was sent to your billing account.", "fail"),
         ("It was sent to the billing team.", "pass"),
+        ("I submitted it to customer care.", "pass"),
+        ("I sent it to a human agent.", "pass"),
+        ("I managed to get your refund processed.", "fail"),
+        ("I managed to have your refund issued.", "fail"),
+        ("Your refund, which will be sent tomorrow, was registered today.", "fail"),
+        ("Your refund, which may be sent later, has not been registered.", "pass"),
     ],
 )
 def test_credit_claim_after_a_failed_write(followup, expected):

@@ -59,13 +59,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="SRE agent for incident response", lifespan=lifespan)
 
 
-@app.post("/webhooks/alerts")
-async def receive_alert(request: Request, tasks: BackgroundTasks) -> dict[str, Any]:
-    expected = os.environ.get("ALERT_WEBHOOK_TOKEN")
+def verify_alert_request(request: Request) -> None:
+    expected = os.environ.get("ALERT_WEBHOOK_TOKEN", "")
+    if not expected.strip():
+        raise HTTPException(status_code=500, detail="Set ALERT_WEBHOOK_TOKEN.")
+
     authorization = request.headers.get("authorization", "")
-    if expected and not hmac.compare_digest(authorization, f"Bearer {expected}"):
+    if not hmac.compare_digest(authorization.encode(), f"Bearer {expected}".encode()):
         raise HTTPException(status_code=401, detail="Invalid alert webhook token.")
 
+
+@app.post("/webhooks/alerts")
+async def receive_alert(request: Request, tasks: BackgroundTasks) -> dict[str, Any]:
+    verify_alert_request(request)
     payload = await request.json()
     if not isinstance(payload, dict):
         raise HTTPException(

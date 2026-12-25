@@ -18,6 +18,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from slack_sdk.errors import SlackApiError
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from examples.agents_api.apps.slack_bot import agent
 from examples.agents_api.apps.slack_bot.tools import MAX_TEAMMATES, slack_handlers
@@ -162,6 +164,77 @@ class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(query=query):
                 result = await self.find({"query": query})
                 self.assertEqual(result["users"], expected)
+
+    async def test_profile_can_have_a_different_real_name(self):
+        self.slack.users_list.return_value = {
+            "members": [
+                {
+                    "id": "U1",
+                    "name": "spengler",
+                    "real_name": "spengler",
+                    "profile": {
+                        "display_name": "spengler",
+                        "real_name": "Egon Spengler",
+                    },
+                }
+            ]
+        }
+        result = await self.find({"query": "Egon Spengler"})
+        self.assertEqual(
+            result, {"users": [{"id": "U1", "name": "spengler"}], "truncated": False}
+        )
+
+    async def test_later_page_failure_keeps_partial_results(self):
+        first_page = {
+            "members": [{"id": "U1", "real_name": "Bob"}],
+            "response_metadata": {"next_cursor": "more"},
+        }
+        for error in (
+            SlackApiError("rate limited", response=MagicMock(status_code=429)),
+            SlackApiError("unavailable", response=MagicMock(status_code=503)),
+            TimeoutError(),
+        ):
+            with self.subTest(error=error):
+                self.slack.users_list.reset_mock()
+                self.slack.users_list.side_effect = [first_page, error]
+                result = await self.find({"query": "Bob"})
+                self.assertEqual(
+                    result, {"users": [{"id": "U1", "name": "Bob"}], "truncated": True}
+                )
+                self.assertEqual(self.slack.users_list.await_count, 2)
+
+    async def test_later_auth_error_still_propagates(self):
+        response = MagicMock(status_code=200)
+        response.get.return_value = "invalid_auth"
+        self.slack.users_list.side_effect = [
+            {"members": [], "response_metadata": {"next_cursor": "more"}},
+            SlackApiError("invalid token", response=response),
+        ]
+        with self.assertRaises(SlackApiError):
+            await self.find({"query": "Bob"})
+
+    async def test_first_page_rate_limit_is_an_error(self):
+        self.slack.users_list.side_effect = SlackApiError(
+            "rate limited", response=MagicMock(status_code=429)
+        )
+        with self.assertRaises(SlackApiError):
+            await self.find({"query": "Bob"})
+
+    async def test_exact_match_survives_partial_matches_on_the_same_page(self):
+        members = [
+            {
+                "id": f"U{i}",
+                "real_name": f"Samuel {i}",
+                "profile": {"display_name": f"nick{i}"},
+            }
+            for i in range(MAX_TEAMMATES)
+        ]
+        members.append({"id": "UT", "profile": {"display_name": "Sam"}})
+        self.slack.users_list.return_value = {"members": members}
+        result = await self.find({"query": "sam"})
+        self.assertEqual(result["users"][0], {"id": "UT", "name": "Sam"})
+        self.assertEqual(len(result["users"]), MAX_TEAMMATES)
+        self.assertTrue(result["truncated"])
 
     async def test_follows_cursor_past_an_empty_page(self):
         self.slack.users_list.side_effect = [

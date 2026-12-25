@@ -4,14 +4,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from aiohttp import ClientConnectionError
 from openai.types.beta.agent_tool_param import AgentToolConfigParamFunction
+from slack_sdk.errors import SlackApiError
 from slack_sdk.web.async_client import AsyncWebClient
 
 if TYPE_CHECKING:
     from openai.lib.streaming.agents import AsyncToolHandler
 
-# shortcut: stop after 2,000 members, because users.list allows about 20 calls a
-# minute. Cache the member list to search a larger workspace.
+# Limit users.list calls per lookup. Slack can return fewer than 200 members
+# per page. Cache the directory for frequent searches in larger workspaces.
 MAX_MEMBER_PAGES = 10
 MAX_TEAMMATES = 20
 
@@ -77,27 +79,46 @@ def slack_handlers(
 
     async def find_teammate(arguments: dict[str, Any]) -> dict[str, Any]:
         query = str(arguments["query"]).casefold()
-        matches: list[dict[str, Any]] = []
+        exact: list[dict[str, str]] = []
+        partial: list[dict[str, str]] = []
         cursor: str | None = None
         for _ in range(MAX_MEMBER_PAGES):
-            response = await slack.users_list(limit=200, cursor=cursor)
+            try:
+                response = await slack.users_list(limit=200, cursor=cursor)
+            except SlackApiError as error:
+                status = error.response.status_code
+                if cursor and (
+                    status == 429
+                    or status >= 500
+                    or error.response.get("error") == "invalid_cursor"
+                ):
+                    # Keep the unread cursor so the result is marked incomplete.
+                    break
+                raise
+            except (TimeoutError, ClientConnectionError):
+                if not cursor:
+                    raise
+                break
             members: list[dict[str, Any]] = response.get("members", [])
             for member in members:
                 if member.get("deleted") or member.get("is_bot"):
                     continue
-                display_name = str(member.get("profile", {}).get("display_name") or "")
-                real_name = str(member.get("real_name") or "")
-                names = (display_name, real_name, str(member.get("name", "")))
-                if any(query in name.casefold() for name in names):
-                    matches.append(
-                        {
-                            "id": str(member.get("id", "")),
-                            "name": display_name or real_name,
-                        }
-                    )
+                profile = member.get("profile") or {}
+                names = (
+                    profile.get("display_name"),
+                    profile.get("real_name"),
+                    member.get("real_name"),
+                    member.get("name"),
+                )
+                labels = [str(name) for name in names if name]
+                folded = [name.casefold() for name in labels]
+                if any(query in name for name in folded):
+                    results = exact if query in folded else partial
+                    results.append({"id": str(member.get("id", "")), "name": labels[0]})
             cursor = (response.get("response_metadata") or {}).get("next_cursor")
-            if not cursor or len(matches) >= MAX_TEAMMATES:
+            if not cursor or len(exact) + len(partial) >= MAX_TEAMMATES:
                 break
+        matches = exact + partial
         return {
             "users": matches[:MAX_TEAMMATES],
             "truncated": bool(cursor) or len(matches) > MAX_TEAMMATES,

@@ -14,6 +14,7 @@ from typing import Final, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from shared.audio.wav_io import read_pcm16_frames
 from shared.paths import package_path
 from shared.scenarios import AudioCondition
 
@@ -133,14 +134,12 @@ def _background_samples(path: Path) -> array[int]:
             if source.getsampwidth() != 2:
                 raise ValueError(f"background recording must be 16-bit PCM WAV: {path}")
             source_rate = source.getframerate()
-            frames = source.readframes(source.getnframes())
+            frames = read_pcm16_frames(source, path)
     except (EOFError, OSError, wave.Error) as exc:
         raise ValueError(f"could not read background recording {path}: {exc}") from exc
 
     if source_rate <= 0:
         raise ValueError(f"background recording has an invalid sample rate: {path}")
-    if not frames or len(frames) % (channels * 2):
-        raise ValueError(f"background recording contains no complete audio frames: {path}")
 
     samples: array[int] = array("h")
     samples.frombytes(frames)

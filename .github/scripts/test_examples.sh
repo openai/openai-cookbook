@@ -205,7 +205,7 @@ run_script examples/test_skills_in_api.py
   cd examples/agents_sdk/deployment_manager
   test -f tests/test_request_validation.py
   run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
-  for suite in test_timeline test_run_errors test_trace_store; do
+  for suite in test_dockerfile_writer test_timeline test_run_errors test_trace_store; do
     test -f "tests/$suite.py"
     run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p "$suite.py" -v
   done
@@ -260,6 +260,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   # Exercise deterministic contracts in each harness alongside the viewer.
   run_uv --locked pytest -q \
     assistants/tests/test_restaurant_baseline.py \
+    crawl_harness/tests/test_audio_cache.py::test_cached_caller_recordings_are_ignored_and_excluded_from_distributions \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_required_tool_progress.py \
     walk_harness/tests/test_walk_harness.py::test_walk_dataset_reuses_crawl_restaurant_examples_and_explicit_recordings \

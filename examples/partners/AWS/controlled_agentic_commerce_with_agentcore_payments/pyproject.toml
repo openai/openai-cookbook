@@ -35,7 +35,14 @@ dev = [
 package = true
 
 [tool.uv.build-backend]
-source-exclude = ["**/.env", "**/.env.*", "**/.venv/**"]
+source-include = [
+  ".env.example",
+  ".gitignore",
+  "README.md",
+  "controlled_agentic_commerce.ipynb",
+  "tests/test_*.py",
+]
+source-exclude = ["**/.env", "*/**/.env.*", "**/.agentcore-session.env*", "**/.venv/**"]
 module-name = "agentic_commerce"
 
 [tool.pytest.ini_options]

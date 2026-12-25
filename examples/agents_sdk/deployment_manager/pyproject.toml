@@ -22,6 +22,7 @@ build-backend = "uv_build"
 package = false
 
 [tool.uv.build-backend]
+source-include = ["README.md", "tests/test_*.py"]
 source-exclude = ["**/.env", "**/.env.*", "**/.venv/**"]
 module-name = "app"
 module-root = ""

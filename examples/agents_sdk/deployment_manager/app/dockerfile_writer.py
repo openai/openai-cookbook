@@ -31,7 +31,7 @@ COPY . .
 RUN uv sync --no-dev
 
 ENV HOST=0.0.0.0
-CMD ["uv", "run", "python", "{entrypoint}"]
+CMD ["uv", "run", "--no-sync", "python", "{entrypoint}"]
 """
 
 

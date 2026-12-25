@@ -32,12 +32,21 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-name = ["assistants", "crawl_harness", "walk_harness", "run_harness", "shared"]
 module-root = ""
+# Keep the guide, sample run and development files in the source archive only.
+source-include = [
+  ".env.example",
+  ".gitignore",
+  "conftest.py",
+  "docs/**",
+  "recorded-example/**",
+  "uv.lock",
+]
 source-exclude = [
   "**/.env",
-  "**/.env.*",
+  "*/**/.env.*",
   "**/.venv/**",
   "**/node_modules/**",
-  "**/.gitignore",
+  "*/**/.gitignore",
   "**/__pycache__",
   "**/__pycache__/**",
   "**/*.py[cod]",

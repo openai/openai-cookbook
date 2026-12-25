@@ -23,7 +23,7 @@ def test_every_distribution_excludes_sensitive_results_and_development_artifacts
 
     assert {
         "**/.env",
-        "**/.env.*",
+        "*/**/.env.*",
         "**/.venv/**",
         "**/results/**",
         "**/tests/**",
@@ -31,6 +31,7 @@ def test_every_distribution_excludes_sensitive_results_and_development_artifacts
         "**/*.py[cod]",
         "temporary_skills/**",
     }.issubset(build["source-exclude"])
+    assert {".env.example", "docs/**", "recorded-example/**", "uv.lock"}.issubset(build["source-include"])
     assert build["module-name"] == [
         "assistants",
         "crawl_harness",

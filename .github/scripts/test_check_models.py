@@ -55,6 +55,29 @@ class ShutdownWarningTests(unittest.TestCase):
         self.assertIn("example%250A.py", output)
         self.assertIn("(1)", output)
 
+    def test_changed_markdown_with_crlf_parent(self):
+        block = '```python\nmodel="today"\n```\n'
+        # git show preserves CRLF while Path.read_text() normalizes the checkout.
+        previous = block.replace("\n", "\r\n")
+        for suffix in (".md", ".mdx"):
+            with self.subTest(suffix=suffix):
+                self.example = self.example.with_suffix(suffix)
+                prose_edit = block + 'Previously model="today".'
+                self.assertEqual(self.report(prose_edit, previous), (0, ""))
+                total, _ = self.report(block + block, previous)
+                self.assertEqual(total, 1)
+
+    def test_crlf_notebook_fences_exclude_prose(self):
+        self.example = self.example.with_suffix(".ipynb")
+        for fence in ("```", "````", "~~~"):
+            text = f'{fence}python\r\nmodel="today"\r\n{fence}\r\nPreviously model="soon".'
+            for source in (text, text.splitlines(keepends=True)):
+                with self.subTest(fence=fence, source_type=type(source).__name__):
+                    cell = {"cell_type": "markdown", "source": source}
+                    total, output = self.report(json.dumps({"cells": [cell]}))
+                    self.assertEqual(total, 1)
+                    self.assertNotIn("soon", output)
+
     @patch.dict(os.environ, GITHUB_ACTIONS="true")
     def test_later_shutdowns_are_informational(self):
         total, output = self.report('model="later"\nclient.beta.threads.create()', all_upcoming=True)

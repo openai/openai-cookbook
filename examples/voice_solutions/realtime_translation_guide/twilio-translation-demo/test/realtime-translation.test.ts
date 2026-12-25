@@ -4,7 +4,7 @@ import {
   buildSessionUpdate,
   buildTranslationUrl,
   createRealtimeTranslationBridge,
-} from "../src/realtime-translation.js";
+} from "../src/realtime-translation.ts";
 
 describe("Realtime Translation bridge", () => {
   it("selects the translation model in the direct server-side WebSocket URL", () => {
@@ -31,6 +31,9 @@ describe("Realtime Translation bridge", () => {
   it("contains logger failures when closing a connecting bridge", async () => {
     const interrupted = new Error("closed before connecting");
     class ConnectingSocket extends EventEmitter {
+      constructor(_url: string) { super(); }
+      readyState = 0 as const;
+      send() {}
       close() {
         process.nextTick(() => {
           this.emit("error", interrupted);
@@ -49,6 +52,7 @@ describe("Realtime Translation bridge", () => {
       sourceLabel: "caller-a",
       targetLanguage: "es",
       WebSocketImpl: ConnectingSocket,
+      target: { sendTwilioMedia: vi.fn() },
       logger,
     });
 
@@ -59,12 +63,17 @@ describe("Realtime Translation bridge", () => {
   });
 
   it("opens Realtime and forwards translated audio to Twilio", () => {
-    const sentToRealtime = [];
-    const sentToTwilio = [];
+    const sentToRealtime: { type: string; audio: string }[] = [];
+    const sentToTwilio: string[] = [];
     class FakeWebSocket {
-      static instances = [];
+      static instances: FakeWebSocket[] = [];
+      readonly readyState: 1;
+      readonly listeners: Map<string, (data?: unknown) => void>;
 
-      constructor(url, options) {
+      readonly url: string;
+      readonly options: import("ws").ClientOptions;
+
+      constructor(url: string, options: import("ws").ClientOptions) {
         this.url = url;
         this.options = options;
         this.readyState = FakeWebSocket.OPEN;
@@ -72,17 +81,17 @@ describe("Realtime Translation bridge", () => {
         FakeWebSocket.instances.push(this);
       }
 
-      static OPEN = 1;
+      static readonly OPEN = 1;
 
-      on(event, handler) {
+      on(event: string, handler: (data: unknown) => void) {
         this.listeners.set(event, handler);
       }
 
-      send(payload) {
+      send(payload: string) {
         sentToRealtime.push(JSON.parse(payload));
       }
 
-      emit(event, payload) {
+      emit(event: string, payload?: unknown) {
         this.listeners.get(event)?.(payload);
       }
 
@@ -108,7 +117,7 @@ describe("Realtime Translation bridge", () => {
     expect(socket.options.headers).toMatchObject({
       Authorization: "Bearer sk-test",
     });
-    expect(Object.keys(socket.options.headers)).toEqual(["Authorization"]);
+    expect(Object.keys(socket.options.headers ?? {})).toEqual(["Authorization"]);
 
     socket.emit("open");
     expect(sentToRealtime[0]).toEqual(buildSessionUpdate("es"));
@@ -129,9 +138,11 @@ describe("Realtime Translation bridge", () => {
   });
 
   it("logs input and output transcript events with eval-friendly metadata", () => {
-    const sentToRealtime = [];
+    const sentToRealtime: { type: string; audio: string }[] = [];
     class FakeWebSocket {
-      static instances = [];
+      static instances: FakeWebSocket[] = [];
+      readonly readyState: 1;
+      readonly listeners: Map<string, (data?: unknown) => void>;
 
       constructor() {
         this.readyState = FakeWebSocket.OPEN;
@@ -139,17 +150,17 @@ describe("Realtime Translation bridge", () => {
         FakeWebSocket.instances.push(this);
       }
 
-      static OPEN = 1;
+      static readonly OPEN = 1;
 
-      on(event, handler) {
+      on(event: string, handler: (data: unknown) => void) {
         this.listeners.set(event, handler);
       }
 
-      send(payload) {
+      send(payload: string) {
         sentToRealtime.push(JSON.parse(payload));
       }
 
-      emit(event, payload) {
+      emit(event: string, payload?: unknown) {
         this.listeners.get(event)?.(payload);
       }
 

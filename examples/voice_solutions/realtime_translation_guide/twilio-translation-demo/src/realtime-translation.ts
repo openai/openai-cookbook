@@ -2,8 +2,8 @@ import WebSocket from "ws";
 import {
   realtimeAudioToTwilioMedia,
   twilioMediaToRealtimeAudio,
-} from "./audio.js";
-import { logSafely } from "./logging.js";
+} from "./audio.ts";
+import { logSafely, type Logger } from "./logging.ts";
 
 export const DEFAULT_TRANSLATION_MODEL = "gpt-realtime-translate";
 export const DEFAULT_INPUT_TRANSCRIPTION_MODEL = "gpt-realtime-whisper";
@@ -32,7 +32,7 @@ export function buildTranslationUrl(model = DEFAULT_TRANSLATION_MODEL) {
   return url.toString();
 }
 
-export function buildSessionUpdate(targetLanguage) {
+export function buildSessionUpdate(targetLanguage: string) {
   return {
     type: "session.update",
     session: {
@@ -55,6 +55,17 @@ export function createRealtimeTranslationBridge({
   targetLanguage,
   WebSocketImpl = WebSocket,
   logger = console,
+}: {
+  apiKey: string | undefined;
+  model?: string;
+  sourceLabel: string;
+  target: { sendTwilioMedia(payload: string): void };
+  targetLanguage: string;
+  WebSocketImpl?: new (url: string, options: WebSocket.ClientOptions) =>
+    Pick<WebSocket, "readyState" | "send" | "close"> & {
+      on(event: string, listener: (data: unknown) => void): void;
+    };
+  logger?: Logger;
 }) {
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY is required.");
@@ -68,9 +79,9 @@ export function createRealtimeTranslationBridge({
       Authorization: `Bearer ${apiKey}`,
     },
   });
-  const pendingEvents = [];
+  const pendingEvents: string[] = [];
 
-  const sendEvent = (event) => {
+  const sendEvent = (event: { type: string; audio: string }) => {
     const payload = JSON.stringify(event);
     if (socket.readyState === 1) {
       socket.send(payload);
@@ -82,14 +93,15 @@ export function createRealtimeTranslationBridge({
   socket.on("open", () => {
     socket.send(JSON.stringify(buildSessionUpdate(targetLanguage)));
     while (pendingEvents.length > 0) {
-      socket.send(pendingEvents.shift());
+      const payload = pendingEvents.shift();
+      if (payload !== undefined) socket.send(payload);
     }
     logSafely(logger, "info", `[translation:${sourceLabel}] connected -> ${targetLanguage}`);
   });
 
   socket.on("message", (data) => {
     const text = Buffer.isBuffer(data) ? data.toString("utf8") : String(data);
-    let event;
+    let event: TranslationEvent;
     try {
       event = JSON.parse(text);
     } catch {
@@ -128,7 +140,7 @@ export function createRealtimeTranslationBridge({
   });
 
   return {
-    sendTwilioMedia(payload) {
+    sendTwilioMedia(payload: string) {
       if (!payload) {
         return;
       }
@@ -143,7 +155,17 @@ export function createRealtimeTranslationBridge({
   };
 }
 
-function transcriptDirection(eventType) {
+type TranslationEvent = {
+  type: string;
+  delta?: string;
+  transcript?: string;
+  text?: string;
+  item_id?: string;
+  response_id?: string;
+  error?: unknown;
+};
+
+function transcriptDirection(eventType: string) {
   if (INPUT_TRANSCRIPT_EVENTS.has(eventType)) {
     return "input";
   }
@@ -159,6 +181,12 @@ function logTranscriptEvent({
   logger,
   sourceLabel,
   targetLanguage,
+}: {
+  direction: ReturnType<typeof transcriptDirection>;
+  event: TranslationEvent;
+  logger: Logger;
+  sourceLabel: string;
+  targetLanguage: string;
 }) {
   if (!direction) {
     return false;
@@ -187,7 +215,7 @@ function logTranscriptEvent({
   return true;
 }
 
-function transcriptText(event) {
+function transcriptText(event: TranslationEvent) {
   if (typeof event.delta === "string") {
     return event.delta;
   }
@@ -200,7 +228,7 @@ function transcriptText(event) {
   return "";
 }
 
-function transcriptPhase(eventType) {
+function transcriptPhase(eventType: string) {
   if (eventType.endsWith(".delta")) {
     return "delta";
   }

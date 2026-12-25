@@ -5,7 +5,7 @@ import {
   mulawBase64ToPcm16,
   pcm16ToMulawBase64,
   resampleLinear,
-} from "../src/audio.js";
+} from "../src/audio.ts";
 
 describe("audio conversion", () => {
   it("round trips PCM16 through base64", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { TranslationRoom } from "../src/room.js";
+import { TranslationRoom, type Caller } from "../src/room.ts";
 
-const caller = (id, language) => ({
+const caller = (id: string, language: string): Caller => ({
   callSid: id,
   language,
   languageLabel: language,
@@ -31,7 +31,7 @@ describe("TranslationRoom", () => {
     room.removeCaller(old);
     expect(room.status().activePairs).toBe(1);
     room.handleMedia(current, "current");
-    expect(current.bridgeToPeer.sendTwilioMedia.mock.calls).toEqual([["current"]]);
+    expect(current.bridgeToPeer?.sendTwilioMedia).toHaveBeenCalledExactlyOnceWith("current");
   });
 
   it("keeps an active pair when another stream uses the same call ID", () => {
@@ -46,7 +46,7 @@ describe("TranslationRoom", () => {
     room.handleMedia(duplicate, "duplicate");
     room.removeCaller(duplicate);
     room.handleMedia(active, "current");
-    expect(active.bridgeToPeer.sendTwilioMedia.mock.calls).toEqual([["current"]]);
+    expect(active.bridgeToPeer?.sendTwilioMedia).toHaveBeenCalledExactlyOnceWith("current");
     expect(createBridge).toHaveBeenCalledTimes(2);
     expect(room.status()).toEqual({ activeCallers: 2, activePairs: 1, waiting: 0 });
   });
@@ -57,7 +57,7 @@ describe("TranslationRoom", () => {
     { failure: "second bridge and cleanup", partial: true, failClose: true },
     { failure: "second bridge, cleanup and logger", partial: true, failClose: true, failLog: true },
   ])("isolates a failure in the $failure from other calls", ({ partial, failClose, failLog }) => {
-    const createBridge = vi.fn(() => ({ close: vi.fn() }));
+    const createBridge = vi.fn((_options: unknown) => ({ close: vi.fn(), sendTwilioMedia: vi.fn() }));
     const logger = {
       warn: vi.fn(() => {
         if (failLog) throw new Error("warning failed");
@@ -69,7 +69,7 @@ describe("TranslationRoom", () => {
     room.addCaller(active);
     room.addCaller(peer);
 
-    const firstBridge = { close: vi.fn() };
+    const firstBridge = { close: vi.fn(), sendTwilioMedia: vi.fn() };
     if (failClose) {
       firstBridge.close.mockImplementation(() => {
         throw new Error("close failed");
@@ -93,12 +93,12 @@ describe("TranslationRoom", () => {
     expect(room.status()).toEqual({ activeCallers: 2, activePairs: 1, waiting: 0 });
     for (const participant of [active, peer]) {
       expect(participant.close).not.toHaveBeenCalled();
-      expect(participant.bridgeToPeer.close).not.toHaveBeenCalled();
+      expect(participant.bridgeToPeer?.close).not.toHaveBeenCalled();
     }
   });
 
   it("creates one translation bridge per direction using the listener language", () => {
-    const createBridge = vi.fn(() => ({ close: vi.fn() }));
+    const createBridge = vi.fn((_options: unknown) => ({ close: vi.fn(), sendTwilioMedia: vi.fn() }));
     const room = new TranslationRoom({ createBridge });
     room.addCaller(caller("CA1", "en"));
     room.addCaller(caller("CA2", "es"));

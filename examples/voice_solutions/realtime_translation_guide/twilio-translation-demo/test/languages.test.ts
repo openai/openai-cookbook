@@ -4,7 +4,7 @@ import {
   languageForSpeech,
   languageMenuText,
   supportedLanguages,
-} from "../src/languages.js";
+} from "../src/languages.ts";
 
 describe("language selection", () => {
   it("defines the full spoken output language menu", () => {

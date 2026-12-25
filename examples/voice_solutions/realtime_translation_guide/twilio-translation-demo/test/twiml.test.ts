@@ -6,7 +6,7 @@ import {
   languagePromptTwiml,
   rejectedCallerTwiml,
   streamTwiml,
-} from "../src/twiml.js";
+} from "../src/twiml.ts";
 
 describe("twiml", () => {
   it("prompts callers to choose their output language by speech", () => {

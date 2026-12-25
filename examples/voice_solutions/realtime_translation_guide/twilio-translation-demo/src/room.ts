@@ -1,7 +1,33 @@
-import { logSafely } from "./logging.js";
+import { logSafely, type Logger } from "./logging.ts";
+
+type Bridge = {
+  sendTwilioMedia(payload: string): void;
+  close(): void;
+};
+
+export type Caller = Bridge & {
+  callSid: string;
+  language: string;
+  languageLabel: string;
+  pairId?: string;
+  bridgeToPeer?: Bridge;
+};
+
+type RoomOptions = {
+  createBridge(options: { sourceLabel: string; target: Caller; targetLanguage: string }): Bridge;
+  logger?: Logger;
+  maxCallers?: number;
+};
 
 export class TranslationRoom {
-  constructor({ createBridge, logger = console, maxCallers = Infinity }) {
+  declare private readonly maxCallers: number;
+  declare private readonly createBridge: RoomOptions["createBridge"];
+  declare private readonly logger: Logger;
+  declare private waiting: Caller[];
+  declare private readonly callers: Map<string, Caller>;
+  declare private readonly pairs: Map<string, { id: string; a: Caller; b: Caller }>;
+
+  constructor({ createBridge, logger = console, maxCallers = Infinity }: RoomOptions) {
     this.maxCallers = maxCallers;
     this.createBridge = createBridge;
     this.logger = logger;
@@ -14,7 +40,7 @@ export class TranslationRoom {
     return this.callers.size >= this.maxCallers;
   }
 
-  addCaller(caller) {
+  addCaller(caller: Caller) {
     if (this.isFull || this.callers.has(caller.callSid)) {
       return false;
     }
@@ -37,13 +63,13 @@ export class TranslationRoom {
     return true;
   }
 
-  handleMedia(caller, payload) {
+  handleMedia(caller: Caller, payload: string) {
     if (this.callers.get(caller.callSid) === caller) {
       caller.bridgeToPeer?.sendTwilioMedia(payload);
     }
   }
 
-  removeCaller(caller) {
+  removeCaller(caller: Caller) {
     const { callSid } = caller;
     if (this.callers.get(callSid) !== caller) return;
 
@@ -77,10 +103,10 @@ export class TranslationRoom {
     };
   }
 
-  #pairCallers(a, b) {
+  #pairCallers(a: Caller, b: Caller) {
     const id = `${a.callSid}:${b.callSid}`;
-    let aBridge;
-    let bBridge;
+    let aBridge: Bridge | undefined;
+    let bBridge: Bridge;
     try {
       aBridge = this.createBridge({
         sourceLabel: a.callSid,

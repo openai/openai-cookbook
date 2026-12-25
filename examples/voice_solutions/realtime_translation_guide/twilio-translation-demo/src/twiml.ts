@@ -2,11 +2,11 @@ import {
   classifyLanguageSelection,
   languageMenuText,
   supportedLanguageListText,
-} from "./languages.js";
+} from "./languages.ts";
 
 const MAX_LANGUAGE_ATTEMPTS = 3;
 
-const xml = (value) =>
+const xml = (value: unknown) =>
   String(value ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -22,7 +22,7 @@ export function languagePromptTwiml({
   attempt = 0,
   reason = "initial",
   unsupportedLanguage,
-} = {}) {
+}: { attempt?: number; reason?: string; unsupportedLanguage?: string } = {}) {
   const nextAttempt = normalizeAttempt(attempt) + 1;
   const action = "/choose-language?attempt=" + nextAttempt;
   const prompt = promptForLanguageAttempt({ reason, unsupportedLanguage });
@@ -65,7 +65,7 @@ export function chooseLanguageTwiml({
   host,
   callSid,
   attempt = 0,
-}) {
+}: { speechResult?: string; host: string; callSid: string; attempt?: number | string }) {
   const selection = classifyLanguageSelection(speechResult);
   if (selection.status !== "supported") {
     const currentAttempt = normalizeAttempt(attempt);
@@ -76,7 +76,7 @@ export function chooseLanguageTwiml({
     return languagePromptTwiml({
       attempt: currentAttempt,
       reason: selection.status,
-      unsupportedLanguage: selection.language,
+      unsupportedLanguage: selection.status === "unsupported" ? selection.language : undefined,
     });
   }
 
@@ -89,7 +89,12 @@ export function chooseLanguageTwiml({
   });
 }
 
-export function streamTwiml({ host, callSid, language, languageLabel }) {
+export function streamTwiml({ host, callSid, language, languageLabel }: {
+  host: string;
+  callSid: string;
+  language: string;
+  languageLabel: string;
+}) {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     "<Response>",
@@ -107,7 +112,7 @@ export function streamTwiml({ host, callSid, language, languageLabel }) {
   ].join("\n");
 }
 
-function promptForLanguageAttempt({ reason, unsupportedLanguage }) {
+function promptForLanguageAttempt({ reason, unsupportedLanguage }: { reason: string; unsupportedLanguage?: string }) {
   if (reason === "unsupported" && unsupportedLanguage) {
     return (
       unsupportedLanguage +
@@ -146,7 +151,7 @@ function languageFailedTwiml() {
   ].join("\n");
 }
 
-function normalizeAttempt(attempt) {
-  const parsed = Number.parseInt(attempt, 10);
+function normalizeAttempt(attempt: number | string) {
+  const parsed = Number.parseInt(String(attempt), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }

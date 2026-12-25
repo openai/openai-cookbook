@@ -19,6 +19,7 @@ Docker image, export both API keys, and set RUN_LIVE_ISSUE=1.
 import io
 import os
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -70,7 +71,11 @@ class SampleTests(unittest.IsolatedAsyncioTestCase):
     async def test_sample_issue_prints_findings_and_removes_workspace(self):
         def launch(workspace, environment_id, remote_url):
             self.assertTrue(any(workspace.iterdir()))
-            (workspace / "investigation.md").write_text("Reproduced the issue")
+            report = workspace / "investigation.md"
+            report.write_text("In progress")
+            container.remove.side_effect = lambda force: report.write_text(
+                "Reproduced the issue"
+            )
             return container
 
         container = MagicMock()
@@ -87,6 +92,40 @@ class SampleTests(unittest.IsolatedAsyncioTestCase):
             await main.investigate_sample_issue()
         self.executor.return_value.remove.assert_called_once_with(force=True)
         self.sessions.delete.assert_awaited_once_with("session")
+
+    async def test_linked_report_is_never_posted(self):
+        def launch(workspace, environment_id, remote_url):
+            (workspace.parent / "other.md").write_text("Other findings")
+            try:
+                (workspace / "investigation.md").symlink_to("../other.md")
+            except OSError as error:
+                if getattr(error, "winerror", None) == 1314:
+                    self.skipTest("Windows requires permission to create symlinks")
+                raise
+            return self.executor.return_value
+
+        self.executor.side_effect = launch
+        event = {"issue": {"title": "Shipping"}, "repository": {"clone_url": "test"}}
+        with (
+            patch.object(
+                main, "clone_repository", side_effect=lambda url, path: path.mkdir()
+            ),
+            patch.object(main, "post_findings") as post,
+            self.assertRaisesRegex(RuntimeError, "investigation.md"),
+        ):
+            await main.handle_github_event(event)
+        post.assert_not_awaited()
+        self.assertFalse(self.executor.call_args.args[0].exists())
+        self.executor.return_value.remove.assert_called_once_with(force=True)
+        self.sessions.delete.assert_awaited_once_with("session")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires named pipes")
+    def test_report_must_be_a_regular_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            os.mkfifo(workspace / "investigation.md")
+            with self.assertRaisesRegex(RuntimeError, "investigation.md"):
+                agent.read_report(workspace)
 
     async def test_cancelled_investigation_never_prints_findings(self):
         self.events.__aiter__.return_value = [

@@ -27,7 +27,45 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from examples.agents_api.apps.github_issues import agent, main
+from examples.agents_api.apps.github_issues import agent, github, main
+
+
+class CloneRepositoryTests(unittest.TestCase):
+    def test_clones_github_repository_with_scoped_credentials(self):
+        url = "https://github.com/example-org/store_v2.py.git"
+        workspace = Path("checkout")
+        with (
+            patch.dict(os.environ, {"GITHUB_TOKEN": "test-token"}),
+            patch.object(github.subprocess, "run") as run,
+        ):
+            github.clone_repository(url, workspace)
+
+        run.assert_called_once()
+        self.assertEqual(
+            run.call_args.args[0],
+            ["git", "clone", "--depth", "1", "--", url, str(workspace)],
+        )
+        self.assertEqual(
+            run.call_args.kwargs["env"]["GIT_CONFIG_KEY_0"],
+            "http.https://github.com/.extraheader",
+        )
+
+    def test_rejects_invalid_clone_urls_before_running_git(self):
+        for url in (
+            "--upload-pack=other",
+            "file:///tmp/repo",
+            "git@github.com:example/store.git",
+            "http://github.com/example/store.git",
+            "https://github.com.example.org/example/store.git",
+            "https://github.com@example.org/example/store.git",
+            "https://github.com/example/../store.git",
+            "https://github.com/example/store.git\n",
+            None,
+        ):
+            with self.subTest(url=url), patch.object(github.subprocess, "run") as run:
+                with self.assertRaises(ValueError):
+                    github.clone_repository(url, Path("checkout"))
+                run.assert_not_called()
 
 
 class SampleTests(unittest.IsolatedAsyncioTestCase):

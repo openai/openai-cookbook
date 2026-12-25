@@ -626,6 +626,237 @@ def main():
     run_live()
 
 
+def call_with_retries(
+    label: str, func: Callable[..., Any], *args: Any, **kwargs: Any
+) -> Any:
+    kwargs.setdefault("timeout", API_TIMEOUT_SECONDS)
+    last_exc: Exception | None = None
+    for attempt in range(1, MAX_RETRIES + 2):
+        try:
+            return func(*args, **kwargs)
+        except Exception as exc:
+            last_exc = exc
+            error = describe_api_error(exc)
+            should_retry = bool(error["retryable"] and attempt <= MAX_RETRIES)
+            if not should_retry:
+                raise
+            time.sleep(min(2 ** (attempt - 1), 8))
+    raise RuntimeError(f"{label} failed after retries") from last_exc
+
+
+def handle_example_error(features: str | list[str], exc: Exception) -> None:
+    feature_list = [features] if isinstance(features, str) else features
+    error = describe_api_error(exc)
+    for feature in feature_list:
+        record_check(feature, "warn", error)
+    print_labeled_text("Result", "This live call did not complete in this environment.")
+    print_labeled_json("Response summary", error)
+
+
+def show_model_controls(client: OpenAI, model_id: str) -> None:
+    control_payload = {
+        "model": model_id,
+        "input": (
+            "For the BrightCart support assistant, explain prompt caching in exactly two labeled plain-text lines: "
+            "one latency benefit and one consistency benefit."
+        ),
+        "reasoning": {"effort": "low"},
+        "prompt_cache_key": "brightcart-support-policy-guide",
+        "prompt_cache_retention": prompt_cache_retention_for_model(model_id),
+        "service_tier": "auto",
+        "max_output_tokens": 1024,
+        "store": False,
+    }
+
+    print_request_shape(control_payload)
+    try:
+        control_response = call_with_retries(
+            "responses.create", client.responses.create, **control_payload
+        )
+        control_summary = summarize_response(control_response)
+        control_text = output_text(control_response).strip()
+        require(control_text, "Control response did not return text.")
+        status = (
+            "pass" if control_summary.get("status") in {None, "completed"} else "warn"
+        )
+        record_check(
+            "Service tier",
+            "pass" if control_summary.get("service_tier") is not None else "warn",
+            control_summary,
+        )
+        record_check("Reasoning effort", status, control_summary)
+        record_response("Service tier and prompt cache request", "text", control_text)
+        print_labeled_text("Result", control_text)
+        print_response_summary(control_summary)
+        print_key_takeaway(
+            "Model controls travel with the same request as normal input, while returned metadata can vary by endpoint."
+        )
+    except Exception as exc:
+        handle_example_error(["Service tier", "Reasoning effort"], exc)
+
+
+def describe_cache_reuse(first: dict, second: dict) -> tuple[str, str]:
+    """Report the second request's cache usage without assuming the first was cold."""
+    if any(summary["status"] != "completed" for summary in (first, second)):
+        return "warn", "Cache comparison unavailable. Both requests must complete."
+
+    totals = (first["input_tokens"], second["input_tokens"])
+    if any(type(total) is not int or total < 1024 for total in totals):
+        return "warn", "Check that both requests report at least 1,024 input tokens."
+
+    cached = second["cached_input_tokens"]
+    total = second["input_tokens"]
+    if type(cached) is not int or not 0 <= cached <= total:
+        return "warn", "The second request has missing or inconsistent cache usage."
+    if cached == 0:
+        return (
+            "miss",
+            "Cache miss. The second request reused no input tokens despite the identical prefix.",
+        )
+    return (
+        "hit",
+        f"Cache hit. The second request reused {cached:,} of {total:,} input tokens.",
+    )
+
+
+def compare_prompt_cache(client: OpenAI, model_id: str) -> None:
+    base_support_policy = [
+        "BrightCart support policy:",
+        "1. Be empathetic, concise, and specific about the customer's order.",
+        "2. Do not promise refunds, credits, or delivery dates unless the policy context supports it.",
+        "3. For damaged-item replacements, check replacement status before offering concessions.",
+        "4. If a replacement delay exceeds 48 hours, offer expedited replacement or a 15% concession subject to agent approval.",
+    ]
+    policy_reference_paragraph = (
+        "Expanded cacheable policy context: BrightCart agents should identify the customer, order ID, replacement status, "
+        "carrier scan age, promised delivery window, item category, prior concessions, and supervisor approval needs before "
+        "drafting a customer-facing answer. The assistant should preserve a calm tone, avoid unsupported promises, separate "
+        "confirmed facts from assumptions, recommend one clear next action, and document why any escalation, expedited "
+        "replacement, or concession is appropriate. Repeated policy context like this is intentionally stable across many "
+        "requests so prompt caching can reuse the prefix when the same cache key is supplied."
+    )
+    expanded_policy_context = "\n".join(
+        f"Policy reference paragraph {idx + 1}: {policy_reference_paragraph}"
+        for idx in range(32)
+    )
+    stable_support_policy = "\n".join(base_support_policy + [expanded_policy_context])
+    cache_input = [
+        {"role": "system", "content": stable_support_policy},
+        {
+            "role": "user",
+            "content": "Draft a two-sentence agent reply for Maya Chen about delayed replacement order ORDER-8831.",
+        },
+    ]
+    cache_payload = {
+        "model": model_id,
+        "input": cache_input,
+        "prompt_cache_key": "brightcart-support-policy-v1",
+        "prompt_cache_retention": prompt_cache_retention_for_model(model_id),
+        "max_output_tokens": 1024,
+        "store": False,
+    }
+
+    def send_cache_request(payload: dict[str, Any]) -> dict[str, Any]:
+        # Inspect the original usage values before the SDK converts them to typed fields.
+        response = call_with_retries(
+            "responses.create", client.responses.with_raw_response.create, **payload
+        )
+        return response.http_response.json()
+
+    print_request_shape(cache_payload)
+    try:
+        cache_response_1 = send_cache_request(cache_payload)
+        cache_response_2 = send_cache_request(cache_payload)
+        cache_summary_1 = summarize_response(cache_response_1)
+        cache_summary_2 = summarize_response(cache_response_2)
+        cache_comparison = pd.DataFrame(
+            [
+                {
+                    "request": label,
+                    "input_tokens": summary["input_tokens"],
+                    "cached_input_tokens": summary["cached_input_tokens"],
+                    "output_tokens": summary["output_tokens"],
+                    "total_tokens": summary["total_tokens"],
+                }
+                for label, summary in [
+                    ("first", cache_summary_1),
+                    ("second", cache_summary_2),
+                ]
+            ],
+            dtype=object,
+        )
+        cache_status, cache_detail = describe_cache_reuse(
+            cache_summary_1, cache_summary_2
+        )
+        cache_reply = output_text(cache_response_2).strip()
+        record_response("Prompt-cache token comparison", "table", cache_comparison)
+        record_response("Second support-policy reply", "text", cache_reply)
+
+        print_labeled_text("Result", cache_reply)
+        print_labeled_json("First request summary", cache_summary_1)
+        print_labeled_json("Second request summary", cache_summary_2)
+        print_label("Response summary")
+        display_wrapped_table(cache_comparison, max_col_width_px=260)
+        print_key_takeaway(cache_detail)
+        record_check("Prompt caching", cache_status, cache_detail)
+    except Exception as exc:
+        handle_example_error("Prompt caching", exc)
+
+
+def cleanup_stored_responses(client: OpenAI) -> None:
+    cleanup_rows = []
+    tracked_ids = list(dict.fromkeys(STORED_RESPONSE_IDS))
+
+    if not tracked_ids:
+        cleanup_rows.append(
+            {
+                "response_id": "none",
+                "status": "no stored responses tracked",
+                "detail": "",
+            }
+        )
+    elif not CLEAN_UP_STORED_RESPONSES:
+        for stored_id in tracked_ids:
+            cleanup_rows.append(
+                {
+                    "response_id": stored_id,
+                    "status": "skipped",
+                    "detail": "BEDROCK_CLEANUP_STORED_RESPONSES is disabled",
+                }
+            )
+        record_check("Stored response cleanup", "skipped", cleanup_rows)
+    else:
+        for stored_id in tracked_ids:
+            try:
+                delete_result = call_with_retries(
+                    "responses.delete", client.responses.delete, stored_id
+                )
+                cleanup_rows.append(
+                    {
+                        "response_id": stored_id,
+                        "status": "deleted",
+                        "detail": compact_text(to_dict(delete_result), 240),
+                    }
+                )
+            except Exception as exc:
+                cleanup_rows.append(
+                    {
+                        "response_id": stored_id,
+                        "status": "warn",
+                        "detail": describe_api_error(exc),
+                    }
+                )
+        cleanup_status = (
+            "pass"
+            if all(row["status"] == "deleted" for row in cleanup_rows)
+            else "warn"
+        )
+        record_check("Stored response cleanup", cleanup_status, cleanup_rows)
+
+    print_label("Stored response cleanup")
+    display_wrapped_table(pd.DataFrame(cleanup_rows), max_col_width_px=520)
+
+
 def run_live():
     RESULTS_SUMMARY.clear()
     EXAMPLE_RESPONSES.clear()
@@ -682,7 +913,7 @@ def run_live():
     EXPLICIT_MODEL = env_value("BEDROCK_MODEL")
     MODEL_ID, AVAILABLE_MODELS, MODEL_DISCOVERY_NOTE = resolve_model_id(client)
     PROMPT_CACHE_RETENTION = prompt_cache_retention_for_model(MODEL_ID)
-    PROMPT_CACHE_RETENTION_NOTE = "GPT-5.5 and later use 24h extended prompt caching; earlier GPT-5 models can use in_memory."
+    PROMPT_CACHE_RETENTION_NOTE = "This example selects 24h for GPT-5.5 and later and in_memory for earlier models."
 
     config_rows = [
         {
@@ -730,23 +961,6 @@ def run_live():
             )
         return body
 
-    def call_with_retries(
-        label: str, func: Callable[..., Any], *args: Any, **kwargs: Any
-    ) -> Any:
-        kwargs.setdefault("timeout", API_TIMEOUT_SECONDS)
-        last_exc: Exception | None = None
-        for attempt in range(1, MAX_RETRIES + 2):
-            try:
-                return func(*args, **kwargs)
-            except Exception as exc:
-                last_exc = exc
-                error = describe_api_error(exc)
-                should_retry = bool(error["retryable"] and attempt <= MAX_RETRIES)
-                if not should_retry:
-                    raise
-                time.sleep(min(2 ** (attempt - 1), 8))
-        raise RuntimeError(f"{label} failed after retries") from last_exc
-
     def create_response(**kwargs: Any) -> Any:
         kwargs.setdefault("model", MODEL_ID)
         return call_with_retries("responses.create", client.responses.create, **kwargs)
@@ -756,25 +970,10 @@ def run_live():
             "responses.retrieve", client.responses.retrieve, response_id
         )
 
-    def delete_response(response_id: str) -> Any:
-        return call_with_retries(
-            "responses.delete", client.responses.delete, response_id
-        )
-
     def remember_stored_response(response: Any) -> None:
         response_id = getattr(response, "id", None) or to_dict(response).get("id")
         if response_id:
             STORED_RESPONSE_IDS.append(response_id)
-
-    def handle_example_error(features: str | list[str], exc: Exception) -> None:
-        feature_list = [features] if isinstance(features, str) else features
-        error = describe_api_error(exc)
-        for feature in feature_list:
-            record_check(feature, "warn", error)
-        print_labeled_text(
-            "Result", "This live call did not complete in this environment."
-        )
-        print_labeled_json("Response summary", error)
 
     def build_curl_command(payload: dict[str, Any]) -> str:
         body = json.dumps(payload)
@@ -952,57 +1151,6 @@ def run_live():
         except Exception as exc:
             handle_example_error(
                 ["Responses lifecycle", "Response schema", "Usage metadata"], exc
-            )
-
-        control_payload = {
-            "model": MODEL_ID,
-            "input": (
-                "For the BrightCart support assistant, explain prompt caching in exactly two labeled plain-text lines: "
-                "one latency benefit and one consistency benefit."
-            ),
-            "reasoning": {"effort": "low"},
-            "prompt_cache_key": "brightcart-support-policy-guide",
-            "prompt_cache_retention": PROMPT_CACHE_RETENTION,
-            "service_tier": "auto",
-            "max_output_tokens": 1024,
-            "store": False,
-        }
-
-        print_request_shape(control_payload)
-        try:
-            control_response = create_response(**control_payload)
-            control_summary = summarize_response(control_response)
-            control_text = output_text(control_response).strip()
-            require(control_text, "Control response did not return text.")
-            status = (
-                "pass"
-                if control_summary.get("status") in {None, "completed"}
-                else "warn"
-            )
-            record_check(
-                "Prompt caching",
-                "pass"
-                if control_summary.get("cached_input_tokens") is not None
-                else "warn",
-                control_summary,
-            )
-            record_check(
-                "Service tier",
-                "pass" if control_summary.get("service_tier") is not None else "warn",
-                control_summary,
-            )
-            record_check("Reasoning effort", status, control_summary)
-            record_response(
-                "Service tier and prompt cache request", "text", control_text
-            )
-            print_labeled_text("Result", control_text)
-            print_response_summary(control_summary)
-            print_key_takeaway(
-                "Model controls travel with the same request as normal input, while returned metadata can vary by endpoint."
-            )
-        except Exception as exc:
-            handle_example_error(
-                ["Prompt caching", "Service tier", "Reasoning effort"], exc
             )
 
     def structured_output():
@@ -1868,107 +2016,6 @@ def run_live():
         except Exception as exc:
             handle_example_error("Encrypted reasoning", exc)
 
-    def caching():
-        base_support_policy = [
-            "BrightCart support policy:",
-            "1. Be empathetic, concise, and specific about the customer's order.",
-            "2. Do not promise refunds, credits, or delivery dates unless the policy context supports it.",
-            "3. For damaged-item replacements, check replacement status before offering concessions.",
-            "4. If a replacement delay exceeds 48 hours, offer expedited replacement or a 15% concession subject to agent approval.",
-        ]
-        policy_reference_paragraph = (
-            "Expanded cacheable policy context: BrightCart agents should identify the customer, order ID, replacement status, "
-            "carrier scan age, promised delivery window, item category, prior concessions, and supervisor approval needs before "
-            "drafting a customer-facing answer. The assistant should preserve a calm tone, avoid unsupported promises, separate "
-            "confirmed facts from assumptions, recommend one clear next action, and document why any escalation, expedited "
-            "replacement, or concession is appropriate. Repeated policy context like this is intentionally stable across many "
-            "requests so prompt caching can reuse the prefix when the same cache key is supplied."
-        )
-        expanded_policy_context = "\n".join(
-            f"Policy reference paragraph {idx + 1}: {policy_reference_paragraph}"
-            for idx in range(32)
-        )
-        stable_support_policy = "\n".join(
-            base_support_policy + [expanded_policy_context]
-        )
-        cache_input = [
-            {"role": "system", "content": stable_support_policy},
-            {
-                "role": "user",
-                "content": "Draft a two-sentence agent reply for Maya Chen about delayed replacement order ORDER-8831.",
-            },
-        ]
-        estimated_cache_input_words = len(json.dumps(cache_input).split())
-        require(
-            estimated_cache_input_words > 2048,
-            f"Prompt-cache input should be over 2048 words; found {estimated_cache_input_words}.",
-        )
-        cache_payload = {
-            "model": MODEL_ID,
-            "input": cache_input,
-            "prompt_cache_key": "brightcart-support-policy-v1",
-            "prompt_cache_retention": PROMPT_CACHE_RETENTION,
-            "max_output_tokens": 1024,
-            "store": False,
-        }
-
-        print_request_shape(cache_payload)
-        print_labeled_json(
-            "Prompt-cache input size",
-            {
-                "estimated_input_words": estimated_cache_input_words,
-                "target_minimum_tokens": 2048,
-            },
-        )
-        try:
-            cache_response_1 = create_response(**cache_payload)
-            cache_response_2 = create_response(**cache_payload)
-            cache_summary_1 = summarize_response(cache_response_1)
-            cache_summary_2 = summarize_response(cache_response_2)
-            cache_comparison = pd.DataFrame(
-                [
-                    {
-                        "request": "first",
-                        "input_tokens": cache_summary_1.get("input_tokens"),
-                        "cached_input_tokens": cache_summary_1.get(
-                            "cached_input_tokens"
-                        ),
-                        "output_tokens": cache_summary_1.get("output_tokens"),
-                        "total_tokens": cache_summary_1.get("total_tokens"),
-                    },
-                    {
-                        "request": "second",
-                        "input_tokens": cache_summary_2.get("input_tokens"),
-                        "cached_input_tokens": cache_summary_2.get(
-                            "cached_input_tokens"
-                        ),
-                        "output_tokens": cache_summary_2.get("output_tokens"),
-                        "total_tokens": cache_summary_2.get("total_tokens"),
-                    },
-                ]
-            )
-            record_check(
-                "Prompt caching",
-                "pass"
-                if cache_summary_2.get("cached_input_tokens") is not None
-                else "warn",
-                {"first": cache_summary_1, "second": cache_summary_2},
-            )
-            cache_reply = output_text(cache_response_2).strip()
-            record_response("Prompt-cache token comparison", "table", cache_comparison)
-            record_response("Cached support-policy reply", "text", cache_reply)
-
-            print_labeled_text("Result", cache_reply)
-            print_labeled_json("First request summary", cache_summary_1)
-            print_labeled_json("Second request summary", cache_summary_2)
-            print_label("Response summary")
-            display_wrapped_table(cache_comparison, max_col_width_px=260)
-            print_key_takeaway(
-                "cached_input_tokens is the metadata field to inspect for prompt-cache reuse."
-            )
-        except Exception as exc:
-            handle_example_error("Prompt caching", exc)
-
     def background():
         backlog = """
         Same-day BrightCart support backlog:
@@ -2174,65 +2221,17 @@ def run_live():
     try:
         preflight()
         text_and_lifecycle()
+        show_model_controls(client, MODEL_ID)
         structured_output()
         tool_calls()
         direct_file()
         conversation_state()
-        caching()
+        compare_prompt_cache(client, MODEL_ID)
         background()
         runtime_checks()
     finally:
         http.close()
-        cleanup_rows = []
-        tracked_ids = list(dict.fromkeys(STORED_RESPONSE_IDS))
-
-        if not tracked_ids:
-            cleanup_rows.append(
-                {
-                    "response_id": "none",
-                    "status": "no stored responses tracked",
-                    "detail": "",
-                }
-            )
-        elif not CLEAN_UP_STORED_RESPONSES:
-            for stored_id in tracked_ids:
-                cleanup_rows.append(
-                    {
-                        "response_id": stored_id,
-                        "status": "skipped",
-                        "detail": "BEDROCK_CLEANUP_STORED_RESPONSES is disabled",
-                    }
-                )
-            record_check("Stored response cleanup", "skipped", cleanup_rows)
-        else:
-            for stored_id in tracked_ids:
-                try:
-                    delete_result = delete_response(stored_id)
-                    cleanup_rows.append(
-                        {
-                            "response_id": stored_id,
-                            "status": "deleted",
-                            "detail": compact_text(to_dict(delete_result), 240),
-                        }
-                    )
-                except Exception as exc:
-                    cleanup_rows.append(
-                        {
-                            "response_id": stored_id,
-                            "status": "warn",
-                            "detail": describe_api_error(exc),
-                        }
-                    )
-            cleanup_status = (
-                "pass"
-                if all(row["status"] == "deleted" for row in cleanup_rows)
-                else "warn"
-            )
-            record_check("Stored response cleanup", cleanup_status, cleanup_rows)
-
-        print_label("Stored response cleanup")
-        display_wrapped_table(pd.DataFrame(cleanup_rows), max_col_width_px=520)
-
+        cleanup_stored_responses(client)
         client.close()
         summary_df = pd.DataFrame(RESULTS_SUMMARY)
         print_label("Run summary")

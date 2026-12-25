@@ -1,3 +1,10 @@
+export function eventStatus(event) {
+  if (event.level === "error") return "Error";
+  if (event.metadata?.capture_status === "running") return "Running";
+  if (event.metadata?.capture_status === "incomplete") return "Incomplete";
+  return "Complete";
+}
+
 export function errorLabel(count) {
   return `${count} error${count === 1 ? "" : "s"}`;
 }

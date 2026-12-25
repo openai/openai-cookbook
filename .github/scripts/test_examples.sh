@@ -30,6 +30,8 @@ run_uv() {
   run_example_312() {
     uv run --python 3.12 --isolated --no-env-file "$@"
   }
+  run_example_312 --with-requirements examples/partners/AWS/bedrock-requirements.txt \
+    python -m unittest discover -s examples/partners/AWS/tests -p test_bedrock_prompt_caching.py
   (cd examples/partners/AWS
     run_example_312 --with-requirements prior_authorization_agentcore/requirements.txt python test_prior_authorization.py
     run_example_312 --with-requirements aml-requirements.txt python test_aml_review.py
@@ -227,13 +229,15 @@ run_script examples/test_skills_in_api.py
   cd examples/agents_sdk/deployment_manager
   test -f tests/test_request_validation.py
   run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
-  for suite in test_timeline test_run_errors; do
+  for suite in test_timeline test_run_errors test_trace_store; do
     test -f "tests/$suite.py"
     run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p "$suite.py" -v
   done
   files=(app/main.py scripts/start_manager.py tests/test_request_validation.py)
   run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
   run_uv --isolated --locked ruff format --check "${files[@]}"
+  run_uv --isolated --locked --no-dev python -m unittest tests.test_trace_capture -v
+  node --test tests/runList.test.js
 )
 
 # Discovery puts the example's own modules on the import path. Guard against

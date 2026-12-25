@@ -79,7 +79,9 @@ The Responses API can store a response and retrieve it later by ID. This pattern
 
 Model controls travel alongside the normal input. This request combines `reasoning.effort`, `service_tier`, `prompt_cache_key`, and `prompt_cache_retention` so you can see how operational controls and prompt-cache metadata appear in the same response schema as ordinary text output. Inspect `service_tier`, `cached_input_tokens`, reasoning token metadata, and total token usage.
 
-Note: This example uses `PROMPT_CACHE_RETENTION` instead of hard-coding `prompt_cache_retention`. The value is `in_memory` for `openai.gpt-5.4`, and `24h` for `openai.gpt-5.5` and later models because those models require extended prompt caching.
+This short request shows where to find cache usage. Section 7 compares two requests to check for reuse.
+
+The script selects `prompt_cache_retention` from the model ID. It uses `in_memory` for `openai.gpt-5.4` and `24h` for `openai.gpt-5.5`, which requires extended prompt caching.
 
 ## 3. Generate Structured JSON
 
@@ -147,15 +149,15 @@ Reasoning-capable models may return reasoning items and encrypted reasoning cont
 
 Official docs: [Reasoning models](https://developers.openai.com/api/docs/guides/reasoning) describes reasoning models and reasoning effort in Responses workflows.
 
-## 7. Use Prompt Caching
+## 7. Use prompt caching
 
-Prompt caching improves latency and cost when requests share an exact static prefix.
+[Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html#prompt-caching-openai) can reduce input costs and latency by reusing matching prefixes of at least 1,024 tokens for `openai.gpt-5.4` and `openai.gpt-5.5`. Caching is automatic. Put stable instructions first and the customer question last. If the question changes, the earlier policy text can still be eligible for reuse.
 
-### 7.1 Compare Two Cache-Keyed Requests
+### 7.1 Compare two requests with the same cache key
 
-This section places stable BrightCart policy text at the beginning of the input, sends the same request twice with a `prompt_cache_key`, and compares token metadata. Inspect `cached_input_tokens` on the second response when the endpoint returns cache details.
+Send the same BrightCart policy and question twice. A shared `prompt_cache_key` helps route related requests, but even identical requests can miss the cache. The first request can also hit a cache populated by an earlier run.
 
-Note: `PROMPT_CACHE_RETENTION` is selected from the active `MODEL_ID`. It uses `24h` for `openai.gpt-5.5` and later models, and `in_memory` for `openai.gpt-5.4`.
+Check `usage.input_tokens_details.cached_tokens`, shown here as `cached_input_tokens`. A valid positive count on the second request means a cache hit (`hit`). Zero means a cache miss (`miss`). The comparison reports `warn` if either request fails to complete or the usage data can’t confirm the result.
 
 ## 8. Run Background Work
 
@@ -177,4 +179,4 @@ Operational smoke checks are lightweight setup checks, not a load test or servic
 
 Stored responses created by lifecycle, stateful continuation, and background examples are tracked in `STORED_RESPONSE_IDS`. This final step attempts to delete stored responses when cleanup is enabled, then prints the run summary and example-response gallery. Inspect warnings first; they usually identify endpoint configuration, model availability, or feature-support differences.
 
-[View the original notebook and its saved content](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/examples/partners/AWS/openai_models_with_amazon_bedrock.ipynb).
+[View the original notebook and its saved content](https://github.com/openai/openai-cookbook/blob/91598c2907c417b50952afb17abee706e28a3e19/examples/partners/AWS/openai_models_with_amazon_bedrock.ipynb).

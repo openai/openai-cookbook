@@ -1228,7 +1228,8 @@
       "examples/partners/AWS/bedrock-requirements.txt"
     ],
     "tests": [
-      "examples/partners/AWS/test_bedrock_responses.py"
+      "examples/partners/AWS/test_bedrock_responses.py",
+      "examples/partners/AWS/tests/test_bedrock_prompt_caching.py"
     ]
   },
   {

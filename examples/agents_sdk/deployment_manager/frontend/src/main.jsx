@@ -21,7 +21,7 @@ import {
   Trash2,
 } from "lucide-react";
 import openaiLogo from "./openai-logomark.svg";
-import { errorLabel, runList } from "./runList.js";
+import { errorLabel, eventStatus, runList } from "./runList.js";
 import "./styles.css";
 
 const views = ["apps", "traces", "logs", "system"];
@@ -1520,7 +1520,7 @@ function EventDetailContent({ event }) {
     ["Source", traceLabel(event.source)],
     ["Type", event.type || "-"],
     ["Time", formatTraceTime(event.timestamp) || "-"],
-    ["Status", event.level === "error" ? "Error" : "Complete"],
+    ["Status", eventStatus(event)],
   ];
   const summary = event.message || event.summary || event.error || "No summary recorded for this event.";
   const rawEventJson = JSON.stringify(event, null, 2);

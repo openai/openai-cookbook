@@ -26,7 +26,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from examples.agents_api.apps.data_analyst import main
 from examples.agents_api.apps.data_analyst.agent import DEFAULT_MODEL, DataAnalyst
+from examples.agents_api.apps.data_analyst.memory import MemoryStore
 from examples.agents_api.apps.data_analyst.warehouse import Warehouse
+
+NOTE = "Monthly active user counts exclude internal accounts."
 
 
 def turn(answer="Five signups were paid."):
@@ -281,6 +284,44 @@ class BrowserTests(unittest.TestCase):
         response = self.http.post("/api/ask", json={"question": "Count signups."})
         self.assertEqual(response.status_code, 502)
         self.assertNotIn("private detail", response.text)
+
+
+class MemorySearchTests(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.store = MemoryStore(Path(directory) / "memories.json")
+        self.region_notes = [
+            f"Region {region} reports local currency." for region in range(10)
+        ]
+        for note in self.region_notes:
+            self.store.save({"note": note, "scope": "team"})
+        self.store.save({"note": NOTE, "scope": "team"})
+
+    def search(self, query):
+        return [
+            memory["note"] for memory in self.store.search({"query": query})["memories"]
+        ]
+
+    def test_field_names_do_not_crowd_out_the_matching_note(self):
+        self.assertEqual(self.search("monthly active user"), [NOTE])
+
+    def test_stored_metadata_does_not_match_unrelated_notes(self):
+        for query in ("team churn", "not churn"):
+            with self.subTest(query=query):
+                self.assertEqual(self.search(query), [])
+
+    def test_json_escapes_do_not_crowd_out_the_matching_note(self):
+        for region in range(10):
+            self.store.save({"note": f"Region {region}\nETL runs daily."})
+        correction = "Net revenue excludes taxes."
+        self.store.save({"note": correction})
+        self.assertEqual(self.search("net revenue"), [correction])
+
+    def test_empty_and_filtered_queries_return_first_ten_in_saved_order(self):
+        self.store.save({"note": "Region 10 reports local currency."})
+        for query in ("", "region"):
+            with self.subTest(query=query):
+                self.assertEqual(self.search(query), self.region_notes)
 
 
 if __name__ == "__main__":

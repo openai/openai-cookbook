@@ -1,3 +1,5 @@
+import { logSafely } from "./logging.js";
+
 export class TranslationRoom {
   constructor({ createBridge, logger = console, maxCallers = Infinity }) {
     this.maxCallers = maxCallers;
@@ -24,7 +26,7 @@ export class TranslationRoom {
     );
     if (!waitingCaller) {
       this.waiting.push(caller);
-      this.logger.info?.(`[room] ${caller.callSid} waiting in ${caller.language}`);
+      logSafely(this.logger, "info", `[room] ${caller.callSid} waiting in ${caller.language}`);
       return true;
     }
 
@@ -77,22 +79,43 @@ export class TranslationRoom {
 
   #pairCallers(a, b) {
     const id = `${a.callSid}:${b.callSid}`;
+    let aBridge;
+    let bBridge;
+    try {
+      aBridge = this.createBridge({
+        sourceLabel: a.callSid,
+        target: b,
+        targetLanguage: b.language,
+      });
+      bBridge = this.createBridge({
+        sourceLabel: b.callSid,
+        target: a,
+        targetLanguage: a.language,
+      });
+    } catch (error) {
+      this.callers.delete(a.callSid);
+      this.callers.delete(b.callSid);
+      // A failed close must not prevent the remaining cleanup or mask setup failure.
+      for (const resource of [aBridge, a, b]) {
+        try {
+          resource?.close?.();
+        } catch (closeError) {
+          logSafely(this.logger, "warn", "[room] cleanup failed", closeError);
+        }
+      }
+      throw error;
+    }
+
     a.pairId = id;
     b.pairId = id;
-    a.bridgeToPeer = this.createBridge({
-      sourceLabel: a.callSid,
-      target: b,
-      targetLanguage: b.language,
-    });
-    b.bridgeToPeer = this.createBridge({
-      sourceLabel: b.callSid,
-      target: a,
-      targetLanguage: a.language,
-    });
+    a.bridgeToPeer = aBridge;
+    b.bridgeToPeer = bBridge;
 
     const pair = { id, a, b };
     this.pairs.set(id, pair);
-    this.logger.info?.(
+    logSafely(
+      this.logger,
+      "info",
       `[room] paired ${a.callSid} (${a.language}) <-> ${b.callSid} (${b.language})`,
     );
   }

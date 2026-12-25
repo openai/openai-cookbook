@@ -163,23 +163,35 @@ Load the generated JSON and apply the application's validation:
 
 ```python
 import json
-from examples.agents_api.apps.document_review.agent import validate_review
+from examples.agents_api.apps.document_review.agent import load_review
 
 reviews = []
 for document in sorted(input_directory.iterdir()):
     if not document.is_file():
         continue
-    report = json.loads((output_directory / f"{document.stem}.json").read_text())
-    validate_review(report, document.name)
+    report = load_review(output_directory / f"{document.stem}.json", document.name)
     reviews.append({"report": report, "status": "awaiting_approval"})
 
 summary = json.loads((output_directory / "summary.json").read_text())
 ```
 
-For invoices, validation recomputes the total from extracted line items and
-shipping. It cannot establish that extraction matched the original document;
-that still needs review. The included invoice should flag a $900 overcharge,
-a missing purchase order, and changed bank details.
+For invoices, the reviewer records the printed subtotal in
+`calculation.stated_subtotal`. The app independently sums the line items and
+adds shipping to check `calculated_total`. It then checks that `difference`
+equals the stated amount due minus the calculated total. If converting a JSON
+number to a Python float would change its value, `load_review` keeps its digits
+as a string for exact decimal comparisons.
+
+If the printed subtotal differs from the line sum or the final difference is
+nonzero, the reviewer must set `decision` to `escalated`. For example, an
+invoice with $100 in line items and $10 in shipping correctly lists $110 due.
+A printed subtotal of $999 still requires escalation, even though `difference`
+is zero. If the document omits the subtotal, the reviewer must supply `null`
+and choose `needs_info` or `escalated`.
+
+A person must still check the extracted values against the original document.
+The included invoice should flag a $900 overcharge, a missing purchase order,
+and changed bank details.
 
 ### 5. Keep the artifacts and release compute
 

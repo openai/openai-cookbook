@@ -728,20 +728,6 @@ def docker_containers(
     return containers
 
 
-def docker_logs(container_id: str, limit: int = 200) -> str:
-    try:
-        completed = subprocess.run(
-            ["docker", "logs", "--tail", str(limit), container_id],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        return ""
-    return (completed.stdout or "") + (completed.stderr or "")
-
-
 def _inspect_labels(container_id: str) -> dict[str, str]:
     if not container_id:
         return {}

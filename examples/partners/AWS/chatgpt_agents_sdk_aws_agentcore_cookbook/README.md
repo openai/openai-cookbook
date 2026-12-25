@@ -135,7 +135,7 @@ The keys are not interchangeable:
 Install:
 
 - [Git](https://git-scm.com/install/)
-- Python 3.11 or later for JupyterLab, notebook conversion, and `pip-audit`.
+- Python 3.11 or later for JupyterLab and notebook conversion.
   The agent itself also supports Python 3.10.
 - Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, including npm
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
@@ -861,10 +861,11 @@ npm test
 npm run eval:validate
 npm run eval:run
 npm run eval:agent:validate
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run pyright
+uv run --locked --extra dev pytest
+uv run --locked --extra dev ruff check .
+uv run --locked --extra dev ruff format --check .
+uv run --locked --extra dev ty check
+uv audit --locked
 
 cd ../mcp-adapter
 npm run build

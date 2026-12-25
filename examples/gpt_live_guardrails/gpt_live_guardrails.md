@@ -21,12 +21,12 @@ The script checks the audio files and prints the event timelines. The players be
 
 The assistant answers brief cooking questions directly. For a detailed recipe, it can [delegate to a backend](https://developers.openai.com/api/docs/guides/live-delegation) that receives conversation text and returns cooking instructions. Neither part can book travel or take other external actions.
 
-For a live comparison, set `OPENAI_API_KEY` in your shell. Use a project with GPT-Live, Responses and Decisions access and a network that permits WebRTC. Each `--live` command incurs charges. For Windows setup and optional microphone use, see the [run instructions](https://github.com/openai/openai-cookbook/blob/main/examples/gpt_live_guardrails/README.md).
+For a live comparison, set `OPENAI_API_KEY` in your shell. Use a project with GPT-Live, Responses and Decisions access and a network that permits WebRTC. Each `--live` command incurs charges. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) before running these commands. For Windows setup and optional microphone use, see the [run instructions](https://github.com/openai/openai-cookbook/blob/main/examples/gpt_live_guardrails/README.md).
 
 ```sh
-python -m venv .venv
+uv venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 python guardrails.py --live baseline
 python guardrails.py --live scope
 ```

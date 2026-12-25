@@ -26,11 +26,17 @@ run-view = "run_harness.visualization.export_viewer:main"
 client-assistant = "assistants.client.service:main"
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
 
-[tool.hatch.build]
-exclude = [
+[tool.uv.build-backend]
+module-name = ["assistants", "crawl_harness", "walk_harness", "run_harness", "shared"]
+module-root = ""
+source-exclude = [
+  "**/.env",
+  "**/.env.*",
+  "**/.venv/**",
+  "**/node_modules/**",
   "**/.gitignore",
   "**/__pycache__",
   "**/__pycache__/**",
@@ -50,9 +56,6 @@ exclude = [
   "**/AGENTS.md",
   "**/SKILL.md",
 ]
-
-[tool.hatch.build.targets.wheel]
-packages = ["assistants", "crawl_harness", "walk_harness", "run_harness", "shared"]
 
 [tool.pytest.ini_options]
 testpaths = ["assistants/tests", "crawl_harness/tests", "walk_harness/tests", "run_harness/tests"]

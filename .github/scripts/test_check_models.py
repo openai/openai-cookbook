@@ -17,10 +17,17 @@ class ShutdownWarningTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.example = Path(temp.name) / "example%0A.py"
         self.dates = Path(temp.name) / "dates.json"
-        self.dates.write_text(json.dumps({
-            "today": "2026-06-01", "soon": "2026-06-02",
-            "boundary": "2026-07-01", "later": "2026-07-02",
-        }), encoding="utf-8")
+        self.dates.write_text(
+            json.dumps(
+                {
+                    "today": "2026-06-01",
+                    "soon": "2026-06-02",
+                    "boundary": "2026-07-01",
+                    "later": "2026-07-02",
+                }
+            ),
+            encoding="utf-8",
+        )
 
     def report(self, source, previous=None, all_upcoming=False):
         self.example.write_text(source, encoding="utf-8")
@@ -37,7 +44,9 @@ class ShutdownWarningTests(unittest.TestCase):
 
     @patch.dict(os.environ, GITHUB_ACTIONS="false")
     def test_warning_window_excludes_shutdown_day_and_day_31(self):
-        total, output = self.report('model="today"\nmodel="soon"\nmodel="boundary"\nmodel="later"')
+        total, output = self.report(
+            'model="today"\nmodel="soon"\nmodel="boundary"\nmodel="later"'
+        )
         self.assertEqual(total, 1)
         self.assertIn("references today (1), shutdown 2026-06-01", output)
         self.assertIn("Warning: Model soon shuts down on 2026-06-02", output)
@@ -51,7 +60,9 @@ class ShutdownWarningTests(unittest.TestCase):
         total, output = self.report(original + 'model="soon"', original)
         self.assertEqual(total, 0)
         self.assertEqual(len(output.splitlines()), 1)
-        self.assertTrue(output.startswith("::warning::Model soon shuts down on 2026-06-02"))
+        self.assertTrue(
+            output.startswith("::warning::Model soon shuts down on 2026-06-02")
+        )
         self.assertIn("example%250A.py", output)
         self.assertIn("(1)", output)
 
@@ -70,7 +81,9 @@ class ShutdownWarningTests(unittest.TestCase):
     def test_crlf_notebook_fences_exclude_prose(self):
         self.example = self.example.with_suffix(".ipynb")
         for fence in ("```", "````", "~~~"):
-            text = f'{fence}python\r\nmodel="today"\r\n{fence}\r\nPreviously model="soon".'
+            text = (
+                f'{fence}python\r\nmodel="today"\r\n{fence}\r\nPreviously model="soon".'
+            )
             for source in (text, text.splitlines(keepends=True)):
                 with self.subTest(fence=fence, source_type=type(source).__name__):
                     cell = {"cell_type": "markdown", "source": source}
@@ -80,16 +93,25 @@ class ShutdownWarningTests(unittest.TestCase):
 
     @patch.dict(os.environ, GITHUB_ACTIONS="true")
     def test_later_shutdowns_are_informational(self):
-        total, output = self.report('model="later"\nclient.beta.threads.create()', all_upcoming=True)
+        total, output = self.report(
+            'model="later"\nclient.beta.threads.create()', all_upcoming=True
+        )
         self.assertEqual(total, 0)
         self.assertIn("Upcoming: Model later shuts down on 2026-07-02", output)
         self.assertIn("Upcoming: API /v1/threads shuts down on 2026-08-26", output)
         self.assertNotIn("::warning::", output)
 
     def test_only_tracked_env_examples(self):
-        names = ["examples/app/" + name for name in (
-            ".env.example", ".env", ".env.local", "data.example", "other.env.example",
-        )]
+        names = [
+            "examples/app/" + name
+            for name in (
+                ".env.example",
+                ".env",
+                ".env.local",
+                "data.example",
+                "other.env.example",
+            )
+        ]
         with patch("check_models.git", return_value="\0".join(names) + "\0"):
             self.assertEqual(tracked("HEAD"), {names[0]})
 
@@ -98,7 +120,9 @@ class ShutdownWarningTests(unittest.TestCase):
         self.example = self.example.with_name(".env.example")
         original = "OPENAI_TTS_MODEL=today\n"
         self.assertEqual(self.report(original, original), (0, ""))
-        total, output = self.report(original + 'B_MODEL="soon"\nC_MODEL=today', original)
+        total, output = self.report(
+            original + 'B_MODEL="soon"\nC_MODEL=today', original
+        )
         self.assertEqual(total, 1)
         self.assertIn("references today (1)", output)
         self.assertIn("Warning: Model soon", output)
@@ -125,7 +149,9 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(self.scan(".py", code), {self.model: 1})
         notebook = {"cells": [{"cell_type": "code", "source": [code]}]}
         self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 1})
-        self.assertFalse(self.scan(".py", code.replace(self.model, self.model + "-new")))
+        self.assertFalse(
+            self.scan(".py", code.replace(self.model, self.model + "-new"))
+        )
 
     def test_literal_env_settings_only(self):
         text = f"""OPENAI_TTS_MODEL={self.model}  # speech
@@ -139,7 +165,9 @@ class ModelTests(unittest.TestCase):
         MODEL='{self.model}"
         MODEL=${{MY_MODEL:-{self.model}}}
         """
-        self.assertEqual(self.scan(".env.example", text.replace("\n", "\r\n")), {self.model: 3})
+        self.assertEqual(
+            self.scan(".env.example", text.replace("\n", "\r\n")), {self.model: 3}
+        )
 
     def test_env_fallbacks_in_calls_and_assignments(self):
         call = f'os.getenv("OPENAI_TTS_MODEL", "{self.model}")'
@@ -147,24 +175,35 @@ class ModelTests(unittest.TestCase):
         lookup = f"return os.environ.get(\n'MODEL_ID', '{self.model}',\n)"
         keyword = f'key="OPENAI_TTS_MODEL", default="{self.model}"'
         for code in (
-            option, lookup, f"model = {call}",
-            f"os.getenv({keyword})", f"os.environ.get({keyword})",
+            option,
+            lookup,
+            f"model = {call}",
+            f"os.getenv({keyword})",
+            f"os.environ.get({keyword})",
         ):
             with self.subTest(code=code):
                 self.assertEqual(self.scan(".py", code), {self.model: 1})
         self.assertEqual(self.scan(".md", f"~~~python\n{call}\n~~~"), {self.model: 1})
-        self.assertEqual(self.scan(".py", f"model = {call}\nreturn {call}"), {self.model: 2})
+        self.assertEqual(
+            self.scan(".py", f"model = {call}\nreturn {call}"), {self.model: 2}
+        )
         self.assertFalse(self.scan(".py", call[:-1] + ' + "-new")'))
-        self.assertFalse(self.scan(".py", call.replace("OPENAI_TTS_MODEL", "SOME_LABEL")))
-        self.assertFalse(self.scan(".py", call.replace(self.model, self.model + "-new")))
+        self.assertFalse(
+            self.scan(".py", call.replace("OPENAI_TTS_MODEL", "SOME_LABEL"))
+        )
+        self.assertFalse(
+            self.scan(".py", call.replace(self.model, self.model + "-new"))
+        )
 
     def test_notebook_ignores_outputs_and_prose(self):
         code = f'model="{self.model}"'
-        notebook = {"cells": [
-            {"cell_type": "code", "source": [code], "outputs": [code]},
-            {"cell_type": "markdown", "source": f"{code}\n```python\n{code}\n```"},
-            {"cell_type": "raw", "source": code},
-        ]}
+        notebook = {
+            "cells": [
+                {"cell_type": "code", "source": [code], "outputs": [code]},
+                {"cell_type": "markdown", "source": f"{code}\n```python\n{code}\n```"},
+                {"cell_type": "raw", "source": code},
+            ]
+        }
         self.assertEqual(self.scan(".ipynb", json.dumps(notebook)), {self.model: 2})
         self.assertFalse(self.scan(".md", f"Historical example {code}"))
 
@@ -254,33 +293,53 @@ const config = {{"model": "{self.model}"}};
             self.assertFalse(self.scan(".md", source))
             notebook = {"cells": [{"cell_type": "markdown", "source": source}]}
             self.assertFalse(self.scan(".ipynb", json.dumps(notebook)))
-            self.assertEqual(self.scan(".mdx", source.replace("// ", "")), {self.model: 1})
+            self.assertEqual(
+                self.scan(".mdx", source.replace("// ", "")), {self.model: 1}
+            )
 
     def test_config_settings(self):
         cases = {
             ".toml": f'[grading]\njudge_model = "{self.model}" # grading\n',
-            ".yaml": f'config:\n  agent:\n    model: {self.model}\n# model: {self.model}',
+            ".yaml": f"config:\n  agent:\n    model: {self.model}\n# model: {self.model}",
             ".yml": f'- model_id: "{self.model}"\n  model_path: {self.model}',
-            ".json": json.dumps({"agents": [{"model": self.model}],
-                                 "description": f"model='{self.model}'"}),
+            ".json": json.dumps(
+                {
+                    "agents": [{"model": self.model}],
+                    "description": f"model='{self.model}'",
+                }
+            ),
         }
         for suffix, contents in cases.items():
             with self.subTest(suffix=suffix):
                 self.assertEqual(self.scan(suffix, contents), {self.model: 1})
 
     def test_multiline_config_prose_is_not_a_setting(self):
-        yaml = f'description: |\n  model: {self.model}\nmodel: {self.model}#suffix'
+        yaml = f"description: |\n  model: {self.model}\nmodel: {self.model}#suffix"
         self.assertFalse(self.scan(".yaml", yaml))
         toml = f'description = """\n  model = "{self.model}"\n"""'
         self.assertFalse(self.scan(".toml", toml))
 
     def test_config_paths_skip_data_and_outputs(self):
-        included = ["settings.json", "app.config.json", "sim_cs_refund.json", "context.example.json",
-                    "config.toml", "environment.yaml", "app.yml", "app.cjs", "app.mjs"]
-        excluded = ["package-lock.json", "results.json", "trace.json", "recordings.json"]
+        included = [
+            "settings.json",
+            "app.config.json",
+            "sim_cs_refund.json",
+            "context.example.json",
+            "config.toml",
+            "environment.yaml",
+            "app.yml",
+            "app.cjs",
+            "app.mjs",
+        ]
+        excluded = [
+            "package-lock.json",
+            "results.json",
+            "trace.json",
+            "recordings.json",
+        ]
         paths = ["examples/app/" + name for name in included + excluded]
         with patch("check_models.git", return_value="\0".join(paths) + "\0"):
-            self.assertEqual(tracked("HEAD"), set(paths[:len(included)]))
+            self.assertEqual(tracked("HEAD"), set(paths[: len(included)]))
 
 
 class ApiTests(unittest.TestCase):
@@ -295,7 +354,11 @@ class ApiTests(unittest.TestCase):
             (".py", "client.fine_tuning.jobs.list()", "/v1/fine_tuning/jobs"),
             (".js", "await openai.fineTuning.jobs.create({})", "/v1/fine_tuning/jobs"),
             (".ts", "client.evals.runs.list()", "/v1/evals"),
-            (".md", "```sh\ncurl https://api.openai.com/v1/videos/id\n```", "/v1/videos"),
+            (
+                ".md",
+                "```sh\ncurl https://api.openai.com/v1/videos/id\n```",
+                "/v1/videos",
+            ),
             (".py", 'requests.get("/v1/prompts?limit=1")', "/v1/prompts"),
         ]
         for suffix, code, path in cases:
@@ -326,4 +389,6 @@ note = "/v1/threads is retired"
     def test_audio_translation_shutdown_boundary(self):
         code = "client.audio.translations.create()"
         self.assertFalse(self.scan(".py", code, date(2027, 2, 25)))
-        self.assertEqual(self.scan(".py", code, date(2027, 2, 26)), {"/v1/audio/translations": 1})
+        self.assertEqual(
+            self.scan(".py", code, date(2027, 2, 26)), {"/v1/audio/translations": 1}
+        )

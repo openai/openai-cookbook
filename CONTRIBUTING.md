@@ -76,15 +76,22 @@ If no tag fits, explain the gap in the PR and suggest a tag and the homepage top
 
 ## Prepare and validate your change
 
-1. Create and activate a Python virtual environment. Install the dependencies listed by the example you changed, such as its `requirements.txt`, and document any additional prerequisites.
-2. Run changed notebooks from top to bottom. Clear execution counts before committing. For Python utilities, run a relevant self-check or test and include instructions to repeat it.
-3. For changed notebooks, install `nbformat` and run the repository's structure check:
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to manage Python versions, environments, dependencies, and builds. CI uses uv 0.14.0. Use [Ruff](https://docs.astral.sh/ruff/) for linting and formatting and [ty](https://docs.astral.sh/ty/) for type checking.
+
+1. Start in the example directory. For a project with a lockfile, run `uv sync --locked`. For a standalone `requirements.txt`, run `uv venv`, activate the environment, then run `uv pip install -r requirements.txt`. For scripts with inline dependencies, `uv run script.py` handles setup.
+2. Run the example's documented tests and checks. Run changed notebooks from top to bottom and clear execution counts before committing. For Python utilities, include instructions to repeat the relevant self-check or test.
+3. From the repository root, validate changed notebooks with `uv run --project .github --locked python .github/scripts/check_notebooks.py`. The repository checks have their own environment so they don't change example dependencies.
+4. If you edit the repository scripts, run the following commands from the repository root. To apply formatting changes, omit `--check` from the formatting command.
 
    ```bash
-   python .github/scripts/check_notebooks.py
+   uv run --project .github --locked ruff check .github/scripts
+   uv run --project .github --locked ruff format --check .github/scripts
+   uv run --project .github --locked ty check .github/scripts
+   uv run --project .github --locked python -m unittest discover -s .github/scripts
+   uv run --project .github --locked python -m unittest discover -s .github/scripts/tests
    ```
 
-4. Review changed prose, code, links, and output for accuracy. Check that paths in `registry.yaml` resolve if you added or moved published content.
+5. Review changed prose, code, links, and output for accuracy. Check that paths in `registry.yaml` resolve if you added or moved published content.
 
 Label each opening code fence with its language. For command examples, state
 the working directory or show how to get there from the repository root. Use

@@ -8,11 +8,13 @@ Use the [OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents
 
 ## 1. Establish a baseline
 
-Start at the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook). Use Python 3.10 or newer in a fresh virtual environment. The first command after changing directories installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/sandboxed-code-migration/requirements.txt). The offline tests need no API key or Docker daemon.
+Start at the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook). Use [uv](https://docs.astral.sh/uv/getting-started/installation/) with Python 3.10 or newer. Create a virtual environment and install the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/sandboxed-code-migration/requirements.txt). The offline tests need no API key or Docker daemon.
 
 ```bash
 cd examples/agents_sdk/sandboxed-code-migration
-python -m pip install -r requirements.txt
+uv venv
+source .venv/bin/activate
+uv pip install -r requirements.txt
 python -m pytest -q tests
 ```
 

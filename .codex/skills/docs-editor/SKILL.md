@@ -62,7 +62,7 @@ Use the repository's review bar:
 For any changed notebook, run the repository validator:
 
 ```bash
-env -u VIRTUAL_ENV uv run --with nbformat python .github/scripts/check_notebooks.py
+env -u VIRTUAL_ENV uv run --project .github --locked python .github/scripts/check_notebooks.py
 ```
 
 Then:

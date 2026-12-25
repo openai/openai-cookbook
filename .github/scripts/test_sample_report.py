@@ -15,12 +15,19 @@ from sample_report import (
 class EvidenceTests(unittest.TestCase):
     today = date(2026, 12, 18)
     sample = dict(
-        entry="examples/demo.py", stage="candidate", owner=None, models=[], tests=None,
-        guide=None, source="examples/demo.py", dependencies=[], review_by=None,
+        entry="examples/demo.py",
+        stage="candidate",
+        owner=None,
+        models=[],
+        tests=None,
+        guide=None,
+        source="examples/demo.py",
+        dependencies=[],
+        review_by=None,
     )
 
     def test_no_blanket_passes(self):
-        row, = report([self.sample], self.today)
+        (row,) = report([self.sample], self.today)
         checks = row["evidence"]
         self.assertEqual(len(checks), 10)
         self.assertEqual(list(checks.values()).count("manual"), 4)
@@ -30,7 +37,9 @@ class EvidenceTests(unittest.TestCase):
         self.assertNotIn("pass", checks.values())
 
     def test_due_today_is_current_and_overdue_is_visible(self):
-        entries = [dict(self.sample, review_by=day) for day in ("2026-12-17", "2026-12-18")]
+        entries = [
+            dict(self.sample, review_by=day) for day in ("2026-12-17", "2026-12-18")
+        ]
         rows = report(entries, self.today)
         output = StringIO()
         with redirect_stdout(output):
@@ -41,12 +50,19 @@ class EvidenceTests(unittest.TestCase):
 
     def test_due_window_owner_and_known_shutdowns(self):
         entries = [
-            dict(self.sample, owner="@org/team", review_by=day, models=["Old", "next", "other"])
+            dict(
+                self.sample,
+                owner="@org/team",
+                review_by=day,
+                models=["Old", "next", "other"],
+            )
             for day in ("2026-12-17", "2026-12-18", "2027-01-17", "2027-01-18", None)
         ]
         days = {"old": "2026-12-18", "next": "2027-02-01"}
         rows = report(entries, self.today, paths=set(), shutdowns=days)
-        self.assertEqual([r["review_due_soon"] for r in rows], [False, True, True, False, False])
+        self.assertEqual(
+            [r["review_due_soon"] for r in rows], [False, True, True, False, False]
+        )
         self.assertEqual(rows[0]["missing_fields"], ["guide", "tests"])
         self.assertIn("review_by", rows[-1]["missing_fields"])
         output = StringIO()
@@ -59,16 +75,23 @@ class EvidenceTests(unittest.TestCase):
 
     def test_path_filters_distinguish_neighbors_and_deduplicate(self):
         sample = dict(
-            self.sample, tests=["examples/app/test.py", "examples/app2/test.py"],
+            self.sample,
+            tests=["examples/app/test.py", "examples/app2/test.py"],
             dependencies=["examples/app/nested/uv.lock"],
         )
-        self.assertEqual(missing_triggers(sample, {"examples/app/**"}), [
-            "examples/app2/test.py", "examples/demo.py",
-        ])
+        self.assertEqual(
+            missing_triggers(sample, {"examples/app/**"}),
+            [
+                "examples/app2/test.py",
+                "examples/demo.py",
+            ],
+        )
         paths = workflow_paths()
         self.assertIn("examples/chatgpt/sharepoint_site_access/**", paths)
         self.assertIn("examples/audio/duplex_voice_agent_evaluation/**", paths)
-        self.assertIn("examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/**", paths)
+        self.assertIn(
+            "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/**", paths
+        )
 
     def test_manifests_outside_catalog_are_data_only(self):
         known = "examples/demo/pyproject.toml"

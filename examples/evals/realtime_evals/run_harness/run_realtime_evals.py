@@ -988,9 +988,8 @@ async def run_evals() -> None:
     total_simulations = int(dataset.shape[0])
     print(f"Running run harness: {total_simulations} simulations -> {run_dir}")
     async with AsyncOpenAI() as async_client:
-        for _, row in tqdm(
-            dataset.iterrows(), total=total_simulations, desc="Run evals"
-        ):
+        for position in tqdm(range(total_simulations), desc="Run evals"):
+            row = dataset.iloc[position]
             try:
                 simulation_result = await run_simulation(
                     async_client, row, args, run_dir

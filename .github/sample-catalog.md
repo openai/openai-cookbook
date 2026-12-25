@@ -22,11 +22,11 @@ testing the sample, and reviewing it with the owner. Use `deprecated` when
 retiring it and link to a replacement from the original entry point.
 
 Check the [schema](sample-catalog.schema.json) and local files from the
-repository root with Python 3.11 or later and `uv`.
+repository root with `uv` and Python 3.12 or later.
 
 ```bash
-uv run --with jsonschema==4.25.1 python .github/scripts/sample_catalog.py
-uv run --with jsonschema==4.25.1 python -m unittest discover -s .github/scripts -p test_sample_catalog.py
+uv run --project .github --locked python .github/scripts/sample_catalog.py
+uv run --project .github --locked python -m unittest discover -s .github/scripts -p test_sample_catalog.py
 ```
 
 ## Review coverage
@@ -35,8 +35,8 @@ The workflow publishes an evidence summary on relevant changes and every
 Tuesday. Run these commands locally for the summary and individual records.
 
 ```bash
-uv run --with jsonschema==4.25.1 --with PyYAML==6.0.3 python .github/scripts/sample_report.py
-uv run --with jsonschema==4.25.1 --with PyYAML==6.0.3 python .github/scripts/sample_report.py --json
+uv run --project .github --locked python .github/scripts/sample_report.py
+uv run --project .github --locked python .github/scripts/sample_report.py --json
 ```
 
 A recorded source points the reviewer to the code to check for duplication.

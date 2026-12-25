@@ -4,7 +4,8 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates git nodejs npm ripgrep \
     && npm install --global @openai/codex@alpha \
     && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir 'boto3>=1.43.34' 'flask>=3.1'
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+RUN uv pip install --system --no-cache 'boto3>=1.43.34' 'flask>=3.1'
 
 ENV CODEX_HOME=/codex-home
 RUN mkdir -p /workspace /codex-home

@@ -14,5 +14,14 @@ dev = [
     "ruff>=0.15.6",
 ]
 
-[tool.setuptools.packages.find]
-include = ["app"]
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv]
+package = false
+
+[tool.uv.build-backend]
+source-exclude = ["**/.env", "**/.env.*", "**/.venv/**"]
+module-name = "app"
+module-root = ""

@@ -19,7 +19,12 @@ def validate(entries, root=ROOT):
         if entry in seen:
             raise ValueError(f"Duplicate catalog entry {entry!r}")
         seen.add(entry)
-        files = [entry, sample["source"], *(sample["dependencies"] or []), *(sample["tests"] or [])]
+        files = [
+            entry,
+            sample["source"],
+            *(sample["dependencies"] or []),
+            *(sample["tests"] or []),
+        ]
         for name in filter(None, files):
             path = root / name
             if (
@@ -28,11 +33,15 @@ def validate(entries, root=ROOT):
                 or not path.is_file()
                 or path.resolve() != path
             ):
-                raise ValueError(f"Expected a regular file under examples/ for {name!r}")
+                raise ValueError(
+                    f"Expected a regular file under examples/ for {name!r}"
+                )
 
 
 def load_catalog():
-    entries = json.loads((ROOT / ".github/sample-catalog.json").read_text(encoding="utf-8"))
+    entries = json.loads(
+        (ROOT / ".github/sample-catalog.json").read_text(encoding="utf-8")
+    )
     validate(entries)
     return entries
 

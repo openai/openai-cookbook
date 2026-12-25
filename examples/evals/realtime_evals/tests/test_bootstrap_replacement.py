@@ -19,9 +19,10 @@ def bootstrap(tmp_path, monkeypatch):
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.ROOT_DIR = tmp_path
-    module.HARNESS_ROOT = tmp_path / "evals"
-    target = module.HARNESS_ROOT / "demo"
+    harness_root = tmp_path / "evals"
+    monkeypatch.setattr(module, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(module, "HARNESS_ROOT", harness_root)
+    target = harness_root / "demo"
     target.mkdir(parents=True)
     (target / "original.txt").write_text("existing", encoding="utf-8")
 

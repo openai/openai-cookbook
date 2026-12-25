@@ -15,6 +15,8 @@ on:
       - 'examples/harmony_response_format/**'
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
+      - '.github/pyproject.toml'
+      - '.github/uv.lock'
       - 'examples/audio/speaker_aware_meeting_intelligence/**'
       - 'examples/audio/diarization/**'
       - 'examples/agents_api/**'
@@ -111,11 +113,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: '0.14.0'
           python-version: '3.14'
-      - name: Install uv
-        run: 'python -m pip install --only-binary=:all: uv==0.14.0'
+          enable-cache: false
       - name: Test the Harmony renderer
         working-directory: examples/harmony_response_format
         env:
@@ -133,8 +135,8 @@ jobs:
           reply=$(run_harmony weather.py)
           test "$reply" = 'The temperature in Tokyo is 20 degrees Celsius.'
           run_harmony -m unittest discover -v
-          uv run --no-env-file --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 .
-          uv run --no-env-file --with ruff==0.17.8 ruff format --check .
+          uv run --no-env-file --project "$GITHUB_WORKSPACE/.github" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 .
+          uv run --no-env-file --project "$GITHUB_WORKSPACE/.github" --locked ruff format --check .
       - name: Check for FFmpeg
         run: |
           if ! command -v ffmpeg >/dev/null; then
@@ -155,8 +157,8 @@ jobs:
       - name: Check the ChatGPT usage budget starter
         working-directory: examples/chatgpt/daily_usage_limits
         run: |
-          python scripts/package_starter.py --check
-          uv run --no-env-file --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
+          uv run --no-project --no-env-file python scripts/package_starter.py --check
+          uv run --no-env-file --project "$GITHUB_WORKSPACE/.github" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
           for script in src/*.mjs; do node --check "$script"; done
           node --test test/*.test.mjs
       - name: Grade the agent improvement demo locally
@@ -169,7 +171,7 @@ jobs:
       - name: Replay the saved evaluation with the same Promptfoo install
         working-directory: examples/evaluation/promptfoo_migration
         run: |
-          python verify.py > replay.txt
+          uv run --no-project --no-env-file python verify.py > replay.txt
           grep -Fx 'Replay matched all 3 saved grades (2 passed).' replay.txt
       - name: Rehearse the SchemaFlow example in a disposable database
         run: |

@@ -67,7 +67,9 @@ def validate_crawl_input(data_path: Path) -> None:
 
 def validate_walk_input(data_path: Path) -> None:
     dataset = load_walk_dataset(data_path)
-    for row_number, (_, row) in enumerate(dataset.iterrows(), start=2):
+    for position in range(len(dataset)):
+        row_number = position + 2
+        row = dataset.iloc[position]
         audio_path_value = str(row.get("audio_path", "")).strip()
         if not audio_path_value:
             raise ValueError(
@@ -210,7 +212,9 @@ def _validate_run_simulation_file(
 def validate_run_input(data_path: Path) -> None:
     simulation_index = load_simulation_index(data_path)
 
-    for row_number, (_, row) in enumerate(simulation_index.iterrows(), start=2):
+    for position in range(len(simulation_index)):
+        row_number = position + 2
+        row = simulation_index.iloc[position]
         simulation_id = str(row["simulation_id"]).strip()
         simulation_path = resolve_path(str(row["simulation_path"]), data_path.parent)
         if not simulation_path.exists():

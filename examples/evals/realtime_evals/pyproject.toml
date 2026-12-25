@@ -15,10 +15,10 @@ dev = [
   "matplotlib==3.11.2",
   "seaborn==0.13.2",
   "ruff",
-  "mypy",
   "pandas-stubs",
   "pytest",
   "streamlit",
+  "ty==1.5.0",
   "types-seaborn",
   "types-tqdm",
 ]
@@ -29,10 +29,3 @@ default-groups = []
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B"]
 ignore = ["E402"]
-
-[tool.mypy]
-explicit_package_bases = true
-
-[[tool.mypy.overrides]]
-module = ["streamlit", "streamlit.*"]
-ignore_missing_imports = true

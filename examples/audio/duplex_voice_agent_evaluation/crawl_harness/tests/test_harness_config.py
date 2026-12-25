@@ -19,16 +19,19 @@ from walk_harness.generate_audio import parse_args as parse_walk_generator_args
 def test_every_distribution_excludes_sensitive_results_and_development_artifacts() -> None:
     project_root = Path(__file__).resolve().parents[2]
     with (project_root / "pyproject.toml").open("rb") as project_file:
-        build = tomllib.load(project_file)["tool"]["hatch"]["build"]
+        build = tomllib.load(project_file)["tool"]["uv"]["build-backend"]
 
     assert {
+        "**/.env",
+        "**/.env.*",
+        "**/.venv/**",
         "**/results/**",
         "**/tests/**",
         "**/__pycache__/**",
         "**/*.py[cod]",
         "temporary_skills/**",
-    }.issubset(build["exclude"])
-    assert build["targets"]["wheel"]["packages"] == [
+    }.issubset(build["source-exclude"])
+    assert build["module-name"] == [
         "assistants",
         "crawl_harness",
         "walk_harness",

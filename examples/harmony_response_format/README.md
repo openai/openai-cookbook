@@ -6,13 +6,13 @@ Trace a weather question from the user prompt through a tool call to the final a
 
 ## Run the example
 
-Use Python 3.11 through 3.14. From a Cookbook checkout, run these commands in a shell. In PowerShell, activate with `.venv\Scripts\Activate.ps1` instead of the `source` command.
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 through 3.14. From a Cookbook checkout, run these commands in a shell. In PowerShell, activate with `.venv\Scripts\Activate.ps1` instead of the `source` command.
 
 ```sh
 cd examples/harmony_response_format
-python -m venv .venv
+uv venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 python weather.py
 ```
 

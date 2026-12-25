@@ -46,7 +46,7 @@ The worked-example passage begins at 240 seconds in that file. Running the
 
 ## Run your recording
 
-For the remaining commands, activate a Python 3.12 virtual environment and install the base dependencies with `python -m pip install -r requirements.txt`. The `diarize.py` commands send the specified recording to the API and incur charges. Use trusted local files. The sample reads settings from your environment, without loading `.env` files.
+For the remaining commands, create a Python 3.12 environment with `uv venv --python 3.12`, activate it with `source .venv/bin/activate`, and install the base dependencies with `uv pip install -r requirements.txt`. The `diarize.py` commands send the specified recording to the API and incur charges. Use trusted local files. The sample reads settings from your environment, without loading `.env` files.
 
 Start with 15–60 seconds of speech. WAV, MP3, M4A, and FLAC inputs are normalized
 to mono, 16 kHz PCM WAV before sending audio to the API.
@@ -65,7 +65,7 @@ Choose a new output directory for each run; existing results are not overwritten
 ## Add acoustic tools
 
 ```bash
-python -m pip install -r requirements-tools.txt
+uv pip install -r requirements-tools.txt
 python diarize.py recording.wav \
   --tools replay,vad,speakers,align \
   --out outputs/with-tools
@@ -127,7 +127,7 @@ The evaluator runs **after inference** and makes no model calls. Supply a human
 reference for the same audio span, with timestamps starting at the same zero.
 
 ~~~bash
-python -m pip install -r requirements-eval.txt
+uv pip install -r requirements-eval.txt
 python evaluate.py --run outputs/my-recording \
   --reference reference.json --audio recording.wav \
   --out outputs/my-evaluation

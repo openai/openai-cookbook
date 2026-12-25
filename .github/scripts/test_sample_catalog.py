@@ -1,6 +1,6 @@
 import unittest
-from tempfile import TemporaryDirectory
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from jsonschema.exceptions import ValidationError
 
@@ -14,15 +14,29 @@ class CatalogTests(unittest.TestCase):
         for filename in ("run.py", "test.py"):
             (self.root / "examples" / filename).touch()
         self.entry = dict(
-            entry="examples/run.py", source="examples/run.py", owner="@example",
-            stage="maintained", guide="https://developers.openai.com/api/docs/guides/example",
-            models=[], dependencies=[], tests=["examples/test.py"], review_by="2027-01-01",
+            entry="examples/run.py",
+            source="examples/run.py",
+            owner="@example",
+            stage="maintained",
+            guide="https://developers.openai.com/api/docs/guides/example",
+            models=[],
+            dependencies=[],
+            tests=["examples/test.py"],
+            review_by="2027-01-01",
         )
 
     def test_candidate_can_lack_evidence(self):
         validate([self.entry], self.root)
         validate([dict(self.entry, owner=None, stage="candidate")], self.root)
-        for key in ("owner", "tests", "models", "dependencies", "guide", "review_by", "source"):
+        for key in (
+            "owner",
+            "tests",
+            "models",
+            "dependencies",
+            "guide",
+            "review_by",
+            "source",
+        ):
             with self.subTest(key=key), self.assertRaises(ValidationError):
                 validate([{**self.entry, key: None}], self.root)
 
@@ -30,7 +44,11 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate([self.entry, self.entry], self.root)
         (self.root / "examples/link.py").symlink_to(self.root / "examples/run.py")
-        for source in ("examples/link.py", "examples/absent", "examples/../examples/run.py"):
+        for source in (
+            "examples/link.py",
+            "examples/absent",
+            "examples/../examples/run.py",
+        ):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 validate([dict(self.entry, source=source)], self.root)
 
@@ -38,15 +56,20 @@ class CatalogTests(unittest.TestCase):
         for change in (
             {"owner": "@org/team\n"},
             {"models": ["gpt-4\n"]},
-            {"guide": self.entry["guide"] + "\n"},
+            {"guide": f"{self.entry['guide']}\n"},
             {"tests": ["examples/test.py\n"]},
         ):
             with self.subTest(change=change), self.assertRaises(ValidationError):
                 validate([{**self.entry, **change}], self.root)
 
     def test_rejects_invalid_metadata(self):
-        for change in ({"review_by": "2026-02-30"}, {"guide": "https://developers.openai.com.evil/"},
-                       {"tests": []}, {"owner": "unassigned"}, {"extra": True}):
+        for change in (
+            {"review_by": "2026-02-30"},
+            {"guide": "https://developers.openai.com.evil/"},
+            {"tests": []},
+            {"owner": "unassigned"},
+            {"extra": True},
+        ):
             with self.subTest(change=change), self.assertRaises(ValidationError):
                 validate([{**self.entry, **change}], self.root)
 

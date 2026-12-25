@@ -19,12 +19,12 @@ To listen, open the [Hindi comparison](recorded-listening-examples/hindi.html), 
 
 ## Run one live trial
 
-Use a virtual environment. From this directory, install the single live dependency.
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create a virtual environment and install the live dependency from this directory.
 
 ```sh
-python -m venv .venv
+uv venv
 . .venv/bin/activate
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 ```
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Set `OPENAI_API_KEY` in the environment for a project with access to both models. Keep credentials out of the source and terminal history.
@@ -111,6 +111,5 @@ Run the same offline checks as CI. The tests use synthetic fixtures and mocks. T
 
 ```sh
 python -m unittest discover -s tests -v
-python -m pip install ruff==0.17.8
-python -m ruff check --select E4,E7,E9,F,B --target-version py311 .
+uv run --with ruff==0.17.8 ruff check --select E4,E7,E9,F,B --target-version py311 .
 ```

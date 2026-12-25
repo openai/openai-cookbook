@@ -25,12 +25,12 @@ In a [GPT-Live session](https://developers.openai.com/api/docs/guides/live-conve
 
 ## Prerequisites and setup
 
-Play the recordings inline on the Cookbook site, or use the WebM download links when reading on GitHub. To run the examples, use Python 3.12 and the [companion package](https://github.com/openai/openai-cookbook/blob/main/examples/audio/sop_voice_workflows/README.md). Run the following commands from the root of your OpenAI Cookbook clone. Use a fresh output directory for each run. The recordings below come from earlier runs. A new call can sound different.
+Play the recordings inline on the Cookbook site, or use the WebM download links when reading on GitHub. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to set up Python 3.12 for the [companion package](https://github.com/openai/openai-cookbook/blob/main/examples/audio/sop_voice_workflows/README.md). Run the following commands from the root of your OpenAI Cookbook clone. Use a fresh output directory for each run. The recordings below come from earlier runs. A new call can sound different.
 
 ```sh
 cd examples/audio/sop_voice_workflows
-python3.12 -m venv .venv
-source .venv/bin/activate
+uv venv --python 3.12
+. .venv/bin/activate
 export PYTHONPATH="$PWD"
 ```
 
@@ -43,7 +43,7 @@ python -m delivery.runner --reference --out runs/blossom-reference
 **Talk to Blossom Store.** This is a paid voice call. Use fictional details, connect headphones, and set `OPENAI_API_KEY` for a project with access to `gpt-live-1.2` and `gpt-6.1-terra`. Keep the run directory private. It contains audio and order details. When you see “Connected. Speak now,” try “My desk lamp arrived with a cracked base. Can I get a replacement?” Use Ctrl-C to finish. In `runs/blossom-mic/final-state.json`, check `store.effects` to see whether the store created a replacement. Asking about one leaves the order unchanged until you accept the offer.
 
 ```sh
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 python -m delivery_voice --mic --output runs/blossom-mic
 ```
 

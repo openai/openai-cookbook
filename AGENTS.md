@@ -6,12 +6,12 @@ The cookbook is organized around runnable examples and reference articles for Op
 
 ## Build, Test, and Development Commands
 
-Use a virtual environment to isolate dependencies:
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) for Python environments, dependencies, and builds, Ruff for linting and formatting, and ty for type checking. Keep each example independent.
 
-- `python -m venv .venv && source .venv/bin/activate`
-- `pip install -r examples/<topic>/requirements.txt` (each sample lists only what it needs)
-- `jupyter lab` or `jupyter notebook` to develop interactively
-- `python .github/scripts/check_notebooks.py` to validate notebook structure before pushing
+- From the example directory, use `uv sync --locked` for a project with `uv.lock`, or `uv run --with-requirements requirements.txt python script.py` for a standalone requirements file. Run scripts with inline dependencies using `uv run script.py`.
+- For notebooks, use `uv run --with jupyterlab jupyter lab`. Install notebook dependencies into the running kernel with `uv pip install --python` and `sys.executable`.
+- From the repository root, use `uv run --project .github --locked python .github/scripts/check_notebooks.py` to check changed notebooks.
+- Check repository scripts with `uv run --project .github --locked ruff check .github/scripts` and `uv run --project .github --locked ty check .github/scripts`. Format repository scripts with `uv run --project .github --locked ruff format .github/scripts`. Run each example's documented checks in its own environment.
 
 ## Coding Style & Naming Conventions
 
@@ -29,7 +29,7 @@ Before a pull request is merged, run the repository's `docs-editor` skill on eve
 
 ## Metadata & Publication Workflow
 
-New or relocated content must have an entry in `registry.yaml` with an accurate path, date, and tag set so the static site generator includes it. When collaborating, coordinate author slugs in `authors.yaml` to avoid duplicates, and run `python -m yaml lint registry.yaml` (or your preferred YAML linter) to catch syntax errors before submitting.
+New or relocated content must have an entry in `registry.yaml` with an accurate path, date, and tag set so the static site generator includes it. When collaborating, coordinate author slugs in `authors.yaml` to avoid duplicates, and run `uv run --project .github --locked python -c 'import yaml; yaml.safe_load(open("registry.yaml"))'` to catch syntax errors before submitting.
 
 ## Review Guidelines
 

@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import pytest
 
-from shared.grading.scoring import build_result
+from shared.grading.scoring import EvalResult, build_result
 from shared.observability.timeline import Timeline
 from shared.scenarios import Scenario
 from shared.single_turn.grading import grade_single_turn_example
 
 
 def _scenario(required_count: int = 2, *, status: str = "completed") -> Scenario:
+    return _scenario_with_tools(
+        [{"name": "record_action", "arguments": {"value": 2}, "status": status}] * required_count
+    )
+
+
+def _scenario_with_tools(required: list[dict]) -> Scenario:
     return Scenario(
         id="repeated-actions",
         title="Repeated actions",
@@ -19,9 +25,7 @@ def _scenario(required_count: int = 2, *, status: str = "completed") -> Scenario
         expected={
             "answer": "The requested actions were recorded.",
             "criteria": ["Record every requested action."],
-            "tools": {
-                "required": [{"name": "record_action", "arguments": {"value": 2}, "status": status}] * required_count
-            },
+            "tools": {"required": required},
         },
     )
 
@@ -227,3 +231,84 @@ def test_called_and_completed_projections_match_only_one_required_any_call() -> 
     assert result.task_metrics["requirements_satisfied"] is False
     assert [turn["task"]["tool_call_coverage"] for turn in result.turn_metrics] == [0.0, 0.5, 0.5]
     assert result.efficiency_metrics["seconds_to_requirements"] is None
+
+
+def _score_events(required: list[dict], events: list[dict]) -> EvalResult:
+    timeline = Timeline()
+    for event in events:
+        timeline.apply_event(event)
+    return build_result(
+        _scenario_with_tools(required),
+        timeline,
+        caller_mode="offline_fixture",
+        termination_reason="response_completed",
+        turn_metrics=_turns(),
+    )
+
+
+def _search_result(item_id: str, query: str, offset_ms: int) -> dict:
+    return {
+        "type": "response.output_item.done",
+        "offset_ms": offset_ms,
+        "item": {
+            "type": "web_search_call",
+            "id": item_id,
+            "status": "completed",
+            "action": {"type": "search", "query": query},
+        },
+    }
+
+
+def test_distinct_searches_on_the_same_audio_tick_both_count() -> None:
+    result = _score_events(
+        [{"name": "web_search", "arguments": {"query": query}} for query in ("library", "museum")],
+        [_search_result("ws_1", "library", 50), _search_result("ws_2", "museum", 50)],
+    )
+
+    assert result.task_metrics["task_completed"]
+    assert result.efficiency_metrics["unique_tool_invocation_count"] == 2
+    assert result.efficiency_metrics["matched_tool_call_count"] == 2
+    assert result.efficiency_metrics["seconds_to_requirements"] == 0.1
+    assert result.turn_metrics[0]["task"]["new_matched_tool_calls"] == ["web_search", "web_search"]
+
+
+def test_search_completion_and_output_item_share_one_invocation_across_turns() -> None:
+    result = _score_events(
+        [{"name": "web_search"}] * 2,
+        [
+            {"type": "response.web_search_call.completed", "item_id": "ws_1", "offset_ms": 50},
+            _search_result("ws_1", "library", 150),
+        ],
+    )
+
+    assert result.task_metrics["tool_call_coverage"] == 0.5
+    assert result.efficiency_metrics["unique_tool_invocation_count"] == 1
+    assert result.efficiency_metrics["seconds_to_requirements"] is None
+    assert [turn["task"]["new_matched_tool_calls"] for turn in result.turn_metrics] == [["web_search"], [], []]
+    assert [event["item_id"] for event in result.agent_events] == ["ws_1", "ws_1"]
+
+
+@pytest.mark.parametrize("first_type", ["tool.called", "tool.completed"])
+def test_richer_evidence_can_reassign_a_call_without_reporting_it_twice(first_type: str) -> None:
+    # A first satisfies only the broad requirement. Once A qualifies for either,
+    # the arrival of B must still be able to move A to the specific requirement.
+    action = {"name": "record_action", "call_id": "a"}
+    result = _score_events(
+        [{"name": "record_action", "arguments": {"value": 2}}, {"name": "record_action", "status": "any"}],
+        [
+            {**action, "type": first_type, "offset_ms": 50},
+            {**action, "type": "tool.completed", "arguments": {"value": 2}, "offset_ms": 150},
+            {
+                "type": "tool.completed",
+                "call_id": "b",
+                "name": "record_action",
+                "arguments": {"value": 3},
+                "offset_ms": 250,
+            },
+        ],
+    )
+
+    tasks = [turn["task"] for turn in result.turn_metrics]
+    assert [task["tool_call_coverage"] for task in tasks] == [0.5, 0.5, 1.0]
+    assert [task["new_matched_tool_calls"] for task in tasks] == [["record_action"], [], ["record_action"]]
+    assert result.efficiency_metrics["seconds_to_requirements"] == 0.3

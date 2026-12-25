@@ -114,7 +114,7 @@ class WeatherTests(unittest.TestCase):
         section = article.split(
             "#### Handling reasoning output in subsequent sampling\n", 1
         )[1]
-        example = section.split("```\n", 1)[1].split("\n```", 1)[0]
+        example = section.split("```text\n", 1)[1].split("\n```", 1)[0]
         # Verify the actual saved history even if the renderer removes nothing.
         for auto_drop in (False, True):
             tokens = self.encoding.render_conversation_for_completion(
@@ -171,7 +171,7 @@ class WeatherTests(unittest.TestCase):
         section = article.split("#### Receiving tool calls\n", 1)[1].split(
             "#### Handling tool calls", 1
         )[0]
-        example = section.split("```\n", 1)[1].split("\n```", 1)[0]
+        example = section.split("```text\n", 1)[1].split("\n```", 1)[0]
         tokens = self.encoding.encode(example, allowed_special="all")
         self.assertEqual(self.encoding.decode(tokens[-1:]), "<|call|>")
         first, call = self.encoding.parse_messages_from_completion_tokens(

@@ -221,7 +221,7 @@ Do not include any explanation or punctuation.
 
 Category labels encourage gpt-oss-safeguard to reason about which section of your policy applies, but don't require detailed explanation of why. This format enables basic reasoning transparency while keeping outputs concise.
 
-```
+```text
 If the content violates this policy, return:
 {"violation": 1, "policy_category": "<category_or_rule_id>"}
 

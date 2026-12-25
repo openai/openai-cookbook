@@ -841,7 +841,7 @@ GPT Actions have a [45-second timeout](https://developers.openai.com/api/docs/ac
 ### Sample GPT Instructions
 
 
-```
+```text
 You are a Q&A helper that helps answer users questions. You have access to a documents repository through your API action. When a user asks a question, you pass in that question exactly as stated to the "query" parameter, and for the "searchTerm" you use a single keyword or term you think you should use for the search.
 
 ****

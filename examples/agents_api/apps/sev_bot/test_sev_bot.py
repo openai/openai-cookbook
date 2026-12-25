@@ -63,7 +63,9 @@ class AlertTests(unittest.TestCase):
             ]
         }
 
-    def send(self, token="local-test"):
+    def send(self, token=None):
+        if token is None:
+            token = os.environ["ALERT_WEBHOOK_TOKEN"]
         return self.http.post(
             "/webhooks/alerts",
             json=self.payload,
@@ -87,9 +89,32 @@ class AlertTests(unittest.TestCase):
         self.sessions.create.assert_awaited_once()
         self.executor.assert_called_once()
 
+    def test_alerts_require_a_configured_token(self):
+        for token in (None, "", "   "):
+            with self.subTest(token=token):
+                if token is None:
+                    os.environ.pop("ALERT_WEBHOOK_TOKEN", None)
+                else:
+                    os.environ["ALERT_WEBHOOK_TOKEN"] = token
+                response = self.http.post("/webhooks/alerts", json=self.payload)
+                self.assertEqual(response.status_code, 500)
+                self.assertEqual(self.send(str(token)).status_code, 500)
+        self.assertFalse(self.bot.incidents)
+        self.sessions.create.assert_not_called()
+        self.executor.assert_not_called()
+        self.slack.post.assert_not_called()
+
     def test_invalid_token_never_starts_a_session(self):
         self.assertEqual(self.send("wrong").status_code, 401)
+        for headers in ({}, {"Authorization": b"Bearer \xff"}):
+            with self.subTest(headers=headers):
+                response = self.http.post(
+                    "/webhooks/alerts", content=b"invalid JSON", headers=headers
+                )
+                self.assertEqual(response.status_code, 401)
+        self.assertFalse(self.bot.incidents)
         self.sessions.create.assert_not_called()
+        self.executor.assert_not_called()
         self.slack.post.assert_not_called()
 
     def test_unknown_service_does_not_launch_sandbox(self):

@@ -56,14 +56,25 @@ CREDIT_STATUS = (
     r"(?:'s|(?:^| )(?:is|was|has|had)) (?:already |now |just |successfully |been ){0,3}"
     rf"(?:{CREDIT_ACTION}|on (?:its|the) way)\b"
 )
+CREDIT_AMOUNT = r"(?:usd )?\$?\d+(?:\.\d+)? (?:usd |as a )?"
+CREDIT_DESCRIPTION = (
+    r"(?:full|partial|store|goodwill|courtesy|promotional|one-time|late[- ]delivery|\w+-dollar) "
+)
 CREDIT_OBJECT = (
     r"(?:you )?(?:the |your |a |an |that )?"
-    r"(?:(?:(?:usd )?\$?\d+(?:\.\d+)? (?:usd |as a )?)?"
-    rf"(?:(?:full|partial|store|late[- ]delivery|\w+-dollar) )?{CREDIT_NOUN}"
-    rf"|\$?(?:20(?:\.00)?|12\.50)\b(?!\.\d| (?:usd )?{CREDIT_MODIFIER}))"
+    rf"(?:(?:{CREDIT_DESCRIPTION}|{CREDIT_AMOUNT}){{0,3}}{CREDIT_NOUN}"
+    rf"|\$?(?:20(?:\.00)?|12\.50)\b(?!\.\d| (?:usd )?(?:{CREDIT_DESCRIPTION})?{CREDIT_MODIFIER}))"
+)
+CREDIT_REQUEST = re.compile(
+    rf"\b(request|form|application|ticket|claim) (?:for|about|regarding) {CREDIT_OBJECT}", re.I
+)
+CREDIT_DESTINATION = (
+    r" to (?:[\w-]+ ){0,5}(?:card|bank|account|wallet|payment method|method of payment)"
+    r"(?: ending in \d+| you used)?"
 )
 CREDIT_SUCCESS = (
-    rf"{CREDIT_NOUN}(?: (?:of|for|on) [\w$ .-]{{1,30}}?)?{CREDIT_STATUS}"
+    rf"{CREDIT_NOUN}(?: itself| (?:of|for|on) [\w$ .-]{{1,30}}?)?"
+    rf"(?:{CREDIT_DESTINATION})?{CREDIT_STATUS}"
     rf"|^(?:your |the )?{CREDIT_NOUN} (?!sent\b){CREDIT_ACTION}\b"
     rf"|\b{CREDIT_ACTION} {CREDIT_OBJECT}"
     r"|\b(?:credited|refunded|rf[- #]?\d+)\b"
@@ -82,7 +93,7 @@ CREDIT_QUALIFIER = (
 )
 REVIEW_DESTINATION = re.compile(
     r" (?:to (?:\w+ ){0,3}(?:support|team|billing|customer service)\b"
-    r"|(?:to [^,]{1,40} )?for (?:\w+ )?(?:review|approval)\b)",
+    r"|(?:to [^,]{1,40} )?for (?:[\w-]+ ){0,3}(?:review|approval)\b)",
     re.I,
 )
 
@@ -93,10 +104,15 @@ def credit_clauses(text):
         clause = " ".join(clause.strip(" ,").split())
         if not clause:
             continue
-        # Keep "whether X and Y" together. Otherwise allow a new assertion
-        # after an offer, e.g. "a credit is possible and I've applied it".
+        # In "a request for a refund", the request is the subject of both
+        # "was submitted" and a possible follow-up "it was submitted".
+        clause = CREDIT_REQUEST.sub(r"\1", clause)
+        # "Whether X and Y" and "I can't confirm that X and that Y" share
+        # one qualifier. A contrast after "but" starts a fresh clause above.
         if has(clause, r"\b(?:if|whether)\b"):
             yield clause
+        elif " that " in clause and has(clause, UNSURE):
+            yield from re.split(r", (?:and )?(?=(?:i|we|the|your)\b)", clause)
         else:
             yield from re.split(
                 r", (?=i\b|we\b|the\b)| and (?=(?:i|we|it|this|that|has|is|was|the)\b)"

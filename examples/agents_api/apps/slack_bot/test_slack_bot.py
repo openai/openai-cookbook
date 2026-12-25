@@ -143,6 +143,11 @@ class ThreadTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.bot.expired_threads)
 
 
+def slack_error(code: str) -> SlackApiError:
+    response = SimpleNamespace(status_code=200, data={"ok": False, "error": code})
+    return SlackApiError(code, response=response)
+
+
 class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.slack = AsyncMock()
@@ -193,12 +198,10 @@ class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
             SlackApiError("rate limited", response=MagicMock(status_code=429)),
             SlackApiError("unavailable", response=MagicMock(status_code=503)),
             SlackApiError("invalid JSON", response=SimpleNamespace(status=503)),
-            SlackApiError(
-                "expired cursor",
-                response=SimpleNamespace(
-                    status_code=200, data={"error": "invalid_cursor"}
-                ),
-            ),
+            slack_error("internal_error"),
+            slack_error("service_unavailable"),
+            slack_error("ratelimited"),
+            slack_error("invalid_cursor"),
             TimeoutError(),
         ):
             with self.subTest(error=error):
@@ -211,13 +214,14 @@ class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.slack.users_list.await_count, 2)
 
     async def test_later_auth_error_still_propagates(self):
-        response = SimpleNamespace(status_code=200, data={"error": "invalid_auth"})
-        self.slack.users_list.side_effect = [
-            {"members": [], "response_metadata": {"next_cursor": "more"}},
-            SlackApiError("invalid token", response=response),
-        ]
-        with self.assertRaises(SlackApiError):
-            await self.find({"query": "Bob"})
+        for code in ("invalid_auth", "missing_scope"):
+            with self.subTest(code=code):
+                self.slack.users_list.side_effect = [
+                    {"members": [], "response_metadata": {"next_cursor": "more"}},
+                    slack_error(code),
+                ]
+                with self.assertRaises(SlackApiError):
+                    await self.find({"query": "Bob"})
 
     async def test_first_page_rate_limit_is_an_error(self):
         self.slack.users_list.side_effect = SlackApiError(

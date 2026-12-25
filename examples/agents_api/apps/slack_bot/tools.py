@@ -22,11 +22,16 @@ def _is_recoverable_page_error(error: SlackApiError) -> bool:
     # Invalid JSON leaves the raw aiohttp response on the exception.
     response = error.response
     status = getattr(response, "status_code", None) or getattr(response, "status", 0)
+    if status == 429 or 500 <= status < 600:
+        return True
+    # Slack also reports API failures in the body of an HTTP 200 response.
     data = getattr(response, "data", response)
-    return (
-        status == 429
-        or status >= 500
-        or (isinstance(data, dict) and data.get("error") == "invalid_cursor")
+    code = data.get("error") if isinstance(data, dict) else None
+    return status == 200 and code in (
+        "internal_error",
+        "service_unavailable",
+        "ratelimited",
+        "invalid_cursor",
     )
 
 

@@ -3,6 +3,7 @@ import formBody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
 import { fileURLToPath } from "node:url";
 import { languageLabelForCode } from "./languages.js";
+import { logSafely } from "./logging.js";
 import {
   DEFAULT_TRANSLATION_MODEL,
   createRealtimeTranslationBridge,
@@ -127,9 +128,14 @@ export function buildApp(env = process.env, logger = console) {
             socket,
             streamSid,
           });
-          if (!room.addCaller(caller)) {
-            socket.close(1008, "Call unavailable");
+          try {
+            if (room.addCaller(caller)) return;
+          } catch (error) {
+            leaveRoom();
+            logSafely(logger, "error", "[twilio] failed to pair callers", error);
+            return;
           }
+          socket.close(1008, "Call unavailable");
           return;
         }
 
@@ -167,7 +173,7 @@ function createCaller({
       try {
         socket.close();
       } catch (error) {
-        logger.warn?.(`[twilio:${callSid}] failed to close socket`, error);
+        logSafely(logger, "warn", `[twilio:${callSid}] failed to close socket`, error);
       }
     },
     sendTwilioMedia(payload) {
@@ -190,7 +196,7 @@ function parseTwilioMessage(raw, logger) {
     const text = Buffer.isBuffer(raw) ? raw.toString("utf8") : String(raw);
     return JSON.parse(text);
   } catch (error) {
-    logger.warn?.("[twilio] failed to parse message", error);
+    logSafely(logger, "warn", "[twilio] failed to parse message", error);
     return null;
   }
 }

@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildSessionUpdate,
@@ -25,6 +26,36 @@ describe("Realtime Translation bridge", () => {
         },
       },
     });
+  });
+
+  it("contains logger failures when closing a connecting bridge", async () => {
+    const interrupted = new Error("closed before connecting");
+    class ConnectingSocket extends EventEmitter {
+      close() {
+        process.nextTick(() => {
+          this.emit("error", interrupted);
+          this.emit("close");
+        });
+      }
+    }
+    const logger = {
+      error: vi.fn(() => {
+        throw new Error("logging failed");
+      }),
+      info: vi.fn().mockRejectedValue(new Error("async logging failed")),
+    };
+    const bridge = createRealtimeTranslationBridge({
+      apiKey: "sk-test",
+      sourceLabel: "caller-a",
+      targetLanguage: "es",
+      WebSocketImpl: ConnectingSocket,
+      logger,
+    });
+
+    bridge.close();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(logger.error).toHaveBeenCalledWith("[translation:caller-a] websocket error", interrupted);
+    expect(logger.info).toHaveBeenCalledWith("[translation:caller-a] closed");
   });
 
   it("opens Realtime and forwards translated audio to Twilio", () => {

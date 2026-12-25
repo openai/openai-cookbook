@@ -44,8 +44,8 @@ start: build
 	@if curl -fsS http://$(HOST):$(PORT)/api/health >/dev/null 2>&1; then \
 		echo "Deployment Manager already running at http://$(HOST):$(PORT)"; \
 	else \
-		$(PYTHON) scripts/start_manager.py --host $(HOST) --port $(PORT) --log-file $(LOG_FILE) --pid-file $(PID_FILE); \
-		echo "Deployment Manager starting at http://$(HOST):$(PORT)"; \
+		$(PYTHON) scripts/start_manager.py --host $(HOST) --port $(PORT) --log-file $(LOG_FILE) --pid-file $(PID_FILE) && \
+			echo "Deployment Manager starting at http://$(HOST):$(PORT)"; \
 	fi
 
 stop:

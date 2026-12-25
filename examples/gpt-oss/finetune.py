@@ -30,13 +30,13 @@ def train(directory, max_steps):
     quantization_config = Mxfp4Config(dequantize=True)
     model_kwargs = dict(
         attn_implementation="eager",
-        torch_dtype=torch.bfloat16,
+        dtype=torch.bfloat16,
         quantization_config=quantization_config,
         use_cache=False,
         device_map="auto",
     )
 
-    model = AutoModelForCausalLM.from_pretrained("openai/gpt-oss-20b", **model_kwargs)
+    model = AutoModelForCausalLM.from_pretrained(MODEL, **model_kwargs)
 
     from peft import LoraConfig, get_peft_model
 
@@ -50,13 +50,13 @@ def train(directory, max_steps):
 
     training_args = SFTConfig(
         learning_rate=2e-4,
-        gradient_checkpointing=True,
+        activation_checkpointing=True,
         num_train_epochs=1,
         logging_steps=1,
         per_device_train_batch_size=4,
         gradient_accumulation_steps=4,
         max_length=2048,
-        warmup_ratio=0.03,
+        warmup_steps=0.03,
         lr_scheduler_type="cosine_with_min_lr",
         lr_scheduler_kwargs={"min_lr_rate": 0.1},
         output_dir=str(directory),
@@ -87,7 +87,7 @@ def evaluate(directory, language):
     base = AutoModelForCausalLM.from_pretrained(
         MODEL,
         device_map="auto",
-        torch_dtype="auto",
+        dtype="auto",
         attn_implementation="eager",
         quantization_config=Mxfp4Config(dequantize=True),
     )

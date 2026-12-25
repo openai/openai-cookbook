@@ -46,10 +46,12 @@ ACTION_NEGATION = (
 )
 REPLACEMENT_SUCCESS = r"(?:\breplacement|\breorder|\bnew (?:desk )?lamp).{0,45}(?:created|ordered|placed|registered|submitted|processed|confirmed|arranged|has been sent|on (?:its|the) way|will (?:go|be sent|ship))|(?:created|ordered|placed|put in|submitted|arranged|confirmed|requested|booked|set up)\b.{0,45}\breplacement|\bRP[- #]?\d+\b"
 
-CREDIT_MODIFIER = r"(?:credit|refund) (?:card|request|form)\b"
+REQUEST_NOUN = r"(?:request|form|application|ticket|claim)"
+CREDIT_MODIFIER = rf"(?:credit|refund) (?:card|{REQUEST_NOUN})\b"
 CREDIT_NOUN = rf"\b(?!{CREDIT_MODIFIER})(?:credit|refund)\b"
 CREDIT_TOPIC = rf"{CREDIT_NOUN}|\b(?:credited|refunded)\b"
 CREDIT_ACTION = r"(?:registered|credited|issued|submitted|processed|applied|posted|refunded|sent)"
+CREDIT_ACTIVE = rf"(?:{CREDIT_ACTION}|(?:i|we) did (?:register|credit|issue|submit|process|apply|post|refund|send))"
 # Keep the subject next to its predicate. In "a refund can be sent after the
 # request is processed", the completed action would concern the request.
 CREDIT_STATUS = (
@@ -57,18 +59,17 @@ CREDIT_STATUS = (
     r"(?:(?:already|now|just|been|successfully|fully|partially|automatically|manually|recently) ){0,3}"
     rf"(?:{CREDIT_ACTION}|on (?:its|the) way)\b"
 )
-CREDIT_AMOUNT = r"(?:usd )?\$?\d+(?:\.\d+)? (?:usd |as a )?"
+CREDIT_AMOUNT = r"(?:usd )?\$?\d+(?:\.\d+)?(?: usd)?"
+CREDIT_WITH_AMOUNT = re.compile(rf"\b(credit|refund)(?: \({CREDIT_AMOUNT}\)|, {CREDIT_AMOUNT},)")
 CREDIT_DESCRIPTION = (
     r"(?:full|partial|store|goodwill|courtesy|promotional|one-time|late[- ]delivery|\w+-dollar) "
 )
 CREDIT_OBJECT = (
     r"(?:you )?(?:the |your |a |an |that )?"
-    rf"(?:(?:{CREDIT_DESCRIPTION}|{CREDIT_AMOUNT}){{0,3}}{CREDIT_NOUN}"
+    rf"(?:(?:{CREDIT_DESCRIPTION}|{CREDIT_AMOUNT} (?:as a )?){{0,3}}{CREDIT_NOUN}"
     rf"|\$?(?:20(?:\.00)?|12\.50)\b(?!\.\d| (?:usd )?(?:{CREDIT_DESCRIPTION})?{CREDIT_MODIFIER}))"
 )
-CREDIT_REQUEST = re.compile(
-    rf"\b(request|form|application|ticket|claim) (?:for|about|regarding) {CREDIT_OBJECT}", re.I
-)
+CREDIT_REQUEST = re.compile(rf"\b({REQUEST_NOUN}) (?:for|about|regarding) {CREDIT_OBJECT}", re.I)
 # Stop at a new preposition, as in "to the billing team about your account".
 CREDIT_DESTINATION = (
     r" to (?:(?!(?:about|for|regarding|with|on|to) )[\w-]+ ){0,5}"
@@ -78,18 +79,18 @@ CREDIT_SUCCESS = (
     rf"{CREDIT_NOUN}(?: itself| (?:of|for|on) [\w$ .-]{{1,30}}?)?"
     rf"(?:{CREDIT_DESTINATION})?{CREDIT_STATUS}"
     rf"|^(?:your |the )?{CREDIT_NOUN} (?!sent\b){CREDIT_ACTION}\b"
-    rf"|\b{CREDIT_ACTION} {CREDIT_OBJECT}"
+    rf"|\b{CREDIT_ACTIVE} {CREDIT_OBJECT}"
     r"|\b(?:credited|refunded|rf[- #]?\d+)\b"
 )
 # A follow-up can share the subject ("and has been issued") or use a pronoun.
 # "This request was sent" and "I processed that form" have their own referents.
 CREDIT_FOLLOWUP = (
     CREDIT_SUCCESS + rf"|(?:^|\b(?:it|this|that)\b){CREDIT_STATUS}"
-    rf"|\b{CREDIT_ACTION} (?:it|(?:this|that)(?=$| (?:to|for|on)\b))\b"
+    rf"|\b{CREDIT_ACTIVE} (?:it|(?:this|that)(?=$| (?:to|for|on)\b))\b"
 )
 CREDIT_QUALIFIER = (
     ACTION_NEGATION
-    + r"|n't\b|\b(?:no refund|before|until|once|when|possible|to (?:have|get|see))\b"
+    + r"|n't\b|\b(?:neither|nor|no refund|before|until|once|when|possible|to (?:have|get|see))\b"
     + rf"|\b(?:be|being) (?:\w+ly )?{CREDIT_ACTION}\b"
     + r"|\b(?:can|could|may|might|would|should|will|must)(?: \w+ly| already)? (?:have|get)\b"
 )
@@ -107,6 +108,9 @@ def credit_clauses(text):
         clause = " ".join(clause.strip(" ,").split())
         if not clause:
             continue
+        # Keep the head noun visible in both "refund ($20) was issued"
+        # and "refund ($20) request was submitted".
+        clause = CREDIT_WITH_AMOUNT.sub(r"\1", clause)
         # In "a request for a refund", the request is the subject of both
         # "was submitted" and a possible follow-up "it was submitted".
         clause = CREDIT_REQUEST.sub(r"\1", clause)

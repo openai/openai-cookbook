@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import closing
 import json
 import math
 from pathlib import Path
@@ -12,7 +13,7 @@ import sys
 from voice.config import api_key
 from voice.audio import MicrophoneAudio, WavAudio
 from .live import prepare_interview, run_interview
-from .store import ATS
+from .store import ATS, InvalidInterview
 
 
 async def main():
@@ -32,27 +33,22 @@ async def main():
     args = parser.parse_args()
     if args.describe:
         # Build the example in memory so --describe leaves the caller's database alone.
-        store = ATS()
-        try:
-            if args.database:
-                db = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
+        with closing(ATS()) as store:
+            if args.database is not None:
                 try:
-                    db.backup(store.db)
-                finally:
-                    db.close()
+                    store.load_for_description(args.database)
+                except (OSError, sqlite3.Error, InvalidInterview) as exc:
+                    code = getattr(exc, "sqlite_errorcode", None)
+                    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                        parser.error("The --database file is locked. Please try again later.")
+                    parser.error(
+                        "Could not read --database. "
+                        "Choose an existing SQLite interview created by this example."
+                    )
             payload, _ = prepare_interview(
                 store, "describe", lambda *a, **kw: None, voice=args.voice
             )
             print(json.dumps(payload, indent=2))
-        except sqlite3.Error:
-            if args.database is None:
-                raise
-            parser.error(
-                "Could not read --database. "
-                "Choose an existing SQLite interview created by this example."
-            )
-        finally:
-            store.close()
         return 0
     if not math.isfinite(args.duration) or args.duration <= 0:
         parser.error("Choose a positive duration")

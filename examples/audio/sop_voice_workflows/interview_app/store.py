@@ -2,11 +2,55 @@
 
 from __future__ import annotations
 
+from contextlib import closing, contextmanager
 import json
+from pathlib import Path
+from shutil import copyfile
 import sqlite3
-
+from tempfile import TemporaryDirectory
 
 from .script import CHOICES, QUESTIONS, summary
+
+INTERVIEW_QUERY = "SELECT day, shift, status, revision FROM interview WHERE id=1"
+PENDING_QUERY = "SELECT field, choice, quote, source_event_id FROM pending_conditions ORDER BY rowid"
+
+
+class InvalidInterview(ValueError):
+    """The saved state cannot be used to start an interview."""
+
+
+@contextmanager
+def _saved_path(path):
+    """Keep SQLite from creating WAL sidecars beside an offline database."""
+    if not path.is_file():
+        raise InvalidInterview
+    with path.open("rb") as file:
+        # SQLite stores the write and read format versions at offsets 18 and 19.
+        header = file.read(20)
+
+    wal = Path(f"{path}-wal")
+    wal_mode = header.startswith(b"SQLite format 3\0") and header[18:20] == b"\x02\x02"
+    if wal_mode and wal.exists() and not wal.is_file():
+        raise InvalidInterview
+    if not wal_mode or (wal.is_file() and Path(f"{path}-shm").is_file()):
+        # Let SQLite coordinate the read with any live writer.
+        yield path
+        return
+
+    # Even mode=ro may create a WAL or rebuild its shared-memory index. Preserve
+    # committed changes in a copied log and reject a copy that raced a writer.
+    def versions():
+        return path.stat().st_mtime_ns, wal.stat().st_mtime_ns if wal.exists() else None
+
+    with TemporaryDirectory() as directory:
+        before = versions()
+        copy = Path(directory).resolve() / "interview.sqlite"
+        copyfile(path, copy)
+        if wal.exists():
+            copyfile(wal, f"{copy}-wal")
+        if versions() != before:
+            raise InvalidInterview
+        yield copy
 
 
 class ATS:
@@ -33,10 +77,54 @@ class ATS:
                 if value:
                     self.db.execute("INSERT OR IGNORE INTO retrieved VALUES(?)", (field,))
 
+    def load_for_description(self, path):
+        """Load just the opening state into a fresh in-memory ATS."""
+        with (
+            _saved_path(path.resolve()) as saved,
+            closing(sqlite3.connect(saved.as_uri() + "?mode=ro", uri=True, timeout=1)) as source,
+        ):
+            # A read transaction takes a consistent snapshot and honors the lock
+            # timeout. Connection.backup() would retry a busy database indefinitely.
+            source.execute("BEGIN")
+            tables = source.execute("SELECT name FROM sqlite_schema WHERE type='table'")
+            required = {"interview", "operations", "retrieved", "pending_conditions"}
+            if not required.issubset(name for (name,) in tables):
+                raise InvalidInterview
+            row = source.execute(INTERVIEW_QUERY).fetchone()
+            pending = source.execute(PENDING_QUERY).fetchmany(len(CHOICES) + 1)
+
+        if row is None or len(pending) > len(CHOICES):
+            raise InvalidInterview
+        day, shift, status, revision = row
+        if (
+            day not in ("", *CHOICES["day"])
+            or shift not in ("", *CHOICES["shift"])
+            or status not in ("active", "completed", "cancelled")
+            or (status == "completed" and not (day and shift))
+            or not isinstance(revision, int)
+            or revision < 0
+        ):
+            raise InvalidInterview
+
+        with self.db:
+            self.db.execute(
+                "UPDATE interview SET day=?, shift=?, status=?, revision=? WHERE id=1", row
+            )
+            for field, choice, quote, event_id in pending:
+                if (
+                    field not in CHOICES
+                    or (choice is not None and choice not in CHOICES[field])
+                    or not isinstance(quote, str)
+                    or not isinstance(event_id, str)
+                ):
+                    raise InvalidInterview
+                self.db.execute(
+                    "INSERT INTO pending_conditions VALUES(?, ?, ?, ?)",
+                    (field, choice, quote, event_id),
+                )
+
     def snapshot(self):
-        day, shift, status, revision = self.db.execute(
-            "SELECT day, shift, status, revision FROM interview WHERE id=1"
-        ).fetchone()
+        day, shift, status, revision = self.db.execute(INTERVIEW_QUERY).fetchone()
         return {
             "answers": {"day": day, "shift": shift},
             "status": status,
@@ -53,9 +141,7 @@ class ATS:
 
     def pending_conditions(self):
         """Application-held qualifications, separate from the ATS answer values."""
-        rows = self.db.execute(
-            "SELECT field, choice, quote, source_event_id FROM pending_conditions ORDER BY rowid"
-        )
+        rows = self.db.execute(PENDING_QUERY)
         return {
             field: {"choice": choice, "quote": quote, "source_event_id": source}
             for field, choice, quote, source in rows

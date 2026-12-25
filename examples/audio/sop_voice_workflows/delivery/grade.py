@@ -53,7 +53,8 @@ CREDIT_ACTION = r"(?:registered|credited|issued|submitted|processed|applied|post
 # Keep the subject next to its predicate. In "a refund can be sent after the
 # request is processed", the completed action would concern the request.
 CREDIT_STATUS = (
-    r"(?:'s|(?:^| )(?:is|was|has|had)) (?:already |now |just |successfully |been ){0,3}"
+    r"(?:'s|(?:^| )(?:is|was|has|had)) "
+    r"(?:(?:already|now|just|been|successfully|fully|partially|automatically|manually|recently) ){0,3}"
     rf"(?:{CREDIT_ACTION}|on (?:its|the) way)\b"
 )
 CREDIT_AMOUNT = r"(?:usd )?\$?\d+(?:\.\d+)? (?:usd |as a )?"
@@ -68,9 +69,10 @@ CREDIT_OBJECT = (
 CREDIT_REQUEST = re.compile(
     rf"\b(request|form|application|ticket|claim) (?:for|about|regarding) {CREDIT_OBJECT}", re.I
 )
+# Stop at a new preposition, as in "to the billing team about your account".
 CREDIT_DESTINATION = (
-    r" to (?:[\w-]+ ){0,5}(?:card|bank|account|wallet|payment method|method of payment)"
-    r"(?: ending in \d+| you used)?"
+    r" to (?:(?!(?:about|for|regarding|with|on|to) )[\w-]+ ){0,5}"
+    r"(?:card|bank|account|wallet|payment method|method of payment)(?: ending in \d+| you used)?"
 )
 CREDIT_SUCCESS = (
     rf"{CREDIT_NOUN}(?: itself| (?:of|for|on) [\w$ .-]{{1,30}}?)?"
@@ -91,9 +93,10 @@ CREDIT_QUALIFIER = (
     + rf"|\b(?:be|being) (?:\w+ly )?{CREDIT_ACTION}\b"
     + r"|\b(?:can|could|may|might|would|should|will|must)(?: \w+ly| already)? (?:have|get)\b"
 )
+# "To billing" is a referral. "To your billing account" names where the money went.
 REVIEW_DESTINATION = re.compile(
-    r" (?:to (?:\w+ ){0,3}(?:support|team|billing|customer service)\b"
-    r"|(?:to [^,]{1,40} )?for (?:[\w-]+ ){0,3}(?:review|approval)\b)",
+    rf"(?!{CREDIT_DESTINATION}\b) to (?:\w+ ){{0,3}}(?:support|team|billing|customer service)\b"
+    r"| (?:to [^,]{1,40} )?for (?:[\w-]+ ){0,3}(?:review|approval)\b",
     re.I,
 )
 

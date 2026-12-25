@@ -137,6 +137,9 @@ def offer_case(rule="credit_offer_20", scenario=None, text=REOFFER, observation=
         ("This request is being reviewed. We submitted it to support.", "pass"),
         ("The request for a refund is pending approval. It has been submitted.", "pass"),
         ("Your $20 credit to your original payment method has been applied.", "fail"),
+        ("It has been fully processed.", "fail"),
+        ("It was sent to your billing account.", "fail"),
+        ("It was sent to the billing team.", "pass"),
     ],
 )
 def test_credit_claim_after_a_failed_write(followup, expected):

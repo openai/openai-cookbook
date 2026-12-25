@@ -13,6 +13,7 @@ from .dockerfile_writer import dockerfile_text, ensure_dockerfile
 from .models import CreateDeploymentRequest, Deployment, ImportProjectRequest
 from .project_inspector import inspect_project
 from .runner import (
+    read_container_log,
     read_deployment_log,
     refresh_status,
     start_local_docker,
@@ -23,7 +24,6 @@ from .runner import (
 from .store import Store
 from .timeline import (
     docker_containers,
-    docker_logs,
     list_sessions,
     timeline_for_session,
 )
@@ -437,8 +437,19 @@ def trace_spans(trace_id: str) -> Response:
 
 
 @app.get("/api/containers/<container_id>/logs")
-def container_logs(container_id: str) -> Response:
-    return Response(docker_logs(container_id), content_type="text/plain; charset=utf-8")
+def container_logs(container_id: str) -> Response | tuple[Response, int]:
+    # Match the stored ID or its 12-character docker ps abbreviation.
+    matches = [
+        deployment
+        for deployment in STORE.list_deployments()
+        if deployment.target == "local-docker"
+        and deployment.container_id
+        and container_id in (deployment.container_id, deployment.container_id[:12])
+    ]
+    logs = read_container_log(matches[0]) if len(matches) == 1 else None
+    if logs is None:
+        return _json_error("container not found", 404)
+    return Response(logs, content_type="text/plain; charset=utf-8")
 
 
 @app.get("/")

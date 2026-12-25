@@ -3,7 +3,7 @@
 Give the same prompt and React component to two tools. With `apply_patch`,
 the model chooses the file and proposes a diff. With `insert_button`,
 your application chooses the insertion point and the model supplies one JSX line.
-[Read the walkthrough](../../gpt-5/codex_prompting_guide.md) or see the
+[Read the walkthrough](../codex_prompting_guide.md) or see the
 [Apply Patch guide](https://developers.openai.com/api/docs/guides/tools-apply-patch).
 
 ## Preview and test

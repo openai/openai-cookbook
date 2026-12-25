@@ -7,7 +7,7 @@ Use the [prompt engineering guide](https://developers.openai.com/api/docs/guides
 Use Python 3.14 and [uv](https://docs.astral.sh/uv/) from a Cookbook checkout. The first run may download packages. These commands make no model requests.
 
 ```bash
-cd examples/gpt-5/personalities
+cd examples/prompting/personalities
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python compare.py
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_compare.py -v
 ```

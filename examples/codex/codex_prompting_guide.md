@@ -110,4 +110,8 @@ Save a few representative tasks and their acceptance checks. Change one instruct
 - **The agent stops after a progress update.** Check the response status, pending tool calls, and replayed message metadata before changing the prompt.
 - **The agent spends too long exploring.** Identify repeated reads and give it a concrete stopping condition. Ask for one instruction change that would have helped, then test that change on other tasks.
 
-For comparisons with older integrations, the [original notebook](https://github.com/openai/openai-cookbook/blob/1cb765677a840c887cdc5e18ca619ab89f2fc598/examples/gpt-5/codex_prompting_guide.ipynb) preserves the earlier starter prompt and tool definitions as historical examples.
+## Earlier implementations
+
+The [original notebook](https://github.com/openai/openai-cookbook/blob/1cb765677a840c887cdc5e18ca619ab89f2fc598/examples/gpt-5/codex_prompting_guide.ipynb) preserves the earlier starter prompt and tool definitions. The [standalone patch script](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/examples/gpt-5/apply_patch.py) is archived for reference.
+
+For new integrations, follow the [current Python example](https://github.com/openai/openai-cookbook/tree/main/examples/codex/prompting), which applies diffs in memory with the Agents SDK.

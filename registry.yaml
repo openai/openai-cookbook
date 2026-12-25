@@ -737,10 +737,13 @@
   tags:
     - agents-sdk
 - title: Codex Prompting Guide
-  path: examples/gpt-5/codex_prompting_guide.md
+  path: examples/codex/codex_prompting_guide.md
   slug: codex-prompting-guide
   description: Prompt a coding agent to edit a React component, compare two tools in the Responses API, and verify the result without running generated code.
   redirects:
+    - examples/gpt-5/codex_prompting_guide
+    - examples/gpt-5/codex_prompting_guide.md
+    - examples/gpt-5/codex_prompting_guide.ipynb
     - gpt-5-1-codex-max-prompting-guide
     - gpt-5-1-codex-max_prompting_guide
     - gpt-5-codex-prompting-guide
@@ -765,8 +768,12 @@
     - codex
 
 - title: Prompt Personalities
-  path: examples/gpt-5/prompt_personalities.md
+  path: examples/prompting/prompt_personalities.md
   slug: prompt-personalities
+  redirects:
+    - examples/gpt-5/prompt_personalities
+    - examples/gpt-5/prompt_personalities.md
+    - examples/gpt-5/prompt_personalities.ipynb
   description: Compare four styles of instructions on one Responses API question and check whether the facts stay consistent.
   date: 2026-01-05
   authors:

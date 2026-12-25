@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
 import uuid
 import wave
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -58,14 +59,38 @@ class CallerAudioCache:
         sample_rate_hz: int,
         synthesize: Callable[[], bytes],
     ) -> CachedCallerAudio:
+        path, cached = self._lookup(scenario_id, text, model, voice, sample_rate_hz)
+        return cached or self._store(path, sample_rate_hz, synthesize())
+
+    async def load_or_create_async(
+        self,
+        scenario_id: str,
+        *,
+        text: str,
+        model: str,
+        voice: str,
+        sample_rate_hz: int,
+        synthesize: Callable[[], Awaitable[bytes]],
+    ) -> CachedCallerAudio:
+        """Keep disk I/O in worker threads and await synthesis only on a cache miss."""
+        path, cached = await asyncio.to_thread(self._lookup, scenario_id, text, model, voice, sample_rate_hz)
+        if cached is not None:
+            return cached
+        pcm = await synthesize()
+        return await asyncio.to_thread(self._store, path, sample_rate_hz, pcm)
+
+    def _lookup(
+        self, scenario_id: str, text: str, model: str, voice: str, sample_rate_hz: int
+    ) -> tuple[Path, CachedCallerAudio | None]:
         path = self.path_for(scenario_id, text=text, model=model, voice=voice, sample_rate_hz=sample_rate_hz)
         if path.is_file() and not self.refresh:
             try:
-                return CachedCallerAudio(self._read_pcm(path, sample_rate_hz), path, reused=True)
+                return path, CachedCallerAudio(self._read_pcm(path, sample_rate_hz), path, reused=True)
             except (EOFError, ValueError, wave.Error):
                 pass
+        return path, None
 
-        pcm = synthesize()
+    def _store(self, path: Path, sample_rate_hz: int, pcm: bytes) -> CachedCallerAudio:
         if not pcm or len(pcm) % 2:
             raise ValueError("Cached caller audio requires nonempty PCM16 samples")
         private_directory(self.directory)

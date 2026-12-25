@@ -3,6 +3,7 @@ import {
   realtimeAudioToTwilioMedia,
   twilioMediaToRealtimeAudio,
 } from "./audio.js";
+import { logSafely } from "./logging.js";
 
 export const DEFAULT_TRANSLATION_MODEL = "gpt-realtime-translate";
 export const DEFAULT_INPUT_TRANSCRIPTION_MODEL = "gpt-realtime-whisper";
@@ -83,7 +84,7 @@ export function createRealtimeTranslationBridge({
     while (pendingEvents.length > 0) {
       socket.send(pendingEvents.shift());
     }
-    logger.info?.(`[translation:${sourceLabel}] connected -> ${targetLanguage}`);
+    logSafely(logger, "info", `[translation:${sourceLabel}] connected -> ${targetLanguage}`);
   });
 
   socket.on("message", (data) => {
@@ -92,7 +93,7 @@ export function createRealtimeTranslationBridge({
     try {
       event = JSON.parse(text);
     } catch {
-      logger.warn?.(`[translation:${sourceLabel}] non-JSON message`, text);
+      logSafely(logger, "warn", `[translation:${sourceLabel}] non-JSON message`, text);
       return;
     }
 
@@ -114,16 +115,16 @@ export function createRealtimeTranslationBridge({
     }
 
     if (event.type === "error") {
-      logger.error?.(`[translation:${sourceLabel}]`, event.error ?? event);
+      logSafely(logger, "error", `[translation:${sourceLabel}]`, event.error ?? event);
     }
   });
 
   socket.on("close", () => {
-    logger.info?.(`[translation:${sourceLabel}] closed`);
+    logSafely(logger, "info", `[translation:${sourceLabel}] closed`);
   });
 
   socket.on("error", (error) => {
-    logger.error?.(`[translation:${sourceLabel}] websocket error`, error);
+    logSafely(logger, "error", `[translation:${sourceLabel}] websocket error`, error);
   });
 
   return {
@@ -168,7 +169,9 @@ function logTranscriptEvent({
     return false;
   }
 
-  logger.info?.(
+  logSafely(
+    logger,
+    "info",
     "[translation-transcript] " +
       JSON.stringify({
         callSid: sourceLabel,

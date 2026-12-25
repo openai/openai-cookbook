@@ -1,3 +1,5 @@
+import { logSafely } from "./logging.js";
+
 export class TranslationRoom {
   constructor({ createBridge, logger = console, maxCallers = Infinity }) {
     this.maxCallers = maxCallers;
@@ -24,7 +26,7 @@ export class TranslationRoom {
     );
     if (!waitingCaller) {
       this.waiting.push(caller);
-      this.logger.info?.(`[room] ${caller.callSid} waiting in ${caller.language}`);
+      logSafely(this.logger, "info", `[room] ${caller.callSid} waiting in ${caller.language}`);
       return true;
     }
 
@@ -98,7 +100,7 @@ export class TranslationRoom {
         try {
           resource?.close?.();
         } catch (closeError) {
-          this.logger.warn?.("[room] cleanup failed", closeError);
+          logSafely(this.logger, "warn", "[room] cleanup failed", closeError);
         }
       }
       throw error;
@@ -111,7 +113,9 @@ export class TranslationRoom {
 
     const pair = { id, a, b };
     this.pairs.set(id, pair);
-    this.logger.info?.(
+    logSafely(
+      this.logger,
+      "info",
       `[room] paired ${a.callSid} (${a.language}) <-> ${b.callSid} (${b.language})`,
     );
   }

@@ -55,9 +55,15 @@ describe("TranslationRoom", () => {
     { failure: "first bridge", partial: false },
     { failure: "second bridge", partial: true },
     { failure: "second bridge and cleanup", partial: true, failClose: true },
-  ])("isolates a failure in the $failure from other calls", ({ partial, failClose }) => {
+    { failure: "second bridge, cleanup and logger", partial: true, failClose: true, failLog: true },
+  ])("isolates a failure in the $failure from other calls", ({ partial, failClose, failLog }) => {
     const createBridge = vi.fn(() => ({ close: vi.fn() }));
-    const room = new TranslationRoom({ createBridge, logger: {}, maxCallers: 4 });
+    const logger = {
+      warn: vi.fn(() => {
+        if (failLog) throw new Error("warning failed");
+      }),
+    };
+    const room = new TranslationRoom({ createBridge, logger, maxCallers: 4 });
     const active = caller("CA1", "en");
     const peer = caller("CA2", "es");
     room.addCaller(active);
@@ -78,6 +84,7 @@ describe("TranslationRoom", () => {
     room.addCaller(a);
     expect(() => room.addCaller(b)).toThrow("setup failed");
     expect(firstBridge.close).toHaveBeenCalledTimes(partial ? 1 : 0);
+    expect(logger.warn).toHaveBeenCalledTimes(failClose ? 1 : 0);
     for (const participant of [a, b]) {
       expect(participant.close).toHaveBeenCalledTimes(1);
       expect(participant.pairId).toBeUndefined();

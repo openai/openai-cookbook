@@ -201,8 +201,13 @@ describe("Twilio Media Streams", () => {
     }
   });
 
-  it("closes both signed streams on setup failure and accepts a new pair", async () => {
-    const logger = { error: vi.fn() };
+  it("closes both streams and accepts a retry even if reporting the setup error throws", async () => {
+    const logger = {
+      info: vi.fn().mockRejectedValue(new Error("async logging failed")),
+      error: vi.fn(() => {
+        throw new Error("logging failed");
+      }),
+    };
     const app = buildApp({ ...config, MAX_ACTIVE_CALLERS: "2" }, logger);
     await app.ready();
     const sockets = [];
@@ -214,10 +219,11 @@ describe("Twilio Media Streams", () => {
     const status = async () => (await app.inject({ url: "/status" })).json();
     try {
       const partial = { close: vi.fn() };
+      const setupError = new Error("setup failed");
       createRealtimeTranslationBridge
         .mockReturnValueOnce(partial)
         .mockImplementationOnce(() => {
-          throw new Error("setup failed");
+          throw setupError;
         });
       const a = await open();
       const b = await open();
@@ -227,6 +233,7 @@ describe("Twilio Media Streams", () => {
       start(b, "CA2");
       await closed;
       expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error.mock.calls[0][1]).toBe(setupError);
       expect(partial.close).toHaveBeenCalledTimes(1);
       expect(await status()).toEqual({ activeCallers: 0, activePairs: 0, waiting: 0 });
 

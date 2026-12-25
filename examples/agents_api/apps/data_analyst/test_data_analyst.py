@@ -290,10 +290,11 @@ class MemorySearchTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(TemporaryDirectory())
         self.store = MemoryStore(Path(directory) / "memories.json")
-        for region in range(10):
-            self.store.save(
-                {"note": f"Region {region} reports local currency.", "scope": "team"}
-            )
+        self.region_notes = [
+            f"Region {region} reports local currency." for region in range(10)
+        ]
+        for note in self.region_notes:
+            self.store.save({"note": note, "scope": "team"})
         self.store.save({"note": NOTE, "scope": "team"})
 
     def search(self, query):
@@ -309,8 +310,18 @@ class MemorySearchTests(unittest.TestCase):
             with self.subTest(query=query):
                 self.assertEqual(self.search(query), [])
 
-    def test_query_without_search_terms_still_lists_memories(self):
-        self.assertEqual(len(self.search("")), 10)
+    def test_json_escapes_do_not_crowd_out_the_matching_note(self):
+        for region in range(10):
+            self.store.save({"note": f"Region {region}\nETL runs daily."})
+        correction = "Net revenue excludes taxes."
+        self.store.save({"note": correction})
+        self.assertEqual(self.search("net revenue"), [correction])
+
+    def test_empty_and_filtered_queries_return_first_ten_in_saved_order(self):
+        self.store.save({"note": "Region 10 reports local currency."})
+        for query in ("", "region"):
+            with self.subTest(query=query):
+                self.assertEqual(self.search(query), self.region_notes)
 
 
 if __name__ == "__main__":

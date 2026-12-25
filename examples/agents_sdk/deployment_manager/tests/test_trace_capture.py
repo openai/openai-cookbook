@@ -65,6 +65,22 @@ class TraceCaptureTests(unittest.TestCase):
         self.record("trace_end", END, **trace)
         self.assertEqual(self.session().status, "completed")
 
+    def test_trace_end_marks_an_unfinished_span_incomplete_until_its_end_arrives(self):
+        self.deployment.status = "running"
+        self.deployment.started_at = START
+        self.record("trace_start", START, object="trace", id="trace")
+        span = {"object": "trace.span", "trace_id": "trace", "id": "tool"}
+        self.record("span_start", START, **span)
+        self.assertEqual(self.detail(), "running")
+
+        self.record("trace_end", END, object="trace", id="trace")
+        self.assertEqual(self.session().status, "completed")
+        self.assertEqual(self.detail(), "incomplete")
+
+        self.record("span_end", TOOL_END, **span)
+        self.assertEqual(self.detail(), "completed")
+        self.assertEqual(self.session().updated_at, END)
+
     def test_restart_does_not_reopen_interrupted_captures(self):
         self.deployment.status = "running"
         self.deployment.started_at = START

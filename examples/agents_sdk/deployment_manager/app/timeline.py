@@ -307,7 +307,8 @@ def _captured_traces(
 
 
 def _open_capture_status(trace: dict[str, Any], deployment: Deployment) -> str:
-    if deployment.status in {"stopped", "failed"}:
+    # A trace may end before one of its spans delivers its final callback.
+    if trace.get("ended_at") or deployment.status in {"stopped", "failed"}:
         return "incomplete"
     # Restarts reuse the deployment ID. Only the current launch can still be active.
     first = trace.get("first_recorded_at")

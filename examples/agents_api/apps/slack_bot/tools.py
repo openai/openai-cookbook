@@ -18,6 +18,18 @@ MAX_MEMBER_PAGES = 10
 MAX_TEAMMATES = 20
 
 
+def _is_recoverable_page_error(error: SlackApiError) -> bool:
+    # Invalid JSON leaves the raw aiohttp response on the exception.
+    response = error.response
+    status = getattr(response, "status_code", None) or getattr(response, "status", 0)
+    data = getattr(response, "data", response)
+    return (
+        status == 429
+        or status >= 500
+        or (isinstance(data, dict) and data.get("error") == "invalid_cursor")
+    )
+
+
 def define_tool(
     name: str, description: str, *fields: str
 ) -> AgentToolConfigParamFunction:
@@ -86,15 +98,10 @@ def slack_handlers(
             try:
                 response = await slack.users_list(limit=200, cursor=cursor)
             except SlackApiError as error:
-                status = error.response.status_code
-                if cursor and (
-                    status == 429
-                    or status >= 500
-                    or error.response.get("error") == "invalid_cursor"
-                ):
-                    # Keep the unread cursor so the result is marked incomplete.
-                    break
-                raise
+                if not cursor or not _is_recoverable_page_error(error):
+                    raise
+                # Keep the unread cursor so the result is marked incomplete.
+                break
             except (TimeoutError, ClientConnectionError):
                 if not cursor:
                     raise

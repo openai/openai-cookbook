@@ -192,6 +192,13 @@ class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
         for error in (
             SlackApiError("rate limited", response=MagicMock(status_code=429)),
             SlackApiError("unavailable", response=MagicMock(status_code=503)),
+            SlackApiError("invalid JSON", response=SimpleNamespace(status=503)),
+            SlackApiError(
+                "expired cursor",
+                response=SimpleNamespace(
+                    status_code=200, data={"error": "invalid_cursor"}
+                ),
+            ),
             TimeoutError(),
         ):
             with self.subTest(error=error):
@@ -204,8 +211,7 @@ class FindTeammateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.slack.users_list.await_count, 2)
 
     async def test_later_auth_error_still_propagates(self):
-        response = MagicMock(status_code=200)
-        response.get.return_value = "invalid_auth"
+        response = SimpleNamespace(status_code=200, data={"error": "invalid_auth"})
         self.slack.users_list.side_effect = [
             {"members": [], "response_metadata": {"next_cursor": "more"}},
             SlackApiError("invalid token", response=response),

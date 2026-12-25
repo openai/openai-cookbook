@@ -16,6 +16,23 @@ describe("TranslationRoom", () => {
     expect(room.status().activePairs).toBe(0);
   });
 
+  it("ignores late audio and hangups after a call ID is reused", () => {
+    const createBridge = () => ({ sendTwilioMedia: vi.fn(), close: vi.fn() });
+    const room = new TranslationRoom({ createBridge, logger: {} });
+    const old = caller("CA1", "en");
+    const current = caller("CA1", "en");
+    room.addCaller(old);
+    room.removeCaller(old);
+    room.addCaller(current);
+    room.addCaller(caller("CA2", "es"));
+
+    room.handleMedia(old, "late");
+    room.removeCaller(old);
+    expect(room.status().activePairs).toBe(1);
+    room.handleMedia(current, "current");
+    expect(current.bridgeToPeer.sendTwilioMedia.mock.calls).toEqual([["current"]]);
+  });
+
   it("creates one translation bridge per direction using the listener language", () => {
     const createBridge = vi.fn(() => ({ close: vi.fn() }));
     const room = new TranslationRoom({ createBridge });

@@ -16,41 +16,36 @@ export function verifyTwilioSignature({ authToken, params = {}, signature, url }
   return safeEqual(signature, expected);
 }
 
-export function validateTwilioRequest(request, env = process.env, options = {}) {
-  if (env.SKIP_TWILIO_SIGNATURE_VALIDATION === "true") {
-    return true;
+export function twilioConfig(env) {
+  const authToken = env.TWILIO_AUTH_TOKEN?.trim();
+  if (!authToken) {
+    throw new Error("Set TWILIO_AUTH_TOKEN before starting the Twilio demo.");
   }
 
-  if (!env.TWILIO_AUTH_TOKEN) {
-    return true;
+  const url = URL.parse(env.PUBLIC_URL);
+  if (url?.protocol !== "https:" || url.href !== `${url.origin}/`) {
+    throw new Error("Set PUBLIC_URL to an HTTPS origin such as https://voice.example.com.");
   }
 
+  return { authToken, host: url.host };
+}
+
+export function validateTwilioRequest(request, { authToken, host }) {
+  // Keep the original path and query when validating requests behind a proxy.
+  const protocol = request.ws ? "wss" : "https";
   return verifyTwilioSignature({
-    authToken: env.TWILIO_AUTH_TOKEN,
+    authToken,
     params: request.body ?? {},
-    signature: twilioSignatureHeader(request),
-    url: publicWebhookUrl(request, env, options),
+    signature: request.headers["x-twilio-signature"],
+    url: `${protocol}://${host}${request.url}`,
   });
 }
 
-export function publicWebhookUrl(request, env = process.env, options = {}) {
-  const base = env.PUBLIC_URL
-    ? new URL(env.PUBLIC_URL)
-    : new URL(`${request.protocol ?? "https"}://${request.headers.host}`);
-
-  if (options.protocol) {
-    base.protocol = `${options.protocol}:`;
-  }
-
-  return new URL(request.url, base).toString();
-}
-
 export function isAllowedCaller(from, allowList) {
-  const allowed = parseAllowList(allowList);
-  if (allowed.size === 0) {
+  if (!allowList?.trim()) {
     return true;
   }
-  return allowed.has(normalizePhone(from));
+  return parseAllowList(allowList).has(normalizePhone(from));
 }
 
 export function maxActiveCallers(env = process.env) {
@@ -69,14 +64,6 @@ function parseAllowList(value) {
 
 function normalizePhone(value) {
   return String(value ?? "").replace(/[^\d+]/g, "");
-}
-
-function twilioSignatureHeader(request) {
-  return (
-    request.headers["x-twilio-signature"] ??
-    request.headers["X-Twilio-Signature"] ??
-    ""
-  );
 }
 
 function stringValue(value) {

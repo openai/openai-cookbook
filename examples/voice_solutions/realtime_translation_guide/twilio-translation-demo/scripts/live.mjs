@@ -114,7 +114,8 @@ async function connect(address, id, name, language) {
     failed = true;
   });
   await once(socket, "open");
-  socket.send(JSON.stringify({ event: "start", start: { streamSid, customParameters } }));
+  const start = { callSid: params.CallSid, streamSid, customParameters };
+  socket.send(JSON.stringify({ event: "start", start }));
   return caller;
 }
 

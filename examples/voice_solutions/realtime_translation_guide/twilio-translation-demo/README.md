@@ -51,6 +51,8 @@ ALLOWED_CALLER_NUMBERS=+15551234567,+15557654321
 MAX_ACTIVE_CALLERS=4
 ```
 
+Use the public HTTPS origin for `PUBLIC_URL`. Omit the path, query string, and fragment. The server checks `PUBLIC_URL` and `TWILIO_AUTH_TOKEN` before it starts. It verifies Twilio signatures on both POST routes and the WebSocket upgrade. The demo no longer supports `SKIP_TWILIO_SIGNATURE_VALIDATION`.
+
 Start the server.
 
 ```bash
@@ -69,9 +71,9 @@ For local testing, expose port `5050` through a public HTTPS/WSS tunnel or deplo
 
 Twilio must be able to reach the same public HTTPS/WSS origin for `/incoming-call`, `/choose-language`, and `/media-stream`. Use a stable public deployment for repeatable demos.
 
-Set `OPENAI_API_KEY` and `TWILIO_AUTH_TOKEN` as deployment secrets. Set `PUBLIC_URL` to the deployed origin so Twilio signature validation uses the same public URL that Twilio requested.
+Store `OPENAI_API_KEY` and `TWILIO_AUTH_TOKEN` as deployment secrets. If your tunnel URL changes, update `PUBLIC_URL` and the Twilio webhook URL, then restart the server.
 
-Set `ALLOWED_CALLER_NUMBERS` to your test phones. The demo pairs each caller with the next person in the queue. An empty list permits any number to join. `MAX_ACTIVE_CALLERS` checks capacity when callers choose a language. Set spending limits with your providers separately.
+Set `ALLOWED_CALLER_NUMBERS` to your test phones. The demo pairs each caller with the next person in the queue. An empty list permits any number to call through Twilio and incur charges. The server checks `MAX_ACTIVE_CALLERS` when callers choose a language and again when their streams start. Set spending limits with your providers separately.
 
 ## Known limitation
 
@@ -97,4 +99,3 @@ Adding original-audio fallback requires a server-side playout/mixing layer that 
 - Input and output transcripts are emitted as JSON log lines prefixed with `[translation-transcript]`. Each line includes `callSid`, `direction`, `targetLanguage`, `phase`, `eventType`, and `text` so eval tooling can compare input speech against translated output.
 - Twilio two-way Media Streams receive only the inbound track and allow the server to send audio back to the call.
 - The demo keeps call state in memory. Use durable state if you deploy beyond local demos.
-- Before exposing the server, set `TWILIO_AUTH_TOKEN` and leave `SKIP_TWILIO_SIGNATURE_VALIDATION` unset so the server verifies Twilio signatures.

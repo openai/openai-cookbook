@@ -42,6 +42,6 @@ Expect identical SQL in both bundles. The paid report records three agent token 
 This candidate still needs an agreed maintainer and review date. Repeat the offline checks and live comparison when the SDK, model, mapping, or contract changes. Review the PDF before updating its checksum. To reproduce CI lint and formatting locally, run these commands from this directory.
 
 ```bash
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```

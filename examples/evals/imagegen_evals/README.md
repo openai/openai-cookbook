@@ -9,8 +9,8 @@ From a checkout of this repository, use [uv](https://docs.astral.sh/uv/) with Py
 ```bash
 cd examples/evals/imagegen_evals
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 ## Run a live evaluation

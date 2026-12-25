@@ -63,6 +63,7 @@ The report surfaces gaps without blocking a contribution for missing evidence.
 
 ### Add offline coverage
 
+Follow the [Python setup guidance](../CONTRIBUTING.md#run-an-example) for Python samples.
 Document a clean install and an offline test command in the sample. Include
 the runtime version, lockfile when available, expected result and a failure
 case. Add the command to the [offline suites](scripts/test_examples.sh) or

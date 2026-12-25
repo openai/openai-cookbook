@@ -26,7 +26,7 @@ viewer.
 
 ## Run locally
 
-In `examples/evals/realtime_evals`, install the development dependencies and start the viewer.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Make. From `examples/evals/realtime_evals`, install the locked development dependencies, including Streamlit, and start the viewer.
 
 ```bash
 make install

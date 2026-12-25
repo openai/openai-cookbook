@@ -33,8 +33,8 @@ If a run fails, check model access, the environment variable and network connect
 Run the tests above and both Ruff checks when changing the example.
 
 ```bash
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 The offline tests and lint checks run on relevant pull requests and weekly. Repeat the live comparison after changing the model, SDK or instructions. This Python sample is a candidate pending an owner and review date.

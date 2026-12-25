@@ -52,7 +52,7 @@ Use only trusted local results in the viewer.
 
 ## Test and visualize locally
 
-Use Make and uv to install the development group and run the same Ruff, ty, and pytest checks as CI.
+Use Make and uv to install the development group and run the same Ruff, ty, and pytest checks as CI. The Makefile uses `uv run --locked --group dev` for these tools.
 
 ```bash
 make install

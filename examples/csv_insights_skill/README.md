@@ -31,8 +31,8 @@ Look for the verification and removal message. If the upload times out or the pr
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python ../test_skills_in_api.py -v
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 . ../test_skills_in_api.py
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check . ../test_skills_in_api.py
+uv run --no-env-file --project ../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 . ../test_skills_in_api.py
+uv run --no-env-file --project ../../.github --locked ruff format --check . ../test_skills_in_api.py
 ```
 
 The tests run the CSV analysis and simulate the API calls, including a delayed skill version, invalid output, and cleanup failures.

@@ -76,22 +76,56 @@ If no tag fits, explain the gap in the PR and suggest a tag and the homepage top
 
 ## Prepare and validate your change
 
-Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to manage Python versions, environments, dependencies, and builds. CI uses uv 0.14.0. Use [Ruff](https://docs.astral.sh/ruff/) for linting and formatting and [ty](https://docs.astral.sh/ty/) for type checking.
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) for Python versions, environments, dependencies, builds, and audits. Use [Ruff](https://docs.astral.sh/ruff/) for linting and formatting and [ty](https://docs.astral.sh/ty/) for type checking. The [example workflow](.github/workflows/test-examples.yml) pins the uv version used in CI.
 
-1. Start in the example directory. For a project with a lockfile, run `uv sync --locked`. For a standalone `requirements.txt`, run `uv venv`, activate the environment, then run `uv pip install -r requirements.txt`. For scripts with inline dependencies, `uv run script.py` handles setup.
-2. Run the example's documented tests and checks. Run changed notebooks from top to bottom and clear execution counts before committing. For Python utilities, include instructions to repeat the relevant self-check or test.
-3. From the repository root, validate changed notebooks with `uv run --project .github --locked python .github/scripts/check_notebooks.py`. The repository checks have their own environment so they don't change example dependencies.
-4. If you edit the repository scripts, run the following commands from the repository root. To apply formatting changes, omit `--check` from the formatting command.
+### Run an example
 
-   ```bash
-   uv run --project .github --locked ruff check .github/scripts
-   uv run --project .github --locked ruff format --check .github/scripts
-   uv run --project .github --locked ty check .github/scripts
-   uv run --project .github --locked python -m unittest discover -s .github/scripts
-   uv run --project .github --locked python -m unittest discover -s .github/scripts/tests
-   ```
+Start in the example directory and check its README for the supported Python version, required services, and test commands. Each example manages its own environment.
 
-5. Review changed prose, code, links, and output for accuracy. Check that paths in `registry.yaml` resolve if you added or moved published content.
+| If the example has | How to run it |
+| --- | --- |
+| A script with inline dependencies | Run `uv run script.py` with the script's filename. |
+| A standalone `requirements.txt` | Run `uv run --with-requirements requirements.txt python script.py`. For a persistent environment, run `uv venv`, activate it with `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1` in PowerShell, then run `uv pip install -r requirements.txt`. |
+| A `pyproject.toml` and committed `uv.lock` | Run `uv sync --locked` and use `uv run --locked` for project commands. Include the example's documented development group or extra for checks. |
+| A `pyproject.toml` without a committed lockfile | Use `uv run` with the example's documented command. |
+| Only standard-library imports | Run the script with Python or use `uv run --no-project script.py`. |
+
+Development groups and optional extras use different flags. The [realtime evals project](examples/evals/realtime_evals/README.md#test-and-visualize-locally) uses `uv run --locked --group dev ty check`. The [AWS runtime](examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/README.md) uses `uv run --locked --extra dev ty check` from its `runtime-agent` directory.
+
+For notebooks, follow the example's kernel instructions. If none are provided, run `uv run --with jupyterlab jupyter lab` from the repository root. When a notebook installs packages, target its running kernel. For example, this cell installs the OpenAI SDK into the kernel's environment.
+
+```python
+import subprocess
+import sys
+
+subprocess.run(["uv", "pip", "install", "--python", sys.executable, "openai"], check=True)
+```
+
+Run the documented offline tests and include a repeatable check for new utilities. For executable notebook changes, run the notebook from top to bottom with live steps disabled and clear execution counts before committing. For prose-only edits, preserve code, outputs, and execution counts. Report any checks you skipped.
+
+### Check the repository
+
+The [shared tools](.github/pyproject.toml) use Python 3.12 or later and a [separate lockfile](.github/uv.lock). Run these commands from the repository root. Deactivate any unrelated virtual environment first.
+
+For changed notebooks, check the file structure against `origin/main`.
+
+```bash
+uv run --project .github --locked python .github/scripts/check_notebooks.py
+```
+
+For changes to repository scripts, run the same lint, formatting, type, and unit checks used by CI.
+
+```bash
+uv run --project .github --locked ruff check .github/scripts
+uv run --project .github --locked ruff format --check .github/scripts
+uv run --project .github --locked ty check .github/scripts
+uv run --project .github --locked python -m unittest discover -s .github/scripts
+uv run --project .github --locked python -m unittest discover -s .github/scripts/tests
+```
+
+Omit `--check` from `ruff format` to apply formatting. For examples with their own tools, use their documented commands. Otherwise, use the shared Ruff version and the example's flags from the [offline test script](.github/scripts/test_examples.sh). In an example README, make the path to `.github` relative to the stated working directory. The `--project` option selects the tools and leaves the working directory unchanged.
+
+Review changed prose, code, links, and output for accuracy. Check that paths in `registry.yaml` resolve if you added or moved published content.
 
 Label each opening code fence with its language. For command examples, state
 the working directory or show how to get there from the repository root. Use

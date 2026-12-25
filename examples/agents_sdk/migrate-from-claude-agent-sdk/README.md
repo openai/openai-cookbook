@@ -103,8 +103,8 @@ The [tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_flight_migration.py -v
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 Repeat the live advisor and both baggage decisions after a model, prompt, SDK or policy change. The [historical walkthrough](https://github.com/openai/openai-cookbook/blob/5c77c7f651af51a26ed07eb867a2a7f0e3490140/examples/agents_sdk/migrate-from-claude-agent-sdk/README.md) preserves the original source-side code and additional examples of hooks, handoffs and guardrails.

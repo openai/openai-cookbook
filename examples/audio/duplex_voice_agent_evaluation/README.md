@@ -1056,9 +1056,9 @@ Run these commands from a source checkout. Node.js is needed for the optional
 viewer DOM tests, but not for evaluation or viewing exported HTML.
 
 ```bash
-uv run ruff format --check .
-uv run ruff check .
-uv run pytest -q
+uv run --locked ruff format --check .
+uv run --locked ruff check .
+uv run --locked pytest -q
 ```
 
 For operational details, see the

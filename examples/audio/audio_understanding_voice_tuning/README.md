@@ -110,6 +110,6 @@ The decision template preserves an existing human decision. Compare automated gr
 Run the same offline checks as CI. The tests use synthetic fixtures and mocks. The optional raw Hindi trace check uses `HINDI_RUN_ARCHIVE` to locate the original socket events. Leave it unset to skip that one test.
 
 ```sh
-python -m unittest discover -s tests -v
-uv run --with ruff==0.17.8 ruff check --select E4,E7,E9,F,B --target-version py311 .
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s tests -v
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,B --target-version py311 .
 ```

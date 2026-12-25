@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
@@ -42,9 +43,9 @@ class TraceCaptureTests(unittest.TestCase):
         [session] = list_sessions(self.project, self.deployment, self.store)
         return session
 
-    def detail(self):
+    def detail(self, trace_id="trace"):
         [event] = timeline_for_session(
-            self.project, self.deployment, "trace", self.store
+            self.project, self.deployment, trace_id, self.store
         )
         return event.metadata["capture_status"]
 
@@ -63,6 +64,53 @@ class TraceCaptureTests(unittest.TestCase):
             self.assertEqual(self.session().status, "incomplete")
         self.record("trace_end", END, **trace)
         self.assertEqual(self.session().status, "completed")
+
+    def test_restart_does_not_reopen_interrupted_captures(self):
+        self.deployment.status = "running"
+        self.deployment.started_at = START
+        trace = {"object": "trace", "id": "trace"}
+        span = {"object": "trace.span", "trace_id": "trace", "id": "tool"}
+        self.record("trace_start", START, **trace)
+        self.record("span_start", START, **span)
+        self.record("trace_start", START, object="trace", id="root")
+        self.record("span_start", START, trace_id="orphan", id="child")
+        self.assertEqual(self.detail(), "running")
+        self.deployment.status = "stopped"
+        self.assertEqual(self.detail(), "incomplete")
+
+        # Restart within the same second, with the launch time in another zone.
+        self.deployment.status = "running"
+        self.deployment.started_at = "2026-12-24T02:00:00.000001-08:00"
+        self.store = TraceStore(self.store.path)
+        self.record("span_start", TOOL_END, **span)
+        self.record("trace_start", TOOL_END, object="trace", id="new")
+        self.record("span_start", TOOL_END, trace_id="new", id="other")
+        expected = {
+            "trace": "incomplete",
+            "root": "incomplete",
+            "orphan": "incomplete",
+            "new": "running",
+        }
+        sessions = list_sessions(self.project, self.deployment, self.store)
+        self.assertEqual({s.trace_id: s.status for s in sessions}, expected)
+        for trace_id, status in expected.items():
+            self.assertEqual(self.detail(trace_id), status)
+
+        self.record("trace_end", END, **trace)
+        sessions = list_sessions(self.project, self.deployment, self.store)
+        self.assertEqual({s.trace_id: s.status for s in sessions}["trace"], "completed")
+        self.assertEqual(self.detail(), "incomplete")
+        self.record("span_end", END, **span)
+        self.assertEqual(self.detail(), "completed")
+
+    def test_legacy_local_launch_time_and_unknown_clock(self):
+        self.record("trace_start", START, object="trace", id="trace")
+        self.deployment.status = "running"
+        local = datetime.fromisoformat(TOOL_END).astimezone().replace(tzinfo=None)
+        self.deployment.started_at = local.isoformat()
+        self.assertEqual(self.session().status, "incomplete")
+        self.deployment.started_at = "unknown"
+        self.assertEqual(self.session().status, "running")
 
     def test_delayed_start_keeps_the_finished_span_and_error(self):
         span = {"id": "tool", "trace_id": "trace", "started_at": START}

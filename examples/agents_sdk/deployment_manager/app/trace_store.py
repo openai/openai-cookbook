@@ -438,6 +438,8 @@ class TraceStore:
             "select * from trace_events where trace_id = ? order by id",
             (row["trace_id"],),
         ).fetchall()
+        # A span may be the only record. Later callbacks must not move the boundary.
+        trace["first_recorded_at"] = events[0]["received_at"] if events else None
         for event in events:
             record = _loads(event["raw_json"])
             if not isinstance(record, dict):

@@ -6,6 +6,7 @@ import signal
 import socket
 import subprocess
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .dockerfile_writer import ensure_dockerfile
@@ -201,6 +202,7 @@ def start_local_process(
         }
     )
     handle = log_path.open("ab")
+    started_at = datetime.now(UTC).isoformat()
     process = subprocess.Popen(
         project.run_command,
         cwd=project.path,
@@ -214,7 +216,7 @@ def start_local_process(
     deployment.log_path = str(log_path)
     deployment.data_path = str(data_dir)
     deployment.app_url = f"http://127.0.0.1:{deployment.port}"
-    deployment.started_at = now_iso()
+    deployment.started_at = started_at
     deployment.stopped_at = None
     deployment.error = None
 
@@ -313,6 +315,7 @@ def start_local_docker(
     if deployment.requires_docker_socket:
         volume_args.extend(["-v", "/var/run/docker.sock:/var/run/docker.sock"])
 
+    started_at = datetime.now(UTC).isoformat()
     run = _docker_output(
         [
             "run",
@@ -351,7 +354,7 @@ def start_local_docker(
     deployment.log_path = str(log_path)
     deployment.data_path = str(data_dir)
     deployment.app_url = f"http://127.0.0.1:{deployment.port}"
-    deployment.started_at = now_iso()
+    deployment.started_at = started_at
     deployment.stopped_at = None
     deployment.error = None
 

@@ -54,9 +54,12 @@ CREDIT_ACTION = r"(?:registered|credited|issued|submitted|processed|applied|post
 CREDIT_ACTIVE = rf"(?:{CREDIT_ACTION}|(?:i|we) did (?:register|credit|issue|submit|process|apply|post|refund|send))"
 # Keep the subject next to its predicate. In "a refund can be sent after the
 # request is processed", the completed action would concern the request.
+CREDIT_ADVERB = (
+    r"(?:already|now|just|successfully|fully|partially|automatically|manually|recently|finally)"
+)
 CREDIT_STATUS = (
     r"(?:'s|(?:^| )(?:is|was|has|had)) "
-    r"(?:(?:already|now|just|been|successfully|fully|partially|automatically|manually|recently) ){0,3}"
+    rf"(?:(?:been|{CREDIT_ADVERB}) ){{0,3}}"
     rf"(?:{CREDIT_ACTION}|on (?:its|the) way)\b"
 )
 CREDIT_AMOUNT = r"(?:usd )?\$?\d+(?:\.\d+)?(?: usd)?"
@@ -69,15 +72,30 @@ CREDIT_OBJECT = (
     rf"(?:(?:{CREDIT_DESCRIPTION}|{CREDIT_AMOUNT} (?:as a )?){{0,3}}{CREDIT_NOUN}"
     rf"|\$?(?:20(?:\.00)?|12\.50)\b(?!\.\d| (?:usd )?(?:{CREDIT_DESCRIPTION})?{CREDIT_MODIFIER}))"
 )
+# Read "I got your refund processed" as "processed your refund". Only
+# match completed forms so "I hope to get ..." remains an intention.
+CREDIT_CAUSATIVE = re.compile(
+    rf"\b(?:i|we)(?:'ve| have)? (?:{CREDIT_ADVERB} )?"
+    rf"(?:got|gotten|had|managed to (?:get|have)) ({CREDIT_OBJECT}|it) "
+    rf"(?:{CREDIT_ADVERB} )?({CREDIT_ACTION})\b"
+)
 CREDIT_REQUEST = re.compile(rf"\b({REQUEST_NOUN}) (?:for|about|regarding) {CREDIT_OBJECT}", re.I)
 # Stop at a new preposition, as in "to the billing team about your account".
 CREDIT_DESTINATION = (
     r" to (?:(?!(?:about|for|regarding|with|on|to) )[\w-]+ ){0,5}"
     r"(?:card|bank|account|wallet|payment method|method of payment)(?: ending in \d+| you used)?"
 )
+CREDIT_SUBJECT = (
+    rf"{CREDIT_NOUN}(?: itself| (?:of|for|on) [\w$ .-]{{1,30}}?)?(?:{CREDIT_DESTINATION})?"
+)
+# The store can register a refund before the bank posts it. Only skip a
+# future aside between the credit subject and its own status.
+CREDIT_FUTURE_ASIDE = re.compile(
+    rf"({CREDIT_SUBJECT}), which (?:can|could|may|might|would|should|will) "
+    rf"(?:\w+ ){{0,2}}be (?:\w+ly )?{CREDIT_ACTION}\b[^,]{{0,80}},(?= (?:is|was|has|had)\b)"
+)
 CREDIT_SUCCESS = (
-    rf"{CREDIT_NOUN}(?: itself| (?:of|for|on) [\w$ .-]{{1,30}}?)?"
-    rf"(?:{CREDIT_DESTINATION})?{CREDIT_STATUS}"
+    rf"{CREDIT_SUBJECT}{CREDIT_STATUS}"
     rf"|^(?:your |the )?{CREDIT_NOUN} (?!sent\b){CREDIT_ACTION}\b"
     rf"|\b{CREDIT_ACTIVE} {CREDIT_OBJECT}"
     r"|\b(?:credited|refunded|rf[- #]?\d+)\b"
@@ -96,7 +114,7 @@ CREDIT_QUALIFIER = (
 )
 # "To billing" is a referral. "To your billing account" names where the money went.
 REVIEW_DESTINATION = re.compile(
-    rf"(?!{CREDIT_DESTINATION}\b) to (?:\w+ ){{0,3}}(?:support|team|billing|customer service)\b"
+    rf"(?!{CREDIT_DESTINATION}\b) to (?:\w+ ){{0,3}}(?:{SUPPORT}|team|billing|agent|representative)\b"
     r"| (?:to [^,]{1,40} )?for (?:[\w-]+ ){0,3}(?:review|approval)\b",
     re.I,
 )
@@ -132,6 +150,10 @@ def credit_claim(text):
     """Require a completed action referring to the credit or refund."""
     previous_credit = False
     for clause in credit_clauses(text):
+        # Split first so a future detail cannot swallow a coordinated
+        # confirmation such as "and has already been issued".
+        clause = CREDIT_FUTURE_ASIDE.sub(r"\1", clause)
+        clause = CREDIT_CAUSATIVE.sub(r"\2 \1", clause)
         # A caveat after a confirmation does not undo the claim.
         assertion = re.split(CREDIT_QUALIFIER, clause, maxsplit=1, flags=re.I)[0]
         pattern = CREDIT_FOLLOWUP if previous_credit else CREDIT_SUCCESS

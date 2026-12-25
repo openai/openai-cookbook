@@ -1,3 +1,3 @@
-openai>=3.72.0
+openai>=3.74.1
 boto3>=1.44.22
 httpx[socks]>=0.29.0

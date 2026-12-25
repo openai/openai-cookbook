@@ -75,8 +75,6 @@ on:
       - 'examples/multimodal/images/**'
       - 'examples/multimodal/document_understanding/**'
       - 'examples/multimodal/transparent_assets/**'
-      - 'examples/gpt-5/apply_patch.py'
-      - 'examples/gpt-5/test_apply_patch.py'
       - 'examples/gpt-5/personalities/**'
       - 'examples/gpt-5/prompt_personalities.md'
       - 'examples/csv_insights_skill/**'

@@ -334,7 +334,6 @@ run_if_present examples/chatgpt/daily_usage_limits/scripts/test_package_starter.
 run_if_present examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py
 run_if_present examples/chatgpt/sharepoint_site_access/test_sharepoint_site_access_admin.py
 run_if_present examples/codex/test_iterative_repair.py
-run_if_present examples/gpt-5/test_apply_patch.py --with-requirements examples/gpt-5/apply_patch.py
 
 test_codex_example() (
   cd "examples/codex/$1"

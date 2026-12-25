@@ -907,21 +907,6 @@
     ]
   },
   {
-    "entry": "examples/gpt-5/apply_patch.py",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/code-generation",
-    "source": "examples/gpt-5/apply_patch.py",
-    "models": [],
-    "dependencies": [
-      "examples/gpt-5/apply_patch.py"
-    ],
-    "tests": [
-      "examples/gpt-5/test_apply_patch.py"
-    ]
-  },
-  {
     "entry": "examples/gpt_live_guardrails/README.md",
     "owner": null,
     "stage": "candidate",

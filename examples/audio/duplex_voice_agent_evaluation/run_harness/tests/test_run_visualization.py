@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import wave
 from array import array
 from pathlib import Path
@@ -258,6 +259,57 @@ def test_build_view_data_extracts_segments_overlap_and_inferred_attribution(tmp_
     assert scenario["metrics"]["speaking_duration_ms"] == {"cumulative": 500, "maximum": 300}
     assert scenario["metrics"]["floor_hold_silence_ms"] == {"cumulative": 100, "maximum": 70}
     assert scenario["task"]["semantic_quality"]["score"] == 0.85
+
+
+def test_viewer_counts_only_simultaneous_speech_in_timeline_and_transcript(tmp_path: Path) -> None:
+    result_path = _run_fixture(tmp_path)
+    directory = tmp_path / "audio" / "restaurant_booking_complete"
+    # Alternating speakers in the first tick; two discrete overlaps in the second.
+    intervals = [
+        ([[0, 40], [100, 140]], [[40, 100]]),
+        ([[200, 240], [300, 340]], [[200, 240], [300, 340]]),
+    ]
+    ticks = [
+        {
+            "start_ms": index * 200,
+            "end_ms": (index + 1) * 200,
+            "user": {"speech": True, "speech_intervals_ms": caller},
+            "assistant": {"speech": True, "speech_intervals_ms": assistant},
+        }
+        for index, (caller, assistant) in enumerate(intervals)
+    ]
+    _write_jsonl(directory / "conversation.ticks.jsonl", ticks)
+    details_path = directory / "conversation.result.json"
+    details = json.loads(details_path.read_text(encoding="utf-8"))
+    details["transcript"] = "USER 0..140ms: First turn\nASSISTANT 220..320ms: Second turn"
+    details_path.write_text(json.dumps(details), encoding="utf-8")
+
+    scenario = build_view_data(result_path)["scenarios"][0]
+
+    assert scenario["overlaps"] == [{"startMs": 200, "endMs": 240}, {"startMs": 300, "endMs": 340}]
+    assert [row["overlapMs"] for row in scenario["turns"]] == [0, 40]
+
+
+def test_viewer_reconstructs_disjoint_overlap_from_stereo_wav(tmp_path: Path) -> None:
+    result_path = _run_fixture(tmp_path, with_ticks=False, with_turns=False)
+    directory = tmp_path / "audio" / "restaurant_booking_complete"
+    # Caller remains active across the 200 ms tick boundary and the assistant's 40 ms pause.
+    with wave.open(str(directory / "conversation.wav"), "wb") as recording:
+        recording.setparams((2, 2, 8_000, 0, "NONE", "not compressed"))
+        for duration_ms, assistant in [(160, 0), (60, 1_800), (40, 0), (40, 1_800)]:
+            frame = struct.pack("<hh", 1_200, assistant)
+            recording.writeframesraw(frame * (8 * duration_ms))
+
+    details_path = directory / "conversation.result.json"
+    details = json.loads(details_path.read_text(encoding="utf-8"))
+    details["transcript"] = "USER 180..280ms: Spans the pause\nASSISTANT 220..260ms: Inside the pause"
+    details_path.write_text(json.dumps(details), encoding="utf-8")
+
+    scenario = build_view_data(result_path)["scenarios"][0]
+
+    assert scenario["timelineProvenance"] == "reconstructed_audio"
+    assert scenario["overlaps"] == [{"startMs": 160, "endMs": 220}, {"startMs": 260, "endMs": 300}]
+    assert [row["overlapMs"] for row in scenario["turns"]] == [60, 0]
 
 
 def test_build_view_data_attaches_measured_latency_to_the_matching_assistant_turn(tmp_path: Path) -> None:

@@ -3,9 +3,19 @@
 # dependencies = ["pydantic==2.14.4"]
 # ///
 
-"""Apply trusted patch text in a disposable workspace. File operations are not sandboxed."""
+"""Apply trusted patches in a private, disposable working directory.
 
+The file helpers accept relative paths to ordinary files. Move or delete an
+existing destination before moving another file there. Run in an isolated
+workspace without concurrent writers. These checks do not provide a sandbox.
+"""
+
+import os
+import stat
+from collections.abc import Callable
+from contextlib import ExitStack, contextmanager, suppress
 from enum import Enum
+from pathlib import Path, PureWindowsPath
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -115,12 +125,15 @@ class Parser(BaseModel):
             if path:
                 if path in self.patch.actions:
                     raise DiffError(f"Update File Error: Duplicate Path: {path}")
-                move_to = self.read_str("*** Move to: ")
+                move_to = None
+                if self.startswith("*** Move to: "):
+                    move_to = self.read_str("*** Move to: ")
+                    if not move_to.strip():
+                        raise DiffError("Move destination cannot be empty")
                 if path not in self.current_files:
                     raise DiffError(f"Update File Error: Missing File: {path}")
                 text = self.current_files[path]
                 action = self.parse_update_file(text)
-                # TODO: Check move_to is valid
                 action.move_path = move_to
                 self.patch.actions[path] = action
                 continue
@@ -416,10 +429,6 @@ class DiffError(ValueError):
     pass
 
 
-import os
-from typing import Callable
-
-
 def load_files(paths: list[str], open_fn: Callable) -> dict[str, str]:
     orig = {}
     for path in paths:
@@ -428,6 +437,9 @@ def load_files(paths: list[str], open_fn: Callable) -> dict[str, str]:
 
 
 def apply_commit(commit: Commit, write_fn: Callable, remove_fn: Callable) -> None:
+    if write_fn is write_file:
+        _check_file_changes(commit)
+
     for path, change in commit.changes.items():
         if change.type == ActionType.DELETE:
             remove_fn(path)
@@ -451,24 +463,132 @@ def process_patch(text: str, open_fn: Callable, write_fn: Callable, remove_fn: C
     return "Done!"
 
 
+def _check_file(info: os.stat_result, path: str) -> None:
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise DiffError(f"Expected a regular file with a single link: {path}")
+
+
+def _workspace_path(path: str, removed: set[Path] | None = None) -> Path:
+    """Check existing components without following links, including dangling ones."""
+    relative = Path(path)
+    windows = PureWindowsPath(path)
+    if (
+        not relative.name
+        or relative.anchor
+        or windows.anchor
+        or ".." in windows.parts
+        or ":" in path
+        or "\0" in path
+        or path.endswith(("/", "\\", "/.", "\\."))
+    ):
+        raise DiffError(f"Expected a workspace-relative file path: {path}")
+
+    if os.name == "nt":
+        reserved = (
+            os.path.isreserved(path)
+            if hasattr(os.path, "isreserved")
+            else any(
+                PureWindowsPath(p).is_reserved() or p.endswith((" ", "."))
+                for p in relative.parts
+            )
+        )
+        if reserved:
+            raise DiffError(f"Invalid Windows path: {path}")
+
+    current = Path()
+    for part in relative.parts:
+        current /= part
+        if removed and current in removed:
+            break
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            break
+        if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise DiffError(f"Unexpected reparse point: {current}")
+        if current == relative:
+            _check_file(info, path)
+        elif not stat.S_ISDIR(info.st_mode):
+            raise DiffError(f"Expected a directory: {current}")
+    return relative
+
+
+def _check_file_changes(commit: Commit) -> None:
+    """Validate the whole plan before writing, accounting for earlier removals."""
+    removed: set[Path] = set()
+    written: set[Path] = set()
+    for path, change in commit.changes.items():
+        source = _workspace_path(path, removed)
+        target = source
+        if change.move_path and change.move_path != path:
+            target = _workspace_path(change.move_path, removed)
+            if target not in removed and target.exists():
+                raise DiffError(f"Move destination already exists: {target}")
+        if (
+            source in written
+            or target in written
+            or written.intersection(target.parents)
+        ):
+            raise DiffError(f"Conflicting patch paths: {target}")
+        if change.type == ActionType.DELETE or target != source:
+            removed.add(source)
+        if change.type != ActionType.DELETE:
+            written.add(target)
+
+
+@contextmanager
+def _file_target(path: str, *, create_parents: bool = False):
+    relative = _workspace_path(path)
+    if os.open not in os.supports_dir_fd:
+        if create_parents:
+            relative.parent.mkdir(parents=True, exist_ok=True)
+        yield relative, None
+        return
+
+    # Pin each parent while traversing so a substituted link cannot redirect I/O.
+    with ExitStack() as stack:
+        parent = None
+        for part in relative.parts[:-1]:
+            if create_parents:
+                with suppress(FileExistsError):
+                    os.mkdir(part, dir_fd=parent)
+            parent = os.open(
+                part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent
+            )
+            stack.callback(os.close, parent)
+        yield relative.name, parent
+
+
+@contextmanager
+def _open_workspace_file(path: str, mode: str):
+    with _file_target(path, create_parents=mode == "w") as (name, parent):
+
+        def opener(filename: str, flags: int) -> int:
+            # Delay truncation until we have checked the actual open file.
+            flags &= ~os.O_TRUNC
+            flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            return os.open(filename, flags, dir_fd=parent)
+
+        with open(name, mode, opener=opener) as stream:
+            _check_file(os.fstat(stream.fileno()), path)
+            if mode == "w":
+                stream.truncate(0)
+            yield stream
+
+
 def open_file(path: str) -> str:
-    with open(path, "rt") as f:
+    with _open_workspace_file(path, "r") as f:
         return f.read()
 
 
 def write_file(path: str, content: str) -> None:
-    if path.startswith("/"):
-        print("We do not support absolute paths.")
-        return
-    if "/" in path:
-        parent = "/".join(path.split("/")[:-1])
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "wt") as f:
+    with _open_workspace_file(path, "w") as f:
         f.write(content)
 
 
 def remove_file(path: str) -> None:
-    os.remove(path)
+    with _file_target(path) as (name, parent):
+        os.remove(name, dir_fd=parent)
 
 
 def main():
@@ -481,8 +601,7 @@ def main():
     try:
         result = process_patch(patch_text, open_file, write_file, remove_file)
     except DiffError as e:
-        print(str(e))
-        return
+        sys.exit(str(e))
     print(result)
 
 

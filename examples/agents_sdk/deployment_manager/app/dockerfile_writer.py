@@ -10,7 +10,7 @@ node_modules
 __pycache__
 .ruff_cache
 .DS_Store
-.git
+**/.git
 .env
 data
 uploads

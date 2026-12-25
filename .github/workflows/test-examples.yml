@@ -10,7 +10,9 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
-      - 'scripts/build-browser-examples.ts'
+      - 'vite.config.ts'
+      - 'examples/_frontend.py'
+      - 'examples/test_frontend.py'
       - 'examples/multimodal/transparent-design-template-demo.*'
       - 'examples/agents_sdk/computer_use_with_daytona/form.*'
       - 'examples/agents_sdk/security_scanners/**'
@@ -151,11 +153,16 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Check standalone browser examples
+      - name: Build the browser preview
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build
-          git diff --exit-code -- 'examples/*.html' examples/audio/audio_understanding_voice_tuning_guide.md
+          test -s dist/preview/index.html
+      - name: Build the data analyst frontend
+        working-directory: examples/agents_api/apps/data_analyst/frontend
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
       - name: Run offline suites
         run: bash .github/scripts/test_examples.sh
       - name: Build the Agents SDK Deployment Manager
@@ -171,6 +178,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm ci --prefix aws --ignore-scripts --no-audit --no-fund
           npm run typecheck
+          npm run build
           node --test test/*.test.ts
       - name: Grade the agent improvement demo locally
         working-directory: examples/agents_sdk/agent_improvement

@@ -54,6 +54,11 @@ jobs:
       - name: Test downloaded starter
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
         run: node --test test/*.test.ts
+      - name: Build downloaded explorer
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
       - name: Run downloaded demonstration
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
         run: node src/demo.ts

@@ -1,9 +1,9 @@
 FROM node:26-slim AS build
 WORKDIR /app
-COPY package*.json tsconfig*.json ./
+COPY package*.json ./
 RUN npm ci --ignore-scripts
 COPY src ./src
-COPY scripts ./scripts
+COPY vite.config.ts tsconfig.json ./
 RUN npm run build
 
 FROM node:26-slim

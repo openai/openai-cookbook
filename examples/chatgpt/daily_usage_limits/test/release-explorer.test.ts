@@ -1,35 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
 
-// Run the actual standalone script without a browser dependency. Browser QA also
-// exercises native form controls, keyboard access, and responsive layouts.
-const html = readFileSync(new URL('../assets/release-explorer.html', import.meta.url), 'utf8');
-
-// The checked-in page has one inline module. Fail if the page changes
-// shape so the tests never silently exercise only part of the explorer.
-function explorerSource(page) {
-  const tags = [...page.matchAll(/<\/?script\b[^>]*>/gi)];
-  assert.deepEqual(tags.map(([tag]) => tag), ['<script type="module">', '</script>'], 'Expected one inline explorer script');
-  const [start, end] = tags;
-  return page.slice(start.index + start[0].length, end.index);
-}
-
-const script = new vm.Script(explorerSource(html), { filename: 'release-explorer.html' });
-
-test('the explorer fixture requires exactly one inline module', () => {
-  for (const page of [
-    '<noscript>Enable JavaScript</noscript>',
-    '<script>unfinished',
-    '<script src="other.js"></script>',
-    '<script>first()</script><SCRIPT>second()</SCRIPT>',
-  ]) {
-    assert.throws(() => explorerSource(page), /Expected one inline explorer script/);
-  }
+// Exercise the same TypeScript entry Vite loads, even before npm install.
+const html = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
+const entry = new URL('../frontend/main.ts', import.meta.url);
+const script = new vm.Script(stripTypeScriptTypes(readFileSync(entry, 'utf8')), {
+  filename: 'main.ts',
 });
 
-function explorer(pathname = '/release-explorer.html') {
+test('the explorer loads its TypeScript module exactly once', () => {
+  assert.deepEqual(html.match(/<script\b[^>]*>/gi), ['<script type="module" src="./main.ts">']);
+});
+
+function explorer() {
   class Element {
     value: string;
     min: string;
@@ -70,7 +56,7 @@ function explorer(pathname = '/release-explorer.html') {
   nodes.get('single-explorer').children = [...markup.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]).filter(id => id !== 'single-explorer').map(id => nodes.get(id));
   const lookup = id => nodes.get(id) ?? [...nodes.values()].flatMap(node => node.descendants()).find(node => node.id === id);
   const document = { activeElement: null, getElementById: lookup, createElement: () => new Element() };
-  const context = vm.createContext({ document, window: { location: { pathname } }, Intl });
+  const context = vm.createContext({ document, Intl });
   script.runInContext(context);
   const get = lookup;
   const set = (id, value, event = id === 'unit' || id === 'preset' ? 'change' : 'input') => { get(id).value = String(value); get(id).listeners.get(event)(); };
@@ -180,10 +166,9 @@ test('unit changes update labels, table amounts, precision, and accessible time 
   assert.equal(ui.get('monthly').step, '1');
 });
 
-test('standalone file has no external assets and returns to the correct source or published guide', () => {
-  assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+rel="stylesheet"|—/);
-  assert.equal(explorer().get('cookbook-link').href, '../README.md');
-  assert.equal(explorer('/cookbook/assets/examples/chatgpt/daily_usage_limits/assets/release-explorer.html').get('cookbook-link').href, '/cookbook/examples/chatgpt/daily_usage_limits/readme');
+test('the explorer uses local assets and links back to its guide', () => {
+  assert.doesNotMatch(html, /<(script|link)[^>]+(?:src|href)="https?:|—/);
+  assert.match(html, /id="cookbook-link" href="https:\/\/developers.openai.com\/cookbook\/examples\/chatgpt\/daily_usage_limits\/readme"/);
 });
 
 

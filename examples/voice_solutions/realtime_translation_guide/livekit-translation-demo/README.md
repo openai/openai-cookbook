@@ -31,8 +31,12 @@ Run these commands from the Cookbook repository root.
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/livekit-translation-demo
 pnpm install --frozen-lockfile --ignore-scripts
-pnpm dev --hostname 127.0.0.1
+npm start
 ```
+
+The lockfile uses pnpm. After installation, `npm start` starts the Next.js
+development server on the loopback interface. To test the production server,
+run `pnpm build` followed by `npm run start:production`.
 
 1. Open the local URL in two browser windows. The demo requests camera and
    microphone access. Turn off any devices you don't want to share and keep

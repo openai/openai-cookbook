@@ -5,14 +5,23 @@ Try a weekly release plan with three fictional people, then choose the billing u
 ## Download the starter kit
 
 1. [Download the starter ZIP](https://raw.githubusercontent.com/openai/openai-cookbook/main/examples/chatgpt/daily_usage_limits/assets/chatgpt-usage-budget-starter.zip) and extract it.
-2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `src`, and `assets`.
+2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `frontend`, `src`, and `assets`.
 3. Choose one of the paths below.
 
-You can explore the amounts and schedules immediately by opening `assets/release-explorer.html` in your browser. Select **Credits** or **US dollars (USD)** to match the unit shown in your workspace's usage settings. **Both** displays independent credit and dollar examples for comparison.
+To explore the amounts and schedules in a browser, install Node.js 24 or later
+with npm. From the extracted folder, install the locked dependencies once
+and start the local Vite preview.
+
+```bash
+npm ci --ignore-scripts
+npm start
+```
+
+Open the printed URL. Select **Credits** or **US dollars (USD)** to match the unit shown in your workspace's usage settings. **Both** displays independent credit and dollar examples for comparison.
 
 | What you want to do | Windows | macOS | Linux |
 | --- | --- | --- | --- |
-| Explore budgets in a browser | Open the HTML file | Open the HTML file | Open the HTML file |
+| Explore budgets in a browser | `npm start` | `npm start` | `npm start` |
 | Run the fictional example with Node.js 24 or later | PowerShell or Terminal | Terminal | Terminal |
 | Run scheduled changes for your workspace | AWS or a managed Linux host | Managed host or AWS | Managed host or AWS |
 

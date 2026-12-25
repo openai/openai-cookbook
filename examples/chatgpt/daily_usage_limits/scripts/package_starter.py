@@ -17,7 +17,7 @@ ARCHIVE = ROOT / "assets/chatgpt-usage-budget-starter.zip"
 PREFIX = "chatgpt-usage-budget-starter/"
 SOURCE_PATTERNS = (
     ".gitignore", "README.md", "tsconfig.json", "package.json", "package-lock.json",
-    "assets/*.svg", "assets/release-explorer.html", "assets/release-explorer.ts", "docs/*.md", "src/*.ts",
+    "vite.config.ts", "assets/*.svg", "frontend/index.html", "frontend/main.ts", "docs/*.md", "src/*.ts",
     "test/*.test.ts", "aws/*.ts", "aws/template.yaml",
     "aws/parameters.example.json", "aws/package.json", "aws/package-lock.json",
 )

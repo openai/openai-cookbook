@@ -8,7 +8,7 @@ in a browser.
 
 - Python 3.12 or later and [uv](https://docs.astral.sh/uv/)
 - Node.js 24 with npm
-- Make
+- Make for the optional maintenance commands
 - Docker, when using the default `local-docker` target
 
 ## Run
@@ -16,16 +16,17 @@ in a browser.
 Start the manager from `examples/agents_sdk/deployment_manager`.
 
 ```bash
-make run
+uv run --locked -m app.main
 ```
 
 Open <http://127.0.0.1:8732> to see your deployments. Stop the manager with
 Ctrl+C. Only import projects you trust. Deployed apps can run code on your
 machine and use credentials from your environment.
 
-`make run` installs the versions in `package-lock.json` and `uv.lock`. Each
-build replaces `node_modules/`. Vite builds the React UI from `frontend/`
-into `dist/`, and Flask serves `dist/` and `/api/*`.
+The first launch installs JavaScript dependencies from `package-lock.json`
+and builds the React UI with Vite. Flask serves the UI and `/api/*` on the
+same port. Restart after editing the frontend to rebuild it. The Python
+environment comes from `uv.lock`.
 
 You can also check the build and request validation without deploying an app.
 

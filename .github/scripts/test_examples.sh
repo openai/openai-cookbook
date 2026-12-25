@@ -39,6 +39,9 @@ run_uv() {
   run_uv --with ruff==0.17.8 ruff format --check .
 )
 
+run_uv python -m unittest examples.test_frontend -v
+run_uv --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py312 examples/_frontend.py examples/test_frontend.py
+
 # Each executable test script declares its own dependencies.
 run_script() {
   echo "Testing $1"

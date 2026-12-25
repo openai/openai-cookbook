@@ -26,7 +26,7 @@ from typing import Any, cast
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import Response
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import BaseModel
 
@@ -35,10 +35,12 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 
+from examples._frontend import ensure_frontend
 from examples.agents_api.apps.data_analyst.agent import DataAnalyst
 from examples.agents_api.apps.data_analyst.warehouse import Warehouse
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
+FRONTEND = EXAMPLE_DIR / "frontend"
 
 
 @asynccontextmanager
@@ -78,9 +80,8 @@ class Memory(BaseModel):
     scope: str = "personal"
 
 
-@app.get("/", response_class=HTMLResponse)
-async def home() -> str:
-    return (EXAMPLE_DIR / "index.html").read_text()
+# CLI questions and API tests do not need a frontend build.
+app.frontend("/", directory=FRONTEND / "dist", check_dir=False, fallback=None)
 
 
 @app.get("/api/warehouse")
@@ -181,6 +182,7 @@ def main() -> None:
 
         import uvicorn
 
+        ensure_frontend(FRONTEND, FRONTEND)
         app.state.demo_directory = demo_directory
         uvicorn.run(app, host="127.0.0.1", port=8000)
 

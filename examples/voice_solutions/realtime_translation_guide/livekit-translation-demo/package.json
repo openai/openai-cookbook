@@ -8,10 +8,11 @@
     "dev": "next dev --turbopack",
     "lint": "eslint --cache --cache-location .next/cache/eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "start": "next start",
+    "start": "next dev --turbopack --hostname 127.0.0.1",
     "test": "node --test test/*.test.ts",
     "typecheck": "next typegen && node node_modules/typescript7/bin/tsc --noEmit",
-    "verify": "pnpm test && pnpm lint && pnpm typecheck"
+    "verify": "pnpm test && pnpm lint && pnpm typecheck",
+    "start:production": "next start --hostname 127.0.0.1"
   },
   "dependencies": {
     "@next/env": "16.1.6",

@@ -4,11 +4,13 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc && node dist/scripts/build-browser-examples.js"
+    "build": "npm run typecheck && vite build",
+    "start": "npm run build && vite preview --host 127.0.0.1"
   },
   "devDependencies": {
     "typescript": "7.1.2",
-    "@types/node": "^24"
+    "@types/node": "^24",
+    "vite": "8.4.5"
   },
   "engines": {
     "node": ">=24"

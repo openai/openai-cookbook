@@ -6,6 +6,14 @@ import test from "node:test";
 
 import { buildServer, getListenHost } from "../src/server.ts";
 
+// Follow Vite's generated URLs so a stale entry or missing chunk fails the test.
+async function asset(baseUrl: string, page: string, extension: string) {
+  const html = await (await fetch(new URL(page, baseUrl))).text();
+  const src = [...html.matchAll(/src="([^"]+)"/g)].find(([, path]) => path.endsWith(extension));
+  assert.ok(src, `Missing ${extension} asset in ${page}`);
+  return new URL(src[1], baseUrl);
+}
+
 async function withServer(
   options: Parameters<typeof buildServer>[0],
   run: (baseUrl: string) => Promise<void>,
@@ -36,14 +44,15 @@ test("the TypeScript entry point serves the compiled ESM assets", { timeout: 15_
   const url = line.match(/http:\/\/127\.0\.0\.1:[1-9]\d*$/)?.[0];
   assert.ok(url, "Expected the CLI to start a server and report its bound port");
 
-  for (const name of ["app", "source"]) {
-    const response: Response = await fetch(`${url}/${name}.js`);
+  for (const page of ["/", "/source.html"]) {
+    const response: Response = await fetch(await asset(url, page, ".js"));
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /javascript/);
     const source = await response.text();
-    assert.match(source, /from ["']\.\/element\.js["']/);
     assert.doesNotMatch(source, /from ["'][^"']+\.ts["']/);
-    assert.equal((await fetch(`${url}/${name}.ts`)).status, 404);
+  }
+  for (const name of ["app.ts", "source.ts", ".env", "server.ts"]) {
+    assert.equal((await fetch(`${url}/${name}`)).status, 404);
   }
 });
 
@@ -70,7 +79,7 @@ test("uses localhost by default and allows the listen host to be configured", ()
 
 test("serves the source speech WAV as audio", async () => {
   await withServer({ env: { OPENAI_API_KEY: "sk-test" } }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/source-speech.wav`, { method: "HEAD" });
+    const response = await fetch(await asset(baseUrl, "/source.html", ".wav"), { method: "HEAD" });
 
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /audio\/wav/);
@@ -79,7 +88,7 @@ test("serves the source speech WAV as audio", async () => {
 
 test("serves browser app code that connects to translation over WebRTC", async () => {
   await withServer({ env: { OPENAI_API_KEY: "sk-test" } }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/app.js`);
+    const response = await fetch(await asset(baseUrl, "/", ".js"));
     const body = await response.text();
 
     assert.equal(response.status, 200);
@@ -244,7 +253,7 @@ test("serves captions and treats directories as missing files", async () => {
     for (const path of ["/%2e%2f", "/%00", "/..%2fserver.js"]) {
       assert.equal((await fetch(baseUrl + path)).status, 404);
     }
-    const captions = await fetch(`${baseUrl}/source-speech.vtt`);
+    const captions = await fetch(await asset(baseUrl, "/source.html", ".vtt"));
     assert.match(captions.headers.get("content-type") ?? "", /^text\/vtt/);
     assert.match(await captions.text(), /^WEBVTT/);
   });

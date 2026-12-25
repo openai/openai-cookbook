@@ -25,7 +25,15 @@ Usage limits reset on the first day of each month in UTC by default. A workspace
 
 ## Try a release plan in your browser
 
-Open the [interactive example](assets/release-explorer.html). Choose **Credits**, **US dollars (USD)**, or **Both** to compare two separate example plans. Change the budgets and release schedules, and see how usage affects the amount available.
+With Node.js 24 or later, run these commands from `examples/chatgpt/daily_usage_limits`
+or the extracted starter folder. The explorer uses fictional data and needs no API key.
+
+```bash
+npm ci --ignore-scripts
+npm start
+```
+
+Open the local URL Vite prints. Choose **Credits**, **US dollars (USD)**, or **Both** to compare two separate example plans. Change the budgets and release schedules, and see how usage affects the amount available.
 
 | Release date | New credits available | Monthly limit after release |
 | --- | ---: | ---: |
@@ -54,7 +62,7 @@ These are separate illustrative budgets. Choose amounts for your organization in
 You need **Node.js 24 or later** to run the local example on **Windows, macOS, or Linux**. It uses three fictional people and keeps all changes in memory. You do not need an Admin API key.
 
 1. [Download the starter ZIP](https://raw.githubusercontent.com/openai/openai-cookbook/main/examples/chatgpt/daily_usage_limits/assets/chatgpt-usage-budget-starter.zip) and extract it.
-2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `src`, and `assets`.
+2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `frontend`, `src`, and `assets`.
 3. Open a terminal in that folder. On Windows, right-click the folder's background in File Explorer and choose **Open in Terminal**. On macOS or Linux, open Terminal, type `cd `, drag the extracted folder into the window, and press Enter.
 
 Run the credit example:

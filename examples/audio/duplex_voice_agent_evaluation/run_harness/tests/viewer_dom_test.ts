@@ -48,16 +48,16 @@ class Element {
   }
   set textContent(text) { this.ownText = String(text); this.children = []; }
   get textContent(): string { return this.ownText + this.children.map(child => child.textContent).join(""); }
-  appendChild(child) { this.children.push(child); child.parentElement = this; return child; }
-  replaceChildren(...children) { this.children = []; children.forEach(child => this.appendChild(child)); }
-  setAttribute(name, value) { this.attributes[name] = String(value); if (name === "class") this.className = value; }
-  getAttribute(name) { return this.attributes[name] ?? null; }
-  addEventListener(name, callback) { (this.listeners[name] ||= []).push(callback); }
-  dispatch(name, event = {}) {
+  appendChild(child: Element) { this.children.push(child); child.parentElement = this; return child; }
+  replaceChildren(...children: Element[]) { this.children = []; children.forEach(child => this.appendChild(child)); }
+  setAttribute(name: string, value: string) { this.attributes[name] = String(value); if (name === "class") this.className = value; }
+  getAttribute(name: string) { return this.attributes[name] ?? null; }
+  addEventListener(name: string, callback: (event: object) => void) { (this.listeners[name] ||= []).push(callback); }
+  dispatch(name: string, event = {}) {
     event = { target: this, preventDefault() {}, stopPropagation() {}, ...event };
     for (const callback of this.listeners[name] || []) callback(event);
   }
-  matches(selector) {
+  matches(selector: string) {
     return selector.split(",").some(part => {
       part = part.trim();
       if (part.startsWith(".")) return this.classList.contains(part.slice(1));
@@ -73,7 +73,7 @@ class Element {
   querySelectorAll(selector: string): Element[] {
     return this.children.flatMap(child => [...(child.matches(selector) ? [child] : []), ...child.querySelectorAll(selector)]);
   }
-  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  querySelector(selector: string) { return this.querySelectorAll(selector)[0] || null; }
   getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 30 }; }
   scrollIntoView() { this.scrolled = true; }
   focus() { document.activeElement = this; }
@@ -84,9 +84,9 @@ for (const [, tag, id] of html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"/g)) {
   const element = new Element(tag); element.id = id; root.appendChild(element);
 }
 const document = {
-  getElementById: id => root.querySelectorAll("#" + id)[0] || null,
-  createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag),
-  addEventListener() {}, activeElement: null
+  getElementById: (id: string) => root.querySelectorAll("#" + id)[0] || null,
+  createElement: (tag: string) => new Element(tag), createElementNS: (_: string, tag: string) => new Element(tag),
+  addEventListener() {}, activeElement: null as Element | null
 };
 
 // Add two overlapping, same-name calls to exercise exact marker navigation.
@@ -112,7 +112,7 @@ const audio = document.getElementById("conversation-audio");
 Object.assign(audio, {
   paused: true, currentTime: 0, pause() { this.paused = true; },
   play() { this.paused = false; return Promise.resolve(); },
-  removeAttribute(name) { delete this[name]; }, load() { this.currentTime = 0; }
+  removeAttribute(name: string) { Reflect.deleteProperty(this, name); }, load() { this.currentTime = 0; }
 });
 vm.runInNewContext(script.slice('<script type="module">'.length, script.lastIndexOf("</script>")), {document, atob, Blob, URL, window: {matchMedia: () => ({matches: false}), addEventListener() {}},
   requestAnimationFrame: () => 1, cancelAnimationFrame() {}});
@@ -140,7 +140,7 @@ for (const [index, expected, time] of [[0, "activity-delegation-0", .1], [1, "ac
 assert.match(document.getElementById("activity-tool-1").textContent, /second/);
 
 const renderedPaths = new Set(document.getElementById("metric-list").querySelectorAll(".metric-row").map(row => row.dataset.metricPath));
-function checkMetrics(value, path) {
+function checkMetrics(value: unknown, path: string[]) {
   if (path.join(".") === "audio.metrics_version") return;
   if (value && typeof value === "object" && !("actual" in value && "expected" in value) && Object.keys(value).length) {
     for (const [key, child] of Object.entries(value)) checkMetrics(child, path.concat(key));
@@ -157,6 +157,7 @@ async function checkRecordings() {
   const expected = Buffer.from(scenario.audioData.split(",")[1], "base64");
   for (let n = 1; n <= invalid.length; n++) {
     const previous = audio.src;
+    assert.ok(previous);
     const clip = resolveObjectURL(previous);
     assert.equal(clip?.type, "audio/wav");
     assert.ok(expected.equals(Buffer.from(await clip.arrayBuffer())), "play the exact exported WAV");
@@ -171,6 +172,7 @@ async function checkRecordings() {
     assert.equal(play.disabled, false);
     assert.notEqual(audio.src, previous);
   }
+  assert.ok(audio.src);
   URL.revokeObjectURL(audio.src);
   console.log("Viewer DOM: playback, response groups, marker navigation and visible signals passed.");
 }

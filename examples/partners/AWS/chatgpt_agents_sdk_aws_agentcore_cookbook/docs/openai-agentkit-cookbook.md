@@ -113,11 +113,10 @@ OpenAI trace key in the default `COOKBOOK_TRACING_MODE=aws` mode. Explicit
 
 ```bash
 cd mcp-adapter
-npm run build
 AWS_PROFILE=agentcore-dev npm start
 ```
 
-The endpoint is `http://127.0.0.1:8787/mcp`. Calling any of its tools launches
+`npm start` compiles the adapter and serves it at `http://127.0.0.1:8787/mcp`. Calling any of its tools launches
 the local Python agent once and exports its AWS telemetry. Dual mode adds the
 separate OpenAI trace exporter.
 

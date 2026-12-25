@@ -19,6 +19,7 @@
     "src/*.ts",
     "test/*.ts",
     "aws/*.ts",
-    "assets/release-explorer.ts"
+    "frontend/main.ts",
+    "vite.config.ts"
   ]
 }

@@ -57,7 +57,7 @@ export function loadEnvFiles(env = process.env, cwd = process.cwd()) {
   }
 }
 
-async function handleSessionRequest(request: IncomingMessage, response: ServerResponse,
+export async function handleSessionRequest(request: IncomingMessage, response: ServerResponse,
   { env, fetchImpl }: { env: NodeJS.ProcessEnv; fetchImpl: typeof fetch }) {
   const { host, origin } = request.headers;
   const local = ["127.0.0.1", "localhost", "::1"].includes(getListenHost(env));

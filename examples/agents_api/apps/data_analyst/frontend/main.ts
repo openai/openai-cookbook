@@ -9,11 +9,17 @@ type Answer = {
   memories?: Memory[];
 };
 
+function required<T extends HTMLElement = HTMLElement>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`Missing element: ${selector}`);
+  return element;
+}
+
 let conversationId: string | undefined;
 let busy = false;
-const form = document.querySelector<HTMLFormElement>('#question-form');
-const question = document.querySelector<HTMLInputElement>('#question');
-const memoryStatus = document.querySelector('#memory-status');
+const form = required<HTMLFormElement>('#question-form');
+const question = required<HTMLInputElement>('#question');
+const memoryStatus = required('#memory-status');
 
 async function requestJSON<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, options);
@@ -22,8 +28,8 @@ async function requestJSON<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 function showMemories(memories: Memory[]) {
-  document.querySelector('#memory-count').textContent = memories.length.toLocaleString();
-  const container = document.querySelector('#memories');
+  required('#memory-count').textContent = memories.length.toLocaleString();
+  const container = required('#memories');
   container.replaceChildren();
 
   if (!memories.length) {
@@ -73,13 +79,13 @@ function showMemories(memories: Memory[]) {
 }
 
 requestJSON<Warehouse>('/api/warehouse').then((warehouse) => {
-  document.querySelector('#engine').textContent = warehouse.engine;
-  document.querySelector('#tables').textContent = warehouse.tables.toLocaleString();
-  document.querySelector('#metrics').textContent = warehouse.metrics.toLocaleString();
-  document.querySelector('#memory-count').textContent = warehouse.memories.toLocaleString();
+  required('#engine').textContent = warehouse.engine;
+  required('#tables').textContent = warehouse.tables.toLocaleString();
+  required('#metrics').textContent = warehouse.metrics.toLocaleString();
+  required('#memory-count').textContent = warehouse.memories.toLocaleString();
 }).catch(() => {
-  document.querySelector('#engine').textContent = 'Unavailable';
-  for (const id of ['tables', 'metrics', 'memory-count']) document.getElementById(id).textContent = '-';
+  required('#engine').textContent = 'Unavailable';
+  for (const id of ['tables', 'metrics', 'memory-count']) required(`#${id}`).textContent = '-';
 });
 requestJSON<MemoryList>('/api/memories').then((result) => showMemories(result.memories)).catch(() => {
   memoryStatus.textContent = 'Could not load saved memories. Refresh to try again.';
@@ -94,12 +100,12 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (busy) return;
   busy = true;
-  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-  const answer = document.querySelector('#answer');
+  const submit = required<HTMLButtonElement>('#question-form button[type="submit"]');
+  const answer = required('#answer');
   submit.disabled = true;
   document.querySelectorAll<HTMLButtonElement>('.idea').forEach((button) => { button.disabled = true; });
   answer.textContent = 'Finding relevant tables and checking the numbers...';
-  document.querySelector('#sql').textContent = '';
+  required('#sql').textContent = '';
 
   try {
     const result = await requestJSON<Answer>('/api/ask', {
@@ -110,7 +116,7 @@ form.addEventListener('submit', async (event) => {
     conversationId = result.conversation_id;
     answer.textContent = result.answer || result.detail || 'Something went wrong.';
     const queries = result.queries || [];
-    document.querySelector('#sql').textContent = queries.length ? `SQL executed:\n${queries.join('\n\n')}` : '';
+    required('#sql').textContent = queries.length ? `SQL executed:\n${queries.join('\n\n')}` : '';
     if (result.memories) showMemories(result.memories);
   } catch {
     answer.textContent = 'The analyst could not finish. If the server restarted, reload this page to start a new conversation.';
@@ -121,10 +127,10 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-document.querySelector('#memory-form').addEventListener('submit', async (event) => {
+required('#memory-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const input = document.querySelector<HTMLInputElement>('#memory');
-  const submit = (event.currentTarget as HTMLFormElement).querySelector('button');
+  const input = required<HTMLInputElement>('#memory');
+  const submit = required<HTMLButtonElement>('#memory-form button');
   submit.disabled = true;
   memoryStatus.textContent = '';
   try {

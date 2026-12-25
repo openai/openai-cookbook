@@ -4,9 +4,6 @@ function createExplorer(scope: HTMLElement, initialUnit = 'credit', prefix = '')
   const MONTH_HOURS = 720;
   const MAX_BUDGET = 1000000;
   const element = <T extends HTMLElement = HTMLElement>(id: string) => scope.querySelector<T>(`#${prefix}${id}`);
-  if (window.location.pathname.startsWith('/cookbook/assets/')) {
-    element<HTMLAnchorElement>('cookbook-link').href = '/cookbook/examples/chatgpt/daily_usage_limits/readme';
-  }
   const number = (value: number) => value.toLocaleString('en-US');
   const dollarFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   let unit = initialUnit;

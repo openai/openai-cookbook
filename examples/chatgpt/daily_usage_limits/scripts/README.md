@@ -12,7 +12,7 @@ node src/demo.ts --unit usd
 
 Both demos should finish with `Demo complete. All simulated state stayed in memory.` The packaging tests build in a temporary directory. They check the file hashes, reject stale downloads, and verify that a failed build leaves the previous ZIP intact.
 
-If you edit `assets/release-explorer.ts`, run `npm ci --ignore-scripts` and `npm run build` from the repository root to regenerate its standalone HTML page. Then return to this example's directory.
+Edit the explorer in `frontend/`. From the starter directory, run `npm ci --ignore-scripts` and `npm start` to test the Vite build, or `npm run dev` for live edits. The ZIP includes the frontend source and its lockfile. The generated `dist/` stays local.
 
 After editing a file included in the starter, rebuild the ZIP once with `python3 scripts/package_starter.py`. Run `--check` again and include the rebuilt ZIP with the source changes. The packaging scripts themselves stay outside the download.
 

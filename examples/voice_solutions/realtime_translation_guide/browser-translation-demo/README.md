@@ -11,7 +11,7 @@ for other ways to connect audio.
 
 ## Run locally
 
-Use desktop Chrome and Node.js 26 LTS with npm. The demo has no runtime
+Use desktop Chrome and Node.js 24 or 26 with npm. The demo has no runtime
 package dependencies. From the repository root, run the following commands.
 
 ```bash
@@ -24,8 +24,12 @@ Use [.env.example](.env.example) as a template. Shell variables take precedence.
 The server also looks in the parent folder for missing settings.
 
 ```bash
-npm run dev
+npm start
 ```
+
+`npm start` uses Vite to build both pages, then serves them and the session
+endpoint from one Node.js process. For live frontend edits, use `npm run dev`
+instead. Both commands keep the API key on the server.
 
 Keep the server on its default loopback address. The demo has no user
 authentication or spending limits. Live translation and transcription use

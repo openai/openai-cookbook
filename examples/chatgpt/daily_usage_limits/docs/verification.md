@@ -9,6 +9,7 @@ Run these commands from the extracted starter folder, or from `examples/chatgpt/
 | Check | Reproduce it | What it establishes |
 | --- | --- | --- |
 | TypeScript 7 | `npm ci --ignore-scripts && npm ci --prefix aws --ignore-scripts && npm run typecheck` | Checks the source, tests, and AWS modules against the pinned dependencies. The demos and automated tests can run without this installation. |
+| Browser explorer | `npm ci --ignore-scripts` followed by `npm start` | Open the printed URL and choose **Both**. The two plans should respond independently. |
 | Complete automated suite | `npm test` | Policy arithmetic, native credit/USD handling, cadence and period guards, ID/email/group selection, cohort review, API parsing, durable state, retries, recovery, and restore behavior against test inputs. |
 | Credit demonstration | `node src/demo.ts --unit credit` | Three fictional members with a 2,000-credit monthly target and 500-credit weekly releases: preview, partial success, reconciliation, the next slot, manual-edit conflict, and exact restoration. This simulation keeps its state in memory. |
 | Dollar demonstration | `node src/demo.ts --unit usd` | The same lifecycle with a separate $200.00 monthly example and $50.00 weekly releases. Native USD tests also cover fractional usage, cent precision, all three policies, renewal, queued retries, and exact restoration. |

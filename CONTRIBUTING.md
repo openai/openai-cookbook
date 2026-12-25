@@ -93,22 +93,21 @@ readers can copy the commands on their own.
 
 Read credentials from environment variables such as `OPENAI_API_KEY`; never commit API keys, tokens, or other secrets. List required variables and setup steps in the example. If an example calls an external service, explain the dependency and any credentials or cost involved. Mock responses or make service-dependent cells clearly opt-in where practical.
 
-### Build the standalone browser examples
+### Run and edit browser examples
 
-Edit the TypeScript source named in each inline module. From the repository
-root, use Node.js 24 or later to check the types and regenerate the embedded
-ES modules. Commit the updated pages alongside their sources so readers can
-still open the standalone examples offline.
+Use Node.js 24 or later with npm. At the repository root, run
+`npm ci --ignore-scripts` once and `npm start` to preview the pages listed in
+[`vite.config.ts`](vite.config.ts). The preview serves only the build in
+`dist/preview/`. Restart it to see changes.
 
-```bash
-npm ci --ignore-scripts
-npm run build
-```
+For web apps, edit the TypeScript entry and reference it from HTML with
+`<script type="module" src="./main.ts"></script>`. Keep build output in
+`dist/` and out of Git. Document `npm start` for TypeScript apps or `uv run`
+for Python apps that serve their own frontend.
 
-The root build covers the pages listed in
-[`scripts/build-browser-examples.ts`](scripts/build-browser-examples.ts).
-For an app with its own `package.json`, follow the setup and test commands
-in that example's README.
+Keep standalone recordings, exported reports, and HTML that a notebook uploads
+as a single document usable without Node.js. Edit their inline ES modules
+directly. Avoid maintaining a second copy of the same script in TypeScript.
 
 ## Open a pull request
 

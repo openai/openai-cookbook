@@ -14,19 +14,13 @@ button{font:inherit;font-variant-numeric:tabular-nums;color:inherit;cursor:point
 <li><button type="button" data-ms="10960" aria-label="Play from 0:10.96">0:10.96</button><div><details><summary>The app starts interpretation</summary><p>The controller takes the Decisions recovery path and asks Luna to interpret the answer.</p></details></div></li>
 <li><button type="button" data-ms="12660" aria-label="Play from 0:12.66">0:12.66</button><div><details><summary>The ATS saves Tuesday once</summary><p>After saving the day, the app gets the shift question. The late handoff does not produce a second save.</p></details></div></li>
 </ol><p role="status" id="status"></p></main><script type="module">
-// Generated from examples/audio/sop_voice_workflows/recordings/playback.ts by npm run build.
 const audio = document.querySelector('audio');
 document.querySelector('ol').addEventListener('click', async (event) => {
-    const button = event.target.closest('button[data-ms]');
-    if (!button)
-        return;
-    audio.currentTime = Number(button.dataset.ms) / 1000;
-    try {
-        await audio.play();
-    }
-    catch (error) {
-        if (!(error instanceof Error && error.name === 'AbortError'))
-            document.querySelector('#status').textContent = 'Use the audio controls to start playback.';
-    }
+  const button = event.target.closest('button[data-ms]');
+  if (!button) return;
+  audio.currentTime = Number(button.dataset.ms) / 1000;
+  try { await audio.play(); } catch (error) {
+    if (error.name !== 'AbortError') document.querySelector('#status').textContent = 'Use the audio controls to start playback.';
+  }
 });
 </script></body></html>

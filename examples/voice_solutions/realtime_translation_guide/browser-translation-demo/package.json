@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node src/server.ts",
-    "dev": "node --watch src/server.ts",
+    "dev": "vite --host 127.0.0.1",
     "test": "node --test test/*.test.ts",
     "setup:browser": "playwright-core install chromium --only-shell",
     "test:browser": "node --test test/browser.ts",
@@ -16,9 +16,8 @@
     "lint": "biome lint --error-on-warnings src scripts test",
     "verify": "npm run typecheck && npm run lint && npm test",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.browser.json && node scripts/copy-assets.ts",
+    "build": "vite build",
     "prestart": "npm run build",
-    "predev": "npm run build",
     "pretest": "npm run build",
     "pretest:browser": "npm run build"
   },
@@ -26,6 +25,7 @@
     "@biomejs/biome": "2.6.11",
     "playwright-core": "1.66.0",
     "typescript": "7.1.2",
-    "@types/node": "^24"
+    "@types/node": "^24",
+    "vite": "8.4.5"
   }
 }

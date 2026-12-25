@@ -56,7 +56,7 @@ Use the public HTTPS origin for `PUBLIC_URL`. Omit the path, query string, and f
 Start the server.
 
 ```bash
-npm run dev
+npm start
 ```
 
 Configure the Twilio number's Voice webhook to send a POST request to this URL.

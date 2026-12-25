@@ -37,13 +37,13 @@ LIST_ITEM = re.compile(r" {0,3}([-+*]|[0-9]{1,9}[.)])( +|$)")
 BLOCK_START = re.compile(r" {0,3}(?:#{1,6}(?: |$)|>|([*_-])(?: *\1){2,}$)")
 
 
-def markdown_blocks(text):
-    """Yield closed fences, counting indentation relative to ordinary list items."""
+def markdown_fences(text):
+    """Yield the opening line, language, indentation and raw body of each closed fence."""
     margins = [0]
     opening = None
     body = []
     paragraph = empty_item = False
-    for line in text.splitlines(keepends=True):
+    for number, line in enumerate(text.splitlines(keepends=True), 1):
         # Tabs span four-column stops in Markdown. Preserve them in the actual code.
         expanded = line.expandtabs(4).rstrip(" \r\n")
         if not expanded:
@@ -92,13 +92,16 @@ def markdown_blocks(text):
             # Backtick fences cannot contain a backtick in the info string.
             if match and not (match[1][0] == "`" and "`" in match[2]):
                 opening = match[1]
+                start = number
+                language = match[2].strip().partition(" ")[0].lower()
+                margin = match.start(1)
             elif not empty_item:
                 paragraph = not (
                     expanded.startswith("    ", margins[-1])
                     or BLOCK_START.match(expanded, margins[-1])
                 )
         elif match and match[1].startswith(opening) and not match[2].strip():
-            yield "".join(body)
+            yield start, language, margin, "".join(body)
             opening = None
             body.clear()
         else:
@@ -107,7 +110,8 @@ def markdown_blocks(text):
 
 def code_blocks(suffix, text):
     if suffix in (".md", ".mdx"):
-        yield from markdown_blocks(text)
+        for _, _, _, body in markdown_fences(text):
+            yield body
     elif suffix == ".ipynb":
         for cell in json.loads(text)["cells"]:
             source = "".join(cell["source"]).replace("\r\n", "\n")
@@ -141,8 +145,10 @@ def counts(suffix, text, shutdowns, today):
     )
 
 
-def git(*args):
-    return subprocess.check_output(["git", *args]).decode("utf-8", errors="surrogateescape")
+def git(*args, stderr=None):
+    return subprocess.check_output(["git", *args], stderr=stderr).decode(
+        "utf-8", errors="surrogateescape"
+    )
 
 
 def file_type(path):

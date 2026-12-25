@@ -18,6 +18,7 @@ Docker image, export both API keys, and set RUN_LIVE_ISSUE=1.
 
 import io
 import os
+import re
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -27,6 +28,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from examples.agents_api.apps.github_issues import agent, main
+
+
+REPORT_PATH = re.compile(r"/workspace/(investigation-[0-9a-f]{32}\.md)")
 
 
 class SampleTests(unittest.IsolatedAsyncioTestCase):
@@ -70,7 +74,10 @@ class SampleTests(unittest.IsolatedAsyncioTestCase):
     async def test_sample_issue_prints_findings_and_removes_workspace(self):
         def launch(workspace, environment_id, remote_url):
             self.assertTrue(any(workspace.iterdir()))
-            (workspace / "investigation.md").write_text("Reproduced the issue")
+            instructions = self.sessions.create.await_args.kwargs["agent"]["instructions"]
+            match = REPORT_PATH.search(instructions)
+            self.assertIsNotNone(match)
+            (workspace / match.group(1)).write_text("Reproduced the issue")
             return container
 
         container = MagicMock()
@@ -83,7 +90,7 @@ class SampleTests(unittest.IsolatedAsyncioTestCase):
         self.sessions.delete.assert_awaited_once_with("session")
 
     async def test_missing_report_cleans_up_and_fails(self):
-        with self.assertRaisesRegex(RuntimeError, "investigation.md"):
+        with self.assertRaisesRegex(RuntimeError, REPORT_PATH):
             await main.investigate_sample_issue()
         self.executor.return_value.remove.assert_called_once_with(force=True)
         self.sessions.delete.assert_awaited_once_with("session")

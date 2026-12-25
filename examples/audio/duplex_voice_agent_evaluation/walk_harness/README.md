@@ -309,6 +309,12 @@ Each recording must be a nonempty, mono, signed 16-bit PCM WAV sampled at
 24,000 Hz. Review customer recordings for privacy and authorization before
 use.
 
+Save the recording with a finalized WAV header. WALK rejects incomplete
+frames and recordings shorter than the header declares. Some encoders,
+including FFmpeg, write an unknown length when streaming WAV to a pipe.
+Write directly to a seekable file so the encoder can record the final
+length. If a recording was cut short, recover it from the original source.
+
 A single request can require multiple ordered tool calls. List them in
 `expected.tools.required`; delegation may be `required`, `forbidden`, or
 `optional`.
@@ -339,9 +345,15 @@ uv run walk-eval --data /tmp/walk-noisy/scenarios.json
 The generator synthesizes the caller request once, applies the selected
 deterministic acoustic condition, saves a mono 24 kHz PCM16 WAV, and writes
 a separate scenario dataset with the condition and generation provenance.
-Existing clean WAVs are reused when possible, avoiding additional TTS calls.
-Existing output WAVs are skipped. Use `--force` to replace those owned by the
-same scenario; this may require new TTS calls.
+The generator processes reusable recordings before requesting new speech.
+It validates existing output WAVs before skipping them. Use `--force` to
+replace outputs owned by the same scenario. This may require new TTS calls.
+
+The generator stages new audio and the dataset in a private temporary
+directory. If a recording fails validation or synthesis fails, the previous
+outputs stay in place. Fix the input and retry the same command. Allow
+enough free space for a second copy of the audio you regenerate.
+
 Before synthesis, the generator checks every destination against the source
 and existing output datasets. Generated WAVs must stay below the output
 dataset's `audio/` directory; traversal, filename collisions, and linked write

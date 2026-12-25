@@ -14,6 +14,7 @@ from pathlib import Path
 
 from shared.artifacts import artifact_path, validate_artifact_id
 from shared.audio.pcm import write_mono_wav
+from shared.audio.wav_io import read_pcm16_frames
 from shared.paths import require_external_output
 from shared.private_files import private_directory
 
@@ -113,7 +114,4 @@ class CallerAudioCache:
                 raise ValueError("Cached caller audio has the wrong sample rate")
             if recording.getcomptype() != "NONE":
                 raise ValueError("Cached caller audio must be uncompressed")
-            pcm = recording.readframes(recording.getnframes())
-        if not pcm or len(pcm) % 2:
-            raise ValueError("Cached caller audio must contain complete PCM16 samples")
-        return pcm
+            return read_pcm16_frames(recording, path)

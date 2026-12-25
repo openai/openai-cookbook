@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from shared.audio.effects import AcousticEvent, AudioRealism, AudioRealismProcessor
+from shared.audio.wav_io import read_pcm16_frames
 from shared.private_files import private_open
 from shared.scenarios import AudioCondition
 
@@ -195,12 +196,6 @@ def read_mono_wav(path: Path, *, sample_rate_hz: int) -> bytes:
                 raise ValueError(f"Recorded WAV must use {sample_rate_hz} Hz PCM: {path}")
             if recording.getcomptype() != "NONE":
                 raise ValueError(f"Recorded WAV must not be compressed: {path}")
-            frame_count = recording.getnframes()
-            pcm = recording.readframes(frame_count)
+            return read_pcm16_frames(recording, path)
     except (OSError, wave.Error, EOFError) as exc:
         raise ValueError(f"Invalid recorded WAV: {path}") from exc
-    if not pcm or len(pcm) % 2:
-        raise ValueError(f"Recorded WAV must contain nonempty, complete PCM16 samples: {path}")
-    if len(pcm) != frame_count * 2:
-        raise ValueError(f"Recorded WAV frame data is truncated: {path}")
-    return pcm

@@ -7,6 +7,7 @@ import runpy
 import shlex
 import sys
 from contextlib import nullcontext
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -422,7 +423,11 @@ def test_summary_uses_effective_audio_settings_and_keeps_mixed_runs() -> None:
 
 
 def mock_turns(
-    monkeypatch, *, count: int = 1, last_caller: str | None = None
+    monkeypatch,
+    *,
+    count: int = 1,
+    last_caller: str | None = None,
+    tool_calls: list[dict] | None = None,
 ) -> AsyncMock:
     realtime = MagicMock()
     connection = MagicMock()
@@ -434,7 +439,7 @@ def mock_turns(
         {
             "assistant_text": "In transit.",
             "output_audio_bytes": b"cd",
-            "tool_calls": [],
+            "tool_calls": tool_calls or [],
             "first_audio_time_ms": 140.0,
             "first_text_time_ms": 180.0,
             "response_done_time_ms": 300.0,
@@ -586,3 +591,54 @@ def test_reject_invalid_turn_overrides_before_running(
     )
     with pytest.raises(ValueError, match="max_turns_override"):
         run.load_simulation_index(path)
+
+
+@pytest.mark.parametrize(
+    "expected,actual,score",
+    [
+        ("9007199254740993.0", "9007199254740993.0", 1),
+        ("9007199254740993.0", "9007199254740992.0", 0),
+        ("9007199254740993.0", '"9007199254740993-0"', 0),
+        ("1e-400", "0", 0),
+        ("1e400", "1e400", 1),
+    ],
+)
+def test_scenario_preserves_numeric_tool_expectations(
+    tmp_path: Path, monkeypatch, expected, actual, score
+):
+    template = run.DEFAULT_DATA_CSV.with_name("sim_cs_order_status.json")
+    scenario = json.loads(template.read_text(encoding="utf-8"))
+    scenario["expected_tool_call"]["arguments"] = {"items": [{"id": "TOKEN"}]}
+    scenario["turns"]["max_turns"] = 1
+    scenario["tool_mocks"][0]["output"]["price"] = 2.5
+    scenario["graders"] = {"turn_level": [{"type": "tool_call_args"}]}
+    path = tmp_path / "scenario.json"
+    path.write_text(json.dumps(scenario).replace('"TOKEN"', expected), encoding="utf-8")
+    index = tmp_path / "cases.csv"
+    index.write_text(
+        "simulation_id,simulation_path\nsim_cs_order_status,scenario.json\n",
+        encoding="utf-8",
+    )
+    use_bundled_simulation(monkeypatch, tmp_path)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--data-csv", str(index)])
+    raw = '{"items":[{"id":' + actual + "}]}"
+    mock_turns(
+        monkeypatch,
+        tool_calls=[
+            {
+                "name": "get_order_status",
+                "call_id": "1",
+                "raw_arguments": raw,
+                "arguments": json.loads(raw),
+            }
+        ],
+    )
+    run.main()
+
+    with (tmp_path / "demo/results.csv").open(newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert row["status"] == "ok"
+    assert int(row["tool_call_arg_correctness"]) == score
+    assert json.loads(row["gt_tool_call_arg"], parse_float=Decimal) == {
+        "items": [{"id": Decimal(expected)}]
+    }

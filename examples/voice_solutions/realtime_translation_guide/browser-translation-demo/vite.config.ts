@@ -39,9 +39,8 @@ export default defineConfig(({ command }) => {
         input: {
           app: resolve(root, "index.html"),
           source: resolve(root, "source.html"),
-          "pcm16-capture.worklet": resolve(root, "pcm16-capture.worklet.ts"),
         },
-        // Keep the recording, captions and worklet at their original URLs.
+        // Keep the recording and captions at their original URLs.
         output: { entryFileNames: "[name].js", assetFileNames: "[name][extname]" },
       },
     },

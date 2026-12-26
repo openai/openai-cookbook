@@ -11,7 +11,7 @@ export async function captureTab(signal: AbortSignal, onEnded: () => void) {
   };
   const [audio] = stream.getAudioTracks();
   // The picker can resolve after the user clicked Stop.
-  if (signal.aborted || !audio) {
+  if (signal.aborted || audio?.readyState !== "live") {
     release();
     signal.throwIfAborted();
     throw new Error("No tab audio was shared. Pick a Chrome tab and enable tab audio.");

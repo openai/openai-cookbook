@@ -1,3 +1,4 @@
+import { OpenAIRealtimeWebRTC } from "openai/realtime/webrtc";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_TRANSLATED_MIX } from "./audio-mix.ts";
 import { captureTab, createPlayers, monitorInput } from "./media.ts";
@@ -48,14 +49,7 @@ export function useTranslation() {
     }));
   }, []);
 
-  useEffect(() => {
-    const end = () => stop();
-    window.addEventListener("pagehide", end);
-    return () => {
-      window.removeEventListener("pagehide", end);
-      stop();
-    };
-  }, [stop]);
+  useEffect(() => () => stop(), [stop]);
 
   function changeMix(percent: number) {
     setMix(percent);
@@ -68,17 +62,33 @@ export function useTranslation() {
     const { signal } = controller;
     const players = createPlayers(signal);
     active.current = { controller, players };
+    window.addEventListener("pagehide", () => stop(), { signal });
     players.setMix(mix);
-    setState({ ...initial, running: true, status: "Pick a browser tab with audio", capture: "Starting" });
 
+    // Keep updates local to this run so late results can't overwrite a new session.
+    let current = { ...initial, running: true, status: "Pick a browser tab with audio", capture: "Starting" };
+    setState(current);
     function update(changes: Partial<TranslationState>) {
-      if (!signal.aborted) setState((previous) => ({ ...previous, ...changes }));
+      if (signal.aborted) return;
+      current = { ...current, ...changes };
+      setState(current);
     }
 
     function log(type: string, detail: string) {
-      if (signal.aborted) return;
-      const entry = `[${new Date().toLocaleTimeString()}] ${type}: ${detail}\n`;
-      setState((previous) => ({ ...previous, log: previous.log + entry }));
+      update({ log: `${current.log}[${new Date().toLocaleTimeString()}] ${type}: ${detail}\n` });
+    }
+
+    function onEvent({ type, delta }: { type: string; delta?: unknown }) {
+      if (type === "session.output_transcript.delta" && typeof delta === "string") {
+        update({ lastEvent: type, transcript: current.transcript + delta, deltas: current.deltas + 1 });
+        return;
+      }
+      update({ lastEvent: type });
+      if (type === "error") stop("Translation session failed", true);
+      else if (type === "session.closed") stop("Translation session ended");
+      else if (type === "session.input_transcript.delta" && typeof delta === "string") log("input", delta);
+      else if (["session.created", "session.updated", "output_audio_buffer.started"].includes(type))
+        log(type, "ok");
     }
 
     try {
@@ -89,53 +99,45 @@ export function useTranslation() {
       void players
         .playOriginal(stream)
         .catch(() => log("source.audio.play", "Original audio playback blocked."));
-      monitorInput(stream, signal, (level) => {
-        setState((previous) => ({ ...previous, level, peak: Math.max(previous.peak, level) }));
-      });
+      monitorInput(stream, signal, (level) => update({ level, peak: Math.max(current.peak, level) }));
 
-      const { connectTranslation } = await import("./realtime.ts");
+      const { createTranslationClient, connectTranslation } = await import("./realtime.ts");
       signal.throwIfAborted();
-      await connectTranslation(stream, language, signal, {
-        onConnecting() {
-          update({ status: "Connecting WebRTC", connection: "connecting", channel: "connecting" });
+      const client = await createTranslationClient(language, signal);
+      signal.throwIfAborted();
+
+      const connection = new OpenAIRealtimeWebRTC();
+      signal.addEventListener("abort", () => connection.close(), { once: true });
+      const peer = connection.peerConnection;
+      for (const track of stream.getAudioTracks()) peer.addTrack(track, stream);
+      peer.addEventListener(
+        "iceconnectionstatechange",
+        () => {
+          update({ iceConnected: ["connected", "completed"].includes(peer.iceConnectionState) });
         },
-        onConnected() {
-          update({ status: "Translating tab audio", connection: "connected", channel: "open" });
-          log("datachannel.open", "ok");
-        },
-        onClosed(failed) {
-          stop(failed ? "WebRTC disconnected" : "Translation channel closed", failed);
-        },
-        onIceChange(ice) {
-          update({ iceConnected: ice === "connected" || ice === "completed" });
-        },
-        onAudio(remote) {
-          setState((previous) => ({ ...previous, remoteTracks: previous.remoteTracks + 1 }));
+        { signal },
+      );
+      peer.addEventListener(
+        "track",
+        ({ streams, track }) => {
+          update({ remoteTracks: current.remoteTracks + 1 });
           log("remote.audio", "track received");
-          void players.playTranslated(remote).catch(() => {
+          void players.playTranslated(streams[0] ?? new MediaStream([track])).catch(() => {
             if (!signal.aborted) stop("Allow audio playback and try again", true);
           });
         },
-        onEvent({ type, delta }) {
-          update({ lastEvent: type });
-          if (type === "error") stop("Translation session failed", true);
-          else if (type === "session.closed") stop("Translation session ended");
-          else if (type === "session.output_transcript.delta" && typeof delta === "string") {
-            setState((previous) => ({
-              ...previous,
-              transcript: previous.transcript + delta,
-              deltas: previous.deltas + 1,
-            }));
-          } else if (type === "session.input_transcript.delta" && typeof delta === "string") {
-            log("input", delta);
-          } else if (
-            type === "session.created" ||
-            type === "session.updated" ||
-            type === "output_audio_buffer.started"
-          ) {
-            log(type, "ok");
-          }
-        },
+        { signal },
+      );
+      connection.onEvent(onEvent);
+      update({ status: "Connecting WebRTC", connection: "connecting", channel: "connecting" });
+      await connectTranslation(connection, client, signal);
+      if (signal.aborted) return;
+      update({ status: "Translating tab audio", connection: "connected", channel: "open" });
+      log("datachannel.open", "ok");
+      connection.onConnectionEvent((event) => {
+        if (event.type !== "closed" || signal.aborted) return;
+        const failed = event.reason === "failed";
+        stop(failed ? "WebRTC disconnected" : "Translation channel closed", failed);
       });
     } catch (error) {
       if (signal.aborted) return;

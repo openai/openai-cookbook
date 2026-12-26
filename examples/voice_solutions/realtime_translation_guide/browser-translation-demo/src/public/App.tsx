@@ -8,9 +8,7 @@ function AudioMixer({ value, onChange }: { value: number; onChange: (value: numb
   return (
     <div className="dock-section mix-control">
       <div className="mix-heading">
-        <label className="range-label" htmlFor="audioMix">
-          Audio mix
-        </label>
+        <label htmlFor="audioMix">Audio mix</label>
         <span id="mixValue">{mix.valueLabel}</span>
       </div>
       <input
@@ -30,38 +28,27 @@ function AudioMixer({ value, onChange }: { value: number; onChange: (value: numb
 }
 
 function Diagnostics({ state }: { state: TranslationState }) {
+  const rows = {
+    Capture: state.capture,
+    "WebRTC state": state.connection,
+    "Data channel": state.channel,
+    "Peak level": <span id="peakInputLevel">{state.peak.toFixed(3)}</span>,
+    "Remote audio": (
+      <>
+        <span id="outputAudioDeltas">{state.remoteTracks}</span> tracks
+      </>
+    ),
+    Transcript: <>{state.deltas} deltas</>,
+    "Last event": state.lastEvent,
+  };
   return (
     <dl className="diagnostics">
-      <div>
-        <dt>Capture</dt>
-        <dd>{state.capture}</dd>
-      </div>
-      <div>
-        <dt>WebRTC state</dt>
-        <dd>{state.connection}</dd>
-      </div>
-      <div>
-        <dt>Data channel</dt>
-        <dd>{state.channel}</dd>
-      </div>
-      <div>
-        <dt>Peak level</dt>
-        <dd id="peakInputLevel">{state.peak.toFixed(3)}</dd>
-      </div>
-      <div>
-        <dt>Remote audio</dt>
-        <dd>
-          <span id="outputAudioDeltas">{state.remoteTracks}</span> tracks
-        </dd>
-      </div>
-      <div>
-        <dt>Transcript</dt>
-        <dd>{state.deltas} deltas</dd>
-      </div>
-      <div>
-        <dt>Last event</dt>
-        <dd>{state.lastEvent}</dd>
-      </div>
+      {Object.entries(rows).map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
     </dl>
   );
 }

@@ -5,17 +5,12 @@ import { languages } from "./public/languages.ts";
 export const DEFAULT_TRANSLATION_MODEL = "gpt-realtime-translate";
 export const DEFAULT_INPUT_TRANSCRIPTION_MODEL = "gpt-realtime-whisper";
 
-const LANGUAGE_TAG_PATTERN = /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/;
-
 export function normalizeTargetLanguage(targetLanguage: unknown) {
   if (typeof targetLanguage !== "string" || !targetLanguage.trim()) {
     throw new Error("A target language code is required.");
   }
 
   const normalized = targetLanguage.trim().toLowerCase();
-  if (!LANGUAGE_TAG_PATTERN.test(normalized)) {
-    throw new Error("Use a compact supported target language code such as es, fr, pt, or zh.");
-  }
   if (!Object.hasOwn(languages, normalized)) {
     throw new Error(`Use a supported target language code: ${Object.keys(languages).join(", ")}.`);
   }

@@ -45,7 +45,10 @@ test("sends the bundled PCM once, then drains both streams through session.close
     assert.equal(message.type, "session.input_audio_buffer.append");
     return Buffer.from(message.audio, "base64");
   });
-  assert.equal(recording.length, 716_476);
+  // 200 ms of mono PCM16 at 24 kHz, followed by the final partial chunk.
+  assert.equal(chunks.length, 75);
+  assert.ok(chunks.slice(0, -1).every((chunk) => chunk.length === 9_600));
+  assert.equal(chunks.at(-1)?.length, 6_076);
   assert.deepEqual(Buffer.concat(chunks), recording);
   emit("session.output_audio.delta", { delta: speech });
   emit("session.output_transcript.delta", { delta: "Hola." });

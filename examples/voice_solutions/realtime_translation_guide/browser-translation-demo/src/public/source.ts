@@ -1,28 +1,31 @@
 import { element } from "./element.ts";
 
-const sourceAudio = element<HTMLAudioElement>("sourceAudio");
-const playButton = element<HTMLButtonElement>("playButton");
-const stopSourceButton = element<HTMLButtonElement>("stopSourceButton");
-const lineText = element("lineText");
+const audio = element<HTMLAudioElement>("sourceAudio");
+const status = element("lineText");
 const caption = element("caption");
-const english = sourceAudio.textTracks[0];
+const english = audio.textTracks[0];
 english.mode = "hidden";
 english.addEventListener("cuechange", () => {
   const cue = english.activeCues?.[0];
   caption.textContent = cue instanceof VTTCue ? cue.text : "";
 });
 
-playButton.addEventListener("click", async () => {
-  await sourceAudio.play();
-  lineText.textContent = "Playing the looping source audio file.";
+element("playButton").addEventListener("click", () => {
+  audio.play().catch((error) => {
+    // Stop can cancel play() before the recording starts.
+    if (error.name !== "AbortError") status.textContent = "Could not play the recording. Try again.";
+  });
 });
 
-stopSourceButton.addEventListener("click", () => {
-  sourceAudio.pause();
-  sourceAudio.currentTime = 0;
-  lineText.textContent = "Stopped.";
+element("stopSourceButton").addEventListener("click", () => {
+  audio.pause();
+  audio.currentTime = 0;
+  status.textContent = "Stopped.";
 });
 
-sourceAudio.addEventListener("play", () => {
-  lineText.textContent = "Playing. Share this tab and enable tab audio.";
+audio.addEventListener("playing", () => {
+  if (!audio.paused) status.textContent = "Playing. Share this tab and enable tab audio.";
+});
+audio.addEventListener("pause", () => {
+  if (audio.paused && audio.currentTime > 0) status.textContent = "Paused.";
 });

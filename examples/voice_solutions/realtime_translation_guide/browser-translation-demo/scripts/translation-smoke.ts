@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { OpenAIRealtimeTranslationWS } from "openai/realtime/translations/ws";
 import type { RealtimeTranslationServerEvent } from "openai/resources/realtime/realtime";
-import { PCM16_200MS_CHUNK_BYTES } from "../src/public/audio-chunks.ts";
 import { type buildSessionUpdate, normalizeTargetLanguage } from "../src/session.ts";
+
+const CHUNK_MS = 200;
+const CHUNK_BYTES = (24_000 * 2 * CHUNK_MS) / 1000; // Mono PCM16 at 24 kHz.
 
 export function smokeTargetLanguage(value = "es") {
   const target = normalizeTargetLanguage(value);
@@ -73,7 +75,7 @@ export function checkTranslation(
 
     async function sendChunk() {
       try {
-        const chunk = audio.subarray(offset, offset + PCM16_200MS_CHUNK_BYTES);
+        const chunk = audio.subarray(offset, offset + CHUNK_BYTES);
         if (!chunk.length) {
           phase = "draining";
           // The SDK sends session.close and waits for trailing output and session.closed.
@@ -84,7 +86,7 @@ export function checkTranslation(
         }
         connection.send({ type: "session.input_audio_buffer.append", audio: chunk.toString("base64") });
         offset += chunk.length;
-        timer = setTimeout(sendChunk, 200);
+        timer = setTimeout(sendChunk, CHUNK_MS);
       } catch {
         finish("Could not send or finish translation audio.");
       }

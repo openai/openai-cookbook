@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { OpenAIRealtimeWebRTC, WebRTCError } from "openai/realtime/webrtc";
+import { type OpenAIRealtimeWebRTC, WebRTCError } from "openai/realtime/webrtc";
 
 export async function createTranslationClient(targetLanguage: string, signal: AbortSignal) {
   const response = await fetch("/session", {
@@ -9,9 +9,9 @@ export async function createTranslationClient(targetLanguage: string, signal: Ab
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ targetLanguage }),
   });
-  const body: { client_secret?: string; error?: string } = await response.json();
-  if (!response.ok) throw new Error(body.error ?? "Could not create a translation session.");
-  if (typeof body.client_secret !== "string" || !body.client_secret.trim()) {
+  const body: { client_secret?: string; error?: string } | null = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.error ?? "Could not create a translation session.");
+  if (typeof body?.client_secret !== "string" || !body.client_secret.trim()) {
     throw new Error("Missing translation client secret.");
   }
 
@@ -36,56 +36,11 @@ export async function createTranslationClient(targetLanguage: string, signal: Ab
   });
 }
 
-interface TranslationHandlers {
-  onConnecting: () => void;
-  onConnected: () => void;
-  onClosed: (failed: boolean) => void;
-  onAudio: (stream: MediaStream) => void;
-  onIceChange: (state: RTCIceConnectionState) => void;
-  onEvent: (event: { type: string; delta?: unknown }) => void;
-}
-
 export async function connectTranslation(
-  stream: MediaStream,
-  language: string,
+  connection: OpenAIRealtimeWebRTC,
+  client: OpenAI,
   signal: AbortSignal,
-  handlers: TranslationHandlers,
 ) {
-  const client = await createTranslationClient(language, signal);
-  signal.throwIfAborted();
-  const connection = new OpenAIRealtimeWebRTC();
-  signal.addEventListener("abort", () => connection.close(), { once: true });
-  const peer = connection.peerConnection;
-  for (const track of stream.getAudioTracks()) peer.addTrack(track, stream);
-  peer.addEventListener(
-    "track",
-    ({ streams, track }) => {
-      handlers.onAudio(streams[0] ?? new MediaStream([track]));
-    },
-    { signal },
-  );
-  peer.addEventListener(
-    "iceconnectionstatechange",
-    () => {
-      handlers.onIceChange(peer.iceConnectionState);
-    },
-    { signal },
-  );
-
-  // Translation has its own event names. The SDK forwards them through onEvent.
-  connection.onEvent(handlers.onEvent);
-  let connected = false;
-  connection.onConnectionEvent((event) => {
-    if (signal.aborted) return;
-    if (event.type === "state.changed" && event.state === "connected") {
-      connected = true;
-      handlers.onConnected();
-    } else if (event.type === "closed" && connected) {
-      handlers.onClosed(event.reason === "failed");
-    }
-  });
-
-  handlers.onConnecting();
   try {
     await connection.connect({
       signal,

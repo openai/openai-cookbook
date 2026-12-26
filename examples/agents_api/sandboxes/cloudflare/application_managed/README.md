@@ -10,9 +10,8 @@ provides authenticated start, file-read, and destroy routes for the Python clien
 
 ## Deploy the Worker
 
-Complete the [provider setup](../README.md#prerequisites). Set a unique Worker
-name in `application_managed/wrangler.jsonc`. Starting at the Cookbook repository
-root, change into the Cloudflare provider directory and deploy:
+Complete the [provider setup](../README.md#prerequisites). From the Cookbook
+repository root, change into the Cloudflare provider directory and deploy the Worker.
 
 ```bash
 cd examples/agents_api/sandboxes/cloudflare
@@ -37,9 +36,9 @@ uv run examples/agents_api/sandboxes/cloudflare/application_managed/main.py
 
 Python dependencies are declared inline. The script allows six minutes for
 setup and execution and attempts both cleanup operations on failure. The Worker
-also sets a ten-minute idle timeout. If the application is interrupted, send an
-authenticated `DELETE /sandboxes/<printed session ID>` to the Worker and delete
-the Agents API session.
+schedules cleanup ten minutes after the last start request. If the application
+is interrupted, send an authenticated `DELETE /sandboxes/<printed session ID>`
+to the Worker and delete the Agents API session.
 
 For follow-up turns, keep both resources until the application is finished.
 Do not attach a provisioning webhook handler to these sessions. When finished
@@ -49,6 +48,6 @@ from the provider directory.
 ## References
 
 - [Cloudflare Sandbox documentation](https://developers.cloudflare.com/sandbox/)
-- [Background processes](https://developers.cloudflare.com/sandbox/guides/background-processes/)
+- [Background processes](https://developers.cloudflare.com/sandbox/commands/run-background-processes/)
 - [Webhook-managed example](../webhook_managed/README.md)
 - [Webhook setup and lifecycle](../../webhook_managed.md#set-up-once)

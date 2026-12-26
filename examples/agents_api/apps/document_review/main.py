@@ -1,9 +1,9 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "docker",
-#     "python-dotenv",
+#     "openai>=3.72.0",
+#     "docker>=7.2.0",
+#     "python-dotenv>=1.2.4",
 # ]
 # ///
 

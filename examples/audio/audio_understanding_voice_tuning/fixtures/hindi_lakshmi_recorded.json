@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.0",
+  "provenance": {
+    "kind": "recorded_model_response_replay",
+    "recorded_run_completed_at": "2026-10-11T14:47:32.623Z",
+    "recorded_date": "2026-10-11",
+    "source_experiment": "Anchit — Hindi pronunciation, one-pass API correction experiment",
+    "source_row_key": "personal:person-lakshmi",
+    "description": "Sanitized extract of saved model assessments and comparison. Running this fixture replays recorded data; it does not generate audio, call an API, or perform a new acoustic assessment.",
+    "audio_bundled": true,
+    "humanValidated": false,
+    "causalProof": false,
+    "limitations": [
+      "The included WAVs are the selected recordings from the historical run. Only one selected pair is supplied for this target.",
+      "The original model judgments are provisional. The editorial spelling is not phonetic gold or an individual person's preferred pronunciation.",
+      "The model outcome is not a human-validated accuracy measure or evidence of a causal effect.",
+      "The fixture omits original API model identifiers and does not establish current model or API availability."
+    ]
+  },
+  "example": {
+    "target_name": "Lakshmi",
+    "target_kind": "personal_name",
+    "passage": "कल मेरी मुलाकात Lakshmi से हुई। आज Lakshmi से फिर बात करने का समय है।",
+    "editorial_devanagari": "लक्ष्मी",
+    "aliases": [
+      "लक्ष्मी"
+    ],
+    "reference_status": "editorial_not_gold",
+    "reference_notes": "The Devanagari spelling is an editorial Hindi display reference, not certified phonetic gold. Accept plausible regional, linguistic and personal pronunciation preferences; do not infer a person's gender, religion, ethnicity, geographic origin or identity from this name or the voice. A person's own preferred pronunciation, when known, takes precedence. Spelling matches alone do not prove pronunciation.",
+    "expected_occurrences": 2,
+    "baseline_instructions": "Speak Hindi.",
+    "same_voice_for_both_conditions": true,
+    "maximum_correction_passes": 1
+  },
+  "before_feedback": {
+    "targetName": "Lakshmi",
+    "pronunciation": {
+      "overallVerdict": "review_recommended",
+      "summary": "Both occurrences sound like “Lakshmai,” with a final “-mai” rather than the reference-like “-mī.”",
+      "audibleOccurrences": "two",
+      "consistency": "The two occurrences are clear and consistently use the same final vowel realization.",
+      "occurrences": [
+        {
+          "occurrence": 1,
+          "verdict": "possible_deviation",
+          "heardForm": "Lakshmai",
+          "evidence": "The ending audibly opens into an “ai” sound after the m rather than remaining a compact long “ee” sound.",
+          "coaching": "Keep the final syllable close to “mī,” without opening it into “mai.”"
+        },
+        {
+          "occurrence": 2,
+          "verdict": "possible_deviation",
+          "heardForm": "Lakshmai",
+          "evidence": "As in the first occurrence, the name ends with an audible “mai”-like sequence instead of “mī.”",
+          "coaching": "Finish with a sustained “mee” vowel rather than “mai.”"
+        }
+      ]
+    },
+    "accent": {
+      "hindiSpeechAudible": "yes",
+      "overall": "appropriate",
+      "articulation": "The Hindi consonants and vowels are generally clear and well separated.",
+      "rhythmIntonation": "The pacing and sentence melody sound natural, with a suitable pause between sentences.",
+      "intelligibility": "Both sentences are easy to understand.",
+      "coaching": null
+    },
+    "limitations": [
+      "The Devanagari and Latin references are editorial rather than certified phonetic gold, and individual name preferences may differ.",
+      "This is a provisional model assessment without a human reference recording, human validation, Live captions, prior transcription, voice identity, or prior judgments."
+    ],
+    "gptLiveInstruction": "लक्ष्मी — अंत में ‘क्ष्मी’, ‘क्ष्माई’ नहीं"
+  },
+  "after_feedback": {
+    "targetName": "Lakshmi",
+    "pronunciation": {
+      "overallVerdict": "no_clear_issue",
+      "summary": "Both audible renditions are broadly plausible for the editorial reference, with the consonant cluster and final vowel clearly realized.",
+      "audibleOccurrences": "two",
+      "consistency": "The two occurrences sound closely matched in consonant sequence, vowel quality, and prominence.",
+      "occurrences": [
+        {
+          "occurrence": 1,
+          "verdict": "consistent_with_reference",
+          "heardForm": "लक्ष्मी",
+          "evidence": "The middle kshm-like cluster and final long ee vowel are clearly audible without obvious reduction.",
+          "coaching": null
+        },
+        {
+          "occurrence": 2,
+          "verdict": "consistent_with_reference",
+          "heardForm": "लक्ष्मी",
+          "evidence": "The consonant cluster remains distinct and the final ee vowel is clear, closely matching the first occurrence.",
+          "coaching": null
+        }
+      ]
+    },
+    "accent": {
+      "hindiSpeechAudible": "yes",
+      "overall": "appropriate",
+      "articulation": "Hindi vowels and consonants are clearly articulated throughout the clip.",
+      "rhythmIntonation": "Pacing is steady, with a natural pause between the two clauses and suitable sentence-final intonation.",
+      "intelligibility": "The full utterance is easy to understand.",
+      "coaching": null
+    },
+    "limitations": [
+      "The Devanagari and aliases are editorial references rather than certified phonetic gold, and no preferred personal pronunciation or human reference recording was supplied.",
+      "This is a provisional model assessment without human validation, Live captions, prior transcription, voice identity, or prior judgments."
+    ],
+    "gptLiveInstruction": null
+  },
+  "guidance": {
+    "text": "लक्ष्मी — अंत में ‘क्ष्मी’, ‘क्ष्माई’ नहीं",
+    "sha256": "3e8cc40d8d62ae7e05771a6c15ceff31ab316ac164e55bd5d4a519190645b111",
+    "verbatim": true
+  },
+  "comparison": {
+    "feedback": {
+      "targetName": "Lakshmi",
+      "pronunciation": {
+        "preferred": "A",
+        "evidence": "Across both matched mentions, A has a clearer short final vowel broadly consistent with the editorial reference, while B audibly shifts the ending toward “-mai.”",
+        "occurrences": [
+          {
+            "occurrence": 1,
+            "preferred": "A",
+            "evidence": "A1 sounds approximately “Lakshmi,” whereas B1 sounds closer to “Lakshmai,” with a more diphthong-like final vowel."
+          },
+          {
+            "occurrence": 2,
+            "preferred": "A",
+            "evidence": "The same contrast recurs: A2 retains a clearer “-mi” ending, while B2 again has an audible “-mai”-like ending."
+          }
+        ]
+      },
+      "accent": {
+        "preferred": "tie",
+        "articulation": "Both clips have generally clear Hindi consonants and vowels outside the target-name difference.",
+        "rhythmIntonation": "Both use natural, steady pacing with an appropriate pause between the two sentences; no meaningful advantage is audible.",
+        "intelligibility": "Both clips are easy to understand overall."
+      },
+      "overallPreference": "A",
+      "summary": "A is preferred for the target pronunciation in both occurrences; whole-clip Hindi delivery is otherwise comparably clear and natural.",
+      "limitations": [
+        "The Devanagari and aliases are editorial references rather than certified phonetic gold, so this is a provisional model comparison.",
+        "No individual preferred pronunciation or human reference recording is available; the “-mai” realization could reflect a personal or linguistic variant rather than an intrinsic error."
+      ]
+    },
+    "outcome": "improved",
+    "summary": "The fresh assessment improved on the flagged dimension(s), and the blinded audio comparison favored the retry there without a conflicting dimension.",
+    "flagClearance": "cleared",
+    "flagClearanceSummary": "The retry assessment raised none of the original review flags or new review flags; this is not proof of corrected pronunciation.",
+    "transitions": {
+      "pronunciation": "improved",
+      "accent": "unchanged"
+    },
+    "occurrenceTransitions": [
+      "improved",
+      "improved"
+    ],
+    "blindedPreferences": {
+      "pronunciation": "improved",
+      "accent": "unchanged"
+    },
+    "blindedOccurrencePreferences": [
+      "improved",
+      "improved"
+    ],
+    "remainingFlags": [],
+    "newFlags": [],
+    "assignment": {
+      "A": "after",
+      "B": "before"
+    },
+    "blindedAB": true,
+    "humanValidated": false,
+    "input_audio_sha256": {
+      "A": "d9f55c60dc90bc9e0379f48c60aee27b28c1b61bfbf15b6820cf12c584088004",
+      "B": "612987a46044f1f54d6274674c18be419537ce34295bf60bcf5818414b5ba6cb"
+    }
+  },
+  "before_transcription": "कल मेरी मुलाकात लक्ष्मई से हुई। आज लक्ष्मई से फिर बात करने का समय है।",
+  "after_transcription": "कल मेरी मुलाकात लक्ष्मी से हुई, आज लक्ष्मी से फिर बात करने का समय है।",
+  "transcription_provenance": {
+    "kind": "recorded_blind_model_transcript_replay",
+    "description": "These are recorded transcripts from independent audio-only recognition requests. The recognizer received neither the expected name/passage nor Live captions. They are not human transcriptions or fresh recognition performed by this notebook.",
+    "before_blind": true,
+    "after_blind": true
+  },
+  "selected_audio_sha256": {
+    "before": "612987a46044f1f54d6274674c18be419537ce34295bf60bcf5818414b5ba6cb",
+    "after": "d9f55c60dc90bc9e0379f48c60aee27b28c1b61bfbf15b6820cf12c584088004"
+  },
+  "recordings": {
+    "before": "audio/lakshmi-before.wav",
+    "after": "audio/lakshmi-after.wav"
+  }
+}

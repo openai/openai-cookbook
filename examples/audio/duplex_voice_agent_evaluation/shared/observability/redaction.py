@@ -48,12 +48,15 @@ def normalized_field(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
+@lru_cache(maxsize=1)
+def _secret_names(names: tuple[str, ...]) -> tuple[str, ...]:
+    """Avoid normalizing the entire environment on every audio packet."""
+    return tuple(name for name in names if normalized_field(name).endswith(("apikey", "token", "password", "secret")))
+
+
 def _environment_secrets() -> tuple[str, ...]:
-    return tuple(
-        value
-        for name, value in os.environ.items()
-        if len(value) >= 8 and normalized_field(name).endswith(("apikey", "token", "password", "secret"))
-    )
+    # Credentials can rotate without the set of environment names changing.
+    return tuple(value for name in _secret_names(tuple(os.environ)) if len(value := os.environ.get(name, "")) >= 8)
 
 
 @lru_cache(maxsize=4)

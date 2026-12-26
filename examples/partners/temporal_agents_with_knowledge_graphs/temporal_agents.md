@@ -1,0 +1,90 @@
+# Answer questions with a time-aware knowledge graph
+
+Ask the same question twice. For the company that launched EPYC, how much did reported long-term debt change between its last two quarters? Use October 23, 2017 as your first cutoff and October 24 as your second.
+
+The company is the same. The latest report changes overnight. A system that always retrieves the most recent balance would miss that distinction.
+
+In this example, you’ll build a small graph from six earnings call excerpts. You’ll follow two relationships, **product → issuer → reported balance**, and verify which source supports each step. Start with the local run. Then try the same questions with a model extracting facts and calling tools.
+
+## Run the example
+
+Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run these commands. The first run installs the [Python dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/requirements.txt). The local example needs no API key.
+
+```bash
+cd examples/partners/temporal_agents_with_knowledge_graphs
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python temporal_agents.py
+```
+
+Read the source IDs beside the amounts. All figures are USD millions as reported in the selected [historical excerpts](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/excerpts.json).
+
+| Information available through | Previous balance | Latest balance | Change |
+| --- | --- | --- | ---: |
+| October 23 | Q1 2017, 1,410 [s1] | Q2 2017, 1,380 [s4] | −30 |
+| October 24 | Q2 2017, 1,380 [s4] | Q3 2017, 1,360 [s6] | −20 |
+
+The Q3 figure refers to a quarter that had already ended. The Q3 call entered this dataset on October 24. Returning that figure a day earlier would reveal information outside the cutoff.
+
+## Separate what happened from when you learned it
+
+The [source records](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/excerpts.json) preserve the issuer, fiscal quarter, call date and a short passage from each transcript. The call date is the first day a statement can appear in this exercise. Treat the whole day as available. For a question about a particular hour, you’d need a timestamp, a time zone and a record of when your system received the report.
+
+Use `s3` to connect EPYC to AMD. The passage mentions a launch “last month.” It supports the relationship by the call date. It doesn’t give an exact launch day.
+
+Use `s1` to distinguish the current balance from a comparison. It mentions both $1.41 billion and $1.44 billion. The first is the balance for Q1 2017. The second describes an earlier period. The [reviewed extraction](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/expected.json) records 1,410 for `s1`. Two other excerpts contain forecasts. They contribute no balance.
+
+For this dataset, a sentence is enough context for each extraction. When working with full transcripts, keep the speaker and reporting period with each chunk. Preserve the original quote and a stable source ID so reviewers can check every number. Resolve company names to a stable identifier before joining statements from different calls.
+
+## Keep the old facts
+
+The [graph](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/graph.py) uses one SQLite table for launches and another for balances. Each edge carries a source ID and report date. A new balance ends the previous balance’s time as the **latest known report**. Both records remain available for historical questions.
+
+Filter the reports by issuer and cutoff before computing the next disclosure date.
+
+```sql
+SELECT source, quarter, usd_millions, reported_on,
+       LEAD(reported_on) OVER (ORDER BY reported_on) AS superseded_on
+FROM balances
+WHERE issuer = ? AND reported_on <= ?
+ORDER BY reported_on DESC
+LIMIT 2
+```
+
+For the first question, the Q2 row has no known successor. For the second, Q2 has a successor dated October 24. Computing `LEAD` across the entire history before filtering would reveal the next report date even if you hid its balance.
+
+The example rejects conflicting reports for the same issuer and day or quarter. If you need to handle restatements, store each version with its own publication time and the period it corrects. Decide which version was visible at the requested instant before you calculate a change.
+
+## Ask the model to extract facts and cite its sources
+
+The optional live run uses `gpt-6-luna`. [The runner](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.py) calls the Responses API once to classify all six passages using [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs). It checks the resulting source IDs, statement types, product name and amounts against the reviewed labels before building the graph. The launch in this dataset uses a single uppercase product code. The schema rejects a phrase such as `EPYC family`. An unrelated code can still match that format, so the label check matters.
+
+The historical questions each start with a fresh conversation.
+
+1. The model calls `find_issuer` with the product name. The host applies the cutoff to the launch evidence and returns the issuer and source `s3`.
+2. The model calls `find_balances` with the returned ticker. The host checks the argument and runs the parameterized query for the same cutoff.
+3. The model identifies the three sources in a structured answer. The runner checks their order and computes the difference from the database using integer arithmetic.
+
+The host fixes the [tool sequence](https://developers.openai.com/api/docs/guides/function-calling) and the dates. The model cannot supply SQL or extend the cutoff. Retrieval only sees eligible rows. Extraction is a separate batch step that reads the full fixture, so this exercise tests retrieval boundaries and citation accuracy. It cannot establish what a model knew on a historical date.
+
+**The live command incurs API charges.** It makes up to seven requests and sends the six public passages, metadata, questions and lookup results to OpenAI. Set `OPENAI_API_KEY` securely in your shell. Run this command in the same directory.
+
+```bash
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python temporal_agents.py --live
+```
+
+The two answer lines should match the local run. If the comparison stops, see the [README](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/README.md) before retrying. Both paths use a fresh in-memory database.
+
+## Test the cutoff
+
+The [regression tests](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/test_temporal_agents.py) build a second graph that never received the Q3 disclosure. Its answer for October 23 must match the complete graph’s answer, including the dates and source IDs returned by the tool. The tests also reverse ingestion order and reject a future citation, a wrong amount and an extra tool argument.
+
+The six excerpts come from four calls in the [earnings call dataset](https://huggingface.co/datasets/jlh-ibm/earnings_call) used by the [original notebook](https://github.com/openai/openai-cookbook/blob/b5521a531be298393de15fc74f814ae0330b5c1d/examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.ipynb). That version describes semantic chunking, entity resolution and open-ended retrieval over a larger corpus. This exercise uses a fixed query plan so you can test each decision directly.
+
+## Contributors
+
+OpenAI and [Tomoro](https://tomoro.ai/) collaborated on the original example.
+
+- [Alex Heald](https://www.linkedin.com/in/alexandra-heald/)
+- [Douglas Adams](https://www.linkedin.com/in/douglas-adams99/)
+- [Rishabh Sagar](https://www.linkedin.com/in/rish-sagar/)
+- [Danny Wigg](https://www.linkedin.com/in/dannywigg/)
+- [Shikhar Kwatra](https://www.linkedin.com/in/shikharkwatra/)

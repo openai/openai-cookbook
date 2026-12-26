@@ -5,6 +5,7 @@ const caller = (id, language) => ({
   callSid: id,
   language,
   languageLabel: language,
+  close: vi.fn(),
   sendTwilioMedia: vi.fn(),
 });
 
@@ -14,6 +15,86 @@ describe("TranslationRoom", () => {
     room.addCaller(caller("CA1", "en"));
     expect(room.status().waiting).toBe(1);
     expect(room.status().activePairs).toBe(0);
+  });
+
+  it("ignores late audio and hangups after a call ID is reused", () => {
+    const createBridge = () => ({ sendTwilioMedia: vi.fn(), close: vi.fn() });
+    const room = new TranslationRoom({ createBridge, logger: {} });
+    const old = caller("CA1", "en");
+    const current = caller("CA1", "en");
+    room.addCaller(old);
+    room.removeCaller(old);
+    room.addCaller(current);
+    room.addCaller(caller("CA2", "es"));
+
+    room.handleMedia(old, "late");
+    room.removeCaller(old);
+    expect(room.status().activePairs).toBe(1);
+    room.handleMedia(current, "current");
+    expect(current.bridgeToPeer.sendTwilioMedia.mock.calls).toEqual([["current"]]);
+  });
+
+  it("keeps an active pair when another stream uses the same call ID", () => {
+    const createBridge = vi.fn(() => ({ close: vi.fn(), sendTwilioMedia: vi.fn() }));
+    const room = new TranslationRoom({ createBridge, logger: {} });
+    const active = caller("CA1", "en");
+    const duplicate = caller("CA1", "fr");
+    room.addCaller(active);
+    room.addCaller(caller("CA2", "es"));
+
+    expect(room.addCaller(duplicate)).toBe(false);
+    room.handleMedia(duplicate, "duplicate");
+    room.removeCaller(duplicate);
+    room.handleMedia(active, "current");
+    expect(active.bridgeToPeer.sendTwilioMedia.mock.calls).toEqual([["current"]]);
+    expect(createBridge).toHaveBeenCalledTimes(2);
+    expect(room.status()).toEqual({ activeCallers: 2, activePairs: 1, waiting: 0 });
+  });
+
+  it.each([
+    { failure: "first bridge", partial: false },
+    { failure: "second bridge", partial: true },
+    { failure: "second bridge and cleanup", partial: true, failClose: true },
+    { failure: "second bridge, cleanup and logger", partial: true, failClose: true, failLog: true },
+  ])("isolates a failure in the $failure from other calls", ({ partial, failClose, failLog }) => {
+    const createBridge = vi.fn(() => ({ close: vi.fn() }));
+    const logger = {
+      warn: vi.fn(() => {
+        if (failLog) throw new Error("warning failed");
+      }),
+    };
+    const room = new TranslationRoom({ createBridge, logger, maxCallers: 4 });
+    const active = caller("CA1", "en");
+    const peer = caller("CA2", "es");
+    room.addCaller(active);
+    room.addCaller(peer);
+
+    const firstBridge = { close: vi.fn() };
+    if (failClose) {
+      firstBridge.close.mockImplementation(() => {
+        throw new Error("close failed");
+      });
+    }
+    if (partial) createBridge.mockReturnValueOnce(firstBridge);
+    createBridge.mockImplementationOnce(() => {
+      throw new Error("setup failed");
+    });
+    const a = caller("CA3", "en");
+    const b = caller("CA4", "es");
+    room.addCaller(a);
+    expect(() => room.addCaller(b)).toThrow("setup failed");
+    expect(firstBridge.close).toHaveBeenCalledTimes(partial ? 1 : 0);
+    expect(logger.warn).toHaveBeenCalledTimes(failClose ? 1 : 0);
+    for (const participant of [a, b]) {
+      expect(participant.close).toHaveBeenCalledTimes(1);
+      expect(participant.pairId).toBeUndefined();
+      expect(participant.bridgeToPeer).toBeUndefined();
+    }
+    expect(room.status()).toEqual({ activeCallers: 2, activePairs: 1, waiting: 0 });
+    for (const participant of [active, peer]) {
+      expect(participant.close).not.toHaveBeenCalled();
+      expect(participant.bridgeToPeer.close).not.toHaveBeenCalled();
+    }
   });
 
   it("creates one translation bridge per direction using the listener language", () => {

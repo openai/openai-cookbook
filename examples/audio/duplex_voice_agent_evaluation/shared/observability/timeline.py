@@ -225,6 +225,7 @@ class AgentEvent:
     call_id: str = ""
     error: str = ""
     delegation_id: str = ""
+    item_id: str = ""
 
     def model_dump(self) -> dict[str, Any]:
         return {key: value for key, value in asdict(self).items() if value not in (None, "", {}, [])}
@@ -290,6 +291,7 @@ def _output_item_agent_event(
             result=item.get("output"),
             response_id=response_id,
             call_id=str(item.get("call_id") or ""),
+            item_id=str(item.get("id") or ""),
         )
     if kind.endswith(".done") and item_type == "message":
         output = _content_text(item.get("content"))
@@ -710,6 +712,7 @@ class Timeline:
                 result=event.get("result", event.get("output", item.get("output"))),
                 response_id=response_id,
                 call_id=str(event.get("call_id") or item.get("call_id") or ""),
+                item_id=str(event.get("item_id") or item.get("id") or ""),
                 error=str(event.get("error", "")),
             )
         elif kind.startswith("response.web_search_call."):
@@ -719,6 +722,7 @@ class Timeline:
                 kind,
                 "tool",
                 name="web_search",
+                item_id=str(event.get("item_id") or ""),
                 status=status,
                 arguments=event.get("action") or event.get("arguments"),
                 response_id=response_id,

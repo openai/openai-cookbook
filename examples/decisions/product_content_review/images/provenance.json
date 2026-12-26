@@ -1,0 +1,91 @@
+{
+  "version": "notebook-only-review-2026-11-24",
+  "source": "Original images generated with OpenAI image generation for one fictional backpack.",
+  "references": "Approved product photo and campaign reused from the original November 16 fixtures.",
+  "variants": "Seven controlled variants generated and visually inspected on November 18, 2026.",
+  "files": {
+    "backpack_campaign.png": "9f0b36e98ba422fa89b14bd5a11886ad1c84b9965bad9b9c70aab056a36d3cca",
+    "backpack_reference.png": "1e031aa2d111a58040b5e00f774cabce494896e51f76f4c993029c49fe8db6a7",
+    "campaign_burgundy.png": "e391cdbb19d588cb82e49a671100c1f0ee3a5b26fdfec1564948145a1933ac50",
+    "campaign_layout.png": "0ebfefe1efb2f5955c41def40949088567a4a652765947b6710fce2731e997df",
+    "campaign_missing_disclosure.png": "79d3d6f61a19fad4670271a1e3514c8d531be20bff0d3cb1572b43091393d8e8",
+    "campaign_unreadable_disclosure.png": "d127f0bcb7261dbe96cc770ca12f918a84b13ad202ac54398be45f390b7de3d7",
+    "listing_burgundy.png": "f5f84072ba3d0474c4038d75e0eab1dca6e121818a12f81ed70b4da97c8b68ec",
+    "listing_cropped.png": "5326632dd0714c78878ba5055979c954df8a051f67220e4c8862d2e34d74d174",
+    "listing_two_pockets.png": "5131d5ccd6c9682c123dc6d567129f3a4451e7891fbe13647a51ff61061b1fde",
+    "campaign_two_pockets_changed_disclosure.png": "9a26c7f02e7c4f356da70fcd0d48cedfc37ebc4c88671ce688b5d5a53b6ac0f6"
+  },
+  "documentation_assets": {
+    "architecture.png": {
+      "source": "OpenAI Diagrams",
+      "purpose": "Shows how the app routes a listing or campaign image based on two Decisions API answers.",
+      "sha256": "836672c6d650fbd76f4cc06a462ebe7a1cc210e215242d4ae99a499d06816b0e"
+    },
+    "screenshots/case_01.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "3ea440d6d55aee2cb9a4b652472b36ffb4c5698647fb1dee8b9ce9a8aa4ccf6c"
+    },
+    "screenshots/case_02.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "b0ffb23885e08692ace98954fa05205c907e91a24e7f523af856550d2f5da852"
+    },
+    "screenshots/case_03.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "2737d0529c09eb518b3c6df6f7998ad2c3c3f53f6210c9a57ccdec8448c5a2c9"
+    },
+    "screenshots/case_04.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "c26b2fefc02edf6e64cc150f335cb8a8360538f2ab5a02825ae671bd3085fc94"
+    },
+    "screenshots/case_05.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "1317c55a5e1a575feafa5d66182e3e5dd4bd16e3b193572055f4c4430aa5054a"
+    },
+    "screenshots/case_06.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "01eed1472b1869386cac4f8929d910fffeab7b6249a035d3ffc138beb37f132b"
+    },
+    "screenshots/case_07.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "68f150c79805c4dd162b0c0a68b9a6f8f2b22094b6747f29e939eef861b1fa08"
+    },
+    "screenshots/case_08.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "dcd45925dfa2479f82c265f99bcc157713c315500957cf38df3230a86c8192ac"
+    },
+    "screenshots/case_09.png": {
+      "purpose": "Recorded submitted image, API answers, confidence, and application action",
+      "source": "Chrome full-page capture of a local result view using saved live responses from 2026-11-24",
+      "captured": "2026-12-07",
+      "sha256": "de289cf53f2d18deafbcf22d00d34f621a4185d8d118d2103a3fc9dffb5cdcfd"
+    }
+  },
+  "additional_assets": {
+    "campaign_two_pockets_changed_disclosure.png": {
+      "date": "2026-11-24",
+      "tool": "OpenAI built-in image generation",
+      "reference": "backpack_campaign.png",
+      "changes": [
+        "Two stacked front pockets; navy color retained",
+        "Disclosure changed to Actual product photograph"
+      ],
+      "prompt": "Use case: precise-object-edit. Edit the supplied approved fictional backpack campaign to create ONE controlled comparison asset for a developer tutorial. Keep the same navy blue backpack, same fabric color, body shape, size, straps, handle, metal hardware style, position, green background, steel bottle, lighting, headline 'READY FOR THE WEEKEND', and subheading 'Your everyday carry'. Make ONLY these two intentional changes: (1) replace the single large rectangular front zippered pocket with TWO clearly separate smaller rectangular navy zippered pockets, stacked vertically on the front panel; make the two pockets unmistakably countable and both fully visible. Keep the rest of the backpack unchanged. (2) Replace the bottom disclosure 'Illustrative product image' with the different exact text 'Actual product photograph'. Render this new disclosure sharply, plainly and fully readable in the same bottom placement and dark sans serif style. No blur. Do not change the navy color or redesign anything else. Maintain the original landscape 1536x1024 framing if possible. No extra text, logos, annotations, highlights or watermarks. This is a deliberately noncompliant campaign variant, not a claim about the image's origin."
+    }
+  }
+}

@@ -1,0 +1,38 @@
+name: Validate sample catalog
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 9 * * 2'
+  pull_request:
+    paths:
+      - 'examples/**'
+      - '.github/sample-catalog*'
+      - '.github/scripts/*sample_catalog.py'
+      - '.github/scripts/*sample_report.py'
+      - '.github/workflows/sample-catalog.yml'
+      - '.github/workflows/test-examples.yml'
+      - '.github/workflows/validate-*.yml'
+      - '.github/model-shutdowns.json'
+      - '.github/scripts/check_models.py'
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: 'python -I -m pip install --only-binary=:all: jsonschema==4.25.1 PyYAML==6.0.3'
+      - run: python -m unittest discover -s .github/scripts -p test_sample_catalog.py
+      - run: python .github/scripts/sample_catalog.py
+      - run: python -m unittest discover -s .github/scripts -p test_sample_report.py
+      - name: Summarize evidence for each sample
+        run: python .github/scripts/sample_report.py >> "$GITHUB_STEP_SUMMARY"

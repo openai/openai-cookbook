@@ -1,15 +1,15 @@
 """Realtime eval crawl harness runner.
 
-Deterministic single-turn replay for the Realtime API. This script:
+Single-turn evaluation for the Realtime API. This script:
 - Loads a CSV of text prompts.
-- Generates TTS audio for each row.
+- Asks a Realtime caller to read each row aloud.
 - Streams audio in fixed-size chunks into a Realtime session.
 - Captures the first assistant turn (text/audio/tool calls).
 - Grades tool-call correctness and arg extraction.
 - Saves per-example audio and run artifacts in results/.
 
 Run:
-  python crawl_harness/run_realtime_evals.py
+  python crawl_harness/run_realtime_evals.py --live --max-examples 1
 
 Key outputs:
   crawl_harness/results/<run_id>/results.csv
@@ -22,12 +22,11 @@ import argparse
 import asyncio
 import json
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, cast
 
 import pandas as pd
-from openai import AsyncOpenAI, OpenAI
+from openai import AsyncOpenAI
 from openai.types.realtime import (
     RealtimeSessionCreateRequestParam,
 )
@@ -39,13 +38,17 @@ if str(ROOT_DIR) not in sys.path:
 
 from shared.graders import compute_tool_call_grade
 from shared.metrics_utils import add_numeric_summaries, order_columns
-from shared.plotting_utils import build_realtime_eval_plots
 from shared.realtime_harness_utils import (
+    DEFAULT_REALTIME_MODEL,
     RealtimeResponseError,
     audio_format_config,
     collect_realtime_response,
+    create_run_dir,
     ensure_dir,
+    load_cases,
+    render_run_plots,
     stream_audio_to_connection,
+    synthesize_caller,
     write_pcm16_wav,
 )
 from shared.result_types import (
@@ -69,8 +72,8 @@ DEFAULT_RESULTS_DIR = ROOT_DIR / "crawl_harness" / "results"
 DEFAULT_SYSTEM_PROMPT_PATH = SHARED_DIR / "system_prompt.txt"
 DEFAULT_TOOLS_PATH = SHARED_DIR / "tools.json"
 
-DEFAULT_MODEL = "gpt-realtime"
-DEFAULT_TTS_MODEL = "gpt-4o-mini-tts"
+DEFAULT_MODEL = DEFAULT_REALTIME_MODEL
+DEFAULT_TTS_MODEL = DEFAULT_REALTIME_MODEL
 DEFAULT_VOICE = "marin"
 DEFAULT_CHUNK_MS = 20
 DEFAULT_SAMPLE_RATE_HZ = 24000
@@ -80,7 +83,14 @@ DEFAULT_OUTPUT_AUDIO_FORMAT = "pcm16"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run realtime crawl evals with deterministic single-turn replay."
+        allow_abbrev=False,
+        description="Evaluate one voice turn per scripted caller line."
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        required=True,
+        help="Allow paid API calls. Use only synthetic or authorized inputs.",
     )
     parser.add_argument("--data-csv", type=Path, default=DEFAULT_DATA_CSV)
     parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR)
@@ -91,7 +101,13 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--tools-file", type=Path, default=DEFAULT_TOOLS_PATH)
     parser.add_argument("--voice", type=str, default=DEFAULT_VOICE)
-    parser.add_argument("--tts-model", type=str, default=DEFAULT_TTS_MODEL)
+    parser.add_argument(
+        "--caller-model",
+        "--tts-model",
+        dest="tts_model",
+        default=DEFAULT_TTS_MODEL,
+        help="Realtime model that reads each scripted caller line.",
+    )
     parser.add_argument("--chunk-ms", type=int, default=DEFAULT_CHUNK_MS)
     parser.add_argument("--sample-rate-hz", type=int, default=DEFAULT_SAMPLE_RATE_HZ)
     parser.add_argument(
@@ -114,7 +130,20 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Skip rendering styled summary plots into results/<run_id>/plots/.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.chunk_ms <= 0:
+        parser.error("--chunk-ms must be positive.")
+    if args.max_examples < 0:
+        parser.error("--max-examples must be nonnegative.")
+    if (
+        args.sample_rate_hz != 24000
+        or args.input_audio_format != "pcm16"
+        or args.output_audio_format != "pcm16"
+    ):
+        parser.error(
+            "Crawl records and replays 24 kHz PCM16. Use walk for phone audio."
+        )
+    return args
 
 
 def load_system_prompt(path: Path) -> str:
@@ -126,28 +155,13 @@ def load_tools(path: Path) -> List[Dict[str, Any]]:
 
 
 def load_dataset(path: Path) -> pd.DataFrame:
-    data = pd.read_csv(path)
-    required_columns = {
-        "example_id",
-        "user_text",
-        "gt_tool_call",
-        "gt_tool_call_arg",
-    }
-    missing = required_columns.difference(data.columns)
-    if missing:
-        raise ValueError(f"Missing required columns: {sorted(missing)}")
-    return data
-
-
-def tts_to_pcm_bytes(client: OpenAI, text: str, model: str, voice: str) -> bytes:
-    with client.audio.speech.with_streaming_response.create(
-        model=model,
-        voice=voice,
-        input=text,
-        response_format="pcm",
-    ) as response:
-        audio_chunks = [chunk for chunk in response.iter_bytes()]
-    return b"".join(audio_chunks)
+    cases = load_cases(
+        path, "example_id", {"user_text", "gt_tool_call", "gt_tool_call_arg"}
+    )
+    # Crawl and the audio generator synthesize speech. Walk replays an existing WAV.
+    if cases["user_text"].str.strip().eq("").any():
+        raise ValueError("Every caller needs a nonempty user_text.")
+    return cases
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
@@ -201,7 +215,6 @@ def build_failed_result(
 
 async def run_single_eval(
     async_client: AsyncOpenAI,
-    tts_client: OpenAI,
     row: pd.Series,
     system_prompt: str,
     tools: List[Dict[str, Any]],
@@ -221,8 +234,8 @@ async def run_single_eval(
     example_audio_dir = run_audio_dir / example_id
     ensure_dir(example_audio_dir)
     input_audio_path = example_audio_dir / "input.wav"
-    input_audio_bytes = tts_to_pcm_bytes(
-        tts_client, user_text, config["tts_model"], config["voice"]
+    input_audio_bytes = await synthesize_caller(
+        async_client, user_text, config["tts_model"], config["voice"]
     )
     write_pcm16_wav(input_audio_path, input_audio_bytes, config["sample_rate_hz"])
 
@@ -402,9 +415,8 @@ async def run_evals() -> None:
     if args.max_examples > 0:
         dataset = dataset.head(args.max_examples)
 
-    run_timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    run_name = args.run_name or run_timestamp
-    run_dir = args.results_dir / run_name
+    run_dir = create_run_dir(args.results_dir, args.run_name)
+    run_name = run_dir.name
     run_audio_dir = run_dir / "audio"
     run_events_dir = run_dir / "events"
     ensure_dir(run_audio_dir)
@@ -421,29 +433,30 @@ async def run_evals() -> None:
         "real_time": args.real_time,
     }
 
-    async_client = AsyncOpenAI()
-    tts_client = OpenAI()
-
     results: List[CrawlEvalResult] = []
     total_examples = int(dataset.shape[0])
     print(f"Running crawl evals: {total_examples} examples -> {run_dir}")
-    for _, row in tqdm(dataset.iterrows(), total=total_examples, desc="Crawl evals"):
-        try:
-            result = await run_single_eval(
-                async_client,
-                tts_client,
-                row,
-                system_prompt,
-                tools,
-                run_audio_dir,
-                run_events_dir,
-                config,
-            )
-        except Exception as exc:
-            error_info = build_error_info(exc, "example_execution")
-            tqdm.write(f"[crawl] example {row['example_id']} failed: {exc}")
-            result = build_failed_result(row, run_audio_dir, run_events_dir, error_info)
-        results.append(result)
+    async with AsyncOpenAI() as async_client:
+        for _, row in tqdm(
+            dataset.iterrows(), total=total_examples, desc="Crawl evals"
+        ):
+            try:
+                result = await run_single_eval(
+                    async_client,
+                    row,
+                    system_prompt,
+                    tools,
+                    run_audio_dir,
+                    run_events_dir,
+                    config,
+                )
+            except Exception as exc:
+                error_info = build_error_info(exc, "example_execution")
+                tqdm.write(f"[crawl] example {row['example_id']} failed: {exc}")
+                result = build_failed_result(
+                    row, run_audio_dir, run_events_dir, error_info
+                )
+            results.append(result)
 
     results_df = pd.DataFrame(
         [
@@ -480,14 +493,7 @@ async def run_evals() -> None:
     summary_dict = summary.to_flat_summary()
     summary_path.write_text(json.dumps(summary_dict, indent=2), encoding="utf-8")
     if not args.skip_plots:
-        plot_paths = build_realtime_eval_plots(
-            results=results_df,
-            summary=summary_dict,
-            output_dir=run_dir / "plots",
-            harness_label="crawl harness",
-            run_name=run_name,
-        )
-        print(f"Wrote {len(plot_paths)} plot(s) to {run_dir / 'plots'}")
+        render_run_plots(results_df, summary_dict, run_dir, "crawl harness")
     print(
         "Summary:"
         f" grade_mean={summary.grade_mean:.3f}"
@@ -495,6 +501,10 @@ async def run_evals() -> None:
         f" tool_call_arg_correctness_mean={summary.tool_call_arg_correctness_mean or 0:.3f}"
     )
     print(f"Wrote results to {run_dir}")
+    if (results_df["status"] != "ok").any():
+        raise SystemExit(
+            "At least one evaluation failed. Inspect the status and failure_stage columns."
+        )
 
 
 def main() -> None:

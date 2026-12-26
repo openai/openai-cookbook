@@ -1,6 +1,6 @@
 # Bulk invoice and contract review
 
-Mount a folder of invoices and contracts alongside a reusable accounts-payable policy skill. A `gpt-5.6-luna` agent delegates each document to a specialist subagent, applies the discovered skill, writes individual reports plus a consolidated summary, and leaves every approval to a person.
+Mount a folder of invoices and contracts alongside a reusable accounts-payable policy skill. A `gpt-6-luna` agent delegates each document to a specialist subagent, applies the discovered skill, writes individual reports plus a consolidated summary, and leaves every approval to a person.
 
 ## Why use the Agents API?
 
@@ -61,6 +61,8 @@ the extracted amounts match the source document and review the recommendation.
 
 Use an empty output folder for each run and unique document stems, such as `invoice-104.txt` and `contract-208.txt`. The names `summary` and `review-activity` are reserved.
 
+The example ignores case and normalizes Unicode to NFC when comparing stems. It rejects `café.txt` and `café.pdf` in the same batch even if one filename uses a separate combining accent. Both reports could otherwise point to the same `café.json` file on macOS.
+
 ## Follow the implementation
 
 The excerpts below follow [agent.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/document_review/agent.py) and [sandbox.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/document_review/sandbox.py).
@@ -85,7 +87,7 @@ Never approve a payment or sign a contract.
 """
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-luna",
+        "model": "gpt-6-luna",
         "instructions": instructions,
         "reasoning": {"effort": "high"},
         "multi_agent": {"enabled": True, "max_concurrent_subagents": 4},
@@ -161,23 +163,35 @@ Load the generated JSON and apply the application's validation:
 
 ```python
 import json
-from examples.agents_api.apps.document_review.agent import validate_review
+from examples.agents_api.apps.document_review.agent import load_review
 
 reviews = []
 for document in sorted(input_directory.iterdir()):
     if not document.is_file():
         continue
-    report = json.loads((output_directory / f"{document.stem}.json").read_text())
-    validate_review(report, document.name)
+    report = load_review(output_directory / f"{document.stem}.json", document.name)
     reviews.append({"report": report, "status": "awaiting_approval"})
 
 summary = json.loads((output_directory / "summary.json").read_text())
 ```
 
-For invoices, validation recomputes the total from extracted line items and
-shipping. It cannot establish that extraction matched the original document;
-that still needs review. The included invoice should flag a $900 overcharge,
-a missing purchase order, and changed bank details.
+For invoices, the reviewer records the printed subtotal in
+`calculation.stated_subtotal`. The app independently sums the line items and
+adds shipping to check `calculated_total`. It then checks that `difference`
+equals the stated amount due minus the calculated total. If converting a JSON
+number to a Python float would change its value, `load_review` keeps its digits
+as a string for exact decimal comparisons.
+
+If the printed subtotal differs from the line sum or the final difference is
+nonzero, the reviewer must set `decision` to `escalated`. For example, an
+invoice with $100 in line items and $10 in shipping correctly lists $110 due.
+A printed subtotal of $999 still requires escalation, even though `difference`
+is zero. If the document omits the subtotal, the reviewer must supply `null`
+and choose `needs_info` or `escalated`.
+
+A person must still check the extracted values against the original document.
+The included invoice should flag a $900 overcharge, a missing purchase order,
+and changed bank details.
 
 ### 5. Keep the artifacts and release compute
 

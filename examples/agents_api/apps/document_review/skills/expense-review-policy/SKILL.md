@@ -13,11 +13,13 @@ Apply this policy to invoices, expense receipts, and service contracts.
 
 - Read the entire invoice, including the vendor and every line item.
 - Extract every line item's quantity and unit price before calculating. Check the extracted list against every source line; an empty list is an error, not a zero subtotal.
-- Use Python's `decimal.Decimal` to multiply quantities by unit prices and sum the line totals. Compare this subtotal with the printed subtotal, then add shipping to calculate the total.
-- Strip currency separators, compare the result with `Total amount due`, and report the exact difference (stated total minus calculated total).
+- Strip currency separators and use Python's `decimal.Decimal` for all arithmetic. Multiply each quantity by its unit price and sum the line totals.
+- Copy the printed subtotal into `calculation.stated_subtotal`. If it differs from the line sum, include both figures in `issues` and escalate even if the final total is correct.
+- If the document has no printed subtotal, set `stated_subtotal` to `null`, explain the omission in `issues`, and choose `needs_info` unless another finding requires escalation.
+- Always calculate `calculated_total` by adding shipping to the line sum. Copy the stated total due into `amount` and report `difference` as `amount - calculated_total`.
 - Require a purchase order or another documented approval.
 - Flag missing receipts, unsupported charges, and changed payment instructions.
-- Escalate incorrect totals and unverified changes to bank details.
+- Escalate any nonzero `difference` and unverified changes to bank details.
 
 ## Contracts
 
@@ -41,23 +43,24 @@ Write `/workspace/output/<document-stem>.json` with the following fields:
   "document_type": "invoice",
   "policy_id": "AP-104",
   "decision": "escalated",
-  "vendor": "Cedar Office Supply",
-  "amount": 6420,
-  "issues": ["The claimed total exceeds the calculated total."],
+  "vendor": "Example Supply",
+  "amount": 110,
+  "issues": ["The line items total $100, but the printed subtotal is $999."],
   "recommendation": "Escalate for human review.",
   "calculation": {
-    "line_items": [{"quantity": 2, "unit_price": 100}],
-    "shipping": 20,
-    "calculated_total": 220,
-    "difference": 6200
+    "line_items": [{"quantity": 2, "unit_price": 50}],
+    "stated_subtotal": 999,
+    "shipping": 10,
+    "calculated_total": 110,
+    "difference": 0
   }
 }
 ```
 
 Every `issues` entry must be a plain-English string, not a nested object.
-Use the actual document values, not the illustrative numbers above. Include every
-invoice line item in `calculation`; `amount` is the stated total. For contracts,
-set `document_type` to `contract` and `calculation` to `null`.
+Use the actual document values and include every invoice line item in
+`calculation`. For contracts, set `document_type` to `contract` and
+`calculation` to `null`.
 
 Only the coordinator writes `summary.json`. A specialist writes its assigned report.
 

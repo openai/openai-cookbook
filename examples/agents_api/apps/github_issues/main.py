@@ -1,11 +1,12 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "docker",
-#     "fastapi",
-#     "python-dotenv",
-#     "uvicorn",
+#     "openai>=3.72.0",
+#     "httpx>=0.29.0",
+#     "docker>=7.2.0",
+#     "fastapi>=0.167.0",
+#     "python-dotenv>=1.2.4",
+#     "uvicorn>=0.56.0",
 # ]
 # ///
 

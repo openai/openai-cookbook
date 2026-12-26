@@ -8,9 +8,6 @@
   },
   "type": "module",
   "description": "Typed MCP server backed by a local Agents SDK workflow with AWS-default tracing",
-  "overrides": {
-    "@hono/node-server": "2.0.11"
-  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "smoke:agent": "node --env-file=../.env dist/live-smoke.js",
@@ -23,12 +20,12 @@
   "dependencies": {
     "@aws-sdk/client-bedrock-agentcore": "3.1109.0",
     "@modelcontextprotocol/ext-apps": "1.7.5",
-    "@modelcontextprotocol/sdk": "1.30.0",
-    "zod": "3.25.76"
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
     "typescript": "^5.8.0",
-    "vitest": "4.1.9"
+    "vitest": "4.1.12"
   }
 }

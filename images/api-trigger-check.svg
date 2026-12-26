@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
   <title id="title">Check an API-triggered run</title>
-  <desc id="desc">The backend sends a trigger request. The API accepts the request. The agent writes the result to the destination.</desc>
+  <desc id="desc">After the backend sends a trigger, the API queues the event and returns a conversation link. Check the destination for the finished result.</desc>
   <defs>
     <pattern id="dot-grid" width="8" height="8" patternUnits="userSpaceOnUse">
       <rect width="8" height="8" fill="#0b0b0b"/>
@@ -58,7 +58,7 @@
 
   <path class="arrow" d="M641 420 L240 420"/>
   <text class="mono-green" x="360" y="408">202 Accepted</text>
-  <text class="mono-small" x="360" y="436">queued, no response body</text>
+  <text class="mono-small" x="360" y="436">conversation_url</text>
 
   <path class="arrow" d="M641 492 L1040 492"/>
   <text class="mono-small" x="748" y="480">agent writes result</text>

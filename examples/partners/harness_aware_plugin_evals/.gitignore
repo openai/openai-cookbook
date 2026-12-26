@@ -1,0 +1,5 @@
+/.codex-home/
+/.env
+/node_modules/
+/outputs/
+/.promptfoo/

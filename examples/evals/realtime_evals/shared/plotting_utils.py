@@ -150,6 +150,9 @@ def _plot_scorecard(
     _style_axis(token_ax)
     _style_axis(status_ax)
 
+    # Older runs saved the turn count but no simulation count.
+    if "simulation_id" in results and "total_simulations" not in summary:
+        summary = {**summary, "total_simulations": int(results["simulation_id"].nunique())}
     _plot_score_metrics(score_ax, summary)
     _plot_latency_quantiles(latency_ax, summary)
     _plot_token_summary(token_ax, summary)
@@ -467,7 +470,8 @@ def _plot_token_summary(axis: plt.Axes, summary: Mapping[str, Any]) -> None:
 
 
 def _plot_status_donut(axis: plt.Axes, results: pd.DataFrame) -> None:
-    axis.set_title("run status", loc="left", pad=12, fontsize=14)
+    title = "turn status" if "simulation_id" in results else "run status"
+    axis.set_title(title, loc="left", pad=12, fontsize=14)
     status_counts = _status_counts(results)
     if status_counts.empty:
         _empty_panel(axis, "No status values found in results.csv.")
@@ -527,8 +531,8 @@ def _plot_status_donut(axis: plt.Axes, results: pd.DataFrame) -> None:
         autopct=lambda pct: f"{pct:.0f}%" if pct >= 5 else "",
         textprops={"color": TEXT, "fontsize": 11},
     )
-    wedges = pie_result[0]
-    autotexts = pie_result[2] if len(pie_result) == 3 else []
+    wedges = pie_result.wedges
+    autotexts = pie_result.texts[-1] if pie_result.texts else []
     axis.text(0, 0, "status", ha="center", va="center", fontsize=14, color=TEXT)
     axis.legend(
         wedges,
@@ -677,10 +681,16 @@ def _empty_panel(axis: plt.Axes, message: str) -> None:
 
 def _score_metric_rows(summary: Mapping[str, Any]) -> list[tuple[str, float]]:
     rows: list[tuple[str, float]] = []
-    total_count = _summary_total_count(summary)
-    failed_count = _summary_failed_count(summary)
-    if total_count > 0:
-        rows.append(("success rate", max(0.0, 1.0 - (failed_count / total_count))))
+    if "failed_simulations" in summary:
+        label = "simulation success rate"
+        total = _coerce_summary_int(summary.get("total_simulations"))
+        failed = _coerce_summary_int(summary["failed_simulations"])
+    else:
+        label = "success rate"
+        total = _coerce_summary_int(summary.get("total_examples", summary.get("total_rows")))
+        failed = _coerce_summary_int(summary.get("failed_examples"))
+    if total and total > 0:
+        rows.append((label, max(0.0, 1.0 - (failed or 0) / total)))
     grade_mean = _coerce_summary_float(summary.get("grade_mean"))
     if grade_mean is not None:
         rows.append(("overall grade", grade_mean))
@@ -729,22 +739,6 @@ def _summary_quantile_frame(
                 }
             )
     return pd.DataFrame(rows)
-
-
-def _summary_total_count(summary: Mapping[str, Any]) -> int:
-    for key in ("total_examples", "total_rows"):
-        value = _coerce_summary_int(summary.get(key))
-        if value is not None:
-            return value
-    return 0
-
-
-def _summary_failed_count(summary: Mapping[str, Any]) -> int:
-    for key in ("failed_examples", "failed_simulations"):
-        value = _coerce_summary_int(summary.get(key))
-        if value is not None:
-            return value
-    return 0
 
 
 def _status_counts(results: pd.DataFrame) -> pd.Series:

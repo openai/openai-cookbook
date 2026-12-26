@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diarization comparison</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;color:#203039;background:#f6f7f9}
+body{margin:0;padding:28px;max-width:1500px;margin-inline:auto}
+h1{font-size:28px;margin:0}h2{font-size:19px;margin:0 0 12px}h3{font-size:16px}
+p{margin:8px 0 16px}.muted,small{color:#566673}
+.cards,.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card,.column{background:white;border:1px solid #dce1e7;border-radius:12px;padding:18px;min-width:0}
+.rates{display:flex;flex-wrap:wrap;gap:16px}.rate{font-size:25px;font-weight:650}.rate small{display:block;font-size:12px;font-weight:400}
+table{border-collapse:collapse;width:100%;margin:14px 0}td,th{text-align:left;padding:5px;border-bottom:1px solid #e4e8ed}
+th{font-weight:550;font-size:12px}.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0}
+input{width:85px}button,input{font:inherit;padding:5px 8px;border:1px solid #bac5d0;border-radius:5px;background:white}
+button{cursor:pointer}button:hover{background:#eef3fa}audio{width:min(100%,650px);display:block;margin:16px 0}
+.transcript{max-height:560px;overflow:auto}.turn{border-left:4px solid #6587ab;padding:9px 11px;margin:10px 0;background:#f7f9fc}
+.turn p{margin:4px 0}.turn button{font-size:12px;padding:2px 5px;margin-right:8px}.speaker{font-size:12px;font-weight:650}
+.lane{display:grid;grid-template-columns:55px 1fr;gap:5px;align-items:center;margin:7px 0;font-size:11px}
+.track{height:13px;background:#edf0f4;position:relative;border-radius:3px;overflow:hidden}.block{height:100%;position:absolute}
+.warning{background:#fff0d3;padding:12px;border-radius:8px}.axis{font-size:11px;display:flex;justify-content:space-between;padding-left:60px}
+.diff{max-height:280px;overflow:auto;line-height:2.1;white-space:pre-wrap}
+.insert{background:#d8f4e7}.delete{background:#ffdfdf;text-decoration:line-through}.substitute{background:#ffe9ba}
+details{margin:18px 0;background:white;padding:14px;border:1px solid #dce1e7;border-radius:8px}
+@media(max-width:900px){body{padding:14px}.columns{min-width:850px}.comparison{overflow-x:auto}.cards{grid-template-columns:1fr}}
+</style>
+<h1 id="title">Diarization comparison</h1>
+<p>Reference, initial draft, and final prediction. Scores cover the full recording shown in this report.</p>
+<div id="warnings"></div><div class="cards" id="cards"></div>
+__AUDIO__
+<div class="toolbar">
+<label>Start (s) <input id="start" type="number" min="0" value="0" step="1"></label>
+<label>End (s) <input id="end" type="number" min="0" step="1"></label>
+<button id="apply">Show range</button><button id="all">Show all</button>
+<span class="muted">This changes the view; scores still cover the full recording.</span>
+</div>
+<div class="comparison"><div class="columns" id="columns"></div></div>
+<details open><summary>Word differences</summary>
+<p class="muted">Normalized text: <span class="delete">deleted reference words</span>,
+<span class="insert">inserted words</span>, <span class="substitute">reference → prediction substitutions</span>.
+These alignments ignore speaker labels.</p><div id="diffs"></div></details>
+<details><summary>Scoring settings and interpretation</summary>
+<p>WER is (substitutions + deletions + insertions) / reference words. Text is lowercased,
+apostrophes are removed, other punctuation becomes spaces, and whitespace is collapsed.
+Fillers, repetitions, and number spellings remain. Segments are ordered by start time;
+overlapping speech can change word ordering and therefore WER.</p>
+<p>DER is (missed speech + false alarms + speaker confusion) / reference speaker time.
+Simultaneous speakers each contribute time. Labels are matched once over the full scoring
+span, independently for draft and final. A speaker label's spelling does not affect DER.
+Neither rate is capped at 100%. A rate is unavailable when its denominator is zero.</p>
+<p>Both DER graders run every time. Exact DER uses no collar. DER ±250 ms excludes
+250 ms on each side of every reference boundary, from both reference and prediction.
+Each grader has its own scored speaker time and optimal label mapping. Transcript
+colors and label arrows use the exact DER mapping. Overlap is included unless explicitly excluded.</p>
+<p>The reference timeline uses separate diarization annotations when supplied. Transcript
+cards use word-bearing segments. Rates depend on the reference annotations and scoring settings.</p>
+<pre id="settings"></pre></details>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent);
+const colors=['#276da6','#bd692b','#6e55b6','#25836c','#a74377','#5c7683'];
+const refLabels=[...new Set((data.reference.diarization_segments||data.reference.segments).map(s=>s.speaker))].sort();
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+const pct=v=>v===null?'N/A':(100*v).toFixed(2)+'%';
+const color=s=>colors[(refLabels.indexOf(s)+colors.length)%colors.length];
+document.getElementById('title').textContent=data.label;
+document.getElementById('settings').textContent=JSON.stringify(data.settings,null,2);
+data.warnings.forEach(w=>document.getElementById('warnings').append(el('p',w,'warning')));
+const overview=el('section',undefined,'card');overview.append(el('h2','Reference'));
+overview.append(el('p',data.duration_seconds.toFixed(2)+' seconds · '+refLabels.length+' speakers'));
+overview.append(el('p','DER graders: exact and ±250 ms · Overlap '+(data.settings.score_overlap?'scored':'excluded'),'muted'));
+overview.append(el('p','Transcript labels use the exact DER mapping.','muted'));
+document.getElementById('cards').append(overview);
+for(const [name,m] of Object.entries(data.metrics)){
+ const c=el('section',undefined,'card');c.append(el('h2',name==='draft'?'Initial draft':'Final prediction'));
+ const rates=el('div',undefined,'rates');
+ for(const [key,label] of [['wer','WER'],['der_exact','DER exact'],['der_250ms','DER ±250 ms']]){const r=el('div',pct(m[key].rate),'rate');r.append(el('small',label));rates.append(r)}c.append(rates);
+ const t=el('table'),header=el('tr');header.append(el('th','Speaker time'),el('th','Exact'),el('th','±250 ms'));t.append(header);
+ for(const [label,key] of [['Missed speech','miss_seconds'],['False alarms','false_alarm_seconds'],['Speaker confusion','confusion_seconds'],['Reference total','reference_speaker_seconds']]){const row=el('tr');row.append(el('td',label),el('td',m.der_exact[key].toFixed(3)+' s'),el('td',m.der_250ms[key].toFixed(3)+' s'));t.append(row)}c.append(t);
+ c.append(el('small','WER counts: '+m.wer.substitutions+' substitutions, '+m.wer.deletions+' deletions, '+m.wer.insertions+' insertions / '+m.wer.reference_words+' reference words.'));
+ document.getElementById('cards').append(c);
+ const section=el('section');section.append(el('h3',name==='draft'?'Initial draft':'Final prediction'));const diff=el('div',undefined,'diff');
+ m.word_alignment.forEach(a=>{const txt=a.operation==='substitute'?a.reference.join(' ')+' → '+a.prediction.join(' '):(a.operation==='delete'?a.reference:a.prediction).join(' ');diff.append(el('span',txt+' ',a.operation))});section.append(diff);document.getElementById('diffs').append(section);
+}
+const audio=document.getElementById('audio'),start=document.getElementById('start'),end=document.getElementById('end');
+end.value=Math.min(30,data.duration_seconds);start.max=end.max=data.duration_seconds;
+function draw(){
+ const a=Number(start.value),b=Number(end.value);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<=a||b>data.duration_seconds){start.setCustomValidity('Choose 0 ≤ start < end ≤ recording duration.');start.reportValidity();return}start.setCustomValidity('');
+ const columns=document.getElementById('columns');columns.replaceChildren();
+ for(const name of ['reference','draft','final']){
+  const doc=name==='reference'?data.reference:data.predictions[name],mapping=data.metrics[name]?.der_exact.speaker_mapping||{};
+  const col=el('section',undefined,'column');col.append(el('h2',{reference:'Reference transcript',draft:'Initial draft',final:'Final prediction'}[name]));
+  if(!doc){col.append(el('p','No draft was supplied.'));columns.append(col);continue}
+  const rows=doc.diarization_segments||doc.segments,labels=[...new Set(rows.map(s=>s.speaker))].sort();
+  const label=s=>mapping[s]||s;
+  for(const speaker of labels){
+   const lane=el('div',undefined,'lane');lane.append(el('span',speaker));const track=el('div',undefined,'track');
+   rows.filter(s=>s.speaker===speaker&&s.start<b&&s.end>a).forEach(s=>{const block=el('div',undefined,'block');block.style.left=(Math.max(a,s.start)-a)/(b-a)*100+'%';block.style.width=(Math.min(b,s.end)-Math.max(a,s.start))/(b-a)*100+'%';block.style.background=color(label(speaker));block.title=s.start.toFixed(2)+'–'+s.end.toFixed(2)+' s';track.append(block)});lane.append(track);col.append(lane);
+  }
+  const axis=el('div',undefined,'axis');axis.append(el('span',a+' s'),el('span',b+' s'));col.append(axis);
+  const list=el('div',undefined,'transcript');
+  doc.segments.filter(s=>s.start<b&&s.end>a).forEach(s=>{
+   const turn=el('div',undefined,'turn');turn.style.borderColor=color(label(s.speaker));
+   const time=el('button',s.start.toFixed(2)+'–'+s.end.toFixed(2)+' s');time.disabled=!audio;
+   time.onclick=()=>{audio.currentTime=s.start;audio.play().catch(()=>{})};
+   turn.append(time,el('span',s.speaker+(mapping[s.speaker]?' → '+mapping[s.speaker]:''),'speaker'),el('p',s.text));list.append(turn);
+  });col.append(list);columns.append(col);
+ }
+}
+document.getElementById('apply').onclick=draw;
+document.getElementById('all').onclick=()=>{start.value=0;end.value=data.duration_seconds;draw()};
+draw();
+</script>
+</html>

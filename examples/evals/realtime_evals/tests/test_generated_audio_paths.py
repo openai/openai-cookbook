@@ -1,9 +1,13 @@
 """Offline path roundtrips for configurable walk-harness output locations."""
 
 import argparse
+import asyncio
 import os
+import struct
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pandas as pd
 import pytest
@@ -13,6 +17,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from walk_harness import generate_audio
+from walk_harness.run_realtime_evals import resolve_audio_path
 
 
 @pytest.mark.parametrize("layout", ["nested", "sibling", "parent", "same_directory"])
@@ -67,18 +72,19 @@ def test_generated_manifest_resolves_to_requested_audio(
         else:
             audio_dir = linked_root / audio_dir
     target = (audio_dir / "synthetic.wav").resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
     if existing:
-        target.write_bytes(b"Existing synthetic audio fixture")
-    calls = []
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"Old recording")
 
-    def synthesize(client, text, output, model, voice):
-        calls.append((text, model, voice))
-        output.write_bytes(b"Synthetic PCM fixture")
+    samples = b"\xff\xff"
+    fmt = struct.pack("<HHIIHH", 7, 1, 8000, 8000, 1, 8)
+    chunks = b"fmt " + struct.pack("<I", len(fmt)) + fmt
+    chunks += b"data" + struct.pack("<I", len(samples)) + samples
+    wav = b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WAVE" + chunks
 
-    def encode(input_path, output_path, input_sample_rate_hz, target_sample_rate_hz):
-        assert input_path.read_bytes() == b"Synthetic PCM fixture"
-        output_path.write_bytes(b"Generated synthetic audio fixture")
+    def encode(pcm, output_path, input_sample_rate_hz, target_sample_rate_hz):
+        assert pcm == b"abcd"
+        output_path.write_bytes(wav)
 
     args = argparse.Namespace(
         source_csv=source,
@@ -90,24 +96,31 @@ def test_generated_manifest_resolves_to_requested_audio(
         target_sample_rate_hz=8000,
         overwrite=False,
     )
-    monkeypatch.setattr(generate_audio, "parse_args", lambda: args)
-    monkeypatch.setattr(generate_audio, "OpenAI", lambda: object())
-    monkeypatch.setattr(generate_audio, "tts_to_pcm_file", synthesize)
+    synthesize = AsyncMock(return_value=b"abcd")
+    monkeypatch.setattr(generate_audio.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(generate_audio, "AsyncOpenAI", lambda: nullcontext(object()))
+    monkeypatch.setattr(generate_audio, "synthesize_caller", synthesize)
     monkeypatch.setattr(generate_audio, "encode_pcm_to_ulaw_wav", encode)
-    generate_audio.main()
+    if existing:
+        with pytest.raises(FileExistsError):
+            asyncio.run(generate_audio.generate(args))
+        synthesize.assert_not_awaited()
+        assert target.read_bytes() == b"Old recording"
+        assert not output_csv.exists()
+        args.overwrite = True
+    asyncio.run(generate_audio.generate(args))
+    synthesize.assert_awaited_once()
 
     manifest = pd.read_csv(output_csv)
     relative = manifest.loc[0, "audio_path"]
     assert not Path(relative).is_absolute()
-    assert (output_csv.parent / relative).resolve() == target
-    assert relative == os.path.relpath(target, output_csv.parent.resolve())
+    assert (
+        relative
+        == Path(os.path.relpath(target, output_csv.parent.resolve())).as_posix()
+    )
+    replay = resolve_audio_path(relative, output_csv)
+    assert replay.resolve() == target
+    assert generate_audio.read_ulaw_wav(replay, 8000) == samples
     assert manifest.loc[0, "example_id"] == "synthetic"
     assert manifest.loc[0, "user_text"] == "Synthetic request."
     assert "expected_keywords" not in manifest.columns
-    assert len(calls) == (0 if existing else 1)
-    assert target.read_bytes() == (
-        b"Existing synthetic audio fixture"
-        if existing
-        else b"Generated synthetic audio fixture"
-    )
-    assert not (audio_dir / "synthetic.pcm").exists()

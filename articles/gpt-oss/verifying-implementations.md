@@ -19,7 +19,7 @@ part for accurate performance is to return the raw CoT as part of the `output`.
 
 For this we added a new `content` array to the Responses API’s `reasoning` items. The raw CoT should be wrapped into `reasoning_text` type element, making the overall output item look the following:
 
-```
+```jsonc
 {
   "type": "reasoning",
   "id": "item_67ccd2bf17f0819081ff3bb2cf6508e60bb6a6b452d3795b",

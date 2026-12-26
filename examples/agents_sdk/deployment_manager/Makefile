@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 UV ?= uv
-PYTHON := $(UV) run --no-sync python
+PYTHON := $(UV) run --locked python
 NPM ?= npm
 HOST ?= 127.0.0.1
 PORT ?= 8732
@@ -23,19 +23,17 @@ help:
 	@echo "  logs       Tail the manager log"
 	@echo "  deploy     Deploy PROJECT_PATH through the manager"
 
-node_modules: package.json
-	$(NPM) install
-
-frontend-install: node_modules
+frontend-install:
+	$(NPM) ci --include=dev --ignore-scripts
 
 setup: frontend-install
-	$(UV) venv --allow-existing
-	$(UV) pip install -e .
+	$(UV) sync --locked
 
 py-compile:
 	$(PYTHON) -m py_compile app/*.py scripts/*.py
 
-build: setup py-compile
+build: setup
+	$(MAKE) py-compile
 	$(NPM) run build
 
 run: build
@@ -46,8 +44,8 @@ start: build
 	@if curl -fsS http://$(HOST):$(PORT)/api/health >/dev/null 2>&1; then \
 		echo "Deployment Manager already running at http://$(HOST):$(PORT)"; \
 	else \
-		$(PYTHON) scripts/start_manager.py --host $(HOST) --port $(PORT) --log-file $(LOG_FILE) --pid-file $(PID_FILE); \
-		echo "Deployment Manager starting at http://$(HOST):$(PORT)"; \
+		$(PYTHON) scripts/start_manager.py --host $(HOST) --port $(PORT) --log-file $(LOG_FILE) --pid-file $(PID_FILE) && \
+			echo "Deployment Manager starting at http://$(HOST):$(PORT)"; \
 	fi
 
 stop:
@@ -81,7 +79,7 @@ deploy:
 		echo "PROJECT_PATH is required. Example: make deploy PROJECT_PATH=/path/to/agents-sdk-app"; \
 		exit 2; \
 	fi
-	$(PYTHON) scripts/local_deploy.py $(PROJECT_PATH) --manager-port $(PORT) $(if $(APP_PORT),--app-port $(APP_PORT),) $(if $(NAME),--name "$(NAME)",) $(if $(SANDBOX_BACKEND),--sandbox-backend $(SANDBOX_BACKEND),) $(if $(TARGET),--target $(TARGET),) $(if $(NO_START),--no-start,)
+	$(PYTHON) scripts/local_deploy.py "$(PROJECT_PATH)" --manager-port $(PORT) $(if $(APP_PORT),--app-port $(APP_PORT),) $(if $(NAME),--name "$(NAME)",) $(if $(SANDBOX_BACKEND),--sandbox-backend $(SANDBOX_BACKEND),) $(if $(TARGET),--target $(TARGET),) $(if $(NO_START),--no-start,)
 
 clean:
 	rm -rf dist node_modules

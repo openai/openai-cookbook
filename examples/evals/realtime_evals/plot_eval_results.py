@@ -43,8 +43,14 @@ def main() -> None:
     summary_json_path = run_dir / "summary.json"
     output_dir = (args.output_dir or (run_dir / "plots")).resolve()
 
-    results = pd.read_csv(results_csv_path)
+    results = pd.read_csv(
+        results_csv_path,
+        dtype={"example_id": str, "simulation_id": str},
+        keep_default_na=False,
+    )
     summary = json.loads(summary_json_path.read_text(encoding="utf-8"))
+    if not isinstance(summary, dict):
+        raise ValueError(f"{summary_json_path} must contain a JSON object.")
     harness_label = args.harness_label or infer_harness_label(run_dir)
     run_label = args.run_label or run_dir.name
 

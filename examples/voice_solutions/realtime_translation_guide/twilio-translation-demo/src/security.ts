@@ -1,7 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function verifyTwilioSignature({ authToken, params = {}, signature, url }) {
-  if (!authToken || !signature || !url) {
+export function verifyTwilioSignature({ authToken, params = {}, signature, url }: {
+  authToken: string;
+  params?: Record<string, unknown>;
+  signature?: string | string[];
+  url: string;
+}) {
+  if (!authToken || typeof signature !== "string" || !signature || !url) {
     return false;
   }
 
@@ -16,13 +21,13 @@ export function verifyTwilioSignature({ authToken, params = {}, signature, url }
   return safeEqual(signature, expected);
 }
 
-export function twilioConfig(env) {
+export function twilioConfig(env: NodeJS.ProcessEnv) {
   const authToken = env.TWILIO_AUTH_TOKEN?.trim();
   if (!authToken) {
     throw new Error("Set TWILIO_AUTH_TOKEN before starting the Twilio demo.");
   }
 
-  const url = URL.parse(env.PUBLIC_URL);
+  const url = URL.parse(env.PUBLIC_URL ?? "");
   if (url?.protocol !== "https:" || url.href !== `${url.origin}/`) {
     throw new Error("Set PUBLIC_URL to an HTTPS origin such as https://voice.example.com.");
   }
@@ -30,18 +35,21 @@ export function twilioConfig(env) {
   return { authToken, host: url.host };
 }
 
-export function validateTwilioRequest(request, { authToken, host }) {
+export function validateTwilioRequest(
+  request: import("fastify").FastifyRequest,
+  { authToken, host }: ReturnType<typeof twilioConfig>,
+) {
   // Keep the original path and query when validating requests behind a proxy.
   const protocol = request.ws ? "wss" : "https";
   return verifyTwilioSignature({
     authToken,
-    params: request.body ?? {},
+    params: (request.body ?? {}) as Record<string, unknown>,
     signature: request.headers["x-twilio-signature"],
     url: `${protocol}://${host}${request.url}`,
   });
 }
 
-export function isAllowedCaller(from, allowList) {
+export function isAllowedCaller(from: unknown, allowList?: string) {
   if (!allowList?.trim()) {
     return true;
   }
@@ -53,7 +61,7 @@ export function maxActiveCallers(env = process.env) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : Infinity;
 }
 
-function parseAllowList(value) {
+function parseAllowList(value: string) {
   return new Set(
     String(value ?? "")
       .split(",")
@@ -62,18 +70,18 @@ function parseAllowList(value) {
   );
 }
 
-function normalizePhone(value) {
+function normalizePhone(value: unknown) {
   return String(value ?? "").replace(/[^\d+]/g, "");
 }
 
-function stringValue(value) {
+function stringValue(value: unknown) {
   if (Array.isArray(value)) {
     return value.join("");
   }
   return String(value ?? "");
 }
 
-function safeEqual(left, right) {
+function safeEqual(left: string, right: string) {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
   return (

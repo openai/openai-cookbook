@@ -5,8 +5,8 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import WebSocket from "ws";
-import { mulawBase64ToPcm16, realtimeAudioToTwilioMedia } from "../src/audio.js";
-import { buildApp } from "../src/server.js";
+import { mulawBase64ToPcm16, realtimeAudioToTwilioMedia } from "../src/audio.ts";
+import { buildApp } from "../src/server.ts";
 
 assert(process.argv.includes("--live"), "Use npm run test:live to opt into paid translation.");
 assert(process.env.OPENAI_API_KEY, "Export OPENAI_API_KEY for this paid translation test.");
@@ -27,7 +27,7 @@ const speech = Buffer.from(
 );
 const token = randomBytes(32).toString("hex");
 const origin = "https://voice.example.invalid";
-const sockets = [];
+const sockets: WebSocket[] = [];
 let failed = false;
 const replies = new Map();
 const prefix = "[translation-transcript] ";
@@ -54,7 +54,7 @@ const app = buildApp(
   },
 );
 
-function signature(url, params = {}) {
+function signature(url: string, params: Record<string, string> = {}) {
   const data = Object.keys(params)
     .sort()
     .map((key) => key + params[key])
@@ -64,7 +64,7 @@ function signature(url, params = {}) {
     .digest("base64");
 }
 
-async function post(path, params) {
+async function post(path: string, params: Record<string, string>) {
   const result = await app.inject({
     method: "POST",
     url: path,
@@ -78,7 +78,7 @@ async function post(path, params) {
   return result.body;
 }
 
-async function connect(address, id, name, language) {
+async function connect(address: string, id: number, name: string, language: string) {
   const params = { From: `+1202555010${id}`, CallSid: `CA${id}` };
   const menu = await post("/incoming-call", params);
   const action = menu.match(/<Gather [^>]*action="([^"]+)"/)?.[1];
@@ -102,7 +102,7 @@ async function connect(address, id, name, language) {
   const streamSid = `MZ${id}`;
   const caller = { socket, streamSid, voiced: 0 };
   socket.on("message", (raw) => {
-    const message = JSON.parse(raw);
+    const message = JSON.parse(raw.toString());
     assert.equal(message.streamSid, streamSid);
     assert.equal(message.event, "media");
     const samples = mulawBase64ToPcm16(message.media.payload);

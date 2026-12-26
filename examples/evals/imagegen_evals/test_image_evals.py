@@ -109,20 +109,33 @@ class ImageEvalsTest(unittest.TestCase):
     def test_save_results_preserves_fields_first_seen_in_later_rows(self):
         rows = [
             {"id": "first"},
-            {"id": "second", "scores": {"passed": True, "quality": 0}},
+            {
+                "id": "second",
+                "scores": {"passed": True, "quality": 0},
+                "artifact_paths": ["a,b.png"],
+            },
             {"id": "third", "scores": {"quality": 4}, "details": {"count": 2}},
         ]
         save_results(self.output, rows)
         self.assertEqual(json.loads((self.output / "results.json").read_text()), rows)
         with (self.output / "results.csv").open(newline="", encoding="utf-8") as report:
             reader = csv.DictReader(report)
-            self.assertEqual(reader.fieldnames, ["id", "scores", "details"])
-            first, second, third = reader
+            self.assertEqual(
+                reader.fieldnames, ["id", "scores", "artifact_paths", "details"]
+            )
+            csv_rows = list(reader)
+        self.assertEqual([row["id"] for row in csv_rows], [row["id"] for row in rows])
+        first, second, third = csv_rows
         self.assertEqual(first["scores"], "")
+        self.assertEqual(first["artifact_paths"], "")
         self.assertEqual(first["details"], "")
         self.assertEqual(second["details"], "")
         self.assertEqual(json.loads(second["scores"]), rows[1]["scores"])
+        self.assertEqual(
+            json.loads(second["artifact_paths"]), rows[1]["artifact_paths"]
+        )
         self.assertEqual(json.loads(third["scores"]), rows[2]["scores"])
+        self.assertEqual(third["artifact_paths"], "")
         self.assertEqual(json.loads(third["details"]), rows[2]["details"])
 
         summary = json.loads((self.output / "summary.json").read_text())

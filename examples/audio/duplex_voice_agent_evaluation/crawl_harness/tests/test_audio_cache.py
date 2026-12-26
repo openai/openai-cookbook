@@ -184,7 +184,7 @@ async def test_offline_evaluations_do_not_create_or_reuse_synthetic_recordings(t
 def test_cached_caller_recordings_are_ignored_and_excluded_from_distributions() -> None:
     project_root = Path(__file__).resolve().parents[2]
     with (project_root / "pyproject.toml").open("rb") as stream:
-        excluded = tomllib.load(stream)["tool"]["hatch"]["build"]["exclude"]
+        excluded = tomllib.load(stream)["tool"]["uv"]["build-backend"]["source-exclude"]
 
     assert {"**/.audio_cache", "**/.audio_cache/**"}.issubset(excluded)
     assert "/crawl_harness/.audio_cache/" in (project_root / ".gitignore").read_text(encoding="utf-8")

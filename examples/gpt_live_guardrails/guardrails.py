@@ -166,9 +166,7 @@ def main(argv=None):
             if args.devices or args.microphone
             else "requirements.txt"
         )
-        parser.exit(
-            1, f"Check dependencies with python -m pip install -r {requirements}\n"
-        )
+        parser.exit(1, f"Check dependencies with uv pip install -r {requirements}\n")
     except KeyboardInterrupt:
         parser.exit(130, "Stopped early. No result.\n")
     except Exception as exc:

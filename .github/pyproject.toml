@@ -1,0 +1,19 @@
+# Keep repository checks separate from the environments used by individual examples.
+[project]
+name = "cookbook-checks"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "jsonschema==4.25.1",
+    "nbformat==5.11.1",
+    "packaging==26.3",
+    "pyyaml==6.0.3",
+    "ruff==0.17.8",
+    "ty==1.5.0",
+]
+
+[tool.ruff]
+src = ["scripts"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]

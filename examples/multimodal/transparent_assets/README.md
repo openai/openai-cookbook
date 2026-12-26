@@ -37,8 +37,8 @@ Run these commands in this directory. Tests cover the bundled CLI, corrupt and o
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_assets.py -v
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 Confirm a maintainer and next review date for this candidate. Repeat the offline suite and the four-image review when you change the model, SDK, prompts or output checks. Compare the rendered images on both backgrounds, inspect the print placement and verify every numeric label.

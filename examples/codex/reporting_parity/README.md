@@ -47,8 +47,8 @@ Expect `All 4 accounts match with rule: account away`. If the pipeline fails, lo
 Run the tests above and lint with [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 CI runs the offline tests and Ruff on relevant pull requests and weekly. Repeat the live exercise when the model, CLI, prompt or data changes. This Python sample is a candidate pending an owner and review date.

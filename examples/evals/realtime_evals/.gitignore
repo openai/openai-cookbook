@@ -10,7 +10,6 @@ env/
 ENV/
 
 # Python tooling caches
-.mypy_cache/
 .pytest_cache/
 .ruff_cache/
 .coverage

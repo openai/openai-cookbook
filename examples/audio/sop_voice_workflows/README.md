@@ -4,12 +4,12 @@ Try the [two workflows from the Cookbook](../../../articles/sop_to_voice_agent_b
 
 ## Run a replacement offline
 
-Start in the root of your Cookbook clone with Python 3.12. The scripted run needs no packages, API key, or microphone.
+Start in the root of your Cookbook clone with [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.12. The scripted run needs no packages, API key, or microphone.
 
 ```sh
 cd examples/audio/sop_voice_workflows
-python3.12 -m venv .venv
-source .venv/bin/activate
+uv venv --python 3.12
+. .venv/bin/activate
 export PYTHONPATH="$PWD"
 python -m delivery.runner --reference --out runs/blossom-reference
 ```
@@ -21,7 +21,7 @@ Look for `"pass": true`. Open `runs/blossom-reference/reference.json`. The custo
 Stay in the same directory. Install the dependencies and inspect each configuration offline.
 
 ```sh
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 python -m delivery_voice --describe
 python -m interview_app --describe
 ```
@@ -80,7 +80,7 @@ The [conditional interview notes](recordings/interview-conditional-clarification
 ## Run the offline checks
 
 ```sh
-python -m pip install -r requirements-dev.txt
+uv pip install -r requirements-dev.txt
 ruff check --select E4,E7,E9,F,UP --target-version py312 .
 python -m pytest -q
 ```

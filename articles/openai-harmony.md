@@ -30,13 +30,13 @@ An assistant message also has a channel. Check the channel and recipient togethe
 
 Try the [Python example](https://github.com/openai/openai-cookbook/tree/main/examples/harmony_response_format) to see which tokens belong to the prompt and which belong to the completion. It uses the official [Harmony library](https://github.com/openai/harmony) to render a weather request and parse a tool call and a final answer. The replies and temperature are fixed so you can check the exact result without model weights, a GPU or an API key.
 
-From a Cookbook checkout, use Python 3.11 through 3.14. The first run downloads and caches the tokenizer vocabulary. For Windows activation or offline setup, see the [README](https://github.com/openai/openai-cookbook/blob/main/examples/harmony_response_format/README.md).
+From a Cookbook checkout, use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 through 3.14. The first run downloads and caches the tokenizer vocabulary. For Windows activation or offline setup, see the [README](https://github.com/openai/openai-cookbook/blob/main/examples/harmony_response_format/README.md).
 
 ```sh
 cd examples/harmony_response_format
-python -m venv .venv
+uv venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 python weather.py
 ```
 

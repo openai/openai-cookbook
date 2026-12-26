@@ -54,7 +54,15 @@ async def main() -> None:
         "/app/sandbox.py", ROOT.parent.joinpath("sandbox.py").read_text(), user="root"
     )
     await sandbox.commands.run(
-        "python -m venv /opt/controller && /opt/controller/bin/pip install uv && /opt/controller/bin/uv pip install --python /opt/controller/bin/python -r /app/webhook_managed/handler.py",
+        # Verify the standalone installer before running it as root.
+        "cd /opt && "
+        "curl -fsSL https://astral.sh/uv/0.14.0/install.sh -o install-uv.sh && "
+        "echo '1cf969be5fcc047c827961e3d01261692caa370a456a3c422cdb1e8baed247f3  install-uv.sh' "
+        "| sha256sum -c - && "
+        "UV_UNMANAGED_INSTALL=/opt/uv sh install-uv.sh && "
+        "/opt/uv/uv venv --allow-existing --python python /opt/controller && "
+        "/opt/uv/uv pip install --python /opt/controller/bin/python "
+        "-r /app/webhook_managed/handler.py",
         user="root",
         timeout=180,
     )

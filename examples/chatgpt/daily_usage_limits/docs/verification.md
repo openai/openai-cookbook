@@ -40,11 +40,11 @@ Use the workflow results for the source revision you plan to deploy. The portabl
 When updating the example, rebuild the download after editing included files, then check that it matches the current source:
 
 ```bash
-python3 scripts/package_starter.py
-python3 scripts/package_starter.py --check
+uv run --no-env-file --python 3.12 scripts/package_starter.py
+uv run --no-env-file --python 3.12 scripts/package_starter.py --check
 ```
 
-Run these packaging commands from `examples/chatgpt/daily_usage_limits` in the repository. Rebuilding the ZIP requires Python. The browser example requires a browser, and the downloaded controller requires Node.js.
+Run these packaging commands from `examples/chatgpt/daily_usage_limits` in the repository. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to run the packaging scripts with Python 3.12. The browser example requires a browser, and the downloaded controller requires Node.js.
 
 ## Complete live acceptance for the chosen path
 

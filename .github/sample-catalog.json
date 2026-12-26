@@ -872,9 +872,7 @@
     ],
     "dependencies": [
       "examples/evals/realtime_evals/pyproject.toml",
-      "examples/evals/realtime_evals/uv.lock",
-      "examples/evals/realtime_evals/requirements.txt",
-      "examples/evals/realtime_evals/requirements-dev.txt"
+      "examples/evals/realtime_evals/uv.lock"
     ],
     "tests": [
       "examples/evals/realtime_evals/tests/test_dynamic_result_columns.py",

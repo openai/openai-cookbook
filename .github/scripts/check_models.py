@@ -16,7 +16,15 @@ WARNING_DAYS = 30
 ENV_EXAMPLE = ".env.example"
 JAVASCRIPT = {".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx"}
 EXTENSIONS = JAVASCRIPT | {
-    ".py", ".ipynb", ".md", ".mdx", ".json", ".yaml", ".yml", ".toml", ENV_EXAMPLE,
+    ".py",
+    ".ipynb",
+    ".md",
+    ".mdx",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ENV_EXAMPLE,
 }
 # Scan configuration, excluding arbitrary JSON data, logs and recorded results.
 CONFIG_JSON = re.compile(r"(?:^|[._-])(?:config|settings|example|sim)(?:[._-]|$)", re.I)
@@ -35,11 +43,13 @@ API_SHUTDOWNS = {
 }
 REST_PATH = re.compile(
     r"""(?:^|[\s"'`])(?:https://api\.openai\.com)?("""
-    + "|".join(map(re.escape, API_SHUTDOWNS)) + r""")(?=[/?#\s"'`]|$)"""
+    + "|".join(map(re.escape, API_SHUTDOWNS))
+    + r""")(?=[/?#\s"'`]|$)"""
 )
 SDK_CALL = re.compile(
     r"\b(?:\w+_)?(?:client|openai)\.(?:beta\.)?"
-    r"(" + "|".join(re.escape(path[4:].replace("/", ".")) for path in API_SHUTDOWNS)
+    r"("
+    + "|".join(re.escape(path[4:].replace("/", ".")) for path in API_SHUTDOWNS)
     + r")(?:\.\w+)+\s*\("
 )
 MODEL_KEY = r"(?:\w+_)?model(?:_id|_name)?"
@@ -104,7 +114,8 @@ def markdown_blocks(text):
             indent = len(expanded) - len(expanded.lstrip(" "))
             # A list paragraph may wrap onto an unindented line of prose.
             if (
-                paragraph and indent < margins[-1]
+                paragraph
+                and indent < margins[-1]
                 and not FENCE.match(expanded, indent)
                 and not LIST_ITEM.match(expanded, indent)
                 and not BLOCK_START.match(expanded, indent)
@@ -123,7 +134,9 @@ def markdown_blocks(text):
                 continue
             while item := LIST_ITEM.match(expanded, margins[-1]):
                 # Only a nonempty bullet or a list starting at one interrupts prose.
-                if paragraph and (not item[2] or item[1] not in ("-", "+", "*", "1.", "1)")):
+                if paragraph and (
+                    not item[2] or item[1] not in ("-", "+", "*", "1.", "1)")
+                ):
                     break
                 # Empty markers and indented code use one column of list padding.
                 padding = len(item[2])
@@ -202,20 +215,24 @@ def python_defaults(node):
             yield value
         elif isinstance(target, ast.Attribute) and model_key(target.attr):
             yield value
-        elif isinstance(target, ast.Subscript) and model_key(getattr(target.slice, "value", None)):
+        elif isinstance(target, ast.Subscript) and model_key(
+            getattr(target.slice, "value", None)
+        ):
             yield value
     if isinstance(node, ast.keyword) and model_key(node.arg):
         yield node.value
     elif isinstance(node, ast.Dict):
-        for key, value in zip(node.keys, node.values):
+        for key, value in zip(node.keys, node.values, strict=True):
             if isinstance(key, ast.Constant) and model_key(key.value):
                 yield value
     elif isinstance(node, ast.arguments):
         positional = node.posonlyargs + node.args
-        for arg, value in zip(reversed(positional), reversed(node.defaults)):
+        for arg, value in zip(
+            reversed(positional), reversed(node.defaults), strict=False
+        ):
             if model_key(arg.arg):
                 yield value
-        for arg, value in zip(node.kwonlyargs, node.kw_defaults):
+        for arg, value in zip(node.kwonlyargs, node.kw_defaults, strict=True):
             if model_key(arg.arg):
                 yield value
     elif isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or):
@@ -240,12 +257,15 @@ def python_defaults(node):
 def python_references(tree):
     """Resolve single-assignment module string constants within one code block."""
     writes = Counter(
-        node.id for node in ast.walk(tree)
+        node.id
+        for node in ast.walk(tree)
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
     )
     writes.update(node.arg for node in ast.walk(tree) if isinstance(node, ast.arg))
     constants = {
-        target.id: value for statement in tree.body for target, value in assignments(statement)
+        target.id: value
+        for statement in tree.body
+        for target, value in assignments(statement)
         if isinstance(target, ast.Name) and writes[target.id] == 1
     }
     # Visit each expression once, even with repeated defaults or cyclic aliases.
@@ -280,8 +300,14 @@ def python_references(tree):
             if isinstance(base, ast.Name):
                 call = ".".join([base.id, *reversed(parts)]) + "("
                 yield from sdk_paths(call)
-        elif node not in seen and isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if not re.search(r"\s", node.value) and (match := REST_PATH.match(node.value)):
+        elif (
+            node not in seen
+            and isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+        ):
+            if not re.search(r"\s", node.value) and (
+                match := REST_PATH.match(node.value)
+            ):
                 yield match[1]
 
 
@@ -372,7 +398,9 @@ def counts(suffix, text, shutdowns, today):
 
 
 def git(*args):
-    return subprocess.check_output(["git", *args]).decode("utf-8", errors="surrogateescape")
+    return subprocess.check_output(["git", *args]).decode(
+        "utf-8", errors="surrogateescape"
+    )
 
 
 def file_type(path):
@@ -396,14 +424,23 @@ def scan(changed, today, all_upcoming=False):
     if changed:
         # GitHub checks out a PR merge commit. Its first parent is the target.
         previous = tracked("HEAD^1")
-        files &= set(git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD").split("\0"))
+        files &= set(
+            git("diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD").split(
+                "\0"
+            )
+        )
     total = 0
     for name in sorted(files):
         path = Path(name)
         if path.is_symlink():
             continue
         suffix = file_type(path)
-        found = counts(suffix, path.read_text(encoding="utf-8", errors="replace"), shutdowns, cutoff)
+        found = counts(
+            suffix,
+            path.read_text(encoding="utf-8", errors="replace"),
+            shutdowns,
+            cutoff,
+        )
         if changed and found and name in previous:
             found -= counts(suffix, git("show", f"HEAD^1:{name}"), shutdowns, cutoff)
         for model, count in sorted(found.items()):
@@ -421,15 +458,21 @@ def scan(changed, today, all_upcoming=False):
                 else:
                     print("Warning: " + message)
                 continue
-            print(f"File {json.dumps(name)} references {model} ({count}), shutdown {shutdowns[model]}")
+            print(
+                f"File {json.dumps(name)} references {model} ({count}), shutdown {shutdowns[model]}"
+            )
             total += count
     return total
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--changed", action="store_true", help="Fail on increased counts vs HEAD^1")
-    parser.add_argument("--all-upcoming", action="store_true", help="Also list later shutdowns")
+    parser.add_argument(
+        "--changed", action="store_true", help="Fail on increased counts vs HEAD^1"
+    )
+    parser.add_argument(
+        "--all-upcoming", action="store_true", help="Also list later shutdowns"
+    )
     args = parser.parse_args()
     total = scan(args.changed, datetime.now(timezone.utc).date(), args.all_upcoming)
     label = "additional" if args.changed else "total"

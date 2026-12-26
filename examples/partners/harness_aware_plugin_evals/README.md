@@ -37,8 +37,8 @@ A completed evaluation exits successfully even when some cases fail. Live scores
 CI runs the offline tests above, including two real stdio sessions, and checks the Python files with Ruff.
 
 ```bash
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
-uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --project ../../../.github --locked ruff format --check .
 ```
 
 ## Maintenance

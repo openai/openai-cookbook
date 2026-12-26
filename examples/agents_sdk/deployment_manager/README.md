@@ -83,6 +83,11 @@ Apps deployed through this manager should have:
 - `uv run python main.py` starting the HTTP service when `PORT` is set.
 - A `/health` readiness endpoint.
 
+The generated Dockerfile installs runtime dependencies with `uv sync --no-dev`
+and starts the app with `uv run --no-sync python main.py` by default. List
+packages needed at startup in the app's runtime dependencies. The manager
+preserves an existing Dockerfile.
+
 Keep CLI-only smoke behavior behind explicit arguments or the no-`PORT` path so
 the generated Dockerfile can start the service reliably.
 

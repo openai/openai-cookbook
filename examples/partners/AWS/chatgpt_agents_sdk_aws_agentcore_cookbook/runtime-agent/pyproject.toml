@@ -21,10 +21,9 @@ dev = [
   "jupyterlab==4.6.4; python_version >= '3.11'",
   "nbconvert==7.18.0; python_version >= '3.11'",
   "nbformat==5.10.4",
-  "pip-audit==2.10.1; python_version >= '3.11'",
-  "pyright==1.1.409",
   "pytest==9.0.3",
   "ruff==0.15.14",
+  "ty==1.5.0",
 ]
 
 [tool.uv]
@@ -41,9 +40,5 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["B", "E", "F", "I", "UP"]
 
-[tool.pyright]
-include = ["agent.py", "aws_evaluation.py", "demo_date.py", "local_invoke.py", "runtime.py", "schemas.py", "tools.py", "trace_smoke.py", "verify_traces.py", "tests"]
-pythonVersion = "3.10"
-typeCheckingMode = "basic"
-reportMissingImports = false
-reportMissingTypeStubs = false
+[tool.ty.environment]
+python-version = "3.10"

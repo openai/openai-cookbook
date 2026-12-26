@@ -57,10 +57,10 @@ The offline command also prints a **separate short test** of two assistant recor
 
 ## Try one live pronunciation change
 
-In a Python virtual environment, install the Live client. Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-live-1.2` for speech and `gpt-6.3-astra` for audio evaluation. The live command incurs API usage. It uses the stock voice `nira` and a single mention of *Lakshmi* in a short Hindi sentence. It generates at most two recordings.
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to install the Live client in a Python virtual environment. Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-live-1.2` for speech and `gpt-6.3-astra` for audio evaluation. The live command incurs API usage. It uses the stock voice `nira` and a single mention of *Lakshmi* in a short Hindi sentence. It generates at most two recordings.
 
 ```sh
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 python voice_tuning.py --live --output local-runs/hindi-01
 ```
 

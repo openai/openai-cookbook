@@ -38,17 +38,21 @@ jobs:
           fetch-depth: 0  # needed for git diff to work
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: '0.14.0'
           python-version: '3.12'
+          enable-cache: false
+          activate-environment: true
+          venv-path: .github/.venv
+
+      - run: uv sync --project .github --locked --no-build --no-sources --no-install-project
 
       - name: Check Python notebook cells for unsafe calls
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          python -I -m pip install --only-binary=:all: ruff==0.17.8
           git ls-files -z -- '*.ipynb' | while IFS= read -r -d '' notebook; do
             printf 'Checking %q\n' "$notebook"
             test -f "$notebook" && test ! -L "$notebook" || exit 1
@@ -76,8 +80,11 @@ jobs:
             fi
           done
 
-      - name: Install notebook validator
-        run: 'python -I -m pip install --only-binary=:all: nbformat==5.11.1'
+      - name: Check repository scripts with Ruff and ty
+        run: |
+          ruff check .github/scripts
+          ruff format --check .github/scripts
+          ty check .github/scripts
 
       - name: Test notebook validation
         run: python -m unittest discover -s .github/scripts/tests -v

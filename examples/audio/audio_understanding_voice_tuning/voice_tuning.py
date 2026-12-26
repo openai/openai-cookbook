@@ -88,7 +88,7 @@ def live(output):
         live_websocket_client()
     except RuntimeError as error:
         raise SetupError(
-            "Install websocket-client with python -m pip install -r requirements.txt."
+            "Install websocket-client with uv pip install -r requirements.txt."
         ) from error
     example = read_fixture("hindi_lakshmi_recorded.json")["example"]
     reference = {

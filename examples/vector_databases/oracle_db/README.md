@@ -5,7 +5,7 @@ search and durable agent memory.
 
 ## Files in this folder
 
-- `deep_research_openai_agents.ipynb` - builds a deep-research agent with the
+- [Deep research walkthrough](deep_research_openai_agents.md) - builds a deep-research agent with the
   OpenAI Agents SDK, Oracle-backed session persistence, durable memory, and
   Tavily web search
 - `oracle_vector_search_langchain.ipynb` - demonstrates semantic search with
@@ -91,14 +91,10 @@ ORACLE_DSN=localhost:1521/FREEPDB1
 ```
 
 ## Python dependencies
-Install the required packages using pip:
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to install the dependencies in the virtual environment you use for the notebook.
 
 ```bash
-pip install langchain
-pip install langchain-openai
-pip install langchain-oracledb
-pip install oracledb
-pip install python-dotenv
+uv pip install langchain langchain-openai langchain-oracledb oracledb python-dotenv numpy
 ```
 
 

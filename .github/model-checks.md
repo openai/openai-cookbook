@@ -1,8 +1,8 @@
 # Check for upcoming and past model and API shutdowns
 
-With Python 3.11 or later, run `python3 .github/scripts/check_models.py` from
-the root of a clean checkout to list matching references in tracked examples
-and articles. The check warns about shutdowns in the next 30 days, including
+From the root of a clean checkout, run
+`uv run --python 3.14 python .github/scripts/check_models.py` to list matching
+references in tracked examples and articles. The check warns about shutdowns in the next 30 days, including
 day 30. On the shutdown date, it counts the model or API as retired. Use
 `--all-upcoming` to include later shutdowns, as the weekly workflow does.
 
@@ -45,5 +45,5 @@ and changes that leave counts unchanged by hand.
 When OpenAI announces a shutdown, add the exact model ID and ISO date to
 [the model table](model-shutdowns.json), or update `API_SHUTDOWNS` for an
 endpoint. Dates take effect at the start of the listed day in UTC. Run
-`python3 -m unittest discover -s .github/scripts -p test_check_models.py`
+`uv run --python 3.14 python -m unittest discover -s .github/scripts -p test_check_models.py`
 to check the rules.

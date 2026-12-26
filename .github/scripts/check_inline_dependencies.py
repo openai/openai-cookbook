@@ -1,6 +1,6 @@
 """Audit PEP 723 dependencies on Python 3.14 or check tracked uv projects.
 
-Install the pinned uv and packaging versions from dependency-review.yml.
+Use uv run --project .github --locked python -I to load the audit dependencies.
 Run this file from the repository root for a full audit of HEAD. In PRs,
 --changed checks new advisories against the merge commit's first parent.
 The weekly --report warns on the first match without publishing details.
@@ -26,9 +26,7 @@ from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 
-LOCAL_CHECK = (
-    "Run python -I .github/scripts/check_inline_dependencies.py locally for details."
-)
+LOCAL_CHECK = "For details, run `uv run --project .github --locked python -I .github/scripts/check_inline_dependencies.py` locally."
 
 
 class AuditError(ValueError):
@@ -164,7 +162,9 @@ def tracked(rev):
 def scan_locks(*, report=False):
     """Audit every tracked project, without printing findings in CI."""
     try:
-        paths = git("ls-files", "-z", "--", ":(glob)examples/**/uv.lock").split(b"\0")
+        paths = git(
+            "ls-files", "-z", "--", ".github/uv.lock", ":(glob)examples/**/uv.lock"
+        ).split(b"\0")
     except (OSError, subprocess.SubprocessError, AuditError):
         print("Could not list project locks.", file=sys.stderr)
         return 2
@@ -208,7 +208,7 @@ def scan_locks(*, report=False):
     if report and (matches or failed or not checked):
         level = "error" if failed or not checked else "warning"
         print(
-            f"::{level}::Run python -I .github/scripts/check_inline_dependencies.py --locks locally."
+            f"::{level}::For details, run `uv run --project .github --locked python -I .github/scripts/check_inline_dependencies.py --locks` locally."
         )
     if failed or not checked:
         return 2

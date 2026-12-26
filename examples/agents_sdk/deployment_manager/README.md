@@ -83,6 +83,11 @@ Apps deployed through this manager should have:
 - `uv run python main.py` starting the HTTP service when `PORT` is set.
 - A `/health` readiness endpoint.
 
+The generated Dockerfile installs runtime dependencies with `uv sync --no-dev`
+and starts the app with `uv run --no-sync python main.py` by default. List
+packages needed at startup in the app's runtime dependencies. The manager
+preserves an existing Dockerfile.
+
 Keep CLI-only smoke behavior behind explicit arguments or the no-`PORT` path so
 the generated Dockerfile can start the service reliably.
 
@@ -124,6 +129,16 @@ links via `?trace_id=...`, and JSON export.
 
 This means local tracing keeps working without bind-mounting trace files into app
 containers and without fetching spans from the OpenAI Platform dashboard API.
+
+### Link to a run or a specific turn
+
+Select a run in **Traces** and copy the URL to follow its most recently updated
+turn. The `session_id` identifies the run within its deployment. To save a
+specific turn, select an event in the captured trace and copy the URL. Its
+`trace_id` and `event_id` keep that event selected as new turns arrive.
+
+If the manager can't identify the requested run or trace, it leaves the
+selection empty and disables **Export JSON** until you select a run.
 
 ### Find runs with errors
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Literal, get_args
 
 from shared.grading.matching import expected_arguments_match, unique_expected_matches
@@ -98,23 +98,47 @@ def _invocation_key(event: AgentEvent) -> _InvocationKey:
     return (event.name, "time", event.timestamp_ms)
 
 
+def _payload_rank(value: Any) -> int:
+    """An explicit empty payload still carries more evidence than a missing field."""
+    if value is None:
+        return 0
+    return 1 if value in ("", {}, []) else 2
+
+
+def _merge_tool_projections(events: list[AgentEvent]) -> AgentEvent:
+    if len(events) == 1:
+        return events[0]
+
+    # Rank the original events before filling gaps. An inferred argument must never
+    # compete with an explicit execution argument, even when the executor sent {}.
+    ranked = sorted(
+        events,
+        key=lambda event: (
+            event.event_type in {"tool.completed", "tool.failed"},
+            bool(event.error),
+            _payload_rank(event.result),
+            _payload_rank(event.arguments),
+            -event.timestamp_ms,
+        ),
+        reverse=True,
+    )
+    return replace(
+        ranked[0],
+        arguments=next((event.arguments for event in ranked if event.arguments is not None), None),
+        result=next((event.result for event in ranked if event.result is not None), None),
+    )
+
+
 def unique_tool_invocations(events: list[AgentEvent]) -> list[AgentEvent]:
     """Collapse duplicate terminal tool projections emitted for the same invocation."""
-    unique: dict[tuple[_InvocationKey, str], AgentEvent] = {}
+    groups: dict[tuple[_InvocationKey, str], list[AgentEvent]] = {}
     for event in events:
         if event.kind != "tool" or event.status not in {"completed", "failed"}:
             continue
         key = (_invocation_key(event), event.status)
-        current = unique.get(key)
-        has_more_arguments = current is not None and (
-            current.arguments in (None, "", {}, []) and event.arguments not in (None, "", {}, [])
-        )
-        has_execution_result = current is not None and (
-            current.result in (None, "", {}, []) and event.result not in (None, "", {}, [])
-        )
-        if current is None or has_more_arguments or has_execution_result:
-            unique[key] = event
-    return sorted(unique.values(), key=lambda event: event.timestamp_ms)
+        groups.setdefault(key, []).append(event)
+    unique = (_merge_tool_projections(group) for group in groups.values())
+    return sorted(unique, key=lambda event: event.timestamp_ms)
 
 
 def _matched_required_tool_indices(

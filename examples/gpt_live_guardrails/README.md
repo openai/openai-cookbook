@@ -19,12 +19,12 @@ The command checks each recording against its saved SHA-256 hash and prints its 
 
 Live calls incur API charges. Set `OPENAI_API_KEY` in your shell. The program ignores local `.env` files. Use a project with GPT-Live and Responses access, plus Decisions for the safety, terms and scope examples. Your network must support WebRTC. The safety, terms and quality examples also open a sideband WebSocket.
 
-From this directory, create a virtual environment. On Windows, use `py -3 -m venv .venv` and activate it with `.venv\Scripts\Activate.ps1` in PowerShell.
+From this directory, create a virtual environment with [uv](https://docs.astral.sh/uv/getting-started/installation/). On Windows, use `uv venv` and activate it with `.venv\Scripts\Activate.ps1` in PowerShell.
 
 ```sh
-python -m venv .venv
+uv venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+uv pip install -r requirements.txt
 python guardrails.py --live scope
 ```
 
@@ -45,7 +45,7 @@ The program sends three to four seconds from the caller channel only. It observe
 Only use speech you have permission to share. Use headphones because the example has no echo cancellation. Your input and output devices must support 24 kHz mono audio. Install PortAudio if your operating system requires it, such as `libportaudio2` on Debian or Ubuntu.
 
 ```sh
-python -m pip install -r requirements-mic.txt
+uv pip install -r requirements-mic.txt
 python guardrails.py --devices
 python guardrails.py --live scope --microphone
 ```

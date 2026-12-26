@@ -3,11 +3,39 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+_TRACE_ORDER = (
+    " order by timestamp_key(coalesce(updated_at, ended_at, started_at)) desc,"
+    " trace_id desc"
+)
+
+
+def _utc_time(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        # Older managers wrote local times without an offset.
+        return datetime.fromisoformat(str(value)).astimezone(UTC)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def timestamp_key(value: str | None) -> str:
+    """Compare instants without changing the timestamp returned to clients."""
+    # SQLite date functions round to milliseconds, which can tie SDK callbacks.
+    instant = _utc_time(value)
+    return instant.isoformat(timespec="microseconds") if instant else ""
+
+
+def _later_timestamp(current: str | None, incoming: str | None) -> str | None:
+    if not current or timestamp_key(incoming) > timestamp_key(current):
+        return incoming
+    return current
 
 
 def _now() -> str:
@@ -27,13 +55,10 @@ def _loads(value: str | None) -> Any:
         return None
 
 
-def _duration_ms(started_at: Any, ended_at: Any) -> int | None:
-    if not started_at or not ended_at:
-        return None
-    try:
-        started = datetime.fromisoformat(str(started_at).replace("Z", "+00:00"))
-        ended = datetime.fromisoformat(str(ended_at).replace("Z", "+00:00"))
-    except ValueError:
+def duration_ms(started_at: Any, ended_at: Any) -> int | None:
+    started = _utc_time(started_at)
+    ended = _utc_time(ended_at)
+    if started is None or ended is None:
         return None
     return max(0, int((ended - started).total_seconds() * 1000))
 
@@ -127,10 +152,12 @@ class TraceStore:
         self._ensure_schema()
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
+    def _connect(self) -> Generator[sqlite3.Connection, None, None]:
         # SQLite's transaction context commits or rolls back but leaves the handle open.
         with closing(sqlite3.connect(self.path)) as connection, connection:
             connection.row_factory = sqlite3.Row
+            connection.create_function("timestamp_key", 1, timestamp_key)
+            connection.create_function("later_timestamp", 2, _later_timestamp)
             yield connection
 
     def _ensure_schema(self) -> None:
@@ -186,10 +213,26 @@ class TraceStore:
                   on spans(trace_id);
                 """
             )
-            if connection.execute("pragma user_version").fetchone()[0] == 0:
-                connection.execute("begin immediate")
+            if connection.execute("pragma user_version").fetchone()[0] >= 2:
+                return
+            connection.execute("begin immediate")
+            # Another manager may have upgraded the database while we waited.
+            version = connection.execute("pragma user_version").fetchone()[0]
+            if version == 0:
                 _repair_trace_ends(connection)
-                connection.execute("pragma user_version = 1")
+            if version < 2:
+                # Older stores cached the last delivery, which could be a replay.
+                # Keep the summary if the log is missing or incomplete.
+                connection.execute(
+                    """
+                    update traces set updated_at = later_timestamp(updated_at, (
+                        select received_at from trace_events
+                        where trace_events.trace_id = traces.trace_id
+                        order by timestamp_key(received_at) desc limit 1
+                    ))
+                    """
+                )
+                connection.execute("pragma user_version = 2")
 
     def ingest_many(self, records: list[dict[str, Any]]) -> int:
         count = 0
@@ -282,8 +325,8 @@ class TraceStore:
                 else coalesce(traces.status, excluded.status)
               end,
               started_at = coalesce(traces.started_at, excluded.started_at),
-              ended_at = coalesce(excluded.ended_at, traces.ended_at),
-              updated_at = excluded.updated_at,
+              ended_at = later_timestamp(traces.ended_at, excluded.ended_at),
+              updated_at = later_timestamp(traces.updated_at, excluded.updated_at),
               metadata_json = coalesce(excluded.metadata_json, traces.metadata_json),
               raw_json = excluded.raw_json
             """,
@@ -310,11 +353,9 @@ class TraceStore:
         trace_id: str,
         span_id: str,
     ) -> None:
-        span_data = (
-            payload.get("span_data")
-            if isinstance(payload.get("span_data"), dict)
-            else {}
-        )
+        span_data = payload.get("span_data")
+        if not isinstance(span_data, dict):
+            span_data = {}
         started_at = _string_or_none(payload.get("started_at"))
         ended_at = _string_or_none(payload.get("ended_at"))
         connection.execute(
@@ -344,7 +385,7 @@ class TraceStore:
                 _span_name(span_data),
                 started_at,
                 ended_at,
-                _duration_ms(started_at, ended_at),
+                duration_ms(started_at, ended_at),
                 _json(payload.get("error"))
                 if payload.get("error") is not None
                 else None,
@@ -356,11 +397,7 @@ class TraceStore:
     def traces_for_deployment(self, deployment_id: str) -> dict[str, dict[str, Any]]:
         with self._connect() as connection:
             rows = connection.execute(
-                """
-                select * from traces
-                where deployment_id = ?
-                order by coalesce(updated_at, ended_at, started_at, trace_id) desc
-                """,
+                "select * from traces where deployment_id = ?" + _TRACE_ORDER,
                 (deployment_id,),
             ).fetchall()
             return {
@@ -374,7 +411,7 @@ class TraceStore:
         if deployment_id:
             query += " where deployment_id = ?"
             params = (deployment_id,)
-        query += " order by coalesce(updated_at, ended_at, started_at, trace_id) desc"
+        query += _TRACE_ORDER
         with self._connect() as connection:
             return [
                 _trace_summary(row)

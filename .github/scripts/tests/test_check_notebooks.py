@@ -2,13 +2,14 @@
 
 import importlib.util
 import os
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check_notebooks.py"
 SPEC = importlib.util.spec_from_file_location("check_notebooks", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
 check_notebooks = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check_notebooks)
 

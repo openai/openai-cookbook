@@ -3,12 +3,12 @@ from __future__ import annotations
 import json
 import subprocess
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from .models import ContainerInfo, Deployment, Project, SessionInfo, TimelineEvent
-from .trace_store import TraceStore
+from .trace_store import TraceStore, duration_ms, timestamp_key
 
 
 def _event_id() -> str:
@@ -90,14 +90,28 @@ def _run_event_level(payload: dict[str, Any]) -> str:
     return "error" if status in {"error", "failed"} else "info"
 
 
+def session_sort_key(session: SessionInfo) -> tuple[str, str]:
+    return timestamp_key(session.updated_at), session.id
+
+
 def list_sessions(
-    project: Project, deployment: Deployment, trace_store: TraceStore | None = None
+    project: Project,
+    deployment: Deployment,
+    trace_store: TraceStore | None = None,
+    *,
+    preferred_trace_id: str | None = None,
 ) -> list[SessionInfo]:
     results: list[SessionInfo] = []
-    captured_sessions = _captured_trace_sessions(trace_store, project, deployment)
+    captured_sessions = _captured_trace_sessions(
+        trace_store, project, deployment, preferred_trace_id
+    )
     used_captured_sessions: set[str] = set()
     expense_statuses = _expense_statuses(project, deployment)
     for expense_id, path, events in _task_events(project, deployment):
+        captured_session = captured_sessions.get(expense_id)
+        if captured_session and captured_session.trace_id == preferred_trace_id:
+            # Keep the pinned turn's own status and timestamps in the capture list.
+            continue
         updated = datetime.fromtimestamp(path.stat().st_mtime).isoformat(
             timespec="seconds"
         )
@@ -106,7 +120,6 @@ def list_sessions(
         timeline_events = _semantic_events(
             _events_from_payloads(expense_id, path, events)
         )
-        captured_session = captured_sessions.get(expense_id)
         if captured_session:
             used_captured_sessions.add(expense_id)
             timeline_events = []
@@ -146,6 +159,8 @@ def list_sessions(
     for run in _research_runs(project, deployment):
         run_id = str(run.get("id"))
         captured_session = captured_sessions.get(run_id)
+        if captured_session and captured_session.trace_id == preferred_trace_id:
+            continue
         if captured_session:
             used_captured_sessions.add(run_id)
         events = run.get("events", [])
@@ -193,7 +208,7 @@ def list_sessions(
     for key, session in captured_sessions.items():
         if key not in used_captured_sessions:
             results.append(session)
-    return sorted(results, key=lambda item: item.updated_at or "", reverse=True)
+    return sorted(results, key=session_sort_key, reverse=True)
 
 
 def _trace_info_from_events(
@@ -212,19 +227,31 @@ def timeline_for_session(
     deployment: Deployment,
     expense_id: str,
     trace_store: TraceStore | None = None,
+    *,
+    expected_trace_id: str | None = None,
 ) -> list[TimelineEvent]:
     events: list[TimelineEvent] = _captured_timeline_for_session(
-        trace_store, project, deployment, expense_id
+        trace_store, project, deployment, expense_id, expected_trace_id
     )
     if not events:
         for current_expense_id, path, payloads in _task_events(project, deployment):
             if current_expense_id != expense_id:
+                continue
+            if (
+                expected_trace_id
+                and _trace_info_from_events(payloads)[0] != expected_trace_id
+            ):
                 continue
             events = _semantic_events(_events_from_payloads(expense_id, path, payloads))
             break
     if not events:
         for run in _research_runs(project, deployment):
             if str(run.get("id")) != expense_id:
+                continue
+            if (
+                expected_trace_id
+                and str(run.get("trace_id") or "") != expected_trace_id
+            ):
                 continue
             timestamp = str(run.get("updated_at") or run.get("created_at") or _now())
             trace_id = run.get("trace_id")
@@ -311,21 +338,18 @@ def _open_capture_status(trace: dict[str, Any], deployment: Deployment) -> str:
     if trace.get("ended_at") or deployment.status in {"stopped", "failed"}:
         return "incomplete"
     # Restarts reuse the deployment ID. Only the current launch can still be active.
-    first = trace.get("first_recorded_at")
-    if first and deployment.started_at:
-        try:
-            # Older deployments stored the manager's local time without an offset.
-            captured = datetime.fromisoformat(first).astimezone(UTC)
-            launched = datetime.fromisoformat(deployment.started_at).astimezone(UTC)
-        except (ValueError, OverflowError, OSError):
-            return "running"
-        if captured < launched:
-            return "incomplete"
+    captured = timestamp_key(trace.get("first_recorded_at"))
+    launched = timestamp_key(deployment.started_at)
+    if captured and launched and captured < launched:
+        return "incomplete"
     return "running"
 
 
 def _captured_trace_sessions(
-    trace_store: TraceStore | None, project: Project, deployment: Deployment
+    trace_store: TraceStore | None,
+    project: Project,
+    deployment: Deployment,
+    preferred_trace_id: str | None,
 ) -> dict[str, SessionInfo]:
     sessions: dict[str, SessionInfo] = {}
     for trace in _captured_traces(trace_store, project, deployment).values():
@@ -333,8 +357,8 @@ def _captured_trace_sessions(
         if not trace_id:
             continue
         key = _captured_trace_session_key(trace)
-        # The most recently updated trace comes first. The timeline opens that one.
-        if key in sessions:
+        # Keep the most recently updated turn unless a link pins a specific turn.
+        if key in sessions and trace_id != preferred_trace_id:
             continue
         open_status = _open_capture_status(trace, deployment)
         events = _timeline_events_for_captured_trace(key, trace, open_status)
@@ -368,16 +392,27 @@ def _captured_timeline_for_session(
     project: Project,
     deployment: Deployment,
     session_key: str,
+    expected_trace_id: str | None,
 ) -> list[TimelineEvent]:
-    for trace in _captured_traces(trace_store, project, deployment).values():
-        if session_key in {
-            _captured_trace_session_key(trace),
-            str(trace.get("trace_id") or ""),
-        }:
-            return _timeline_events_for_captured_trace(
-                session_key, trace, _open_capture_status(trace, deployment)
-            )
-    return []
+    traces = _captured_traces(trace_store, project, deployment)
+    if expected_trace_id:
+        # Another turn can arrive between listing the runs and loading the events.
+        trace = traces.get(expected_trace_id)
+        if not trace or _captured_trace_session_key(trace) != session_key:
+            return []
+    else:
+        # Prefer a run key over an unrelated trace with the same ID. Preserve
+        # direct trace lookup for callers that supply only the trace ID.
+        for trace in traces.values():
+            if _captured_trace_session_key(trace) == session_key:
+                break
+        else:
+            trace = traces.get(session_key)
+        if not trace:
+            return []
+    return _timeline_events_for_captured_trace(
+        session_key, trace, _open_capture_status(trace, deployment)
+    )
 
 
 def _captured_trace_session_key(trace: dict[str, Any]) -> str:
@@ -438,7 +473,7 @@ def _timeline_events_for_captured_trace(
                 "parent_id": payload.get("parent_id"),
                 "started_at": payload.get("started_at"),
                 "ended_at": payload.get("ended_at"),
-                "duration_ms": _duration_ms(
+                "duration_ms": duration_ms(
                     payload.get("started_at"), payload.get("ended_at")
                 ),
                 "span_data": span_data,
@@ -512,17 +547,6 @@ def _span_source(span_type: str, span_data: dict[str, Any]) -> str:
     if span_type in {"task", "turn"}:
         return "session"
     return "trace"
-
-
-def _duration_ms(started_at: Any, ended_at: Any) -> int | None:
-    if not started_at or not ended_at:
-        return None
-    try:
-        started = datetime.fromisoformat(str(started_at).replace("Z", "+00:00"))
-        ended = datetime.fromisoformat(str(ended_at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return max(0, int((ended - started).total_seconds() * 1000))
 
 
 def _platform_trace_url(trace_id: str) -> str:

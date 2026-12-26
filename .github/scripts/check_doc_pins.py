@@ -1,7 +1,7 @@
 """Check exact PyPI pins in example and article code blocks without running them.
 
-With packaging from dependency-review.yml installed, run
-python -I .github/scripts/check_doc_pins.py from the repository root.
+From the repository root, run
+uv run --project .github --locked python -I .github/scripts/check_doc_pins.py.
 Inspect standalone pip install commands, uv run with one requirement per
 --with, and lines with just one quoted requirement in closed Markdown
 fences and notebook cells. Skip shell logic and dynamic values. Only public
@@ -32,7 +32,7 @@ from check_inline_dependencies import git
 from check_models import code_blocks
 
 DATA_ERRORS = (OSError, KeyError, TypeError, ValueError, RecursionError)
-LOCAL = "Run python -I .github/scripts/check_doc_pins.py locally for details."
+LOCAL = "For details, run `uv run --project .github --locked python -I .github/scripts/check_doc_pins.py` locally."
 PIP = re.compile(
     r"^(?:uv\s+|(?:\S+[/\\])?py(?:thon[\d.]*)?(?:\.exe)?\s+"
     r"(?:-[\d.]+\s+)?(?:-I\s+)?-m\s+)?"

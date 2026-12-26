@@ -30,13 +30,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: '0.14.0'
           python-version: '3.14'
+          enable-cache: false
+          activate-environment: true
+          venv-path: .github/.venv
       - name: Install audit tools
         id: tools
-        run: |
-          python -I -m pip install --only-binary=:all: uv==0.14.0 packaging==26.3
+        run: uv sync --project .github --locked --no-build --no-sources --no-install-project
       - name: Test the inline check
         run: python -I -m unittest discover -s .github/scripts -p test_check_inline_dependencies.py
       - name: Check changed script requirements against the PR base

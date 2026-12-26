@@ -24,10 +24,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - run: python3 -m unittest discover -s .github/scripts -p test_check_models.py
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          python-version: '3.14'
+          enable-cache: false
+          activate-environment: true
+      - run: python -m unittest discover -s .github/scripts -p test_check_models.py
       - name: Check increases against the pull request base
         if: github.event_name == 'pull_request'
-        run: python3 .github/scripts/check_models.py --changed
+        run: python .github/scripts/check_models.py --changed
       - name: List existing references
         if: github.event_name != 'pull_request'
-        run: python3 .github/scripts/check_models.py --all-upcoming
+        run: python .github/scripts/check_models.py --all-upcoming

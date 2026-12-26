@@ -282,11 +282,11 @@ def _plot_turn_trends(
         grade_ax.set_xlabel("turn index", fontsize=12)
         grade_ax.set_ylabel("score", fontsize=12)
         grade_ax.set_xticks(grouped["turn_index"])
-        for _, row in grouped.iterrows():
+        for turn, score in zip(grouped["turn_index"], grouped[grade_column], strict=True):
             grade_ax.text(
-                row["turn_index"],
-                row[grade_column] + 0.03,
-                f"{row[grade_column]:.0%}",
+                turn,
+                score + 0.03,
+                f"{score:.0%}",
                 ha="center",
                 va="bottom",
                 fontsize=10,

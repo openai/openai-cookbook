@@ -25,6 +25,7 @@ from .store import Store
 from .timeline import (
     docker_containers,
     list_sessions,
+    session_sort_key,
     timeline_for_session,
 )
 from .trace_store import TraceStore
@@ -354,6 +355,7 @@ def deployment_sessions(deployment_id: str) -> Response | tuple[Response, int]:
 @app.get("/api/sessions")
 def sessions() -> Response:
     sessions = []
+    trace_id = request.args.get("trace_id")
     for deployment in STORE.list_deployments():
         deployment = refresh_status(deployment)
         if STORE.update_deployment(deployment) is None:
@@ -362,18 +364,10 @@ def sessions() -> Response:
         if project is None:
             continue
         sessions.extend(
-            session.model_dump()
-            for session in list_sessions(project, deployment, TRACE_STORE)
+            list_sessions(project, deployment, TRACE_STORE, preferred_trace_id=trace_id)
         )
-    return jsonify(
-        {
-            "sessions": sorted(
-                sessions,
-                key=lambda session: str(session.get("updated_at") or ""),
-                reverse=True,
-            )
-        }
-    )
+    sessions.sort(key=session_sort_key, reverse=True)
+    return jsonify({"sessions": [session.model_dump() for session in sessions]})
 
 
 @app.get("/api/sessions/<deployment_id>/<expense_id>/timeline")
@@ -391,7 +385,11 @@ def session_timeline(
             "events": [
                 event.model_dump()
                 for event in timeline_for_session(
-                    project, deployment, expense_id, TRACE_STORE
+                    project,
+                    deployment,
+                    expense_id,
+                    TRACE_STORE,
+                    expected_trace_id=request.args.get("trace_id"),
                 )
             ]
         }

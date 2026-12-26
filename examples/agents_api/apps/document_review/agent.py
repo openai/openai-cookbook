@@ -126,7 +126,7 @@ def load_review(path: Path, document: str) -> dict[str, Any]:
         except DecimalException as error:
             raise ValueError(f"{document}: invalid decimal number") from error
 
-    report = json.loads(path.read_text(), parse_float=parse_number)
+    report = json.loads(path.read_text(encoding="utf-8"), parse_float=parse_number)
     validate_review(report, document)
     return report
 
@@ -287,7 +287,9 @@ and summarize the most important findings for the human approver.
 
             activity = await review_activity(client, session.id)
             activity_path = output_directory / "review-activity.json"
-            activity_path.write_text(json.dumps(activity, indent=2) + "\n")
+            activity_path.write_text(
+                json.dumps(activity, indent=2) + "\n", encoding="utf-8"
+            )
             logger.info(
                 "Command attribution saved: %s (%s commands)",
                 activity_path,
@@ -296,7 +298,7 @@ and summarize the most important findings for the human approver.
 
             return {
                 "summary": "".join(parts),
-                "report": json.loads(report_path.read_text()),
+                "report": json.loads(report_path.read_text(encoding="utf-8")),
                 "reviews": reviews,
                 "status": "awaiting_approval",
                 "session_id": session.id,

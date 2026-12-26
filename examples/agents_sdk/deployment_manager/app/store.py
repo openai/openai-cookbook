@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -74,14 +75,19 @@ class Store:
             self._write_unlocked(data)
         return deployment
 
-    def update_deployment(self, deployment: Deployment) -> Deployment | None:
+    def refresh_deployment(
+        self, deployment: Deployment, refresh: Callable[[Deployment], Deployment]
+    ) -> Deployment | None:
+        # Probe outside the lock. A slow GET must never overwrite a newer Start,
+        # Stop or Delete with the stale snapshot it read before probing.
+        updated = refresh(deployment.model_copy())
+        if updated == deployment:
+            return deployment
         with self._lock:
-            data = self._read_unlocked()
-            if deployment.id not in data["deployments"]:
-                return None
-            data["deployments"][deployment.id] = deployment.model_dump()
-            self._write_unlocked(data)
-        return deployment
+            current = self.get_deployment(deployment.id)
+            if current != deployment:
+                return current
+            return self.upsert_deployment(updated)
 
     def delete_deployment(self, deployment_id: str) -> bool:
         with self._lock:

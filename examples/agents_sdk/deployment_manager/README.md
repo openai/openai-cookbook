@@ -91,6 +91,24 @@ preserves an existing Dockerfile.
 Keep CLI-only smoke behavior behind explicit arguments or the no-`PORT` path so
 the generated Dockerfile can start the service reliably.
 
+### Startup and retries
+
+Both targets wait up to 30 seconds after launch for `GET /health` on the
+configured port to return an HTTP 2xx status. Return 503 while the app
+initializes. The manager checks once more at the deadline. It does not
+follow redirects. Docker builds have a separate 180-second timeout. The
+deployment CLI allows six minutes for the entire Start request.
+
+If startup fails, check the deployment error and logs. The manager stops
+the local process group or removes the container after verifying its ID
+and labels. Local processes have one second to exit after `SIGTERM` before
+the manager sends `SIGKILL` to any remaining group members.
+
+If cleanup fails, resolve the reported problem and use Stop before
+retrying Start. The manager keeps the deployment record until cleanup
+succeeds. Overlapping Start, Stop or Delete requests for the same port
+return HTTP 409. Wait for the current operation to finish before retrying.
+
 ## Tracing
 
 Tracing is captured locally through the manager's HTTP ingestion endpoint while

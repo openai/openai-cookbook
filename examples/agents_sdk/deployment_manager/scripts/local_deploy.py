@@ -19,6 +19,9 @@ else:  # Invoked directly by make deploy.
     from start_manager import _valid_port
 
 DEFAULT_MANAGER_PORT = 8732
+# Start is synchronous. Allow for Docker build (180s), run (30s), health
+# checks (30s), inspection, log collection and cleanup.
+START_REQUEST_TIMEOUT = 360
 
 
 def main() -> int:
@@ -67,7 +70,10 @@ def main() -> int:
     )
     if not args.no_start:
         deployment = post_json(
-            manager_url, f"/api/deployments/{deployment['id']}/start", {}
+            manager_url,
+            f"/api/deployments/{deployment['id']}/start",
+            {},
+            timeout=START_REQUEST_TIMEOUT,
         )["deployment"]
         if deployment.get("status") == "failed":
             raise SystemExit(deployment.get("error") or "deployment failed")
@@ -232,11 +238,15 @@ def get_json(base_url: str, path: str) -> dict[str, Any]:
     return json.loads(request(f"{base_url}{path}").decode("utf-8"))
 
 
-def post_json(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+def post_json(
+    base_url: str, path: str, payload: dict[str, Any], *, timeout: float = 10
+) -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     return json.loads(
-        request(f"{base_url}{path}", data=body, headers=headers).decode("utf-8")
+        request(
+            f"{base_url}{path}", data=body, headers=headers, timeout=timeout
+        ).decode("utf-8")
     )
 
 

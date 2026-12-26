@@ -1,11 +1,11 @@
 import { createHmac } from "node:crypto";
 import { once } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import { buildApp } from "../src/server.js";
-import { createRealtimeTranslationBridge } from "../src/realtime-translation.js";
-import { isAllowedCaller, verifyTwilioSignature } from "../src/security.js";
+import { buildApp } from "../src/server.ts";
+import { createRealtimeTranslationBridge } from "../src/realtime-translation.ts";
+import { isAllowedCaller, verifyTwilioSignature } from "../src/security.ts";
 
-vi.mock("../src/realtime-translation.js", () => ({
+vi.mock("../src/realtime-translation.ts", () => ({
   DEFAULT_TRANSLATION_MODEL: "test",
   createRealtimeTranslationBridge: vi.fn(() => ({ close: vi.fn() })),
 }));
@@ -14,7 +14,7 @@ const origin = "https://demo.example.com";
 const token = "test-token";
 const config = { PUBLIC_URL: origin, TWILIO_AUTH_TOKEN: token };
 
-function sign(url, params, authToken) {
+function sign(url: string, params: Record<string, string>, authToken: string) {
   const data =
     url +
     Object.keys(params)
@@ -36,7 +36,7 @@ describe("Twilio request security", () => {
       "content-type": "application/x-www-form-urlencoded",
       "x-twilio-signature": sign(origin + url, params, token),
     };
-    const post = (path, body) =>
+    const post = (path: string, body: Record<string, string>) =>
       app.inject({
         method: "POST",
         url: path,
@@ -125,7 +125,7 @@ describe("Twilio request security", () => {
         ALLOWED_CALLER_NUMBERS: "+12025550101",
       });
       const params = { From: "+12025550102", CallSid: "CA1", SpeechResult: "Spanish" };
-      const post = (headers) =>
+      const post = (headers: Record<string, string>) =>
         app.inject({
           method: "POST",
           url,
@@ -148,8 +148,8 @@ describe("Twilio request security", () => {
 describe("Twilio Media Streams", () => {
   const url = "/media-stream";
   const signature = sign("wss://demo.example.com/media-stream", {}, token);
-  const connect = (app) => app.injectWS(url, { headers: { "x-twilio-signature": signature } });
-  const start = (socket, callSid) =>
+  const connect = (app: ReturnType<typeof buildApp>) => app.injectWS(url, { headers: { "x-twilio-signature": signature } });
+  const start = (socket: Awaited<ReturnType<typeof connect>>, callSid: string) =>
     socket.send(
       JSON.stringify({
         event: "start",
@@ -204,13 +204,13 @@ describe("Twilio Media Streams", () => {
   it("closes both streams and accepts a retry even if reporting the setup error throws", async () => {
     const logger = {
       info: vi.fn().mockRejectedValue(new Error("async logging failed")),
-      error: vi.fn(() => {
+      error: vi.fn((..._args: unknown[]) => {
         throw new Error("logging failed");
       }),
     };
     const app = buildApp({ ...config, MAX_ACTIVE_CALLERS: "2" }, logger);
     await app.ready();
-    const sockets = [];
+    const sockets: Awaited<ReturnType<typeof connect>>[] = [];
     const open = async () => {
       const socket = await connect(app);
       sockets.push(socket);
@@ -218,9 +218,9 @@ describe("Twilio Media Streams", () => {
     };
     const status = async () => (await app.inject({ url: "/status" })).json();
     try {
-      const partial = { close: vi.fn() };
+      const partial = { close: vi.fn(), sendTwilioMedia: vi.fn() };
       const setupError = new Error("setup failed");
-      createRealtimeTranslationBridge
+      vi.mocked(createRealtimeTranslationBridge)
         .mockReturnValueOnce(partial)
         .mockImplementationOnce(() => {
           throw setupError;
@@ -249,9 +249,9 @@ describe("Twilio Media Streams", () => {
   it("admits distinct signed streams and protects the active pair", async () => {
     const app = buildApp({ ...config, MAX_ACTIVE_CALLERS: "2" }, {});
     await app.ready();
-    createRealtimeTranslationBridge.mockClear();
-    const sockets = [];
-    const open = async (id) => {
+    vi.mocked(createRealtimeTranslationBridge).mockClear();
+    const sockets: Awaited<ReturnType<typeof connect>>[] = [];
+    const open = async (id: string) => {
       const socket = await connect(app);
       sockets.push(socket);
       start(socket, id);

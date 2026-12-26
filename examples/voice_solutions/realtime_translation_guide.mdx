@@ -38,7 +38,7 @@ The complete demo apps live in the accompanying folders:
 You need:
 
 - An OpenAI API key.
-- Node.js for the browser and Twilio demos.
+- Node.js for the browser demo. The Twilio demo requires Node.js 26.
 - A Twilio phone number if you want to run the phone-call demo.
 - A LiveKit project or self-hosted LiveKit server if you want to run the video-room demo.
 
@@ -276,102 +276,74 @@ After the caller chooses a supported language, return a bidirectional Media Stre
 
 ### Open a server-side translation session
 
-Because this integration runs on your backend, you do not need browser client secrets. Open the Translation WebSocket directly from the server with your OpenAI API key and select the model in the URL.
+The server uses the OpenAI Node SDK to connect with `OPENAI_API_KEY`. The SDK reads the key from the environment. Keep it on the server. The following TypeScript snippets use the dependencies and audio helpers in the Twilio demo directory.
+
+`OpenAIRealtimeTranslationWS.create()` returns while the WebSocket is still connecting. Wait for `open` before sending `session.update`. This example translates into Spanish.
 
 ```ts
-import WebSocket from "ws";
+import OpenAI from "openai";
+import { OpenAIRealtimeTranslationWS } from "openai/realtime/translations/ws";
 
-function openTranslationSession({ targetLanguage }) {
-  const ws = new WebSocket(
-    "wss://api.openai.com/v1/realtime/translations?model=gpt-realtime-translate",
-    {
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-      },
-    }
-  );
+const session = await OpenAIRealtimeTranslationWS.create(new OpenAI(), {
+  model: "gpt-realtime-translate",
+});
 
-  ws.on("open", () => {
-    ws.send(JSON.stringify({
-      type: "session.update",
-      session: {
-        audio: {
-          input: {
-            transcription: { model: "gpt-realtime-whisper" },
-            noise_reduction: { type: "near_field" },
-          },
-          output: { language: targetLanguage },
+session.on("error", (error) => console.error(error.message));
+session.socket.once("open", () => {
+  session.send({
+    type: "session.update",
+    session: {
+      audio: {
+        input: {
+          transcription: { model: "gpt-realtime-whisper" },
+          noise_reduction: { type: "near_field" },
         },
+        output: { language: "es" },
       },
-    }));
+    },
   });
-
-  return ws;
-}
+});
 ```
 
 ### Bridge Twilio audio into Realtime Translation
 
-Twilio sends base64 `audio/x-mulaw` at 8 kHz. Realtime Translation expects base64 little-endian PCM16 at 24 kHz, so the bridge decodes u-law, resamples to 24 kHz, and appends the audio buffer. Keep sending audio continuously, including silence, since translation sessions are not turn-based and do not wait for `response.create`.
+Twilio sends base64-encoded 8 kHz μ-law audio. Convert each `media.payload` to 24 kHz PCM16 before appending it to the session. The [translation bridge](./realtime_translation_guide/twilio-translation-demo/src/realtime-translation.ts) queues frames until the session opens and sends the configuration first. Keep sending audio continuously, including silence.
 
 ```ts
-function sendTwilioAudioToTranslation(realtimeWs, twilioMessage) {
-  if (twilioMessage.event !== "media") return;
+import { twilioMediaToRealtimeAudio } from "./src/audio.ts";
 
-  const realtimeAudio = twilioMediaToRealtimeAudio(
-    twilioMessage.media.payload
-  );
-
-  realtimeWs.send(JSON.stringify({
+function sendTwilioAudioToTranslation(session: OpenAIRealtimeTranslationWS, payload: string) {
+  session.send({
     type: "session.input_audio_buffer.append",
-    audio: realtimeAudio,
-  }));
+    audio: twilioMediaToRealtimeAudio(payload),
+  });
 }
 ```
 
 ### Bridge translated audio back to Twilio
 
-Realtime Translation emits translated audio as base64 24 kHz PCM16 in `session.output_audio.delta`. Before sending it to Twilio, convert it back to 8 kHz u-law and wrap it in a Twilio media message.
+The SDK delivers translated audio through `session.output_audio.delta`. Convert it back to 8 kHz μ-law and send it to the listener's Twilio stream.
 
 ```ts
-function sendTranslationToTwilio(twilioWs, streamSid, realtimeEvent) {
-  if (realtimeEvent.type !== "session.output_audio.delta") return;
+import type { WebSocket } from "ws";
+import { realtimeAudioToTwilioMedia } from "./src/audio.ts";
 
-  const twilioPayload = realtimeAudioToTwilioMedia(realtimeEvent.delta);
-
-  twilioWs.send(JSON.stringify({
-    event: "media",
-    streamSid,
-    media: {
-      payload: twilioPayload,
-    },
-  }));
+function sendTranslationToTwilio(session: OpenAIRealtimeTranslationWS, socket: WebSocket, streamSid: string) {
+  session.on("session.output_audio.delta", ({ delta }) => {
+    socket.send(JSON.stringify({
+      event: "media",
+      streamSid,
+      media: { payload: realtimeAudioToTwilioMedia(delta) },
+    }));
+  });
 }
 ```
 
 ### Pair callers and create one session per direction
 
-Once two callers are waiting, pair them and open two Realtime Translation sessions. Each session's output language is the language selected by the listener, not the speaker.
+The [translation room](./realtime_translation_guide/twilio-translation-demo/src/room.ts) pairs two callers and starts a session in each direction. Each session translates into the listener's language. If either connection fails, the room closes both sessions and both Twilio streams so the callers can retry.
 
-```ts
-function pairCallers(a, b) {
-  const aToB = openTranslationSession({ targetLanguage: b.language });
-  const bToA = openTranslationSession({ targetLanguage: a.language });
-
-  a.onAudio = (message) => sendTwilioAudioToTranslation(aToB, message);
-  b.onAudio = (message) => sendTwilioAudioToTranslation(bToA, message);
-
-  aToB.on("message", (data) => {
-    sendTranslationToTwilio(b.ws, b.streamSid, JSON.parse(data));
-  });
-
-  bToA.on("message", (data) => {
-    sendTranslationToTwilio(a.ws, a.streamSid, JSON.parse(data));
-  });
-}
-```
-
-Use Node.js 24 to set up the demo from the Cookbook root.
+Use Node.js 26 to set up the Twilio demo from the Cookbook root.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/twilio-translation-demo
@@ -381,7 +353,7 @@ cp .env.example .env
 
 Set `OPENAI_API_KEY`, `TWILIO_AUTH_TOKEN`, and `PUBLIC_URL` in `.env`. Use the public HTTPS origin of your tunnel or deployment for `PUBLIC_URL`, such as `https://voice.example.com`. Set `ALLOWED_CALLER_NUMBERS` to the two test numbers you control, separated by a comma.
 
-Run `npm run dev` and configure the Twilio number's Voice webhook to send a POST request to `/incoming-call` on that origin. For example, use `https://voice.example.com/incoming-call`. Twilio and OpenAI charges apply.
+Run `npm start` and configure the Twilio number's Voice webhook to send a POST request to `/incoming-call` on that origin. For example, use `https://voice.example.com/incoming-call`. Twilio and OpenAI charges apply.
 
 ## Video chat with LiveKit
 

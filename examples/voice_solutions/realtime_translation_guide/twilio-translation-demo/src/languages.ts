@@ -53,40 +53,41 @@ const unsupportedLanguageNames = [
   "Urdu",
 ];
 
-export function languageForDigit(digit) {
+export function languageForDigit(digit: string) {
   const index = Number.parseInt(digit, 10) - 1;
-  return publicLanguage(supportedLanguages[index]);
+  const language = supportedLanguages[index];
+  return language ? publicLanguage(language) : null;
 }
 
-export function languageForSpeech(speech) {
+export function languageForSpeech(speech: unknown) {
   const selection = classifyLanguageSelection(speech);
   return selection.status === "supported" ? selection.language : null;
 }
 
-export function classifyLanguageSelection(speech) {
+export function classifyLanguageSelection(speech: unknown) {
   const normalized = normalizeSpeech(speech);
   if (!normalized) {
-    return { status: "missing" };
+    return { status: "missing" } as const;
   }
 
   const match = supportedLanguages.find((language) =>
     language.aliases.some((alias) => includesPhrase(normalized, alias)),
   );
   if (match) {
-    return { status: "supported", language: publicLanguage(match) };
+    return { status: "supported", language: publicLanguage(match) } as const;
   }
 
   const unsupported = unsupportedLanguageNames.find((language) =>
     includesPhrase(normalized, language),
   );
   if (unsupported) {
-    return { status: "unsupported", language: unsupported };
+    return { status: "unsupported", language: unsupported } as const;
   }
 
-  return { status: "unknown" };
+  return { status: "unknown" } as const;
 }
 
-export function languageLabelForCode(code) {
+export function languageLabelForCode(code: string) {
   return supportedLanguages.find((language) => language.code === code)?.label ?? code;
 }
 
@@ -103,7 +104,7 @@ export function supportedLanguageListText() {
   return labels.slice(0, -1).join(", ") + ", or " + labels[labels.length - 1];
 }
 
-function normalizeSpeech(speech) {
+function normalizeSpeech(speech: unknown) {
   return String(speech ?? "")
     .toLowerCase()
     .replace(/[^a-z\s]/g, " ")
@@ -111,17 +112,17 @@ function normalizeSpeech(speech) {
     .trim();
 }
 
-function includesPhrase(normalized, phrase) {
+function includesPhrase(normalized: string, phrase: string) {
   const normalizedPhrase = normalizeSpeech(phrase);
   return new RegExp("(^|\\s)" + escapeRegExp(normalizedPhrase) + "($|\\s)").test(
     normalized,
   );
 }
 
-function publicLanguage(language) {
-  return language ? { code: language.code, label: language.label } : null;
+function publicLanguage(language: (typeof supportedLanguages)[number]) {
+  return { code: language.code, label: language.label };
 }
 
-function escapeRegExp(value) {
+function escapeRegExp(value: string) {
   return value.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
 }

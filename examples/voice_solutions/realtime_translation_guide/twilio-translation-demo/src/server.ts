@@ -1,28 +1,28 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import formBody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
-import { fileURLToPath } from "node:url";
-import { languageLabelForCode } from "./languages.js";
-import { logSafely } from "./logging.js";
+import type { WebSocket } from "ws";
+import { languageLabelForCode } from "./languages.ts";
+import { logSafely, type Logger } from "./logging.ts";
 import {
   DEFAULT_TRANSLATION_MODEL,
   createRealtimeTranslationBridge,
-} from "./realtime-translation.js";
-import { TranslationRoom } from "./room.js";
+} from "./realtime-translation.ts";
+import { type Caller, type CallerInfo, TranslationRoom } from "./room.ts";
 import {
   busyTwiml,
   chooseLanguageTwiml,
   incomingCallTwiml,
   rejectedCallerTwiml,
-} from "./twiml.js";
+} from "./twiml.ts";
 import {
   isAllowedCaller,
   maxActiveCallers,
   twilioConfig,
   validateTwilioRequest,
-} from "./security.js";
+} from "./security.ts";
 
-export function buildApp(env = process.env, logger = console) {
+export function buildApp(env = process.env, logger: Logger = console) {
   const twilio = twilioConfig(env);
   const app = Fastify({ logger: false });
   const room = new TranslationRoom({
@@ -48,12 +48,13 @@ export function buildApp(env = process.env, logger = console) {
 
   app.get("/status", async () => room.status());
 
-  async function authorizeTwilio(request, reply) {
+  async function authorizeTwilio(request: FastifyRequest, reply: FastifyReply) {
     if (!validateTwilioRequest(request, twilio)) {
       return reply.code(403).send("Invalid Twilio signature");
     }
 
-    if (!request.ws && !isAllowedCaller(request.body?.From, env.ALLOWED_CALLER_NUMBERS)) {
+    const body = request.body as { From?: string } | undefined;
+    if (!request.ws && !isAllowedCaller(body?.From, env.ALLOWED_CALLER_NUMBERS)) {
       return reply.type("text/xml").send(rejectedCallerTwiml());
     }
   }
@@ -63,7 +64,10 @@ export function buildApp(env = process.env, logger = console) {
     reply.type("text/xml").send(incomingCallTwiml());
   });
 
-  app.post("/choose-language", webhook, async (request, reply) => {
+  app.post<{
+    Body: Record<string, string>;
+    Querystring: { attempt?: string };
+  }>("/choose-language", webhook, async (request, reply) => {
     if (room.isFull) {
       reply.type("text/xml").send(busyTwiml());
       return;
@@ -88,9 +92,9 @@ export function buildApp(env = process.env, logger = console) {
   });
 
   app.register(async (scopedApp) => {
-    const stream = { websocket: true, preValidation: authorizeTwilio };
+    const stream = { websocket: true as const, preValidation: authorizeTwilio };
     scopedApp.get("/media-stream", stream, (socket) => {
-      let caller;
+      let caller: Caller | undefined;
 
       function leaveRoom() {
         if (caller) room.removeCaller(caller);
@@ -156,34 +160,30 @@ export function buildApp(env = process.env, logger = console) {
   return app;
 }
 
-function createCaller({
-  callSid,
-  language,
-  languageLabel,
-  logger,
-  socket,
-  streamSid,
-}) {
+type TwilioStream = CallerInfo & {
+  streamSid: string;
+  socket: WebSocket;
+  logger: Logger;
+};
+
+function createCaller({ logger, socket, ...info }: TwilioStream): Caller {
   return {
-    callSid,
-    language,
-    languageLabel,
-    streamSid,
+    ...info,
     close() {
       try {
         socket.close();
       } catch (error) {
-        logSafely(logger, "warn", `[twilio:${callSid}] failed to close socket`, error);
+        logSafely(logger, "warn", `[twilio:${info.callSid}] failed to close socket`, error);
       }
     },
-    sendTwilioMedia(payload) {
+    sendTwilioMedia(payload: string) {
       if (!payload || socket.readyState !== 1) {
         return;
       }
       socket.send(
         JSON.stringify({
           event: "media",
-          streamSid,
+          streamSid: info.streamSid,
           media: { payload },
         }),
       );
@@ -191,7 +191,7 @@ function createCaller({
   };
 }
 
-function parseTwilioMessage(raw, logger) {
+function parseTwilioMessage(raw: unknown, logger: Logger) {
   try {
     const text = Buffer.isBuffer(raw) ? raw.toString("utf8") : String(raw);
     return JSON.parse(text);
@@ -201,11 +201,11 @@ function parseTwilioMessage(raw, logger) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     process.loadEnvFile();
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
   }
   const port = Number.parseInt(process.env.PORT ?? "5050", 10);
   const app = buildApp();

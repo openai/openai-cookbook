@@ -1,7 +1,7 @@
 const MULAW_BIAS = 0x84;
 const MULAW_CLIP = 32635;
 
-export function base64ToInt16(base64) {
+export function base64ToInt16(base64: string) {
   const bytes = Buffer.from(base64, "base64");
   const samples = new Int16Array(Math.floor(bytes.length / 2));
   for (let index = 0; index < samples.length; index += 1) {
@@ -10,7 +10,7 @@ export function base64ToInt16(base64) {
   return samples;
 }
 
-export function int16ToBase64(samples) {
+export function int16ToBase64(samples: Int16Array) {
   const bytes = Buffer.alloc(samples.length * 2);
   for (let index = 0; index < samples.length; index += 1) {
     bytes.writeInt16LE(clampInt16(samples[index]), index * 2);
@@ -18,7 +18,7 @@ export function int16ToBase64(samples) {
   return bytes.toString("base64");
 }
 
-export function mulawBase64ToPcm16(base64) {
+export function mulawBase64ToPcm16(base64: string) {
   const bytes = Buffer.from(base64, "base64");
   const samples = new Int16Array(bytes.length);
   for (let index = 0; index < bytes.length; index += 1) {
@@ -27,7 +27,7 @@ export function mulawBase64ToPcm16(base64) {
   return samples;
 }
 
-export function pcm16ToMulawBase64(samples) {
+export function pcm16ToMulawBase64(samples: Int16Array) {
   const bytes = Buffer.alloc(samples.length);
   for (let index = 0; index < samples.length; index += 1) {
     bytes[index] = pcm16ToMulaw(samples[index]);
@@ -35,7 +35,7 @@ export function pcm16ToMulawBase64(samples) {
   return bytes.toString("base64");
 }
 
-export function resampleLinear(samples, fromRate, toRate) {
+export function resampleLinear(samples: Int16Array, fromRate: number, toRate: number) {
   if (fromRate === toRate) {
     return new Int16Array(samples);
   }
@@ -57,17 +57,17 @@ export function resampleLinear(samples, fromRate, toRate) {
   return output;
 }
 
-export function twilioMediaToRealtimeAudio(payload) {
+export function twilioMediaToRealtimeAudio(payload: string) {
   const pcm8k = mulawBase64ToPcm16(payload);
   return int16ToBase64(resampleLinear(pcm8k, 8000, 24000));
 }
 
-export function realtimeAudioToTwilioMedia(delta) {
+export function realtimeAudioToTwilioMedia(delta: string) {
   const pcm24k = base64ToInt16(delta);
   return pcm16ToMulawBase64(resampleLinear(pcm24k, 24000, 8000));
 }
 
-function pcm16ToMulaw(sample) {
+function pcm16ToMulaw(sample: number) {
   let pcm = clampInt16(sample);
   let sign = 0;
 
@@ -87,7 +87,7 @@ function pcm16ToMulaw(sample) {
   return ~(sign | (exponent << 4) | mantissa) & 0xff;
 }
 
-function mulawToPcm16(byte) {
+function mulawToPcm16(byte: number) {
   const value = ~byte & 0xff;
   const sign = value & 0x80;
   const exponent = (value >> 4) & 0x07;
@@ -97,7 +97,7 @@ function mulawToPcm16(byte) {
   return sign ? -sample : sample;
 }
 
-function clampInt16(value) {
+function clampInt16(value: number) {
   if (!Number.isFinite(value)) {
     return 0;
   }

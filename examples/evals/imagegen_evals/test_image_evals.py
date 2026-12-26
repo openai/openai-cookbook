@@ -15,6 +15,7 @@ from unittest.mock import patch
 from editing_harness import run_imagegen_evals as editing
 from generation_harness import run_imagegen_evals as generation
 from shared.reporting import save_results
+from vision_harness.evaluate import evaluate
 from vision_harness.graders import LLMajRubricGrader, rubric_scores
 from vision_harness.io import image_to_data_url
 from vision_harness.runners import ImageEditRunner
@@ -22,6 +23,7 @@ from vision_harness.storage import OutputStore
 from vision_harness.types import Artifact, ImageInputs, ModelResponse, ModelRun, Score
 from vision_harness.types import TestCase as ImageCase
 
+IMAGE_MODEL = "gpt-image-2.6-sunburst"
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -63,7 +65,7 @@ class ImageEvalsTest(unittest.TestCase):
             path.write_bytes(b"fixture")
         inputs = ImageInputs(paths[:-1], mask_path=paths[-1])
         case = ImageCase("test", "image_editing", "edit", "check", inputs)
-        run = ModelRun("edit", "image_editing", {"model": "gpt-image-2.6-sunburst"})
+        run = ModelRun("edit", "image_editing", {"model": IMAGE_MODEL})
         ImageEditRunner(self.client).run(case, run, OutputStore(self.output))
         kwargs = self.client.images.edit.call_args.kwargs
         uploads = [*kwargs["image"], kwargs["mask"]]
@@ -73,7 +75,7 @@ class ImageEvalsTest(unittest.TestCase):
             self.assertTrue(image_to_data_url(path).startswith(f"data:{mime};base64,"))
 
     def images(self, *, n, model, **kwargs):
-        self.assertEqual(model, "gpt-image-2.6-sunburst")
+        self.assertEqual(model, IMAGE_MODEL)
         return SimpleNamespace(
             data=[
                 SimpleNamespace(b64_json=base64.b64encode(PNG + bytes([i])).decode())
@@ -161,6 +163,47 @@ class ImageEvalsTest(unittest.TestCase):
         self.assertEqual(len(set(images)), count)
         self.assertEqual(set(images), set((folder / "artifacts").glob("*.png")))
         return rows
+
+    def test_score_keys_must_be_unique_per_image(self):
+        first = Score("quality", False, "Missing logo")
+        second = Score("quality", True, "Logo present")
+        layout = Score("layout", 4, "Centered")
+        case = ImageCase("logo", "image_generation", "Draw a logo.", "Check the logo.")
+        run = ModelRun("logo", case.task_type, {"model": IMAGE_MODEL, "n": 2})
+
+        def grader(key, scores):
+            return SimpleNamespace(key=key, grade=lambda response, case: scores)
+
+        def grade_images(graders):
+            return evaluate(
+                cases=[case],
+                model_runs=[run],
+                graders=graders,
+                output_store=OutputStore(self.output),
+            )
+
+        collisions = {
+            "within a list": [grader("logo", [first, layout, second])],
+            "two single scores": [grader("logo", first), grader("design", second)],
+            "single score and list": [
+                grader("logo", first),
+                grader("design", [layout, second]),
+            ],
+        }
+        for scenario, graders in collisions.items():
+            with (
+                self.subTest(scenario=scenario),
+                self.assertRaisesRegex(ValueError, "Duplicate score key: quality"),
+            ):
+                grade_images(graders)
+
+        rows = grade_images([grader("logo", first), grader("design", [layout])])
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertEqual(row["scores"], {"quality": False, "layout": 4})
+            self.assertEqual(
+                row["reasons"], {"quality": "Missing logo", "layout": "Centered"}
+            )
 
     def test_grades_each_generation_and_transcribes_each_flyer(self):
         self.run_example(generation, "--live", "--num-images", "2", "--run-ocr")

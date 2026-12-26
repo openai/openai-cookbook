@@ -13,6 +13,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --chown=node:node package.json ./
 COPY --chown=node:node src/server.ts src/session.ts ./src/
+COPY --chown=node:node src/public/languages.ts ./src/public/
 
 USER node
 EXPOSE 5173

@@ -81,9 +81,9 @@ This pattern is useful when the original experience is already happening in the 
 
 ### How it works
 
-1. Your server creates a short-lived translation client secret.
-2. The browser captures tab audio with `getDisplayMedia()`.
-3. The browser creates an `RTCPeerConnection`, adds the captured audio track, and opens an `oai-events` data channel.
+1. The browser captures tab audio with `getDisplayMedia()`.
+2. Your server creates a short-lived translation client secret.
+3. The OpenAI SDK creates a peer connection and opens the `oai-events` data channel. The app adds the captured audio track.
 4. The browser posts its SDP offer to the Realtime Translation call endpoint with the client secret.
 5. The model returns translated audio on the remote WebRTC audio track and sends transcript deltas on the data channel.
 
@@ -123,13 +123,14 @@ Use `getDisplayMedia()` so the user explicitly picks the source tab. When suppor
 
 ```ts
 async function captureTabAudio() {
-  const audio = {
+  const audio: MediaTrackConstraints & { suppressLocalAudioPlayback?: boolean } = {
     echoCancellation: false,
     noiseSuppression: false,
     autoGainControl: false,
   };
 
-  if (navigator.mediaDevices.getSupportedConstraints?.().suppressLocalAudioPlayback) {
+  const supported = navigator.mediaDevices.getSupportedConstraints();
+  if ("suppressLocalAudioPlayback" in supported && supported.suppressLocalAudioPlayback) {
     audio.suppressLocalAudioPlayback = true;
   }
 
@@ -149,66 +150,67 @@ async function captureTabAudio() {
 
 ### Open the WebRTC translation session
 
-Use the short-lived client secret to post the browser's SDP offer to the Realtime Translation call endpoint. Audio output arrives as a remote track. Translation and input transcript deltas arrive on the data channel.
+The [browser demo's SDK helper](https://github.com/openai/openai-cookbook/blob/main/examples/voice_solutions/realtime_translation_guide/browser-translation-demo/src/public/realtime.ts) requests a short-lived secret from the local `/session` route. It uses that secret to initialize the browser client and omits the SDK telemetry headers that the translation endpoint's cross-origin policy rejects. Never pass your standard API key to browser code.
+
+`OpenAIRealtimeWebRTC` manages the peer connection and the `oai-events` data channel. Supply an `exchangeSdp` callback that posts the Session Description Protocol (SDP) offer to the translation endpoint with the SDK's `client.post()`. The standard `client.realtime.calls.create()` method targets a different endpoint.
+
+Call `translateTab` from a click handler so Chrome can open the tab picker. Pass a callback that appends each caption to your transcript. In React, you can use `(delta) => setTranscript((text) => text + delta)`.
 
 ```ts
-const sessionResponse = await fetch("/session", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ targetLanguage }),
-});
+import { OpenAIRealtimeWebRTC } from "openai/realtime/webrtc";
+import { createTranslationClient } from "./realtime.ts";
 
-const session = await sessionResponse.json();
+async function translateTab(onCaption: (delta: string) => void) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const sourceStream = await captureTabAudio();
+  const translatedAudio = new Audio();
+  translatedAudio.autoplay = true;
+  signal.addEventListener("abort", () => {
+    for (const track of sourceStream.getTracks()) track.stop();
+    translatedAudio.srcObject = null;
+  });
 
-const pc = new RTCPeerConnection();
-const events = pc.createDataChannel("oai-events");
+  try {
+    const client = await createTranslationClient("es", signal);
+    const connection = new OpenAIRealtimeWebRTC();
+    signal.addEventListener("abort", () => connection.close());
+    const peer = connection.peerConnection;
+    for (const track of sourceStream.getAudioTracks()) {
+      peer.addTrack(track, sourceStream);
+    }
+    peer.ontrack = ({ streams, track }) => {
+      translatedAudio.srcObject = streams[0] ?? new MediaStream([track]);
+    };
+    connection.onEvent(({ type, delta }: { type: string; delta?: unknown }) => {
+      if (type === "session.output_transcript.delta" && typeof delta === "string") {
+        onCaption(delta);
+      }
+    });
 
-for (const track of sourceStream.getAudioTracks()) {
-  pc.addTrack(track, sourceStream);
+    await connection.connect({
+      signal,
+      exchangeSdp: (offer, { signal }) => client.post<string>("/realtime/translations/calls", {
+        body: offer,
+        headers: { "Content-Type": "application/sdp", Accept: "application/sdp" },
+        signal,
+      }),
+    });
+    return () => controller.abort();
+  } catch (error) {
+    controller.abort();
+    throw error;
+  }
 }
-
-pc.ontrack = ({ streams }) => {
-  translatedAudio.srcObject = streams[0];
-};
-
-events.onmessage = ({ data }) => {
-  const event = JSON.parse(data);
-
-  if (event.type === "session.output_transcript.delta") {
-    translatedSubtitles.textContent += event.delta;
-  }
-
-  if (event.type === "session.input_transcript.delta") {
-    sourceTranscript.textContent += event.delta;
-  }
-};
-
-const offer = await pc.createOffer();
-await pc.setLocalDescription(offer);
-
-const sdpResponse = await fetch(
-  "https://api.openai.com/v1/realtime/translations/calls",
-  {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${session.client_secret}`,
-      "Content-Type": "application/sdp",
-    },
-    body: offer.sdp,
-  }
-);
-
-await pc.setRemoteDescription({
-  type: "answer",
-  sdp: await sdpResponse.text(),
-});
 ```
+
+Call the returned function to stop sharing and close the connection. The [React hook](https://github.com/openai/openai-cookbook/blob/main/examples/voice_solutions/realtime_translation_guide/browser-translation-demo/src/public/useTranslation.ts) also supports stopping during setup and releases the tracks when the component unmounts.
 
 Use desktop Chrome and Node.js 26. Set `OPENAI_API_KEY` in your shell or in a private `.env` file in the demo folder. Live translation and transcription incur API charges.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/browser-translation-demo
-npm ci --ignore-scripts
+npm install
 npm start
 ```
 

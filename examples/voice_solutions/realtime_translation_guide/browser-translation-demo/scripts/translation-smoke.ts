@@ -1,9 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type {
-  RealtimeTranslationClientEvent,
-  RealtimeTranslationServerEvent,
-} from "openai/resources/realtime/realtime";
+import type { OpenAIRealtimeTranslationWS } from "openai/realtime/translations/ws";
+import type { RealtimeTranslationServerEvent } from "openai/resources/realtime/realtime";
 import { PCM16_200MS_CHUNK_BYTES } from "../src/public/audio-chunks.ts";
 import { type buildSessionUpdate, normalizeTargetLanguage } from "../src/session.ts";
 
@@ -39,17 +37,23 @@ function activeSamples(delta: unknown) {
   return count;
 }
 
+interface TranslationConnection extends Pick<OpenAIRealtimeTranslationWS, "send" | "finish" | "close"> {
+  on(type: "error", handler: () => void): void;
+  on<Type extends Exclude<RealtimeTranslationServerEvent["type"], "error">>(
+    type: Type,
+    handler: (event: Extract<RealtimeTranslationServerEvent, { type: Type }>) => void,
+  ): void;
+}
+
 export function checkTranslation(
-  socket: Pick<WebSocket, "addEventListener" | "send" | "close">,
+  connection: TranslationConnection,
   update: ReturnType<typeof buildSessionUpdate>,
   audio: Buffer,
 ) {
-  const send = (event: RealtimeTranslationClientEvent) => socket.send(JSON.stringify(event));
-
   return new Promise<{ activeSamples: number; captionLetters: number }>((resolve, reject) => {
-    let phase = "creating";
-    let offset = 0;
+    let phase: "creating" | "configuring" | "sending" | "draining" | "done" = "creating";
     let timer: NodeJS.Timeout | undefined;
+    let offset = 0;
     let voiced = 0;
     let letters = 0;
     const deadline = setTimeout(() => finish("Translation timed out."), 40_000);
@@ -59,63 +63,65 @@ export function checkTranslation(
       phase = "done";
       clearTimeout(deadline);
       clearTimeout(timer);
-      socket.close();
-      if (error) reject(new Error(error));
-      else resolve({ activeSamples: voiced, captionLetters: letters });
+      if (error) {
+        connection.close();
+        reject(new Error(error));
+      } else {
+        resolve({ activeSamples: voiced, captionLetters: letters });
+      }
     }
 
-    function sendChunk() {
+    async function sendChunk() {
       try {
         const chunk = audio.subarray(offset, offset + PCM16_200MS_CHUNK_BYTES);
         if (!chunk.length) {
           phase = "draining";
-          send({ type: "session.close" });
+          // The SDK sends session.close and waits for trailing output and session.closed.
+          await connection.finish({ timeoutMs: 20_000 });
+          if (voiced < 2400 || letters < 3) finish("Expected translated speech and captions.");
+          else finish();
           return;
         }
-        send({
-          type: "session.input_audio_buffer.append",
-          audio: chunk.toString("base64"),
-        });
+        connection.send({ type: "session.input_audio_buffer.append", audio: chunk.toString("base64") });
         offset += chunk.length;
         timer = setTimeout(sendChunk, 200);
       } catch {
-        finish("Could not send translation audio.");
+        finish("Could not send or finish translation audio.");
       }
     }
 
-    socket.addEventListener("error", () => finish("Translation connection failed."));
-    socket.addEventListener("close", () => finish("Translation connection closed early."));
-    socket.addEventListener("message", ({ data }) => {
-      if (phase === "done") return;
+    connection.on("error", () => finish("Translation connection or service error."));
+    connection.on("session.closed", () => {
+      if (phase !== "draining") finish("Translation ended before the recording was sent.");
+    });
+    connection.on("session.created", () => {
+      if (phase !== "creating") return;
+      phase = "configuring";
       try {
-        const event: RealtimeTranslationServerEvent = JSON.parse(data);
-        if (event.type === "error") {
-          finish("The translation service reported an error.");
-        } else if (event.type === "session.created" && phase === "creating") {
-          phase = "configuring";
-          send(update);
-        } else if (event.type === "session.updated" && phase === "configuring") {
-          if (event.session?.audio?.output?.language !== update.session.audio.output.language) {
-            finish("The translation session did not confirm the target language.");
-            return;
-          }
-          phase = "sending";
-          sendChunk();
-        } else if (event.type === "session.closed") {
-          if (phase !== "draining") finish("Translation ended before the recording was sent.");
-          // Check for sustained signal and text, not translation quality.
-          else if (voiced < 2400 || letters < 3) finish("Expected translated speech and captions.");
-          else finish();
-        } else if (phase === "sending" || phase === "draining") {
-          if (event.type === "session.output_audio.delta") {
-            voiced += activeSamples(event.delta);
-          } else if (event.type === "session.output_transcript.delta" && typeof event.delta === "string") {
-            letters += event.delta.match(/\p{L}/gu)?.length ?? 0;
-          }
-        }
+        connection.send(update);
+      } catch {
+        finish("Could not configure translation.");
+      }
+    });
+    connection.on("session.updated", ({ session }) => {
+      if (phase !== "configuring") return;
+      if (session.audio.output?.language !== update.session.audio.output.language) {
+        finish("The translation session did not confirm the target language.");
+        return;
+      }
+      phase = "sending";
+      void sendChunk();
+    });
+    connection.on("session.output_audio.delta", ({ delta }) => {
+      if (phase !== "sending" && phase !== "draining") return;
+      try {
+        voiced += activeSamples(delta);
       } catch {
         finish("Invalid translation event.");
       }
+    });
+    connection.on("session.output_transcript.delta", ({ delta }) => {
+      if (phase === "sending" || phase === "draining") letters += delta.match(/\p{L}/gu)?.length ?? 0;
     });
   });
 }

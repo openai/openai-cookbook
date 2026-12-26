@@ -171,7 +171,7 @@ article {
 
 .control-dock {
   display: grid;
-  grid-template-columns: minmax(190px, 0.8fr) minmax(280px, 1fr) minmax(300px, 0.9fr);
+  grid-template-columns: minmax(190px, 0.75fr) minmax(280px, 1fr) minmax(330px, 1.1fr);
   gap: 12px;
   align-items: stretch;
   width: 100%;
@@ -264,7 +264,7 @@ button {
   color: #ffffff;
   cursor: pointer;
   font-weight: 750;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 input[type="range"]:focus-visible,
@@ -310,7 +310,9 @@ button:disabled {
   background: #fbfbfa;
 }
 
-.meter-card span {
+.meter-card label {
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 700;
@@ -366,6 +368,7 @@ ol {
 }
 
 .diagnostics dd {
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--ink);
   text-align: right;
@@ -374,6 +377,7 @@ ol {
 .transcript,
 .log {
   overflow: auto;
+  overflow-wrap: anywhere;
   border-radius: 8px;
   background: var(--panel-soft);
   line-height: 1.55;
@@ -395,10 +399,6 @@ ol {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.8rem;
   white-space: pre-wrap;
-}
-
-.log-entry {
-  padding-bottom: 7px;
 }
 
 @media (max-width: 980px) {

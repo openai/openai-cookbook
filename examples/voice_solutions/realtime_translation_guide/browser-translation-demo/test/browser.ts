@@ -55,6 +55,9 @@ test("browser translation without external requests", { timeout: 45_000 }, async
   });
 
   await page.goto(origin);
+  assert.equal(await page.inputValue("#targetLanguage"), "es");
+  assert.equal(await page.innerText("#mixValue"), "85% translated");
+  assert.ok(await page.locator("#startButton").evaluate((el) => el.scrollWidth <= el.clientWidth));
   const start = () => page.click("#startButton");
   const stop = () => page.click("#stopButton");
   const capture = await page.evaluateHandle(() => {
@@ -99,6 +102,7 @@ test("browser translation without external requests", { timeout: 45_000 }, async
       status,
     );
     assert.ok(await page.isEnabled("#startButton"));
+    assert.ok(await page.isEnabled("#targetLanguage"));
     assert.ok(await page.isDisabled("#stopButton"));
     assert.ok(await capture.evaluate(({ tracks }) => tracks.every((track) => track.readyState === "ended")));
     assert.ok(await capture.evaluate(({ players }) => players.every((p) => p.paused && !p.srcObject)));
@@ -146,6 +150,33 @@ test("browser translation without external requests", { timeout: 45_000 }, async
 
   const calls = "https://api.openai.com/v1/realtime/translations/calls";
   respond = async () => success();
+  await t.test("leaving during negotiation cancels the SDK request and releases capture", async () => {
+    const pendingOffer = page.waitForRequest(calls);
+    const resume = Promise.withResolvers<void>();
+    await page.route(calls, async (route) => {
+      await resume.promise;
+      await route.abort();
+    }, { times: 1 });
+    await page.selectOption("#targetLanguage", "fr");
+    const sessionRequest = page.waitForRequest(`${origin}/session`);
+    await start();
+    await capture.evaluate((c) => c.choose());
+    assert.deepEqual((await sessionRequest).postDataJSON(), { targetLanguage: "fr" });
+    await pendingOffer;
+    assert.ok(await page.isDisabled("#targetLanguage"));
+    const cancelled = page.waitForEvent("requestfailed", {
+      predicate: (request) => request.url() === calls,
+    });
+    try {
+      await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+      await cancelled;
+      await released("Stopped");
+    } finally {
+      resume.resolve();
+    }
+    await page.selectOption("#targetLanguage", "es");
+  });
+
   await t.test("a rejected WebRTC offer releases both players and capture", async () => {
     await page.route(calls, (route) => route.fulfill({ status: 403 }), { times: 1 });
     await start();
@@ -177,6 +208,8 @@ test("browser translation without external requests", { timeout: 45_000 }, async
     const request = await offer;
     assert.equal(request.headers().authorization, "Bearer ek_test");
     assert.equal(request.headers()["content-type"], "application/sdp");
+    // The translation endpoint's CORS preflight rejects SDK telemetry headers.
+    assert.ok(!Object.keys(request.headers()).some((name) => name.startsWith("x-stainless-")));
     assert.match(request.postData() ?? "", /m=audio/);
     assert.doesNotMatch(request.postData() ?? "", /m=video/);
     await page.getByText("Hola.", { exact: true }).waitFor();
@@ -185,6 +218,7 @@ test("browser translation without external requests", { timeout: 45_000 }, async
       const remote = players.at(-1);
       return remote && !remote.paused && remote.currentTime > 0;
     }, capture);
+    assert.equal(await page.innerText("#statusText"), "Translating tab audio");
     assert.equal(await page.innerText("#outputAudioDeltas"), "1");
     const volumes = () => capture.evaluate(({ players }) => players.slice(-2).map((p) => p.volume));
     assert.deepEqual(await volumes(), [0.15, 0.85]);

@@ -1,25 +1,11 @@
 import OpenAI from "openai";
 import type { RealtimeTranslationSessionUpdateEvent } from "openai/resources/realtime/realtime";
+import { languages } from "./public/languages.ts";
 
 export const DEFAULT_TRANSLATION_MODEL = "gpt-realtime-translate";
 export const DEFAULT_INPUT_TRANSCRIPTION_MODEL = "gpt-realtime-whisper";
 
 const LANGUAGE_TAG_PATTERN = /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/;
-const SUPPORTED_TRANSLATION_LANGUAGES = new Set([
-  "es",
-  "pt",
-  "fr",
-  "ja",
-  "ru",
-  "zh",
-  "de",
-  "ko",
-  "hi",
-  "id",
-  "vi",
-  "it",
-  "en",
-]);
 
 export function normalizeTargetLanguage(targetLanguage: unknown) {
   if (typeof targetLanguage !== "string" || !targetLanguage.trim()) {
@@ -30,10 +16,8 @@ export function normalizeTargetLanguage(targetLanguage: unknown) {
   if (!LANGUAGE_TAG_PATTERN.test(normalized)) {
     throw new Error("Use a compact supported target language code such as es, fr, pt, or zh.");
   }
-  if (!SUPPORTED_TRANSLATION_LANGUAGES.has(normalized)) {
-    throw new Error(
-      "Use a supported target language code: es, pt, fr, ja, ru, zh, de, ko, hi, id, vi, it, or en.",
-    );
+  if (!Object.hasOwn(languages, normalized)) {
+    throw new Error(`Use a supported target language code: ${Object.keys(languages).join(", ")}.`);
   }
 
   return normalized;
@@ -62,6 +46,17 @@ export function buildSessionUpdate({
   } satisfies RealtimeTranslationSessionUpdateEvent;
 }
 
+export function createClient(apiKey: string, fetchImpl = fetch) {
+  return new OpenAI({
+    apiKey,
+    baseURL: "https://api.openai.com/v1",
+    fetch: fetchImpl,
+    fetchOptions: { redirect: "error" },
+    maxRetries: 0,
+    logLevel: "off",
+  });
+}
+
 export async function createClientSecret({
   apiKey,
   model = DEFAULT_TRANSLATION_MODEL,
@@ -75,14 +70,7 @@ export async function createClientSecret({
   signal?: AbortSignal;
 }) {
   const update = buildSessionUpdate(options);
-  const client = new OpenAI({
-    apiKey,
-    baseURL: "https://api.openai.com/v1",
-    fetch: fetchImpl,
-    fetchOptions: { redirect: "error" },
-    maxRetries: 0,
-    logLevel: "off",
-  });
+  const client = createClient(apiKey, fetchImpl);
   const deadline = AbortSignal.timeout(15_000);
   const { value } = await client.realtime.translations.clientSecrets.create(
     { session: { model, ...update.session } },
@@ -92,10 +80,5 @@ export async function createClientSecret({
     throw new Error("OpenAI did not return a client secret value.");
   }
 
-  return {
-    client_secret: value,
-    model,
-    session_update: update,
-    targetLanguage: update.session.audio.output.language,
-  };
+  return { client_secret: value };
 }

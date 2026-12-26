@@ -2,6 +2,7 @@
   "compilerOptions": {
     "target": "ES2025",
     "module": "NodeNext",
+    "jsx": "react-jsx",
     "types": ["node"],
     "strict": true,
     "verbatimModuleSyntax": true,

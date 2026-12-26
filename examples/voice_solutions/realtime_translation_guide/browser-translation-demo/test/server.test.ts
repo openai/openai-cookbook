@@ -33,11 +33,8 @@ test("serves the browser app from the root route", async () => {
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/);
     assert.match(body, /In-browser Realtime Translation/);
-    assert.match(body, /Choose tab to start translating/);
-    assert.doesNotMatch(body, /Start translating</);
-    assert.doesNotMatch(body, /OpenAI Developers/);
-    assert.doesNotMatch(body, /class="topbar"/);
-    assert.doesNotMatch(body, /Open a tab that is already playing audio/);
+    assert.match(body, /id="root"/);
+    assert.match(body, /src="\/app.js"/);
   });
 });
 
@@ -64,18 +61,6 @@ test("serves the source speech WAV as audio", async () => {
 
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /audio\/wav/);
-  });
-});
-
-test("serves browser app code that connects to translation over WebRTC", async () => {
-  await withServer({ env: { OPENAI_API_KEY: "sk-test" } }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/app.js`);
-    const body = await response.text();
-
-    assert.equal(response.status, 200);
-    assert.match(body, /RTCPeerConnection/);
-    assert.match(body, /realtime\/translations\/calls/);
-    assert.doesNotMatch(body, /new WebSocket|OPENAI_API_KEY|client_secrets|sk-test/);
   });
 });
 

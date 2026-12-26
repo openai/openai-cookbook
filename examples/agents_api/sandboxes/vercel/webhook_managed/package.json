@@ -9,10 +9,18 @@
   "dependencies": {
     "@vercel/sandbox": ">=3.1.0-beta.1",
     "@vercel/queue": ">=0.5.0",
-    "openai": ">=7.5.0"
+    "openai": ">=7.80.0"
   },
   "devDependencies": {
     "@types/node": "^24",
     "typescript": "^5.9"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
+    },
+    "@vercel/queue": {
+      "minimatch": "11.0.13"
+    }
   }
 }

@@ -59,13 +59,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="SRE agent for incident response", lifespan=lifespan)
 
 
-@app.post("/webhooks/alerts")
-async def receive_alert(request: Request, tasks: BackgroundTasks) -> dict[str, Any]:
-    expected = os.environ.get("ALERT_WEBHOOK_TOKEN")
+def verify_alert_request(request: Request) -> None:
+    expected = os.environ.get("ALERT_WEBHOOK_TOKEN", "")
+    if not expected.strip():
+        raise HTTPException(status_code=500, detail="Set ALERT_WEBHOOK_TOKEN.")
+
     authorization = request.headers.get("authorization", "")
-    if expected and not hmac.compare_digest(authorization, f"Bearer {expected}"):
+    if not hmac.compare_digest(authorization.encode(), f"Bearer {expected}".encode()):
         raise HTTPException(status_code=401, detail="Invalid alert webhook token.")
 
+
+@app.post("/webhooks/alerts")
+async def receive_alert(request: Request, tasks: BackgroundTasks) -> dict[str, Any]:
+    verify_alert_request(request)
     payload = await request.json()
     if not isinstance(payload, dict):
         raise HTTPException(
@@ -132,25 +138,34 @@ async def slack_events(request: Request, tasks: BackgroundTasks) -> dict[str, An
 async def slack_actions(request: Request, tasks: BackgroundTasks) -> dict[str, Any]:
     body = await request.body()
     verify_slack_request(body, request)
-    encoded = parse_qs(body.decode()).get("payload", [])
-    if not encoded:
-        raise HTTPException(status_code=400, detail="Missing Slack action payload.")
-
-    payload = json.loads(encoded[0])
-    action = payload["actions"][0]
     bot: IncidentBot = app.state.bot
-    incident_id = str(action["value"])
     try:
+        (encoded,) = parse_qs(body.decode()).get("payload", [])
+        payload = json.loads(encoded)
+        (action,) = payload["actions"]
         if action["action_id"] not in {"approve_rollback", "reject_rollback"}:
             raise ValueError("Unknown Slack approval action.")
+        approval = json.loads(action["value"])
+        incident_id = approval["incident_id"]
+        call_id = approval["call_id"]
+        proposal_id = approval["proposal_id"]
+        if not all(
+            isinstance(value, str) and value.strip()
+            for value in (incident_id, call_id, proposal_id)
+        ):
+            raise ValueError("Expected non-empty rollback identifiers.")
         bot.incident(incident_id)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+    except (KeyError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=400, detail="Invalid Slack approval payload."
+        ) from error
 
     tasks.add_task(
         bot.submit_slack_decision,
         incident_id,
         action["action_id"] == "approve_rollback",
+        call_id,
+        proposal_id,
     )
     return {"text": "Submitting your decision to the agent."}
 

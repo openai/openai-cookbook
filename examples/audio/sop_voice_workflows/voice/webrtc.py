@@ -14,7 +14,7 @@ from pathlib import Path
 import time
 
 from .audio import AudioBuffer, Recorder
-from .config import save
+from .config import LIVE_MODEL, save
 
 RATE = 24000
 SAMPLES = 480
@@ -87,7 +87,7 @@ class Bundle:
             "case": "blossom-store",
             "session_started": False,
             "session_finalized": False,
-            "model": "gpt-live-1",
+            "model": LIVE_MODEL,
             "voice": "marin",
             "input_mode": audio_source.mode,
             "playout_mode": "current_native_receiver_only",
@@ -235,6 +235,8 @@ async def receive_track(track, bundle):
 
 
 async def run(directory, *, api_key, duration, audio_source, adapter_factory, stop, on_ready):
+    if not api_key or not math.isfinite(duration) or duration <= 0:
+        raise ValueError("An existing API key and a positive duration are required")
     import aiohttp
     from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
 

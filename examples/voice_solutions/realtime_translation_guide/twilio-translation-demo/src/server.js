@@ -1,9 +1,9 @@
 import Fastify from "fastify";
 import formBody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
-import dotenv from "dotenv";
 import { fileURLToPath } from "node:url";
 import { languageLabelForCode } from "./languages.js";
+import { logSafely } from "./logging.js";
 import {
   DEFAULT_TRANSLATION_MODEL,
   createRealtimeTranslationBridge,
@@ -18,15 +18,16 @@ import {
 import {
   isAllowedCaller,
   maxActiveCallers,
+  twilioConfig,
   validateTwilioRequest,
 } from "./security.js";
 
-dotenv.config();
-
 export function buildApp(env = process.env, logger = console) {
+  const twilio = twilioConfig(env);
   const app = Fastify({ logger: false });
   const room = new TranslationRoom({
     logger,
+    maxCallers: maxActiveCallers(env),
     createBridge: (options) =>
       createRealtimeTranslationBridge({
         ...options,
@@ -47,27 +48,23 @@ export function buildApp(env = process.env, logger = console) {
 
   app.get("/status", async () => room.status());
 
-  app.all("/incoming-call", async (request, reply) => {
-    if (!validateTwilioRequest(request, env)) {
-      reply.code(403).send("Invalid Twilio signature");
-      return;
+  async function authorizeTwilio(request, reply) {
+    if (!validateTwilioRequest(request, twilio)) {
+      return reply.code(403).send("Invalid Twilio signature");
     }
 
-    if (!isAllowedCaller(request.body?.From, env.ALLOWED_CALLER_NUMBERS)) {
-      reply.type("text/xml").send(rejectedCallerTwiml());
-      return;
+    if (!request.ws && !isAllowedCaller(request.body?.From, env.ALLOWED_CALLER_NUMBERS)) {
+      return reply.type("text/xml").send(rejectedCallerTwiml());
     }
+  }
 
+  const webhook = { preValidation: authorizeTwilio };
+  app.post("/incoming-call", webhook, async (_request, reply) => {
     reply.type("text/xml").send(incomingCallTwiml());
   });
 
-  app.all("/choose-language", async (request, reply) => {
-    if (!validateTwilioRequest(request, env)) {
-      reply.code(403).send("Invalid Twilio signature");
-      return;
-    }
-
-    if (room.status().activeCallers >= maxActiveCallers(env)) {
+  app.post("/choose-language", webhook, async (request, reply) => {
+    if (room.isFull) {
       reply.type("text/xml").send(busyTwiml());
       return;
     }
@@ -75,12 +72,15 @@ export function buildApp(env = process.env, logger = console) {
     const body = request.body ?? {};
     const speechResult =
       typeof body.SpeechResult === "string" ? body.SpeechResult : undefined;
-    const callSid = typeof body.CallSid === "string" ? body.CallSid : "unknown";
+    const callSid = body.CallSid;
+    if (typeof callSid !== "string" || !callSid.trim()) {
+      return reply.code(400).send("Missing CallSid");
+    }
 
     reply.type("text/xml").send(
       chooseLanguageTwiml({
         speechResult,
-        host: publicHost(request, env),
+        host: twilio.host,
         callSid,
         attempt: request.query?.attempt,
       }),
@@ -88,63 +88,68 @@ export function buildApp(env = process.env, logger = console) {
   });
 
   app.register(async (scopedApp) => {
-    scopedApp.get("/media-stream", { websocket: true }, (connection, request) => {
-      const socket = connection.socket ?? connection;
-      let callSid = null;
+    const stream = { websocket: true, preValidation: authorizeTwilio };
+    scopedApp.get("/media-stream", stream, (socket) => {
+      let caller;
 
-      if (!validateTwilioRequest(request, env, { protocol: "wss" })) {
-        logger.warn?.("[twilio] rejected media stream with invalid signature");
-        socket.close(1008, "Invalid Twilio signature");
-        return;
+      function leaveRoom() {
+        if (caller) room.removeCaller(caller);
+        caller = undefined;
       }
 
       socket.on("message", (raw) => {
         const message = parseTwilioMessage(raw, logger);
-        if (!message) {
+        if (!message || socket.readyState !== 1) {
           return;
         }
 
         if (message.event === "start") {
-          const custom = message.start?.customParameters ?? {};
-          callSid = custom.callSid ?? message.start?.callSid;
-          const language = custom.language ?? "es";
-          const languageLabel =
-            custom.languageLabel ?? languageLabelForCode(language);
-          const streamSid = message.start?.streamSid;
-
-          if (!callSid || !streamSid) {
-            logger.warn?.("[twilio] start event missing callSid or streamSid");
+          const { callSid, streamSid, customParameters } = message.start ?? {};
+          const custom = customParameters ?? {};
+          if (
+            caller ||
+            typeof callSid !== "string" ||
+            !callSid.trim() ||
+            typeof streamSid !== "string" ||
+            !streamSid.trim() ||
+            (custom.callSid !== undefined && custom.callSid !== callSid)
+          ) {
+            leaveRoom();
+            socket.close(1008, "Invalid start event");
             return;
           }
 
-          room.addCaller(
-            createCaller({
-              callSid,
-              language,
-              languageLabel,
-              logger,
-              socket,
-              streamSid,
-            }),
-          );
+          const language = custom.language ?? "es";
+          caller = createCaller({
+            callSid,
+            language,
+            languageLabel: custom.languageLabel ?? languageLabelForCode(language),
+            logger,
+            socket,
+            streamSid,
+          });
+          try {
+            if (room.addCaller(caller)) return;
+          } catch (error) {
+            leaveRoom();
+            logSafely(logger, "error", "[twilio] failed to pair callers", error);
+            return;
+          }
+          socket.close(1008, "Call unavailable");
           return;
         }
 
-        if (message.event === "media" && callSid && message.media?.payload) {
-          room.handleMedia(callSid, message.media.payload);
-          return;
+        if (message.event === "media" && caller && message.media?.payload) {
+          room.handleMedia(caller, message.media.payload);
         }
 
-        if (message.event === "stop" && callSid) {
-          room.removeCaller(callSid);
+        if (message.event === "stop" && caller) {
+          leaveRoom();
+          socket.close();
         }
       });
 
-      socket.on("close", () => {
-        if (callSid) {
-          room.removeCaller(callSid);
-        }
-      });
+      socket.on("close", leaveRoom);
     });
   });
 
@@ -168,7 +173,7 @@ function createCaller({
       try {
         socket.close();
       } catch (error) {
-        logger.warn?.(`[twilio:${callSid}] failed to close socket`, error);
+        logSafely(logger, "warn", `[twilio:${callSid}] failed to close socket`, error);
       }
     },
     sendTwilioMedia(payload) {
@@ -191,29 +196,17 @@ function parseTwilioMessage(raw, logger) {
     const text = Buffer.isBuffer(raw) ? raw.toString("utf8") : String(raw);
     return JSON.parse(text);
   } catch (error) {
-    logger.warn?.("[twilio] failed to parse message", error);
+    logSafely(logger, "warn", "[twilio] failed to parse message", error);
     return null;
   }
 }
 
-function publicHost(request, env) {
-  if (env.PUBLIC_URL) {
-    return new URL(env.PUBLIC_URL).host;
-  }
-
-  const forwardedHost = request.headers["x-forwarded-host"];
-  if (typeof forwardedHost === "string" && forwardedHost.trim()) {
-    return forwardedHost.split(",")[0].trim();
-  }
-
-  if (request.headers.host) {
-    return request.headers.host;
-  }
-
-  throw new Error("Set PUBLIC_URL or provide a Host header.");
-}
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    process.loadEnvFile();
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   const port = Number.parseInt(process.env.PORT ?? "5050", 10);
   const app = buildApp();
 

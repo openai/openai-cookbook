@@ -1,25 +1,21 @@
 [
   {
-    "entry": "examples/How_to_count_tokens_with_tiktoken.ipynb",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/token-counting",
-    "source": "examples/How_to_count_tokens_with_tiktoken.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
-  },
-  {
-    "entry": "examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb",
+    "entry": "examples/agent_optimization/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/cost-optimization",
-    "source": "examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agent_optimization/compare.py",
+    "models": [
+      "gpt-6.3-astra",
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agent_optimization/requirements.txt"
+    ],
+    "tests": [
+      "examples/agent_optimization/test_support.py"
+    ]
   },
   {
     "entry": "examples/agents_api/apps/data_analyst/README.md",
@@ -28,11 +24,16 @@
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/agents-api/tools/functions",
     "source": "examples/agents_api/apps/data_analyst/main.py",
-    "models": null,
-    "dependencies": [
-      "examples/agents_api/apps/data_analyst/main.py"
+    "models": [
+      "gpt-6.3-astra"
     ],
-    "tests": null
+    "dependencies": [
+      "examples/agents_api/apps/data_analyst/main.py",
+      "examples/agents_api/apps/data_analyst/test_data_analyst.py"
+    ],
+    "tests": [
+      "examples/agents_api/apps/data_analyst/test_data_analyst.py"
+    ]
   },
   {
     "entry": "examples/agents_api/apps/document_review/README.md",
@@ -100,6 +101,23 @@
     ],
     "tests": [
       "examples/agents_api/apps/slack_bot/test_slack_bot.py"
+    ]
+  },
+  {
+    "entry": "examples/agents_api/migrate-from-claude-managed-agents/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents-api/tools/functions",
+    "source": "examples/agents_api/migrate-from-claude-managed-agents/orders.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_api/migrate-from-claude-managed-agents/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_api/migrate-from-claude-managed-agents/test_orders.py"
     ]
   },
   {
@@ -290,70 +308,127 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/agent_improvement_loop.ipynb",
+    "entry": "examples/agents_sdk/agent_improvement_loop.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/agent-evals",
-    "source": "examples/agents_sdk/agent_improvement_loop.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/api/docs/guides/promptfoo-evals",
+    "source": "examples/agents_sdk/agent_improvement/improve.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/agent_improvement/requirements.txt",
+      "examples/agents_sdk/agent_improvement/package.json",
+      "examples/agents_sdk/agent_improvement/package-lock.json"
+    ],
+    "tests": [
+      "examples/agents_sdk/agent_improvement/test_loop.py",
+      "examples/agents_sdk/test_agent_improvement_workspace.py"
+    ]
   },
   {
-    "entry": "examples/agents_sdk/building_reliable_agents_memory_compaction.ipynb",
+    "entry": "examples/agents_sdk/evidence_review/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
-    "source": "examples/agents_sdk/building_reliable_agents_memory_compaction.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/evidence_review/evidence_review.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/evidence_review/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/evidence_review/test_evidence_review.py"
+    ]
   },
   {
-    "entry": "examples/agents_sdk/context_personalization.ipynb",
+    "entry": "examples/agents_sdk/context_personalization.md",
     "owner": null,
     "stage": "candidate",
-    "review_by": null,
+    "review_by": "2027-01-22",
     "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
-    "source": "examples/agents_sdk/context_personalization.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/context_personalization/concierge.py",
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/context_personalization/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/context_personalization/test_concierge.py"
+    ]
   },
   {
-    "entry": "examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/agents/sandboxes",
-    "source": "examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
-  },
-  {
-    "entry": "examples/agents_sdk/security_scanners_with_agents_sdk.ipynb",
+    "entry": "examples/agents_sdk/migrate-from-claude-agent-sdk/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/agents/guardrails-approvals",
-    "source": "examples/agents_sdk/security_scanners_with_agents_sdk.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/migrate-from-claude-agent-sdk/flight_migration.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/test_flight_migration.py"
+    ]
   },
   {
-    "entry": "examples/agents_sdk/session_memory.ipynb",
+    "entry": "examples/agents_sdk/sandboxed-code-migration/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/sandboxes",
+    "source": "examples/agents_sdk/sandboxed-code-migration/src/run_migration_agent.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/sandboxed-code-migration/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/sandboxed-code-migration/tests/test_migration_fixture.py",
+      "examples/agents_sdk/sandboxed-code-migration/tests/test_artifacts.py"
+    ]
+  },
+  {
+    "entry": "examples/agents_sdk/security_scanners/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/guardrails-approvals",
+    "source": "examples/agents_sdk/security_scanners/review.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/security_scanners/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/security_scanners/test_review.py"
+    ]
+  },
+  {
+    "entry": "examples/agents_sdk/session_memory.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": "2027-01-22",
     "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
-    "source": "examples/agents_sdk/session_memory.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/agents_sdk/session_memory/session_memory.py",
+    "models": [
+      "gpt-6.1-terra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/session_memory/requirements.txt"
+    ],
+    "tests": [
+      "examples/agents_sdk/session_memory/test_session_memory.py"
+    ]
   },
   {
     "entry": "examples/api_request_parallel_processor.py",
@@ -362,26 +437,37 @@
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/rate-limits",
     "source": "examples/api_request_parallel_processor.py",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "models": [
+      "text-embedding-3-small"
+    ],
+    "dependencies": [
+      "examples/api_request_parallel_processor.py",
+      "examples/parallel_requests/test_processor.py"
+    ],
+    "tests": [
+      "examples/parallel_requests/test_processor.py"
+    ]
   },
   {
-    "entry": "examples/audio/audio_understanding_voice_tuning.ipynb",
+    "entry": "examples/audio/audio_understanding_voice_tuning/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/training/gpt-live/8-evaluating-gpt-live",
-    "source": "examples/audio/audio_understanding_voice_tuning.ipynb",
-    "models": null,
+    "source": "examples/audio/audio_understanding_voice_tuning/voice_tuning.py",
+    "models": [
+      "gpt-live-1.2",
+      "gpt-6.3-astra"
+    ],
     "dependencies": [
       "examples/audio/audio_understanding_voice_tuning/requirements.txt"
     ],
     "tests": [
+      "examples/audio/audio_understanding_voice_tuning/tests/test_cli.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_comparison.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_conversation_eval.py",
+      "examples/audio/audio_understanding_voice_tuning/tests/test_experiments.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_live_audio.py",
-      "examples/audio/audio_understanding_voice_tuning/tests/test_notebook_replay.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_prompt_tuning.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_recorded_audio.py",
       "examples/audio/audio_understanding_voice_tuning/tests/test_spanish_tuning.py",
@@ -389,15 +475,41 @@
     ]
   },
   {
-    "entry": "examples/audio/diarization/audio_understanding_diarization.ipynb",
+    "entry": "examples/audio/diarization/sample/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/audio-understanding",
-    "source": "examples/audio/diarization/audio_understanding_diarization.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "source": "examples/audio/diarization/sample/diarize.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/audio/diarization/sample/requirements.txt",
+      "examples/audio/diarization/sample/requirements-eval.txt",
+      "examples/audio/diarization/sample/requirements-tools.txt"
+    ],
+    "tests": [
+      "examples/audio/diarization/sample/test_sample.py",
+      "examples/audio/diarization/sample/test_evaluate.py"
+    ]
+  },
+  {
+    "entry": "examples/audio/speaker_aware_meeting_intelligence/sample/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/audio-understanding",
+    "source": "examples/audio/speaker_aware_meeting_intelligence/sample/brief.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/audio/speaker_aware_meeting_intelligence/sample/requirements.txt"
+    ],
+    "tests": [
+      "examples/audio/speaker_aware_meeting_intelligence/sample/test_brief.py"
+    ]
   },
   {
     "entry": "examples/audio/duplex_voice_agent_evaluation/README.md",
@@ -408,7 +520,8 @@
     "source": null,
     "models": null,
     "dependencies": [
-      "examples/audio/duplex_voice_agent_evaluation/pyproject.toml"
+      "examples/audio/duplex_voice_agent_evaluation/pyproject.toml",
+      "examples/audio/duplex_voice_agent_evaluation/uv.lock"
     ],
     "tests": [
       "examples/audio/duplex_voice_agent_evaluation/assistants/tests/test_client_delegation.py",
@@ -459,10 +572,16 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/live-prompting",
-    "source": null,
-    "models": null,
+    "source": "examples/audio/sop_voice_workflows/delivery/runner.py",
+    "models": [
+      "gpt-live-1.2",
+      "gpt-6.1-terra",
+      "gpt-6-luna",
+      "gpt-6.2-sol"
+    ],
     "dependencies": [
-      "examples/audio/sop_voice_workflows/requirements.txt"
+      "examples/audio/sop_voice_workflows/requirements.txt",
+      "examples/audio/sop_voice_workflows/requirements-dev.txt"
     ],
     "tests": [
       "examples/audio/sop_voice_workflows/delivery/test_consent.py",
@@ -471,7 +590,26 @@
       "examples/audio/sop_voice_workflows/delivery/test_runner.py",
       "examples/audio/sop_voice_workflows/delivery/test_store.py",
       "examples/audio/sop_voice_workflows/tests/test_audio_device.py",
+      "examples/audio/sop_voice_workflows/tests/test_cli.py",
       "examples/audio/sop_voice_workflows/tests/test_interview.py"
+    ]
+  },
+  {
+    "entry": "examples/audio/transcription_migration/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/transcription",
+    "source": "examples/audio/transcription_migration/transcribe.py",
+    "models": [
+      "gpt-transcribe",
+      "gpt-live-transcribe"
+    ],
+    "dependencies": [
+      "examples/audio/transcription_migration/requirements.txt"
+    ],
+    "tests": [
+      "examples/audio/transcription_migration/test_transcribe.py"
     ]
   },
   {
@@ -479,13 +617,39 @@
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": null,
-    "source": null,
-    "models": null,
+    "guide": "https://developers.openai.com/codex/enterprise/usage-limits",
+    "source": "examples/chatgpt/daily_usage_limits/src/demo.mjs",
+    "models": [],
     "dependencies": [
-      "examples/chatgpt/daily_usage_limits/package.json"
+      "examples/chatgpt/daily_usage_limits/package.json",
+      "examples/chatgpt/daily_usage_limits/package-lock.json",
+      "examples/chatgpt/daily_usage_limits/aws/package.json",
+      "examples/chatgpt/daily_usage_limits/aws/package-lock.json"
     ],
-    "tests": null
+    "tests": [
+      "examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py",
+      "examples/chatgpt/daily_usage_limits/test/admin-api.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-control.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-handler.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-integration.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-renewal.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-store.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/aws-template-event.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/cli-selection.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/controller-batches.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/controller.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/credential-runner.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/demo.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/enrollment.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/individual-controller.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/individual-staircase.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/local.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/native-units.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/package.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/release-explorer.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/renewal.test.mjs",
+      "examples/chatgpt/daily_usage_limits/test/selection.test.mjs"
+    ]
   },
   {
     "entry": "examples/chatgpt/sharepoint_site_access/sharepoint_site_access_admin.py",
@@ -494,9 +658,11 @@
     "review_by": null,
     "guide": null,
     "source": "examples/chatgpt/sharepoint_site_access/sharepoint_site_access_admin.py",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "models": [],
+    "dependencies": [],
+    "tests": [
+      "examples/chatgpt/sharepoint_site_access/test_sharepoint_site_access_admin.py"
+    ]
   },
   {
     "entry": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb",
@@ -505,34 +671,106 @@
     "review_by": null,
     "guide": "https://developers.openai.com/workspace-agents/trigger-runs",
     "source": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "models": [],
+    "dependencies": [],
+    "tests": [
+      "examples/chatgpt/workspace_agents/test_workspace_agent_trigger.py"
+    ]
   },
   {
-    "entry": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
+    "entry": "examples/codex/goals/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": null,
-    "source": "examples/codex/Build_iterative_repair_loops_with_Codex.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/codex/long-running-work",
+    "source": "examples/codex/goals/checkout.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/goals/test_checkout.py"
+    ]
   },
   {
-    "entry": "examples/completions_usage_api.ipynb",
+    "entry": "examples/codex/workflow_review/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage",
-    "source": "examples/completions_usage_api.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/workflow_review/review_plan.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/workflow_review/test_review_plan.py"
+    ]
   },
   {
-    "entry": "examples/decisions/customer_request_routing.ipynb",
+    "entry": "examples/codex/reporting_parity/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/reporting_parity/report.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/reporting_parity/test_report.py"
+    ]
+  },
+  {
+    "entry": "examples/codex/iterative_repair/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/codex/non-interactive-mode",
+    "source": "examples/codex/iterative_repair/repair.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [],
+    "tests": [
+      "examples/codex/test_iterative_repair.py"
+    ]
+  },
+  {
+    "entry": "examples/codex/prompting/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/tools-apply-patch",
+    "source": "examples/codex/prompting/prompting.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/codex/prompting/requirements.txt"
+    ],
+    "tests": [
+      "examples/codex/prompting/test_prompting.py"
+    ]
+  },
+  {
+    "entry": "examples/completions_usage_api/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/admin-apis",
+    "source": "examples/completions_usage_api/report.py",
+    "models": null,
+    "dependencies": [
+      "examples/completions_usage_api/requirements.txt"
+    ],
+    "tests": [
+      "examples/completions_usage_api/tests/test_completions_usage_api.py"
+    ]
+  },
+  {
+    "entry": "examples/decisions/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -547,30 +785,78 @@
     ]
   },
   {
-    "entry": "examples/decisions/product_content_review/product_content_review.ipynb",
+    "entry": "examples/decisions/product_content_review/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/decisions",
-    "source": "examples/decisions/product_content_review/product_content_review.ipynb",
-    "models": null,
+    "source": "examples/decisions/product_content_review/review.py",
+    "models": [
+      "gpt-6-luna"
+    ],
     "dependencies": [
       "examples/decisions/product_content_review/requirements.txt"
     ],
-    "tests": null
+    "tests": [
+      "examples/decisions/product_content_review/test_product_content_review.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/schemaflow_design_guide/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/quickstart",
+    "source": "examples/partners/schemaflow_design_guide/schemaflow.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/partners/schemaflow_design_guide/requirements.txt",
+      "examples/agents_sdk/agent_improvement/package.json",
+      "examples/agents_sdk/agent_improvement/package-lock.json"
+    ],
+    "tests": [
+      "examples/partners/schemaflow_design_guide/test_schemaflow.py",
+      "examples/partners/schemaflow_design_guide/check_postgres.sh",
+      "examples/partners/schemaflow_design_guide/check_fields.sh"
+    ]
+  },
+  {
+    "entry": "examples/evaluation/promptfoo_migration/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/evals",
+    "source": "examples/evaluation/promptfoo_migration/verify.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/agent_improvement/package.json",
+      "examples/agents_sdk/agent_improvement/package-lock.json"
+    ],
+    "tests": [
+      "examples/evaluation/promptfoo_migration/test_migration.py"
+    ]
   },
   {
     "entry": "examples/evals/imagegen_evals/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/image-prompting",
-    "source": null,
-    "models": null,
+    "guide": "https://developers.openai.com/api/docs/guides/image-generation",
+    "source": "examples/evals/imagegen_evals/generation_harness/run_imagegen_evals.py",
+    "models": [
+      "gpt-image-2.6-sunburst",
+      "gpt-6.1-terra"
+    ],
     "dependencies": [
       "examples/evals/imagegen_evals/requirements.txt"
     ],
-    "tests": null
+    "tests": [
+      "examples/evals/imagegen_evals/test_image_evals.py"
+    ]
   },
   {
     "entry": "examples/evals/realtime_evals/README.md",
@@ -578,11 +864,17 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/voice-agents",
-    "source": null,
-    "models": null,
+    "source": "examples/evals/realtime_evals/walk_harness/run_realtime_evals.py",
+    "models": [
+      "gpt-realtime-2.1",
+      "gpt-6.3-astra",
+      "gpt-transcribe"
+    ],
     "dependencies": [
+      "examples/evals/realtime_evals/pyproject.toml",
+      "examples/evals/realtime_evals/uv.lock",
       "examples/evals/realtime_evals/requirements.txt",
-      "examples/evals/realtime_evals/pyproject.toml"
+      "examples/evals/realtime_evals/requirements-dev.txt"
     ],
     "tests": [
       "examples/evals/realtime_evals/tests/test_dynamic_result_columns.py",
@@ -590,6 +882,7 @@
       "examples/evals/realtime_evals/tests/test_failure_rows.py",
       "examples/evals/realtime_evals/tests/test_graders.py",
       "examples/evals/realtime_evals/tests/test_plotting_utils.py",
+      "examples/evals/realtime_evals/tests/test_realtime_cli.py",
       "examples/evals/realtime_evals/tests/test_realtime_harness_utils.py",
       "examples/evals/realtime_evals/tests/test_results_viewer.py",
       "examples/evals/realtime_evals/tests/test_results_viewer_app.py",
@@ -597,66 +890,195 @@
     ]
   },
   {
-    "entry": "examples/gpt-5/apply_patch.py",
+    "entry": "examples/prompting/personalities/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/code-generation",
-    "source": "examples/gpt-5/apply_patch.py",
-    "models": null,
-    "dependencies": null,
-    "tests": null
-  },
-  {
-    "entry": "examples/multimodal/document_and_multimodal_understanding_tips.ipynb",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/images-vision",
-    "source": "examples/multimodal/document_and_multimodal_understanding_tips.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
-  },
-  {
-    "entry": "examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/image-generation",
-    "source": "examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": [
-      "examples/multimodal/test_transparent_image_assets.py"
-    ]
-  },
-  {
-    "entry": "examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/plugins/deploy/connect-chatgpt",
-    "source": "examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb",
-    "models": null,
-    "dependencies": null,
-    "tests": null
-  },
-  {
-    "entry": "examples/skills_in_api.ipynb",
-    "owner": null,
-    "stage": "candidate",
-    "review_by": null,
-    "guide": "https://developers.openai.com/api/docs/guides/tools-skills",
-    "source": "examples/skills_in_api.ipynb",
+    "guide": "https://developers.openai.com/api/docs/guides/prompt-engineering",
+    "source": "examples/prompting/personalities/compare.py",
     "models": [
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/skills_in_api.ipynb"
+      "examples/prompting/personalities/requirements.txt"
+    ],
+    "tests": [
+      "examples/prompting/personalities/test_compare.py"
+    ]
+  },
+  {
+    "entry": "examples/gpt_live_guardrails/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/decisions-voice",
+    "source": "examples/gpt_live_guardrails/guardrails.py",
+    "models": [
+      "gpt-live-1.2",
+      "gpt-6-luna",
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/gpt_live_guardrails/requirements.txt",
+      "examples/gpt_live_guardrails/requirements-mic.txt"
+    ],
+    "tests": [
+      "examples/gpt_live_guardrails/test_cli.py",
+      "examples/gpt_live_guardrails/test_guardrail_runtime.py",
+      "examples/gpt_live_guardrails/test_policies.py",
+      "examples/gpt_live_guardrails/test_recorded_demos.py"
+    ]
+  },
+  {
+    "entry": "examples/multimodal/floorplan/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/images-vision",
+    "source": "examples/multimodal/floorplan/evaluate.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/multimodal/floorplan/requirements.txt"
+    ],
+    "tests": [
+      "examples/multimodal/floorplan/test_evaluate.py"
+    ]
+  },
+  {
+    "entry": "examples/multimodal/document_understanding/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/images-vision",
+    "source": "examples/multimodal/document_understanding/read_documents.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/multimodal/document_understanding/requirements.txt"
+    ],
+    "tests": [
+      "examples/multimodal/document_understanding/test_documents.py"
+    ]
+  },
+  {
+    "entry": "examples/multimodal/transparent_assets/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/image-generation",
+    "source": "examples/multimodal/transparent_assets/assets.py",
+    "models": [
+      "gpt-image-2.6-flare"
+    ],
+    "dependencies": [
+      "examples/multimodal/transparent_assets/requirements.txt"
+    ],
+    "tests": [
+      "examples/multimodal/transparent_assets/test_assets.py"
+    ]
+  },
+  {
+    "entry": "examples/harmony_response_format/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/cookbook/articles/openai-harmony",
+    "source": "examples/harmony_response_format/weather.py",
+    "models": [],
+    "dependencies": [
+      "examples/harmony_response_format/requirements.txt"
+    ],
+    "tests": [
+      "examples/harmony_response_format/test_weather.py"
+    ]
+  },
+  {
+    "entry": "examples/responses/run_budget/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/spend-limits",
+    "source": "examples/responses/run_budget/controller.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/responses/run_budget/requirements.txt"
+    ],
+    "tests": [
+      "examples/responses/run_budget/test_controller.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/harness_aware_plugin_evals/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/plugins/build/plugins",
+    "source": "examples/partners/harness_aware_plugin_evals/evaluate.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/partners/harness_aware_plugin_evals/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/harness_aware_plugin_evals/tests/test_grading.py",
+      "examples/partners/harness_aware_plugin_evals/tests/test_provider.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/temporal_agents_with_knowledge_graphs/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/structured-outputs",
+    "source": "examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/partners/temporal_agents_with_knowledge_graphs/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/temporal_agents_with_knowledge_graphs/test_temporal_agents.py"
+    ]
+  },
+  {
+    "entry": "examples/csv_insights_skill/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/tools-skills",
+    "source": "examples/csv_insights_skill/demo.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/csv_insights_skill/requirements.txt"
     ],
     "tests": [
       "examples/test_skills_in_api.py"
+    ]
+  },
+  {
+    "entry": "examples/partners/macro_evals_for_agentic_systems/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/evaluation-best-practices",
+    "source": "examples/partners/macro_evals_for_agentic_systems/evaluate.py",
+    "models": [
+      "text-embedding-3-small"
+    ],
+    "dependencies": [
+      "examples/partners/macro_evals_for_agentic_systems/requirements.txt"
+    ],
+    "tests": [
+      "examples/partners/macro_evals_for_agentic_systems/test_macro.py"
     ]
   },
   {
@@ -665,11 +1087,42 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/realtime-translation",
-    "source": null,
-    "models": null,
-    "dependencies": [
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package.json"
+    "source": "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/src/server.js",
+    "models": [
+      "gpt-realtime-translate",
+      "gpt-realtime-whisper"
     ],
-    "tests": null
+    "dependencies": [
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package.json",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package-lock.json"
+    ],
+    "tests": [
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-chunks.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-mix.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/browser.mjs",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/capture-options.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/server.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/session.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/translation-smoke.test.js",
+      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/scripts/smoke-realtime.mjs"
+    ]
+  },
+  {
+    "entry": "examples/agents_sdk/deployment_manager/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/integrations-observability#tracing",
+    "source": "examples/agents_sdk/deployment_manager/app/main.py",
+    "models": [],
+    "dependencies": [
+      "examples/agents_sdk/deployment_manager/pyproject.toml",
+      "examples/agents_sdk/deployment_manager/uv.lock",
+      "examples/agents_sdk/deployment_manager/package.json",
+      "examples/agents_sdk/deployment_manager/package-lock.json"
+    ],
+    "tests": [
+      "examples/agents_sdk/deployment_manager/tests/test_request_validation.py"
+    ]
   }
 ]

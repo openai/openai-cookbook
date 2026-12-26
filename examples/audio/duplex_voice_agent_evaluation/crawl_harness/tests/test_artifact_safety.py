@@ -212,6 +212,82 @@ async def test_generator_preflights_every_recording(tmp_path: Path, bad_path: st
     assert not (tmp_path / "audio").exists()
 
 
+@pytest.mark.parametrize("force", [False, True])
+async def test_generator_can_retry_after_a_truncated_later_source(tmp_path: Path, force: bool) -> None:
+    source = _dataset(tmp_path / "data.json", [_scenario("first", "a.wav"), _scenario("second", "b.wav")])
+    write_mono_wav(tmp_path / "a.wav", b"\x01\x00" * 480, 24_000)
+    second = write_mono_wav(tmp_path / "b.wav", b"\x02\x00" * 480, 24_000)
+    output = tmp_path / "derived/scenarios.json"
+    flags = ["--data", str(source), "--output-data", str(output), "--condition", "noisy"]
+    client = _client()
+    if force:
+        assert await generate(parse_args([*flags, "--seed", "41"]), client) == 2
+        flags.append("--force")
+
+    def snapshot() -> dict[Path, bytes]:
+        return {p: p.read_bytes() for p in output.parent.rglob("*") if p.is_file()}
+
+    before = snapshot()
+    intact = second.read_bytes()
+    second.write_bytes(intact[:-2])
+    with pytest.raises(ValueError, match="truncated"):
+        await generate(parse_args([*flags, "--seed", "42"]), client)
+    assert snapshot() == before
+
+    second.write_bytes(intact)
+    assert await generate(parse_args([*flags, "--seed", "42"]), client) == 2
+    assert len(list(output.parent.rglob("*.wav"))) == 2
+    assert output.is_file()
+    client.audio.speech.create.assert_not_called()
+
+
+@pytest.mark.parametrize("background", [False, True])
+async def test_generator_validates_recordings_before_paid_synthesis(tmp_path: Path, background: bool) -> None:
+    damaged = write_mono_wav(tmp_path / "b.wav", bytes(200), 24_000)
+    damaged.write_bytes(damaged.read_bytes()[:-2])
+    scenarios = [_scenario("tts")]
+    if not background:
+        scenarios.append(_scenario("recorded", "b.wav"))
+    source = _dataset(tmp_path / "data.json", scenarios)
+    output = tmp_path / "derived/scenarios.json"
+    flags = ["--data", str(source), "--output-data", str(output)]
+    if background:
+        flags.extend(["--background-speech", str(damaged)])
+    client = _client()
+    with pytest.raises(ValueError, match="truncated"):
+        await generate(parse_args(flags), client)
+    client.audio.speech.create.assert_not_called()
+    assert not list(output.parent.rglob("*.wav"))
+
+
+async def test_generator_validates_existing_output_and_force_can_repair_it(tmp_path: Path) -> None:
+    source = _dataset(tmp_path / "data.json", [_scenario("sample", "caller.wav")])
+    write_mono_wav(tmp_path / "caller.wav", bytes(200), 24_000)
+    output = tmp_path / "derived/scenarios.json"
+    flags = ["--data", str(source), "--output-data", str(output)]
+    client = _client()
+    assert await generate(parse_args(flags), client) == 1
+    recording = output.parent / "audio/sample_clean.wav"
+    intact = recording.read_bytes()
+    recording.write_bytes(intact[:-2])
+    with pytest.raises(ValueError, match="truncated"):
+        await generate(parse_args(flags), client)
+    assert await generate(parse_args([*flags, "--force"]), client) == 1
+    assert recording.read_bytes() == intact
+    client.audio.speech.create.assert_not_called()
+
+
+async def test_generator_discards_pending_files_on_synthesis_failure(tmp_path: Path) -> None:
+    source = _dataset(tmp_path / "data.json", [_scenario("first"), _scenario("second")])
+    output = tmp_path / "derived/scenarios.json"
+    client = _client()
+    client.audio.speech.create.side_effect = [SimpleNamespace(content=bytes(200)), RuntimeError("TTS failed")]
+    with pytest.raises(RuntimeError, match="TTS failed"):
+        await generate(parse_args(["--data", str(source), "--output-data", str(output)]), client)
+    assert not output.exists()
+    assert not list(output.parent.rglob("*.wav"))
+
+
 @pytest.mark.parametrize("kind", ["directory", "file", "internal", "hardlink"])
 @pytest.mark.asyncio
 async def test_generator_refuses_linked_destinations(tmp_path: Path, kind: str) -> None:

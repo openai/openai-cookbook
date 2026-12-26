@@ -2,7 +2,9 @@
 
 import argparse
 import asyncio
+from contextlib import closing
 import json
+import math
 from pathlib import Path
 import signal
 import sqlite3
@@ -11,11 +13,11 @@ import sys
 from voice.config import api_key
 from voice.audio import MicrophoneAudio, WavAudio
 from .live import prepare_interview, run_interview
-from .store import ATS
+from .store import ATS, InvalidInterview
 
 
 async def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--mic", action="store_true")
     source.add_argument("--input-wav", type=Path)
@@ -31,23 +33,26 @@ async def main():
     args = parser.parse_args()
     if args.describe:
         # Build the example in memory so --describe leaves the caller's database alone.
-        store = ATS()
-        try:
-            if args.database:
-                db = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
+        with closing(ATS()) as store:
+            if args.database is not None:
                 try:
-                    db.backup(store.db)
-                finally:
-                    db.close()
+                    store.load_for_description(args.database)
+                except (OSError, sqlite3.Error, InvalidInterview) as exc:
+                    code = getattr(exc, "sqlite_errorcode", None)
+                    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                        parser.error("The --database file is locked. Please try again later.")
+                    parser.error(
+                        "Could not read --database. "
+                        "Choose an existing SQLite interview created by this example."
+                    )
             payload, _ = prepare_interview(
                 store, "describe", lambda *a, **kw: None, voice=args.voice
             )
             print(json.dumps(payload, indent=2))
-        finally:
-            store.close()
         return 0
-    if args.duration <= 0:
+    if not math.isfinite(args.duration) or args.duration <= 0:
         parser.error("Choose a positive duration")
+    key = api_key()
     source = MicrophoneAudio() if args.mic else WavAudio(args.input_wav)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -58,7 +63,7 @@ async def main():
         result = await run_interview(
             source,
             args.output,
-            api_key=api_key(),
+            api_key=key,
             duration=args.duration,
             voice=args.voice,
             stop=stop,
@@ -81,4 +86,4 @@ if __name__ == "__main__":
             f"Interview could not start ({type(exc).__name__}). Check the input, configuration, and output path.",
             file=sys.stderr,
         )
-        raise SystemExit(1)
+        raise SystemExit(1) from None

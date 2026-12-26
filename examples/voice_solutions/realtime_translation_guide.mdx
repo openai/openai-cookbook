@@ -371,15 +371,17 @@ function pairCallers(a, b) {
 }
 ```
 
-Run the complete demo:
+Use Node.js 24 to set up the demo from the Cookbook root.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/twilio-translation-demo
-npm install
-npm run dev
+npm ci --ignore-scripts
+cp .env.example .env
 ```
 
-Configure your Twilio phone number's Voice webhook to call `POST https://YOUR_PUBLIC_HOST/incoming-call`.
+Set `OPENAI_API_KEY`, `TWILIO_AUTH_TOKEN`, and `PUBLIC_URL` in `.env`. Use the public HTTPS origin of your tunnel or deployment for `PUBLIC_URL`, such as `https://voice.example.com`. Set `ALLOWED_CALLER_NUMBERS` to the two test numbers you control, separated by a comma.
+
+Run `npm run dev` and configure the Twilio number's Voice webhook to send a POST request to `/incoming-call` on that origin. For example, use `https://voice.example.com/incoming-call`. Twilio and OpenAI charges apply.
 
 ## Video chat with LiveKit
 

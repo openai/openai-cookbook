@@ -5,14 +5,15 @@ description = "Real-time evaluation examples using the OpenAI Realtime API"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "matplotlib==3.10.7",
-    "openai[realtime]==2.15.0",
-    "pandas==2.3.3",
-    "seaborn==0.13.2",
+    "openai[realtime]==3.76.1",
+    "pandas==3.1.2",
+    "tqdm==4.70.2",
 ]
 
 [dependency-groups]
 dev = [
+  "matplotlib==3.11.2",
+  "seaborn==0.13.2",
   "ruff",
   "mypy",
   "pandas-stubs",
@@ -22,7 +23,11 @@ dev = [
   "types-tqdm",
 ]
 
+[tool.uv]
+default-groups = []
+
 [tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
 ignore = ["E402"]
 
 [tool.mypy]

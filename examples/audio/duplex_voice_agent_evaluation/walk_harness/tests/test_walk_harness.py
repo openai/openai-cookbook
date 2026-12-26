@@ -62,6 +62,57 @@ def test_recorded_wav_reader_returns_exact_original_pcm() -> None:
     assert read_recorded_pcm(path) == expected
 
 
+def test_recorded_wav_reader_accepts_valid_nondefault_sample_rate(tmp_path: Path) -> None:
+    path = tmp_path / "recording.wav"
+    pcm = bytes(200)
+    write_mono_wav(path, pcm, 16_000)
+
+    assert read_recorded_pcm(path, sample_rate_hz=16_000) == pcm
+
+
+def test_recorded_wav_reader_rejects_partial_sample_in_declared_data(tmp_path: Path) -> None:
+    path = write_mono_wav(tmp_path / "partial.wav", bytes(201), 24_000)
+    with pytest.raises(ValueError, match="complete PCM16"):
+        read_recorded_pcm(path)
+
+
+async def test_truncated_recording_has_no_replay_artifacts(tmp_path: Path) -> None:
+    scenario = load_dataset(DEFAULT_DATA_JSON)[0]
+    path = write_mono_wav(tmp_path / "caller.wav", bytes(200), 24_000)
+    path.write_bytes(path.read_bytes()[:-2])
+    scenario.input.recordings[0].path = path
+    dataset = tmp_path / "scenarios.json"
+    dataset.write_text(json.dumps({"schema_version": "1.0", "scenarios": [scenario.model_dump(mode="json")]}))
+
+    run_dir = await run_evals(
+        parse_args(["--offline", "--no-real-time", "--data", str(dataset), "--results-dir", str(tmp_path)])
+    )
+    report = json.loads((run_dir / "results.json").read_text())
+    assert report["summary"] == {"total": 1, "passed": 0, "failed": 0, "infrastructure_errors": 1}
+    row = report["results"][0]
+    assert row["status"] == "infrastructure_error"
+    assert "truncated" in row["error"]["message"]
+    assert row["artifacts"] == {}
+    assert not (run_dir / "audio" / scenario.id / "input.wav").exists()
+    assert not (run_dir / "events" / f"{scenario.id}.jsonl").exists()
+
+
+def test_recorded_wav_reader_rejects_sample_aligned_truncation(tmp_path: Path) -> None:
+    path = tmp_path / "truncated.wav"
+    with wave.open(str(path), "wb") as recording:
+        recording.setnchannels(1)
+        recording.setsampwidth(2)
+        recording.setframerate(24_000)
+        recording.writeframes(bytes(200))
+    path.write_bytes(path.read_bytes()[:-2])
+
+    with wave.open(str(path), "rb") as recording:
+        assert recording.getnframes() == 100
+        assert len(recording.readframes(recording.getnframes())) == 198
+    with pytest.raises(ValueError, match="truncated"):
+        read_recorded_pcm(path)
+
+
 @pytest.mark.parametrize(
     ("channels", "width", "sample_rate", "message"),
     [

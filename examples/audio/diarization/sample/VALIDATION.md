@@ -1,4 +1,6 @@
-# Validation
+# Original sample validation
+
+These results describe the earlier harness and dependency versions. Run the [current example](README.md#try-the-bundled-ami-worked-example) to measure the latest setup.
 
 The sample was checked on macOS ARM64 with Python 3.12.13. These
 checks establish that the application runs and preserves its data contracts;

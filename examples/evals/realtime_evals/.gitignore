@@ -26,4 +26,5 @@ htmlcov/
 .uv-cache/
 
 # Harness outputs
-*_harness/results/
+*/results/
+.generated/

@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "e2b>=2.67.1",
+#     "e2b>=2.68.1",
 #     "fastapi>=0.167.0,<1",
 #     "uvicorn>=0.56.0,<1",
 #     "httpx>=0.29.0,<1",

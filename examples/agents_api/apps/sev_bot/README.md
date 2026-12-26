@@ -52,6 +52,10 @@ The app mounts [`runbooks/`](https://github.com/openai/openai-cookbook/tree/main
 
 In [Project settings > Webhooks](https://platform.openai.com/settings/project/webhooks), register `https://your-app.example/webhooks/openai`, subscribe to `agent.session.action_required`, and add its signing secret as `OPENAI_WEBHOOK_SECRET` in `.env`.
 
+Set `ALERT_WEBHOOK_TOKEN` in the same `.env` file to a separate random value.
+You can generate one with `openssl rand -hex 32`. The alert endpoint requires
+this token for every request, including the local sample.
+
 With these credentials configured, start the receiver:
 
 ```bash
@@ -83,12 +87,18 @@ The agent continues after approval or rejection. Approval is not execution: the 
 
 ## Send a sample incident
 
-From another terminal, send the included alert to the receiver:
+From another Bash terminal, run the following command and enter the value of
+`ALERT_WEBHOOK_TOKEN` when prompted. The command passes the header to `curl`
+through standard input to keep the token out of the command line.
 
 ```bash
-curl -X POST http://127.0.0.1:8003/webhooks/alerts \
-  -H 'Content-Type: application/json' \
-  --data-binary @examples/agents_api/apps/sev_bot/sample_alert.json
+read -rs -p 'Alert webhook token ' alert_token
+printf '\n'
+printf 'Authorization: Bearer %s\n' "$alert_token" | \
+  curl -H @- http://127.0.0.1:8003/webhooks/alerts \
+    -H 'Content-Type: application/json' \
+    --data-binary @examples/agents_api/apps/sev_bot/sample_alert.json
+unset alert_token
 ```
 
 The agent posts its sample investigation to `#oncall`, tracing the outage to the fixture's pull request #418 and Redis pool exhaustion. Approve or reject the proposed rollback using the buttons in the Slack thread. Approval records a decision; it does not execute a deployment.
@@ -110,17 +120,19 @@ agent session.
 ```python
 from fastapi import BackgroundTasks, Request
 from examples.agents_api.apps.sev_bot.alerts import queue_alerts
+from examples.agents_api.apps.sev_bot.main import verify_alert_request
 
 @app.post("/webhooks/alerts")
 async def receive_alert(request: Request, tasks: BackgroundTasks):
-    # Authenticate the sender before accepting the payload.
+    verify_alert_request(request)
     payload = await request.json()
     return queue_alerts(app.state.bot, payload, tasks)
 ```
 
-`queue_alerts` also handles resolution events. The runnable receiver checks
-`ALERT_WEBHOOK_TOKEN`; native PagerDuty or incident.io signatures must be verified
-at your ingress before forwarding.
+`verify_alert_request` checks the bearer token before the receiver reads the
+payload. This check also applies to resolution events. For PagerDuty and
+incident.io, verify the provider's signature at your ingress before forwarding
+the request with the bearer token.
 
 ### 2. Create the incident session
 

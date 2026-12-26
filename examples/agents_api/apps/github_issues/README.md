@@ -135,8 +135,8 @@ credentials stay in the application.
 
 ### 3. Stream the investigation and read the report
 
-Pass the issue title and body as input, then read the report from the mounted
-directory after the turn succeeds:
+Pass the issue title and body as input. Wait for the turn to succeed before
+collecting the report.
 
 ```python
 issue = event["issue"]
@@ -156,8 +156,17 @@ async with client.beta.agents.sessions.stream(session.id, input=prompt) as event
             "agent.session.turn.cancelled",
         }:
             raise RuntimeError(f"Investigation did not finish: {stream_event.to_dict()}")
+```
 
-report = (workspace / "investigation.md").read_text()
+The `finally` block in `investigate_issue` removes the container and deletes the
+session even if the turn fails. After a successful turn and cleanup, the
+application calls `read_report` while the temporary checkout still exists.
+It accepts only a regular `investigation.md` file.
+
+```python
+from examples.agents_api.apps.github_issues.agent import read_report
+
+findings = read_report(workspace)
 ```
 
 The included issue should lead to findings like these:
@@ -171,10 +180,11 @@ Suggested fix: check express shipping first, then apply the standard discount.
 
 Check the actual test output in the report before accepting the diagnosis.
 
-### 4. Return the findings to GitHub and clean up
+### 4. Return the findings to GitHub
 
-The application posts the report to the issue's comments endpoint, not through
-an agent tool:
+Once `investigate_issue` returns the findings in memory, the temporary directory
+context removes the checkout. The application then posts the report to the
+issue's comments endpoint.
 
 ```python
 from examples.agents_api.apps.github_issues.github import post_findings
@@ -183,9 +193,6 @@ await post_findings(issue, result["findings"])
 ```
 
 `post_findings` sends credentials only to `https://api.github.com/` URLs.
-The investigation's `finally` block removes the container and deletes its
-session even if reporting fails. The temporary-directory context removes the
-checkout after the report has been read into memory.
 
 To extend this into a fix agent, add a separate, explicit approval step before
 applying changes or opening a pull request. This example only posts findings.

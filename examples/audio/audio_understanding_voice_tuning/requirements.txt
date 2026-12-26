@@ -1,3 +1,2 @@
--r requirements-offline.txt
-# Live conversation replay and speech generation only.
-websocket-client==1.9.0
+# Offline replay and tests use only the Python standard library.
+websocket-client==1.9.2

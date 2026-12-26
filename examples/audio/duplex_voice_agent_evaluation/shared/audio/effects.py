@@ -14,6 +14,7 @@ from typing import Final, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from shared.audio.wav_io import read_pcm16_frames
 from shared.paths import package_path
 from shared.scenarios import AudioCondition
 
@@ -133,14 +134,12 @@ def _background_samples(path: Path) -> array[int]:
             if source.getsampwidth() != 2:
                 raise ValueError(f"background recording must be 16-bit PCM WAV: {path}")
             source_rate = source.getframerate()
-            frames = source.readframes(source.getnframes())
+            frames = read_pcm16_frames(source, path)
     except (EOFError, OSError, wave.Error) as exc:
         raise ValueError(f"could not read background recording {path}: {exc}") from exc
 
     if source_rate <= 0:
         raise ValueError(f"background recording has an invalid sample rate: {path}")
-    if not frames or len(frames) % (channels * 2):
-        raise ValueError(f"background recording contains no complete audio frames: {path}")
 
     samples: array[int] = array("h")
     samples.frombytes(frames)
@@ -174,6 +173,7 @@ class AudioRealismProcessor:
         self.seed = seed
         self.realism = AudioRealism() if realism is None else AudioRealism.model_validate(realism)
 
+        self._passthrough = condition == "clean" and realism is None
         self._telephony = condition in {"telephony", "realistic"}
         self._noise_enabled = condition in {"noisy", "realistic"} or self.realism.noise_rms is not None
         self._noise_rms = (
@@ -421,6 +421,13 @@ class AudioRealismProcessor:
             self.last_packet_lost = False
             self.last_acoustic_events = ()
             return b""
+
+        # Clean PCM16 is already in range. Avoid per-sample conversion on the send path.
+        if self._passthrough:
+            self.last_source_pcm = pcm if speech_active else bytes(len(pcm))
+            self._sample_cursor += len(pcm) // 2
+            self._processed_frames += 1
+            return pcm
 
         samples: array[int] = array("h")
         samples.frombytes(pcm)

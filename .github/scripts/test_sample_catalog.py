@@ -34,6 +34,16 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(ValueError):
                 validate([dict(self.entry, source=source)], self.root)
 
+    def test_single_line_fields_reject_trailing_newlines(self):
+        for change in (
+            {"owner": "@org/team\n"},
+            {"models": ["gpt-4\n"]},
+            {"guide": self.entry["guide"] + "\n"},
+            {"tests": ["examples/test.py\n"]},
+        ):
+            with self.subTest(change=change), self.assertRaises(ValidationError):
+                validate([{**self.entry, **change}], self.root)
+
     def test_rejects_invalid_metadata(self):
         for change in ({"review_by": "2026-02-30"}, {"guide": "https://developers.openai.com.evil/"},
                        {"tests": []}, {"owner": "unassigned"}, {"extra": True}):

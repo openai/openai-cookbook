@@ -86,6 +86,11 @@ If no tag fits, explain the gap in the PR and suggest a tag and the homepage top
 
 4. Review changed prose, code, links, and output for accuracy. Check that paths in `registry.yaml` resolve if you added or moved published content.
 
+Label each opening code fence with its language. For command examples, state
+the working directory or show how to get there from the repository root. Use
+`bash` for Bash commands and put plain output in a separate `text` block so
+readers can copy the commands on their own.
+
 Read credentials from environment variables such as `OPENAI_API_KEY`; never commit API keys, tokens, or other secrets. List required variables and setup steps in the example. If an example calls an external service, explain the dependency and any credentials or cost involved. Mock responses or make service-dependent cells clearly opt-in where practical.
 
 ## Open a pull request

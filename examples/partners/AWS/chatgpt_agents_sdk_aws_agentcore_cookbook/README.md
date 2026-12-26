@@ -134,8 +134,10 @@ The keys are not interchangeable:
 
 Install:
 
-- [Git](https://git-scm.com/downloads)
-- Node.js 24 or newer, including npm
+- [Git](https://git-scm.com/install/)
+- Python 3.11 or later for JupyterLab, notebook conversion, and `pip-audit`.
+  The agent itself also supports Python 3.10.
+- Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, including npm
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 - AWS CLI v2
 - `curl`
@@ -839,7 +841,7 @@ Stop only a process you recognize.
 
 ## Optional notebook and developer checks
 
-Launch the notebook from the repository root:
+Use Python 3.11 or later to launch the notebook from the repository root.
 
 ```bash
 uv run --project runtime-agent --locked --extra dev --env-file .env \
@@ -894,4 +896,4 @@ the MCP server and tunnel client with `Ctrl+C` when you finish testing.
 - [AWS IAM policy shapes](docs/aws-iam.md)
 - [Executable notebook](notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb)
 - [OpenAI Secure MCP Tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
-- [OpenAI Platform project roles](https://help.openai.com/en/articles/9186755-managing-your-work-in-the-api-platform-with-projects)
+- [OpenAI Platform project roles](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)

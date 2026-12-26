@@ -13,17 +13,21 @@
 
 """Run offline with uv run test_sev_bot.py from this directory."""
 
+import asyncio
+import json
 import os
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from examples.agents_api.apps.sev_bot import agent, main
+from examples.agents_api.apps.sev_bot import agent, alerts, main
 
 
 class AlertTests(unittest.TestCase):
@@ -63,7 +67,9 @@ class AlertTests(unittest.TestCase):
             ]
         }
 
-    def send(self, token="local-test"):
+    def send(self, token=None):
+        if token is None:
+            token = os.environ["ALERT_WEBHOOK_TOKEN"]
         return self.http.post(
             "/webhooks/alerts",
             json=self.payload,
@@ -87,9 +93,32 @@ class AlertTests(unittest.TestCase):
         self.sessions.create.assert_awaited_once()
         self.executor.assert_called_once()
 
+    def test_alerts_require_a_configured_token(self):
+        for token in (None, "", "   "):
+            with self.subTest(token=token):
+                if token is None:
+                    os.environ.pop("ALERT_WEBHOOK_TOKEN", None)
+                else:
+                    os.environ["ALERT_WEBHOOK_TOKEN"] = token
+                response = self.http.post("/webhooks/alerts", json=self.payload)
+                self.assertEqual(response.status_code, 500)
+                self.assertEqual(self.send(str(token)).status_code, 500)
+        self.assertFalse(self.bot.incidents)
+        self.sessions.create.assert_not_called()
+        self.executor.assert_not_called()
+        self.slack.post.assert_not_called()
+
     def test_invalid_token_never_starts_a_session(self):
         self.assertEqual(self.send("wrong").status_code, 401)
+        for headers in ({}, {"Authorization": b"Bearer \xff"}):
+            with self.subTest(headers=headers):
+                response = self.http.post(
+                    "/webhooks/alerts", content=b"invalid JSON", headers=headers
+                )
+                self.assertEqual(response.status_code, 401)
+        self.assertFalse(self.bot.incidents)
         self.sessions.create.assert_not_called()
+        self.executor.assert_not_called()
         self.slack.post.assert_not_called()
 
     def test_unknown_service_does_not_launch_sandbox(self):
@@ -112,6 +141,177 @@ class AlertTests(unittest.TestCase):
         self.assertNotIn("partial", self.slack.post.call_args.args[0])
         self.sessions.delete.assert_awaited_once_with("session")
         self.executor.return_value.remove.assert_called_once_with(force=True)
+
+
+class RollbackTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        client = AsyncMock()
+        self.sessions = client.beta.agents.sessions
+        self.slack = AsyncMock()
+        self.slack.post.return_value = {"ts": "1.0"}
+        self.history = Path(self.enterContext(TemporaryDirectory())) / "history.json"
+        self.bot = agent.IncidentBot(
+            client, slack=self.slack, history=[], history_path=self.history
+        )
+        self.alert = {"fingerprint": "retry", "labels": {"service": "checkout-api"}}
+        self.incident = self.bot.start_incident(self.alert)
+        self.incident.session_id = "old"
+        self.call = SimpleNamespace(
+            type="function_call",
+            name="propose_rollback",
+            turn_id="turn",
+            call_id="call",
+            arguments={
+                "service": "checkout-api",
+                "version": "2026.08.26.3",
+                "reason": "regression",
+            },
+        )
+        self.sessions.retrieve.return_value = SimpleNamespace(
+            id="old", required_actions=[self.call]
+        )
+        self.enterContext(patch.object(main.app.state, "bot", self.bot, create=True))
+        self.enterContext(patch.object(main, "verify_slack_request"))
+        self.http = TestClient(main.app)
+        self.addCleanup(self.http.close)
+
+    def approval_button(self):
+        for post in reversed(self.slack.post.call_args_list):
+            if blocks := post.kwargs.get("blocks"):
+                return blocks[1]["elements"][0]
+        self.fail("No approval posted")
+
+    def click(self, button):
+        payload = json.dumps({"actions": [button]})
+        return self.http.post("/slack/actions", data={"payload": payload}).status_code
+
+    async def fail_stream(self):
+        with patch.object(
+            self.bot, "_investigate", side_effect=RuntimeError("stream failed")
+        ):
+            with self.assertRaisesRegex(RuntimeError, "stream failed"):
+                await self.bot.investigate(self.incident)
+
+    def queue_retry(self):
+        tasks = BackgroundTasks()
+        reply = alerts.queue_alerts(self.bot, {"alerts": [self.alert]}, tasks)
+        self.assertEqual(reply["status"], "accepted")
+        return tasks
+
+    def prepare_replacement(self):
+        session = SimpleNamespace(
+            id="new",
+            required_actions=[self.call],
+            environment=SimpleNamespace(
+                type="self_hosted", id="env", remote_url="https://example.invalid"
+            ),
+        )
+        self.sessions.create.return_value = session
+        self.sessions.retrieve.return_value = session
+        self.enterContext(patch.object(agent, "start_executor"))
+
+        async def events():
+            await self.bot.request_approval("new")
+            yield SimpleNamespace(type="agent.session.idle")
+
+        self.sessions.stream = MagicMock()
+        self.sessions.stream.return_value.__aenter__.return_value = events()
+
+    async def test_approved_rollback_survives_stream_failure_and_resolution(self):
+        await self.bot.request_approval("old")
+        await self.bot.decide_rollback(self.incident.id, True, "call")
+        await self.fail_stream()
+        await self.bot.resolve(self.incident.id)
+        saved = json.loads(self.history.read_text())
+        self.assertEqual(
+            saved[0]["resolution"],
+            "Rollback to 2026.08.26.3 was approved; execution was not recorded.",
+        )
+
+    async def test_in_flight_rejection_cannot_overwrite_failure(self):
+        submitting = asyncio.Event()
+        finish = asyncio.Event()
+
+        async def submit(*args, **kwargs):
+            submitting.set()
+            await finish.wait()
+
+        await self.bot.request_approval("old")
+        self.sessions.events.create.side_effect = submit
+        async with asyncio.timeout(5), asyncio.TaskGroup() as tasks:
+            tasks.create_task(self.bot.decide_rollback(self.incident.id, False, "call"))
+            await submitting.wait()
+            tasks.create_task(self.fail_stream())
+            await asyncio.sleep(0)
+            finish.set()
+        self.assertEqual(self.incident.status, "failed")
+        self.assertEqual(self.incident.action["status"], "rejected")
+        self.prepare_replacement()
+        retry = self.queue_retry()
+        await retry()
+        self.assertFalse(
+            self.sessions.events.create.call_args.kwargs["events"][0]["success"]
+        )
+        self.assertEqual(self.incident.action["status"], "rejected")
+
+    async def test_malformed_slack_approval_never_submits(self):
+        await self.bot.request_approval("old")
+        button = self.approval_button()
+        approval = json.loads(button["value"])
+        for field in ("incident_id", "call_id", "proposal_id"):
+            for invalid in (None, 42, [], " "):
+                with self.subTest(field=field, invalid=invalid):
+                    value = json.dumps({**approval, field: invalid})
+                    self.assertEqual(self.click({**button, "value": value}), 400)
+        self.sessions.events.create.assert_not_awaited()
+
+    async def test_retry_during_delete_ignores_old_webhook_and_buttons(self):
+        await self.bot.request_approval("old")
+        old_button = self.approval_button()
+
+        async def delete(session_id):
+            self.retry = self.queue_retry()
+            await self.bot.request_approval(session_id)
+
+        self.sessions.delete.side_effect = delete
+        await self.fail_stream()
+        self.slack.post.assert_awaited_once()
+        self.assertIsNone(self.incident.action)
+        self.assertIsNone(self.incident.slack_approval_ts)
+
+        # Deliberately reuse both the call and turn IDs in a different session.
+        self.prepare_replacement()
+        await self.retry()
+        self.assertEqual(self.incident.status, "awaiting_approval")
+        new_button = self.approval_button()
+        with self.assertLogs(agent.logger, level="ERROR"):
+            self.assertEqual(self.click(old_button), 200)
+        self.sessions.events.create.assert_not_awaited()
+        self.assertEqual(self.click(new_button), 200)
+        self.sessions.events.create.assert_awaited_once()
+        self.assertEqual(self.incident.action["status"], "approved")
+
+    async def test_follow_up_retries_deletion_before_replacing_session(self):
+        await self.bot.request_approval("old")
+        self.sessions.delete.side_effect = [OSError("offline"), None]
+        await self.fail_stream()
+        self.assertIsNone(self.incident.session_id)
+        self.prepare_replacement()
+        await self.bot.investigate(self.incident, "Try again")
+        self.assertEqual(self.sessions.delete.await_count, 2)
+        self.assertEqual(self.incident.session_id, "new")
+        self.assertEqual(self.incident.status, "awaiting_approval")
+
+    async def test_failed_history_write_releases_pending_request(self):
+        await self.bot.request_approval("old")
+        with patch.object(agent, "save_history", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                await self.bot.resolve(self.incident.id)
+        self.assertIsNone(self.incident.action)
+        self.prepare_replacement()
+        retry = self.queue_retry()
+        await retry()
+        self.assertEqual(self.incident.status, "awaiting_approval")
 
 
 if __name__ == "__main__":

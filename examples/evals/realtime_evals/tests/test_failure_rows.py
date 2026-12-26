@@ -8,10 +8,14 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from crawl_harness.run_realtime_evals import build_failed_result as build_crawl_failed_result
+from crawl_harness.run_realtime_evals import (
+    build_failed_result as build_crawl_failed_result,
+)
 from run_harness.run_realtime_evals import build_failed_simulation_result
 from shared.result_types import EvalErrorInfo
-from walk_harness.run_realtime_evals import build_failed_result as build_walk_failed_result
+from walk_harness.run_realtime_evals import (
+    build_failed_result as build_walk_failed_result,
+)
 
 
 def test_crawl_failure_row_serializes_error_info() -> None:

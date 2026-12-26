@@ -81,6 +81,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             "amount": "10.00",
             "calculation": {
                 "line_items": [{"quantity": 2, "unit_price": "4.50"}],
+                "stated_subtotal": "9.00",
                 "shipping": "1.00",
                 "calculated_total": "10.00",
                 "difference": "0.00",
@@ -90,6 +91,159 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         report["calculation"]["line_items"][0]["quantity"] = 3
         with self.assertRaisesRegex(ValueError, "Invoice totals"):
             agent.validate_review(report, "invoice.txt")
+
+    def subtotal_report(self):
+        return {
+            "document": "invoice.txt",
+            "document_type": "invoice",
+            "policy_id": "AP-104",
+            "decision": "escalated",
+            "vendor": "Example Supply",
+            "amount": 110,
+            "issues": ["Printed subtotal $999 differs from $100 in line items."],
+            "recommendation": "Escalate for human review.",
+            "calculation": {
+                "line_items": [{"quantity": 2, "unit_price": 50}],
+                "stated_subtotal": 999,
+                "shipping": 10,
+                "calculated_total": 110,
+                "difference": 0,
+            },
+        }
+
+    def test_subtotal_discrepancy_requires_escalation(self):
+        report = self.subtotal_report()
+        for decision in ("ready_for_approval", "needs_info"):
+            with self.subTest(decision=decision), self.assertRaises(ValueError):
+                agent.validate_review(dict(report, decision=decision), "invoice.txt")
+        agent.validate_review(report, "invoice.txt")
+
+    def test_matching_fractional_line_items_can_be_ready(self):
+        report = self.subtotal_report()
+        report.update(amount=1.65, decision="ready_for_approval", issues=[])
+        report["calculation"].update(
+            line_items=[
+                {"quantity": 3, "unit_price": 0.15},
+                {"quantity": 2, "unit_price": "0.10"},
+            ],
+            stated_subtotal="0.65",
+            shipping=1,
+            calculated_total=1.65,
+        )
+        agent.validate_review(report, "invoice.txt")
+
+    def test_escalation_does_not_excuse_bad_arithmetic(self):
+        report = self.subtotal_report()
+        for total, difference in ((1009, -899), (110, -899)):
+            report["calculation"].update(calculated_total=total, difference=difference)
+            with (
+                self.subTest(total=total),
+                self.assertRaisesRegex(ValueError, "Invoice totals"),
+            ):
+                agent.validate_review(report, "invoice.txt")
+
+    def test_invalid_or_omitted_subtotal_is_a_report_error(self):
+        report = self.subtotal_report()
+        del report["calculation"]["stated_subtotal"]
+        with self.assertRaisesRegex(ValueError, "stated_subtotal"):
+            agent.validate_review(report, "invoice.txt")
+        for value in ("NaN", "Infinity", "not a number", True):
+            report["calculation"]["stated_subtotal"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                agent.validate_review(report, "invoice.txt")
+
+    def test_subtotal_discrepancy_survives_json_decoding(self):
+        report = self.subtotal_report()
+        path = self.inputs / "invoice.json"
+        # The default JSON decoder rounds this value to 100.0.
+        raw = json.dumps(report).replace(
+            '"stated_subtotal": 999', '"stated_subtotal": 100.000000000000001'
+        )
+        path.write_text(raw)
+        loaded = agent.load_review(path, "invoice.txt")
+        self.assertEqual(
+            loaded["calculation"]["stated_subtotal"], "100.000000000000001"
+        )
+        path.write_text(raw.replace('"escalated"', '"ready_for_approval"'))
+        with self.assertRaisesRegex(ValueError, "escalation"):
+            agent.load_review(path, "invoice.txt")
+
+    def test_invoice_rejects_overflow_and_rounded_arithmetic(self):
+        report = self.subtotal_report()
+        for price in ("1e9999999", "50.00000000000000000000000000001"):
+            report["calculation"]["line_items"][0]["unit_price"] = price
+            with (
+                self.subTest(price=price),
+                self.assertRaisesRegex(ValueError, "invoice.txt"),
+            ):
+                agent.validate_review(report, "invoice.txt")
+
+    def test_absent_printed_subtotal_needs_follow_up(self):
+        report = self.subtotal_report()
+        report["calculation"]["stated_subtotal"] = None
+        report["issues"] = ["The invoice has no printed subtotal."]
+        report["decision"] = "needs_info"
+        agent.validate_review(report, "invoice.txt")
+        report["decision"] = "ready_for_approval"
+        with self.assertRaises(ValueError):
+            agent.validate_review(report, "invoice.txt")
+
+    def test_nonzero_difference_requires_escalation(self):
+        report = self.subtotal_report()
+        for subtotal in (100, None):
+            for difference in (900, -10):
+                with self.subTest(subtotal=subtotal, difference=difference):
+                    report["calculation"].update(
+                        stated_subtotal=subtotal, difference=difference
+                    )
+                    report.update(
+                        amount=110 + difference, issues=["Incorrect amount due."]
+                    )
+                    agent.validate_review(report, "invoice.txt")
+                    for decision in ("needs_info", "ready_for_approval"):
+                        with self.assertRaisesRegex(ValueError, "escalation"):
+                            agent.validate_review(
+                                dict(report, decision=decision), "invoice.txt"
+                            )
+
+    async def test_subtotal_discrepancy_preserves_batch_and_activity(self):
+        (self.inputs / "invoice.txt").write_text(
+            "2 boxes at $50 each\nSubtotal: $999\nShipping: $10\nTotal amount due: $110"
+        )
+        (self.inputs / "contract.txt").write_text("Contract with unlimited liability")
+        self.events.__aiter__.return_value = [
+            SimpleNamespace(
+                type="agent.session.subagent.created", subagent=SimpleNamespace(id=name)
+            )
+            for name in ("invoice", "contract")
+        ] + [SimpleNamespace(type="agent.session.idle")]
+        invoice = self.subtotal_report()
+        contract = {
+            "document": "contract.txt",
+            "document_type": "contract",
+            "policy_id": "AP-104",
+            "decision": "escalated",
+            "issues": ["Unlimited liability."],
+            "recommendation": "Escalate for human review.",
+            "calculation": None,
+        }
+        container = MagicMock()
+
+        def launch(inputs, output, environment_id, remote_url):
+            (output / "contract.json").write_text(json.dumps(contract))
+            (output / "invoice.json").write_text(json.dumps(invoice))
+            (output / "summary.json").write_text(
+                json.dumps({"document_count": 2, "reviews": [contract, invoice]})
+            )
+            return container
+
+        self.executor.side_effect = launch
+        result = await agent.review_documents(self.inputs, self.output)
+        self.assertEqual(result["status"], "awaiting_approval")
+        self.assertEqual([r["report"] for r in result["reviews"]], [contract, invoice])
+        self.assertTrue((self.output / "review-activity.json").is_file())
+        container.remove.assert_called_once_with(force=True)
+        self.sessions.delete.assert_awaited_once_with("session")
 
     async def test_contract_review_and_cleanup(self):
         (self.inputs / "contract.txt").write_text("Example contract")

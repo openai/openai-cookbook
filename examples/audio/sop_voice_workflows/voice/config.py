@@ -3,6 +3,8 @@
 import json
 import os
 
+LIVE_MODEL = "gpt-live-1.2"
+
 
 def api_key():
     key = os.environ.get("OPENAI_API_KEY", "").strip()

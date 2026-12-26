@@ -21,7 +21,14 @@ import {
   Trash2,
 } from "lucide-react";
 import openaiLogo from "./openai-logomark.svg";
-import { errorLabel, eventStatus, runList } from "./runList.js";
+import {
+  errorLabel,
+  eventStatus,
+  findSessionByUrlState,
+  runList,
+  sessionTraceId,
+  sessionUrlPatch,
+} from "./runList.js";
 import "./styles.css";
 
 const views = ["apps", "traces", "logs", "system"];
@@ -78,7 +85,8 @@ function rangeParamFromHours(hours) {
 
 function readUrlState() {
   const url = new URL(window.location.href);
-  const view = normalizeView(url.hash.replace("#", ""));
+  const hasRunLink = url.searchParams.get("trace_id") || url.searchParams.get("session_id");
+  const view = !url.hash && hasRunLink ? "traces" : normalizeView(url.hash.replace("#", ""));
   const appId = url.searchParams.get("app_id") || "";
   const appTab = view === "apps" ? normalizeAppTab(url.searchParams.get("tab") || (appId ? "overview" : "")) : "list";
   return {
@@ -178,40 +186,6 @@ async function writeClipboardText(text) {
   return false;
 }
 
-function sessionTraceId(session) {
-  return session?.trace_id || session?.traceId || session?.metadata?.trace_id || session?.metadata?.traceId || "";
-}
-
-function findSessionByTraceId(sessions, traceId) {
-  if (!traceId) return null;
-  return sessions.find((session) => sessionTraceId(session) === traceId) || null;
-}
-
-function sessionUrlPatch(session) {
-  if (!session) return { traceId: null, sessionId: null, eventId: null };
-  const traceId = sessionTraceId(session);
-  return {
-    traceId: traceId || null,
-    sessionId: traceId ? null : session.id || runId(session),
-    eventId: null,
-  };
-}
-
-function findSessionByUrlState(sessions, urlState) {
-  if (urlState.traceId) {
-    const session = findSessionByTraceId(sessions, urlState.traceId);
-    if (session) return session;
-  }
-  if (!urlState.sessionId) return null;
-  return sessions.find((session) => sessionMatchesId(session, urlState.sessionId)) || null;
-}
-
-function sessionMatchesId(session, value) {
-  const id = String(value || "");
-  if (!id) return false;
-  return [session?.id, session?.expense_id, runId(session)].filter(Boolean).some((candidate) => String(candidate) === id);
-}
-
 function findDeploymentByAppId(deployments, appId) {
   if (!appId) return null;
   return deployments.find((item) => [item.id, item.name, item.project_id].filter(Boolean).includes(appId)) || null;
@@ -267,8 +241,9 @@ function App() {
   const [deployments, setDeployments] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
+  const [runLink, setRunLink] = useState(readUrlState);
   const [errorsOnly, setErrorsOnly] = useState(false);
-  const [timelineEvents, setTimelineEvents] = useState([]);
+  const [timeline, setTimeline] = useState(null);
   const [containers, setContainers] = useState([]);
   const [containerCounts, setContainerCounts] = useState({});
   const [appDocs, setAppDocs] = useState(null);
@@ -298,11 +273,14 @@ function App() {
 
   const runSessions = currentView === "traces" ? sessions : deploymentSessions;
   const { sessions: visibleRunSessions, selectedSession, errorRunCount } = useMemo(
-    () => runList(runSessions, selectedSessionId, errorsOnly),
-    [runSessions, selectedSessionId, errorsOnly],
+    () => runList(runSessions, selectedSessionId, errorsOnly, runLink),
+    [runSessions, selectedSessionId, errorsOnly, runLink],
   );
 
-  const runEvents = timelineEvents;
+  // Keep the previous turn's events out of the UI while its replacement loads.
+  const runEvents = timeline && timeline.id === selectedSession?.id && timeline.traceId === sessionTraceId(selectedSession)
+    ? timeline.events
+    : [];
 
   const selectedEvent = useMemo(
     () => runEvents.find((event, index) => eventKey(event, index) === selectedEventKey) || runEvents[0] || null,
@@ -400,6 +378,7 @@ function App() {
     const urlState = readUrlState();
     // History navigation should open the requested run, even when it is clean.
     updateErrorsOnly(false);
+    updateSelectedSessionId(null, urlState);
     const nextView = urlState.view;
     const nextAppTab = nextView === "apps" ? urlState.appTab : "list";
     currentViewRef.current = nextView;
@@ -463,33 +442,36 @@ function App() {
       setContainers(containerPayload.containers);
     }
 
-    const sessionsPayload = await api("/api/sessions");
+    const { traceId } = readUrlState();
+    const query = traceId ? `?trace_id=${encodeURIComponent(traceId)}` : "";
+    const sessionsPayload = await api(`/api/sessions${query}`);
+    const runUrl = readUrlState();
+    if (runUrl.traceId !== traceId) return;
     const nextSessions = sessionsPayload.sessions;
     setSessions(nextSessions);
-    // A selection can change while the requests above are in flight.
-    const runUrl = readUrlState();
     const filterActive = errorsOnlyRef.current;
     const wantsSpecificRun = Boolean(runUrl.traceId || runUrl.sessionId);
-    const activeSessions = currentViewRef.current === "traces" || (wantsSpecificRun && !filterActive)
+    const activeSessions = currentViewRef.current === "traces" || (wantsSpecificRun && !runUrl.appId && !filterActive)
       ? nextSessions
       : latestDeployment
       ? nextSessions.filter((session) => session.deployment_id === latestDeployment.id)
       : nextSessions;
-    const selectedByUrl = findSessionByUrlState(activeSessions, runUrl);
+    const selectedByUrl = filterActive && findSessionByUrlState(activeSessions, runUrl);
     const { selectedSession: nextSelected } = runList(
       activeSessions,
-      selectedByUrl?.id || selectedSessionIdRef.current,
+      selectedSessionIdRef.current,
       filterActive,
+      runUrl,
     );
-    updateSelectedSessionId(nextSelected?.id || null);
     const replaceSelection = filterActive && (!selectedByUrl || selectedByUrl !== nextSelected);
+    updateSelectedSessionId(nextSelected?.id || null, replaceSelection ? null : runUrl);
     if (replaceSelection || (currentViewRef.current === "traces" && !wantsSpecificRun && nextSelected)) {
       writeUrlState(sessionUrlPatch(nextSelected), { replace: true });
     }
     if (nextSelected) {
       await loadTimeline(nextSelected, { eventId: replaceSelection ? "" : runUrl.eventId });
     } else {
-      setTimelineEvents([]);
+      setTimeline(null);
       setSelectedEventKey(null);
     }
 
@@ -504,14 +486,15 @@ function App() {
     }
   }
 
-  function updateSelectedSessionId(sessionId) {
+  function updateSelectedSessionId(sessionId, link = null) {
     if (selectedSessionIdRef.current !== sessionId) {
       timelineRequest.current = null;
-      setTimelineEvents([]);
+      setTimeline(null);
       setSelectedEventKey(null);
     }
     selectedSessionIdRef.current = sessionId;
     setSelectedSessionId(sessionId);
+    setRunLink(link);
   }
 
   function updateErrorsOnly(active) {
@@ -637,7 +620,7 @@ function App() {
     if (nextSession) {
       await loadTimeline(nextSession);
     } else {
-      setTimelineEvents([]);
+      setTimeline(null);
     }
     switchView("apps", {
       appTab: "runs",
@@ -722,7 +705,7 @@ function App() {
       setDeployment(null);
       setProject(null);
       updateSelectedSessionId(null);
-      setTimelineEvents([]);
+      setTimeline(null);
       setContainers([]);
     }
     await refreshAll();
@@ -764,10 +747,13 @@ function App() {
     const traceId = sessionTraceId(activeSession);
     let request = timelineRequest.current;
     if (!request || request.id !== activeSession.id || request.traceId !== traceId) {
+      const deploymentId = encodeURIComponent(activeSession.deployment_id);
+      const runId = encodeURIComponent(activeSession.expense_id);
+      const query = traceId ? `?trace_id=${encodeURIComponent(traceId)}` : "";
       request = {
         id: activeSession.id,
         traceId,
-        timeline: api(`/api/sessions/${activeSession.deployment_id}/${activeSession.expense_id}/timeline`),
+        timeline: api(`/api/sessions/${deploymentId}/${runId}/timeline${query}`),
         detail: deployment?.id !== activeSession.deployment_id
           ? api(`/api/deployments/${activeSession.deployment_id}`)
           : null,
@@ -776,15 +762,15 @@ function App() {
     }
     request.eventId = eventId;
     try {
-      const [timeline, detailPayload] = await Promise.all([request.timeline, request.detail]);
+      const [payload, detailPayload] = await Promise.all([request.timeline, request.detail]);
       if (request !== timelineRequest.current) return;
       if (detailPayload) {
         setDeployment(detailPayload.deployment);
         setProject(detailPayload.project);
         deploymentIdRef.current = detailPayload.deployment.id;
       }
-      setTimelineEvents(timeline.events);
-      setSelectedEventKey(eventKeyFromUrlId(timeline.events, request.eventId));
+      setTimeline({ id: request.id, traceId: request.traceId, events: payload.events });
+      setSelectedEventKey(eventKeyFromUrlId(payload.events, request.eventId));
     } finally {
       if (request === timelineRequest.current) timelineRequest.current = null;
     }
@@ -800,14 +786,20 @@ function App() {
         appTab: currentViewRef.current === "apps" ? currentAppTabRef.current : null,
         ...sessionUrlPatch(session),
       });
-      await loadTimeline(session);
+      if (runLink?.traceId) {
+        await refreshAll();
+      } else {
+        await loadTimeline(session);
+      }
     }
   }
 
   function selectTimelineEvent(event, index) {
     const key = eventKey(event, index);
     setSelectedEventKey(key);
-    writeUrlState({ eventId: eventUrlId(event, index) });
+    const patch = sessionUrlPatch(selectedSession, eventUrlId(event, index));
+    setRunLink(patch);
+    writeUrlState(patch);
   }
 
   function selectRunActivityRange(hours) {
@@ -999,13 +991,14 @@ function App() {
                 {currentAppTab === "runs" && (
                   <>
                     <RunsPanel
+                      hasRunLink={Boolean(runLink?.traceId || runLink?.sessionId)}
                       selectedSession={selectedSession}
                       sessions={visibleRunSessions}
                       errorsOnly={errorsOnly}
                       errorRunCount={errorRunCount}
                       onToggleErrorsOnly={toggleErrorsOnly}
                       events={runEvents}
-                      allEvents={timelineEvents}
+                      allEvents={runEvents}
                       selectedEvent={selectedEvent}
                       onSelectEvent={selectTimelineEvent}
                       onSelectSession={(sessionId) => selectSession(sessionId).catch((err) => showError("Run error", err))}
@@ -1049,13 +1042,14 @@ function App() {
           <>
             <RunsPanel
               eyebrow="Traces"
+              hasRunLink={Boolean(runLink?.traceId || runLink?.sessionId)}
               selectedSession={selectedSession}
               sessions={visibleRunSessions}
               errorsOnly={errorsOnly}
               errorRunCount={errorRunCount}
               onToggleErrorsOnly={toggleErrorsOnly}
               events={runEvents}
-              allEvents={timelineEvents}
+              allEvents={runEvents}
               selectedEvent={selectedEvent}
               onSelectEvent={selectTimelineEvent}
               onSelectSession={(sessionId) => selectSession(sessionId).catch((err) => showError("Run error", err))}
@@ -2070,6 +2064,7 @@ function RunsPanel({
   errorRunCount,
   onToggleErrorsOnly,
   eyebrow = "Traces",
+  hasRunLink,
   selectedSession,
   sessions,
   events,
@@ -2102,7 +2097,7 @@ function RunsPanel({
 
   useEffect(() => {
     setCollapsedTraceNodes(new Set());
-  }, [selectedSession?.id]);
+  }, [selectedSession?.id, traceId]);
 
   function toggleTraceNode(nodeId) {
     setCollapsedTraceNodes((collapsed) => {
@@ -2244,7 +2239,9 @@ function RunsPanel({
           })
         ) : (
           <div className="run-empty">
-            {errorsOnly && !selectedSession ? "No runs with errors." : "No events recorded for this run."}
+            {errorsOnly && !selectedSession ? "No runs with errors."
+              : hasRunLink && !selectedSession ? "Trace unavailable. Choose another run."
+              : "No events recorded for this run."}
           </div>
         )}
       </div>
@@ -2486,6 +2483,7 @@ function findTraceId(selectedSession, traceEvents) {
 function SessionSelect({ sessions, selectedSession, onSelectSession }) {
   return (
     <select value={selectedSession?.id || ""} onChange={(event) => onSelectSession(event.target.value)}>
+      {!selectedSession && sessions.length > 0 && <option value="" disabled>Choose a run</option>}
       {sessions.length ? (
         sessions.map((session) => (
           <option key={session.id} value={session.id}>

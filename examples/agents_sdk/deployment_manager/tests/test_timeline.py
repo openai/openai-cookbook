@@ -37,16 +37,41 @@ class RepeatedRunTests(unittest.TestCase):
             }
         )
 
-    def test_link_to_earlier_turn_keeps_card_and_events_together(self):
+    def client(self, *other_deployments):
         manager = Store(Path(self.project.path) / "store.json")
         manager.upsert_project(self.project)
         manager.upsert_deployment(self.deployment)
+        for deployment in other_deployments:
+            manager.upsert_deployment(deployment)
         with (
             patch("app.store.Store", return_value=manager),
             patch("app.trace_store.TraceStore", return_value=self.store),
         ):
-            client = run_module("app.main")["app"].test_client()
+            return run_module("app.main")["app"].test_client()
 
+    def test_session_lists_sort_by_instant_across_offsets_and_deployments(self):
+        client = self.client(self.deployment.model_copy(update={"id": "other"}))
+        self.record("trace_start", "earlier", "2026-12-24T11:00:00+02:00")
+        self.record("trace_start", "later", "2026-12-24T09:01:00Z")
+        self.record("trace_start", "unknown", "invalid")
+        self.store.ingest(
+            {
+                "event": "trace_start",
+                "deployment_id": "other",
+                "received_at": "2026-12-24T04:00:30-05:00",
+                "payload": {"object": "trace", "id": "middle"},
+            }
+        )
+        for path, expected in (
+            ("/api/sessions", ["later", "middle", "earlier", "unknown"]),
+            ("/api/deployments/deployment/sessions", ["later", "earlier", "unknown"]),
+        ):
+            with self.subTest(path=path):
+                rows = client.get(path).json["sessions"]
+                self.assertEqual([r["trace_id"] for r in rows], expected)
+
+    def test_link_to_earlier_turn_keeps_card_and_events_together(self):
+        client = self.client()
         self.record(
             "trace_start", "first", "2026-12-24T09:00:00+00:00", group_id="chat"
         )

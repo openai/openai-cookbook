@@ -25,6 +25,7 @@ from .store import Store
 from .timeline import (
     docker_containers,
     list_sessions,
+    session_sort_key,
     timeline_for_session,
 )
 from .trace_store import TraceStore
@@ -363,20 +364,10 @@ def sessions() -> Response:
         if project is None:
             continue
         sessions.extend(
-            session.model_dump()
-            for session in list_sessions(
-                project, deployment, TRACE_STORE, preferred_trace_id=trace_id
-            )
+            list_sessions(project, deployment, TRACE_STORE, preferred_trace_id=trace_id)
         )
-    return jsonify(
-        {
-            "sessions": sorted(
-                sessions,
-                key=lambda session: str(session.get("updated_at") or ""),
-                reverse=True,
-            )
-        }
-    )
+    sessions.sort(key=session_sort_key, reverse=True)
+    return jsonify({"sessions": [session.model_dump() for session in sessions]})
 
 
 @app.get("/api/sessions/<deployment_id>/<expense_id>/timeline")

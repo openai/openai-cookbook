@@ -13,6 +13,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .start_manager import _valid_port
+else:  # Invoked directly by make deploy.
+    from start_manager import _valid_port
+
 DEFAULT_MANAGER_PORT = 8732
 # Start is synchronous. Allow for Docker build (180s), run (30s), health
 # checks (30s), inspection, log collection and cleanup.
@@ -24,8 +29,10 @@ def main() -> int:
         description="Deploy a local Agents SDK project through the Deployment Manager."
     )
     parser.add_argument("project_path", nargs="?", default=os.getcwd())
-    parser.add_argument("--manager-port", type=int, default=DEFAULT_MANAGER_PORT)
-    parser.add_argument("--app-port", type=int)
+    parser.add_argument(
+        "--manager-port", type=_valid_port, default=DEFAULT_MANAGER_PORT
+    )
+    parser.add_argument("--app-port", type=_valid_port)
     parser.add_argument("--name")
     parser.add_argument("--sandbox-backend", default="docker")
     parser.add_argument(
@@ -157,8 +164,12 @@ def ensure_deployment(
     app_port: int | None,
     deployment_name: str | None,
 ) -> dict[str, Any]:
+    port = app_port if app_port is not None else project.get("port", 8421)
+    try:
+        port = _valid_port(str(port))
+    except argparse.ArgumentTypeError as exc:
+        raise SystemExit(f"Invalid deployment port: {exc}") from exc
     deployments = get_json(manager_url, "/api/deployments")["deployments"]
-    port = app_port or int(project.get("port") or 8421)
     for deployment in reversed(deployments):
         if (
             deployment.get("project_id") == project["id"]

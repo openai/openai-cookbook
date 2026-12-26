@@ -114,10 +114,11 @@ async def generate(args: argparse.Namespace) -> None:
         or manifest.resolve() == args.source_csv.resolve()
     ):
         raise ValueError("Use a separate .csv file for replay.")
-    relative_dir = output_dir.relative_to(manifest.parent.resolve())
+    relative_dir = output_dir.relative_to(manifest.parent.resolve(), walk_up=True)
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("Install FFmpeg before generating phone audio.")
     output_dir.mkdir(parents=True, exist_ok=True)
+    manifest.parent.mkdir(parents=True, exist_ok=True)
     names = [f"{case}.wav" for case in dataset["example_id"]]
     for target in [manifest, *(output_dir / name for name in names)]:
         if target.is_symlink() or (target.exists() and not target.is_file()):

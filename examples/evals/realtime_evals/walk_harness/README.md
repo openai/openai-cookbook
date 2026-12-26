@@ -31,4 +31,4 @@ uv run --locked --no-dev python walk_harness/run_realtime_evals.py --live \
   --data-csv "$work/replay.csv" --max-examples 1
 ```
 
-Listen to `$work/audio/cs_001.wav` and check the saved result. The generator processes every row of its input. Give it a fresh output directory under the manifest's parent. Existing targets require `--overwrite`, which regenerates all selected recordings. Keep files private and delete the temporary directory and the generated results after review.
+Listen to `$work/audio/cs_001.wav` and check the saved result. The generator processes every row of its input. Choose a fresh audio directory. The generator writes paths relative to the manifest's directory. For example, with `--output-dir audio` and `--output-csv manifests/replay.csv`, the first path is `../audio/cs_001.wav`. Existing targets require `--overwrite`, which regenerates all selected recordings. Keep files private and delete the temporary directory and the generated results after review.

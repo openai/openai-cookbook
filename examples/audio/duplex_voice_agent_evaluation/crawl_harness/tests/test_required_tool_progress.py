@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from itertools import permutations
+
 import pytest
 
-from shared.grading.scoring import EvalResult, build_result
+from shared.grading.scoring import EvalResult, build_result, unique_tool_invocations
 from shared.observability.timeline import Timeline
 from shared.scenarios import Scenario
 from shared.single_turn.grading import grade_single_turn_example
@@ -109,6 +111,104 @@ def test_duplicate_terminal_projections_do_not_satisfy_repeated_requirements() -
     assert [task["tool_call_coverage"] for task in tasks] == [0.0, 0.5, 0.5]
     assert [len(task["new_matched_tool_calls"]) for task in tasks] == [0, 1, 0]
     assert [len(task["tool_calls"]) for task in tasks] == [0, 1, 1]
+
+
+def _generated_action(offset_ms: int) -> dict:
+    return {
+        "type": "response.output_item.done",
+        "offset_ms": offset_ms,
+        "item": {
+            "type": "function_call",
+            "name": "record_action",
+            "call_id": "action-0",
+            "status": "completed",
+            "arguments": '{"value":2}',
+        },
+    }
+
+
+@pytest.mark.parametrize("execution_first", [False, True])
+@pytest.mark.parametrize("output", [{"recorded": True}, [], {}, "", False, 0])
+def test_split_result_keeps_execution_time_and_matches_once(execution_first: bool, output: object) -> None:
+    execution = {
+        "type": "tool.completed",
+        "offset_ms": 50 if execution_first else 150,
+        "name": "record_action",
+        "call_id": "action-0",
+        "result": output,
+    }
+    generated = _generated_action(150 if execution_first else 50)
+    events = [execution, generated] if execution_first else [generated, execution]
+    timeline = _timeline_from_events(events)
+    original = timeline.agent_events.copy()
+
+    result = build_result(
+        _scenario(required_count=1),
+        timeline,
+        caller_mode="offline_fixture",
+        termination_reason="response_completed",
+        turn_metrics=_turns(),
+    )
+
+    (invocation,) = unique_tool_invocations(timeline.agent_events)
+    assert invocation.event_type == "tool.completed"
+    assert invocation.timestamp_ms == execution["offset_ms"]
+    assert invocation.arguments == {"value": 2}
+    assert invocation.result == output
+    assert timeline.agent_events == original
+    assert result.efficiency_metrics["tool_event_count"] == 2
+    assert result.efficiency_metrics["unique_tool_invocation_count"] == 1
+    assert result.task_metrics["matched_tool_call_count"] == 1
+    assert result.efficiency_metrics["matched_tool_call_count"] == 1
+    assert result.efficiency_metrics["unexpected_completed_tool_invocation_count"] == 0
+    assert result.turn_metrics[0]["task"]["tool_call_coverage"] == (0.0 if execution_first else 1.0)
+
+
+@pytest.mark.parametrize("arguments", [{}, {"value": 3}])
+@pytest.mark.parametrize("order", list(permutations(range(3))))
+def test_execution_arguments_override_generated_arguments(arguments: dict, order: tuple[int, ...]) -> None:
+    partial = {
+        "type": "tool.completed",
+        "offset_ms": 150,
+        "name": "record_action",
+        "call_id": "action-0",
+        "result": {"recorded": True},
+    }
+    complete = {**partial, "offset_ms": 250, "arguments": arguments}
+    projections = [_generated_action(50), partial, complete]
+    timeline = _timeline_from_events([projections[index] for index in order])
+    (invocation,) = unique_tool_invocations(timeline.agent_events)
+    assert invocation.arguments == arguments
+    assert invocation.result == complete["result"]
+    assert invocation.timestamp_ms == complete["offset_ms"]
+
+    result = build_result(
+        _scenario(required_count=1),
+        timeline,
+        caller_mode="offline_fixture",
+        termination_reason="response_completed",
+    )
+
+    assert result.efficiency_metrics["unique_tool_invocation_count"] == 1
+    assert result.efficiency_metrics["matched_tool_call_count"] == 0
+    assert result.efficiency_metrics["unexpected_completed_tool_invocation_count"] == 1
+
+
+def test_failure_keeps_its_error_and_cannot_borrow_completed_arguments() -> None:
+    failed = {"type": "tool.failed", "name": "record_action", "call_id": "action-0"}
+    timeline = _timeline_from_events(
+        [
+            _generated_action(50),
+            {**failed, "offset_ms": 150, "error": "Timed out"},
+            {**failed, "offset_ms": 250, "arguments": {"value": 3}},
+        ]
+    )
+
+    completed, failure = unique_tool_invocations(timeline.agent_events)
+    assert completed.arguments == {"value": 2}
+    assert failure.arguments == {"value": 3}
+    assert failure.error == "Timed out"
+    assert failure.timestamp_ms == 150
 
 
 def test_tool_progress_does_not_use_arguments_from_a_later_projection() -> None:
@@ -233,13 +333,17 @@ def test_called_and_completed_projections_match_only_one_required_any_call() -> 
     assert result.efficiency_metrics["seconds_to_requirements"] is None
 
 
-def _score_events(required: list[dict], events: list[dict]) -> EvalResult:
+def _timeline_from_events(events: list[dict]) -> Timeline:
     timeline = Timeline()
     for event in events:
         timeline.apply_event(event)
+    return timeline
+
+
+def _score_events(required: list[dict], events: list[dict]) -> EvalResult:
     return build_result(
         _scenario_with_tools(required),
-        timeline,
+        _timeline_from_events(events),
         caller_mode="offline_fixture",
         termination_reason="response_completed",
         turn_metrics=_turns(),

@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from editing_harness import run_imagegen_evals as editing
 from generation_harness import run_imagegen_evals as generation
+from shared.reporting import save_results
 from vision_harness.graders import LLMajRubricGrader, rubric_scores
 from vision_harness.io import image_to_data_url
 from vision_harness.runners import ImageEditRunner
@@ -104,6 +105,30 @@ class ImageEvalsTest(unittest.TestCase):
             ["run_imagegen_evals.py", "--results-dir", str(self.output), *args],
         ):
             module.main()
+
+    def test_save_results_preserves_fields_first_seen_in_later_rows(self):
+        rows = [
+            {"id": "first"},
+            {"id": "second", "scores": {"passed": True, "quality": 0}},
+            {"id": "third", "scores": {"quality": 4}, "details": {"count": 2}},
+        ]
+        save_results(self.output, rows)
+        self.assertEqual(json.loads((self.output / "results.json").read_text()), rows)
+        with (self.output / "results.csv").open(newline="", encoding="utf-8") as report:
+            reader = csv.DictReader(report)
+            self.assertEqual(reader.fieldnames, ["id", "scores", "details"])
+            first, second, third = reader
+        self.assertEqual(first["scores"], "")
+        self.assertEqual(first["details"], "")
+        self.assertEqual(second["details"], "")
+        self.assertEqual(json.loads(second["scores"]), rows[1]["scores"])
+        self.assertEqual(json.loads(third["scores"]), rows[2]["scores"])
+        self.assertEqual(json.loads(third["details"]), rows[2]["details"])
+
+        summary = json.loads((self.output / "summary.json").read_text())
+        self.assertEqual(summary["total_examples"], 3)
+        self.assertEqual(summary["passed_pass_rate"], 1.0)
+        self.assertEqual(summary["quality_avg"], 2.0)
 
     def results(self, count):
         (folder,) = self.output.iterdir()

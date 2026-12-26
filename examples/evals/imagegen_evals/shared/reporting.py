@@ -46,7 +46,8 @@ def save_results(run_dir: Path, results: list[dict[str, Any]]) -> dict[str, Any]
         encoding="utf-8",
     )
     with (run_dir / "results.csv").open("w", newline="", encoding="utf-8") as csv_file:
-        writer = csv.DictWriter(csv_file, fieldnames=list(results[0]))
+        fields = list(dict.fromkeys(key for row in results for key in row))
+        writer = csv.DictWriter(csv_file, fieldnames=fields)
         writer.writeheader()
         for row in results:
             writer.writerow(

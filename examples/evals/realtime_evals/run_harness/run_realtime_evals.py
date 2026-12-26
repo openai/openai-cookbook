@@ -17,6 +17,7 @@ import concurrent.futures
 import json
 import sys
 from contextlib import AsyncExitStack
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, cast
 
@@ -167,7 +168,8 @@ def load_simulation_index(path: Path) -> pd.DataFrame:
 
 def load_simulation(path: Path, expected_id: str | None = None) -> Dict[str, Any]:
     """Enforce the same identity and audio format for offline and paid runs."""
-    simulation = json.loads(path.read_text(encoding="utf-8"))
+    source = path.read_text(encoding="utf-8")
+    simulation = json.loads(source)
     if not isinstance(simulation, dict):
         raise ValueError(f"Simulation file must contain an object: {path}")
     if (
@@ -194,7 +196,27 @@ def load_simulation(path: Path, expected_id: str | None = None) -> Dict[str, Any
         raise ValueError("chunk_ms must be a positive integer.")
     if not isinstance(audio.get("real_time", False), bool):
         raise ValueError("real_time must be a boolean.")
+    # Only expectations need exact decimals. Keep ordinary floats in the
+    # session settings and mock outputs sent to the SDK.
+    if "expected_tool_call" in simulation:
+        simulation["expected_tool_call"] = json.loads(source, parse_float=Decimal)[
+            "expected_tool_call"
+        ]
     return simulation
+
+
+def _expected_args_json(value: Any) -> str:
+    """Emit decimal literals as JSON numbers, retaining the type used for grading."""
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, dict):
+        fields = [
+            f"{json.dumps(k)}: {_expected_args_json(v)}" for k, v in value.items()
+        ]
+        return "{" + ", ".join(fields) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join([_expected_args_json(item) for item in value]) + "]"
+    return json.dumps(value)
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
@@ -584,7 +606,7 @@ async def run_simulation(
     expected_tool_name = str(expected_tool_call.get("name", "")).strip()
     expected_tool_args = expected_tool_call.get("arguments", {})
     expected_tool_args_text = (
-        json.dumps(expected_tool_args) if expected_tool_args else ""
+        _expected_args_json(expected_tool_args) if expected_tool_args != {} else ""
     )
     expected_tool = ExpectedToolCall(
         name=expected_tool_name, arguments_json=expected_tool_args_text

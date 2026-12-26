@@ -11,8 +11,8 @@ for other ways to connect audio.
 
 ## Run locally
 
-Use desktop Chrome and Node.js 26 with npm. From the repository root,
-install the OpenAI SDK, React, TypeScript 7, Vite and the other dependencies.
+Use desktop Chrome and Node.js 22, 24, or 26 with npm. On Node.js 22,
+Vite requires 22.12.0 or later. Install the dependencies from the repository root.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/browser-translation-demo
@@ -31,6 +31,10 @@ npm start
 Vite builds both pages into `dist/`. Node runs the TypeScript server
 directly. During development, use `npm run dev` for Vite's dev server and
 React Fast Refresh. Both commands use the same local `/session` handler.
+
+The [Dockerfile](Dockerfile) defaults to Node.js 26. To build with Node.js
+22 or 24, pass `--build-arg NODE_VERSION=22` or `--build-arg NODE_VERSION=24`
+to `docker build`.
 
 Keep the server on its default loopback address. The demo has no user
 authentication or spending limits. Live translation and transcription use
@@ -79,7 +83,7 @@ the tab picker and use a local WebRTC peer to check captions, audio
 mixing and cleanup. They also cover denied permission, missing audio,
 cancellation and session errors.
 [CI](../../../../.github/workflows/validate-browser-translation.yml) runs
-both checks.
+the full suite on all three supported Node.js versions.
 
 To start one **paid** WebSocket translation session, run the next command.
 

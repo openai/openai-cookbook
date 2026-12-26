@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import test from "node:test";
-import { chromium } from "playwright-core";
+import { after, before, describe, test } from "node:test";
+import { type Browser, chromium, type Page } from "playwright-core";
 import { buildServer } from "../src/server.ts";
 
-test("browser translation without external requests", { timeout: 45_000 }, async (t) => {
+describe("browser translation without external requests", { timeout: 45_000 }, () => {
   let sessions = 0;
   const success = () => Response.json({ value: "ek_test" });
   let respond = async () => success();
@@ -17,85 +17,102 @@ test("browser translation without external requests", { timeout: 45_000 }, async
       return respond();
     },
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  t.after(() => {
+  let browser: Browser;
+  let page: Page;
+  let origin: string;
+  let capture: Awaited<ReturnType<typeof mockPicker>>;
+  const errors: string[] = [];
+
+  before(async () => {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    origin = `http://127.0.0.1:${address.port}`;
+    // A fake device grant lets headless Chromium gather loopback ICE candidates.
+    browser = await chromium.launch({
+      args: ["--use-fake-device-for-media-stream", "--allow-loopback-in-peer-connection"],
+      timeout: 10_000,
+    });
+    const context = await browser.newContext({ permissions: ["microphone"] });
+    context.setDefaultTimeout(8000);
+    context.on("weberror", (event) => errors.push(event.error().message));
+    await context.route("**/*", (route) => {
+      if (new URL(route.request().url()).origin === origin) return route.continue();
+      errors.push("Unexpected external request");
+      return route.abort();
+    });
+
+    page = await context.newPage();
+    await page.goto(origin);
+    assert.equal(await page.inputValue("#targetLanguage"), "es");
+    assert.equal(await page.innerText("#mixValue"), "85% translated");
+    assert.ok(await page.locator("#startButton").evaluate((el) => el.scrollWidth <= el.clientWidth));
+    capture = await mockPicker();
+  });
+
+  after(async () => {
     session.resolve(success());
     server.close();
     server.closeAllConnections();
-  });
-  const address = server.address();
-  assert.ok(address && typeof address !== "string");
-  const origin = `http://127.0.0.1:${address.port}`;
-  // A fake device grant lets headless Chromium gather loopback ICE candidates.
-  const browser = await chromium.launch({
-    args: ["--use-fake-device-for-media-stream", "--allow-loopback-in-peer-connection"],
-    timeout: 10_000,
-  });
-  t.after(() => browser.close());
-  const page = await browser.newPage({ permissions: ["microphone"] });
-  page.setDefaultTimeout(8000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/*", (route) => {
-    if (new URL(route.request().url()).origin === origin) return route.continue();
-    errors.push("Unexpected external request");
-    return route.abort();
+    await browser?.close();
   });
 
-  await t.test("plays the bundled English recording with captions", async () => {
-    await page.goto(`${origin}/source.html`);
-    await page.click("#playButton");
-    await page.waitForFunction(() => {
+  test("plays the bundled English recording with captions", async (t) => {
+    const sample = await page.context().newPage();
+    t.after(() => sample.close());
+    await sample.goto(`${origin}/source.html`);
+    await sample.click("#playButton");
+    await sample.waitForFunction(() => {
       const audio = document.querySelector<HTMLAudioElement>("#sourceAudio");
       return audio?.loop && audio.currentTime > 0 && document.querySelector("#caption")?.textContent;
     });
-    await page.click("#stopSourceButton");
-    assert.ok(await page.evaluate(() => document.querySelector<HTMLAudioElement>("#sourceAudio")?.paused));
+    await sample.click("#stopSourceButton");
+    assert.ok(await sample.evaluate(() => document.querySelector<HTMLAudioElement>("#sourceAudio")?.paused));
+    assert.deepEqual(errors, []);
   });
 
-  await page.goto(origin);
-  assert.equal(await page.inputValue("#targetLanguage"), "es");
-  assert.equal(await page.innerText("#mixValue"), "85% translated");
-  assert.ok(await page.locator("#startButton").evaluate((el) => el.scrollWidth <= el.clientWidth));
   const start = () => page.click("#startButton");
   const stop = () => page.click("#stopButton");
-  const capture = await page.evaluateHandle(() => {
-    // Simulate the picker with a local recording. Never request a real screen or microphone.
-    const recording = new Audio("/source-speech.wav");
-    recording.loop = true;
-    const context = new AudioContext();
-    const source = context.createMediaStreamDestination();
-    context.createMediaElementSource(recording).connect(source);
-    const tracks: MediaStreamTrack[] = [];
-    const players: HTMLAudioElement[] = [];
-    window.Audio = class extends Audio {
-      constructor() {
-        super();
-        players.push(this);
-      }
-    };
-    let picker: PromiseWithResolvers<MediaStream>;
-    navigator.mediaDevices.getDisplayMedia = () => {
-      picker = Promise.withResolvers<MediaStream>();
-      return picker.promise;
-    };
-    return {
-      tracks,
-      players,
-      deny() { picker.reject(new DOMException("Permission denied", "NotAllowedError")); },
-      async choose(audio = true) {
-        const stream = document.createElement("canvas").captureStream();
-        if (audio) {
-          await context.resume();
-          await recording.play();
-          stream.addTrack(source.stream.getAudioTracks()[0].clone());
+  function mockPicker() {
+    return page.evaluateHandle(() => {
+      // Simulate the picker with a local recording. Never request a real screen or microphone.
+      const recording = new Audio("/source-speech.wav");
+      recording.loop = true;
+      const context = new AudioContext();
+      const source = context.createMediaStreamDestination();
+      context.createMediaElementSource(recording).connect(source);
+      const tracks: MediaStreamTrack[] = [];
+      const players: HTMLAudioElement[] = [];
+      window.Audio = class extends Audio {
+        constructor() {
+          super();
+          players.push(this);
         }
-        tracks.push(...stream.getTracks());
-        picker.resolve(stream);
-      },
-    };
-  });
+      };
+      let picker: PromiseWithResolvers<MediaStream>;
+      navigator.mediaDevices.getDisplayMedia = () => {
+        picker = Promise.withResolvers<MediaStream>();
+        return picker.promise;
+      };
+      return {
+        tracks,
+        players,
+        deny() { picker.reject(new DOMException("Permission denied", "NotAllowedError")); },
+        async choose(audio = true) {
+          const stream = document.createElement("canvas").captureStream();
+          if (audio) {
+            await context.resume();
+            await recording.play();
+            stream.addTrack(source.stream.getAudioTracks()[0].clone());
+          }
+          tracks.push(...stream.getTracks());
+          picker.resolve(stream);
+        },
+      };
+    });
+  }
+
   const released = async (status: string) => {
     await page.waitForFunction(
       (expected) => document.querySelector("#statusText")?.textContent === expected,
@@ -109,7 +126,7 @@ test("browser translation without external requests", { timeout: 45_000 }, async
     assert.deepEqual(errors, []);
   };
 
-  await t.test("denied, video-only and cancelled selections never create a session", async () => {
+  test("denied, video-only and cancelled selections never create a session", async () => {
     await start();
     await capture.evaluate((c) => c.deny());
     await released("Stopped after startup error");
@@ -125,7 +142,10 @@ test("browser translation without external requests", { timeout: 45_000 }, async
     assert.equal(sessions, 0);
   });
 
-  await t.test("Stop cancels session setup and a failed retry releases capture", async () => {
+  test("Stop cancels session setup and a failed retry releases capture", async (t) => {
+    t.after(() => {
+      respond = async () => success();
+    });
     respond = () => {
       pending.resolve();
       return session.promise;
@@ -149,8 +169,7 @@ test("browser translation without external requests", { timeout: 45_000 }, async
   });
 
   const calls = "https://api.openai.com/v1/realtime/translations/calls";
-  respond = async () => success();
-  await t.test("leaving during negotiation cancels the SDK request and releases capture", async () => {
+  test("leaving during negotiation cancels the SDK request and releases capture", async () => {
     const pendingOffer = page.waitForRequest(calls);
     const resume = Promise.withResolvers<void>();
     await page.route(calls, async (route) => {
@@ -177,7 +196,7 @@ test("browser translation without external requests", { timeout: 45_000 }, async
     await page.selectOption("#targetLanguage", "es");
   });
 
-  await t.test("a rejected WebRTC offer releases both players and capture", async () => {
+  test("a rejected WebRTC offer releases both players and capture", async () => {
     await page.route(calls, (route) => route.fulfill({ status: 403 }), { times: 1 });
     await start();
     await capture.evaluate((c) => c.choose());
@@ -185,7 +204,7 @@ test("browser translation without external requests", { timeout: 45_000 }, async
     assert.match(await page.innerText("#eventLog"), /Translation call failed .*403/);
   });
 
-  await t.test("exchanges audio and captions with a local WebRTC peer", async () => {
+  test("exchanges audio and captions with a local WebRTC peer", async () => {
     const offer = page.waitForRequest(calls);
     await page.route(calls, async (route) => {
       const sdp = await page.evaluate(async (offerSdp) => {

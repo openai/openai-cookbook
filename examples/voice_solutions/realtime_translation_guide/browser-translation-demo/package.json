@@ -4,19 +4,19 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "26.x"
+    "node": "^22.12.0 || 24.x || 26.x"
   },
   "scripts": {
-    "start": "npm run build && node src/server.ts",
+    "start": "npm run build && node --experimental-strip-types src/server.ts",
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint --error-on-warnings src scripts test vite.config.ts",
-    "test": "npm run build && node --test test/*.test.ts",
+    "test": "npm run build && node --experimental-strip-types --test test/*.test.ts",
     "verify": "npm run typecheck && npm run lint && npm test",
     "setup:browser": "playwright-core install chromium --only-shell",
-    "test:browser": "npm run build && node --test test/browser.ts",
-    "smoke": "node scripts/smoke-realtime.ts --live"
+    "test:browser": "npm run build && node --experimental-strip-types --test test/browser.ts",
+    "smoke": "node --experimental-strip-types scripts/smoke-realtime.ts --live"
   },
   "dependencies": {
     "openai": "7.82.1",
@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@types/node": "26.6.12",
+    "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/ws": "8.18.2",

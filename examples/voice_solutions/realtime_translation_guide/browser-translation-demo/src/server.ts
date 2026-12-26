@@ -158,7 +158,8 @@ export function getListenHost(env = process.env) {
   return env.HOST || "127.0.0.1";
 }
 
-if (import.meta.main) {
+// Node 22.12 and 24.0 predate import.meta.main.
+if (import.meta.filename === process.argv[1]) {
   loadEnvFiles();
   const port = Number.parseInt(process.env.PORT ?? "5173", 10);
   const host = getListenHost(process.env);

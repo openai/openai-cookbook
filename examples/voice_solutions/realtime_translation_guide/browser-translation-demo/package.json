@@ -19,10 +19,10 @@
     "smoke": "node --experimental-strip-types scripts/smoke-realtime.ts --live"
   },
   "dependencies": {
+    "@fastify/send": "4.2.1",
     "openai": "7.82.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sirv": "3.0.2",
     "ws": "8.23.4"
   },
   "devDependencies": {

@@ -1,12 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import { parseEnv } from "node:util";
-import sirv from "sirv";
+import send from "@fastify/send";
 
 import { createClientSecret, normalizeTargetLanguage } from "./session.ts";
 
-const DEFAULT_PUBLIC_ROOT = path.resolve(import.meta.dirname, "../dist");
 const MAX_JSON_BYTES = 1_000_000;
 
 interface ServerOptions {
@@ -14,32 +14,40 @@ interface ServerOptions {
   fetchImpl?: typeof fetch;
 }
 
-export function buildServer({
-  env = process.env,
-  fetchImpl = fetch,
-}: ServerOptions = {}) {
-  const serve = sirv(DEFAULT_PUBLIC_ROOT, {
-    setHeaders: (response) => response.setHeader("Cache-Control", "no-store"),
-  });
-  return createServer(async (request, response) => {
-    try {
-      const url = new URL(request.url ?? "/", "http://localhost");
+export function buildServer(options?: ServerOptions) {
+  return createServer(demoHandler(options));
+}
 
-      if (request.method === "POST" && url.pathname === "/session") {
+export function demoHandler({ env = process.env, fetchImpl = fetch }: ServerOptions = {}) {
+  return async (request: IncomingMessage, response: ServerResponse, next?: () => void) => {
+    try {
+      const [pathname] = (request.url ?? "/").split("?", 1);
+
+      if (request.method === "POST" && pathname === "/session") {
         await handleSessionRequest(request, response, env, fetchImpl);
         return;
       }
 
-      if (request.method === "GET" || request.method === "HEAD") {
-        serve(request, response);
+      // In development, let Vite handle everything except sessions and recording byte ranges.
+      if (next && pathname !== "/source-speech.wav") return next();
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        sendJson(response, 405, { error: "Method not allowed." });
         return;
       }
 
-      sendJson(response, 405, { error: "Method not allowed." });
+      const root = path.resolve(import.meta.dirname, next ? "public" : "../dist");
+      const file = await send(request, pathname, { root, cacheControl: false });
+      if (file.type === "directory") {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(file.statusCode, { ...file.headers, "Cache-Control": "no-store" });
+      await pipeline(file.stream, response);
     } catch {
-      sendJson(response, 500, { error: "Unexpected server error." });
+      if (response.headersSent) response.destroy();
+      else sendJson(response, 500, { error: "Unexpected server error." });
     }
-  });
+  };
 }
 
 export function loadEnvFiles(env = process.env, cwd = process.cwd()) {
@@ -57,11 +65,11 @@ export function loadEnvFiles(env = process.env, cwd = process.cwd()) {
   }
 }
 
-export async function handleSessionRequest(
+async function handleSessionRequest(
   request: IncomingMessage,
   response: ServerResponse,
-  env = process.env,
-  fetchImpl = fetch,
+  env: NodeJS.ProcessEnv,
+  fetchImpl: typeof fetch,
 ) {
   const { host, origin } = request.headers;
   const local = ["127.0.0.1", "localhost", "::1"].includes(getListenHost(env));
@@ -138,12 +146,7 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
     chunks.push(chunk);
   }
 
-  const rawBody = Buffer.concat(chunks).toString("utf8").trim();
-  if (!rawBody) {
-    return {};
-  }
-
-  return JSON.parse(rawBody);
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
 function sendJson(response: ServerResponse, status: number, body: unknown) {
@@ -163,7 +166,11 @@ if (import.meta.filename === process.argv[1]) {
   loadEnvFiles();
   const port = Number.parseInt(process.env.PORT ?? "5173", 10);
   const host = getListenHost(process.env);
-  buildServer().listen(port, host, () => {
-    console.log(`Browser Realtime Translation demo listening at http://${host}:${port}`);
+  const server = buildServer().listen(port, host, () => {
+    const address = server.address();
+    if (address && typeof address !== "string") {
+      const hostname = host.includes(":") ? `[${host}]` : host;
+      console.log(`Browser Realtime Translation demo listening at http://${hostname}:${address.port}`);
+    }
   });
 }

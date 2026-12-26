@@ -1095,9 +1095,7 @@
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/package-lock.json"
     ],
     "tests": [
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/audio-mix.test.ts",
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/browser.ts",
-      "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/capture-options.test.ts",
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/server.test.ts",
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/session.test.ts",
       "examples/voice_solutions/realtime_translation_guide/browser-translation-demo/test/translation-smoke.test.ts",

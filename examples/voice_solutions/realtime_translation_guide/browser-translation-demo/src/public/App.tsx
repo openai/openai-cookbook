@@ -1,15 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { buildAudioMixState } from "./audio-mix.ts";
+import { useLayoutEffect, useRef, useState } from "react";
 import { languages } from "./languages.ts";
 import { type TranslationState, useTranslation } from "./useTranslation.ts";
 
 function AudioMixer({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const mix = buildAudioMixState(value);
   return (
     <div className="dock-section mix-control">
       <div className="mix-heading">
         <label htmlFor="audioMix">Audio mix</label>
-        <span id="mixValue">{mix.valueLabel}</span>
+        <span id="mixValue">{`${value}% translated`}</span>
       </div>
       <input
         id="audioMix"
@@ -20,8 +18,8 @@ function AudioMixer({ value, onChange }: { value: number; onChange: (value: numb
         onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
       />
       <div className="mix-scale" aria-hidden="true">
-        <span>{mix.originalLabel}</span>
-        <span>{mix.translatedLabel}</span>
+        <span>{`Original ${100 - value}%`}</span>
+        <span>{`Translated ${value}%`}</span>
       </div>
     </div>
   );
@@ -55,15 +53,20 @@ function Diagnostics({ state }: { state: TranslationState }) {
 
 function LiveText({ text, transcript = false }: { text: string; transcript?: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const follow = useRef(true);
+  useLayoutEffect(() => {
     const node = panel.current;
-    if (node && text) node.scrollTop = node.scrollHeight;
+    if (!text) follow.current = true;
+    if (node && follow.current) node.scrollTop = node.scrollHeight;
   }, [text]);
   return (
     <article>
       <h2>{transcript ? "Translated transcript" : "Event log"}</h2>
       <div
         ref={panel}
+        onScroll={({ currentTarget: node }) => {
+          follow.current = node.scrollHeight - node.clientHeight - node.scrollTop <= 1;
+        }}
         id={transcript ? "translatedTranscript" : "eventLog"}
         className={transcript ? "transcript" : "log"}
         aria-live="polite"

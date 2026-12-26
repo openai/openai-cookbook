@@ -48,8 +48,9 @@ your API account. Only share audio you have permission to send.
    browser's audio test. Click **Stop** to end translation. Stop playback in
    the sample tab separately. Press Ctrl+C in the terminal to stop the server.
 
-If the app reports no shared audio, select a Chrome tab and enable tab audio
-in the picker. The mix starts at 85% translation and 15% original audio.
+The demo starts a session only after Chrome confirms a live tab with audio.
+If you select a window or screen, choose a tab instead and enable tab audio.
+The mix starts at 85% translation and 15% original audio.
 Browsers that keep playing the source tab separately can make the original
 sound louder than the slider suggests.
 
@@ -80,8 +81,8 @@ npm run test:browser
 build and the Node.js tests. The setup command installs Playwright's
 headless Chromium build. The browser tests play the recording, simulate
 the tab picker and use a local WebRTC peer to check captions, audio
-mixing and cleanup. They also cover denied permission, missing audio,
-cancellation and session errors.
+mixing and cleanup. They also cover recording retries, denied permission,
+window and screen selections, missing audio, cancellation and session errors.
 [CI](../../../../.github/workflows/validate-browser-translation.yml) runs
 the full suite on all three supported Node.js versions.
 

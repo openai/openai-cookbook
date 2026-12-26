@@ -119,27 +119,27 @@ The complete browser demo validates target language codes before making the Open
 
 ### Capture tab audio
 
-Use `getDisplayMedia()` so the user explicitly picks the source tab. When supported, request `suppressLocalAudioPlayback` so the listener does not hear the original and translated audio at the same time.
+Call `getDisplayMedia()` from a click handler. Chrome treats the requested display surface as a hint, so check the video track to confirm the user shared a tab before sending any audio. The demo requests `suppressLocalAudioPlayback` to avoid playing the original twice when it mixes the two audio streams.
 
 ```ts
 async function captureTabAudio() {
-  const audio: MediaTrackConstraints & { suppressLocalAudioPlayback?: boolean } = {
-    echoCancellation: false,
-    noiseSuppression: false,
-    autoGainControl: false,
-  };
-
-  const supported = navigator.mediaDevices.getSupportedConstraints();
-  if ("suppressLocalAudioPlayback" in supported && supported.suppressLocalAudioPlayback) {
-    audio.suppressLocalAudioPlayback = true;
-  }
-
-  const stream = await navigator.mediaDevices.getDisplayMedia({
-    video: true,
-    audio,
-  });
-
-  if (!stream.getAudioTracks().length) {
+  const options = {
+    video: { displaySurface: "browser" },
+    audio: {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      suppressLocalAudioPlayback: true,
+    },
+    systemAudio: "exclude",
+    monitorTypeSurfaces: "exclude",
+    selfBrowserSurface: "exclude",
+  } as const;
+  const stream = await navigator.mediaDevices.getDisplayMedia(options);
+  const [video] = stream.getVideoTracks();
+  const [audio] = stream.getAudioTracks();
+  const liveTab = video?.readyState === "live" && video.getSettings().displaySurface === "browser";
+  if (!liveTab || audio?.readyState !== "live") {
     stream.getTracks().forEach((track) => track.stop());
     throw new Error("Choose a browser tab and enable tab audio.");
   }
@@ -164,6 +164,9 @@ async function translateTab(onCaption: (delta: string) => void) {
   const controller = new AbortController();
   const { signal } = controller;
   const sourceStream = await captureTabAudio();
+  for (const track of sourceStream.getTracks()) {
+    track.addEventListener("ended", () => controller.abort(), { signal });
+  }
   const translatedAudio = new Audio();
   translatedAudio.autoplay = true;
   signal.addEventListener("abort", () => {
@@ -173,6 +176,7 @@ async function translateTab(onCaption: (delta: string) => void) {
 
   try {
     const client = await createTranslationClient("es", signal);
+    signal.throwIfAborted();
     const connection = new OpenAIRealtimeWebRTC();
     signal.addEventListener("abort", () => connection.close());
     const peer = connection.peerConnection;

@@ -55,12 +55,21 @@ test("shell settings take precedence over local and parent env files", (t) => {
   assert.deepEqual(env, { HOST: "127.0.0.1", OPENAI_API_KEY: "local", PORT: "5000" });
 });
 
-test("serves the source speech WAV as audio", async () => {
-  await withServer({ env: { OPENAI_API_KEY: "sk-test" } }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/source-speech.wav`, { method: "HEAD" });
-
+test("serves the recording and handles partial playback requests", async () => {
+  await withServer({ env: {} }, async (baseUrl) => {
+    const url = `${baseUrl}/source-speech.wav`;
+    const response = await fetch(url, { method: "HEAD" });
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /audio\/wav/);
+    const size = Number(response.headers.get("content-length"));
+    const range = (bytes: string) => fetch(url, { headers: { Range: `bytes=${bytes}` } });
+    assert.equal((await range("500-1")).status, 416);
+    const first = await range("0-0");
+    assert.equal(first.status, 206);
+    assert.equal(await first.text(), "R"); // RIFF header
+    const last = await range("-4");
+    assert.equal(last.headers.get("content-range"), `bytes ${size - 4}-${size - 1}/${size}`);
+    assert.equal((await last.arrayBuffer()).byteLength, 4);
   });
 });
 
@@ -210,7 +219,9 @@ test("cancels the upstream session request if the browser disconnects", { timeou
 
 test("serves captions but keeps directories, sources and configuration private", async () => {
   await withServer({ env: {} }, async (baseUrl) => {
-    const privatePaths = ["/%2e%2f", "/%00", "/..%2fsrc/server.ts", "/src/session.ts", "/.env", "/app.ts", "/package.json"];
+    assert.equal((await fetch(`${baseUrl}/%00`)).status, 400);
+    assert.equal((await fetch(`${baseUrl}/..%2fsrc/server.ts`)).status, 403);
+    const privatePaths = ["/%2e%2f", "/assets", "/src/session.ts", "/.env", "/app.ts", "/package.json"];
     for (const url of privatePaths) {
       assert.equal((await fetch(baseUrl + url)).status, 404);
     }

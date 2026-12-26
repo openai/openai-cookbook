@@ -58,10 +58,15 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
     await browser?.close();
   });
 
-  test("plays the bundled English recording with captions", async (t) => {
+  test("retries the recording after a load error and resets captions on Stop", async (t) => {
     const sample = await page.context().newPage();
     t.after(() => sample.close());
+    const recording = `${origin}/source-speech.wav`;
+    await sample.route(recording, (route) => route.abort());
     await sample.goto(`${origin}/source.html`);
+    await sample.click("#playButton");
+    await sample.getByText("Could not play the recording. Try again.").waitFor();
+    await sample.unroute(recording);
     await sample.click("#playButton");
     await sample.waitForFunction(() => {
       const audio = document.querySelector<HTMLAudioElement>("#sourceAudio");
@@ -69,6 +74,10 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
     });
     await sample.click("#stopSourceButton");
     assert.ok(await sample.evaluate(() => document.querySelector<HTMLAudioElement>("#sourceAudio")?.paused));
+    assert.equal(await sample.innerText("#caption"), "");
+    await sample.click("#playButton");
+    await sample.getByText(/Hello, this is a real browser/).waitFor();
+    await sample.click("#stopSourceButton");
     // Cancel play() in the same task, before its promise can resolve.
     await sample.evaluate(() => {
       document.querySelector<HTMLButtonElement>("#playButton")?.click();
@@ -97,7 +106,9 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
         }
       };
       let picker: PromiseWithResolvers<MediaStream>;
-      navigator.mediaDevices.getDisplayMedia = () => {
+      let options: DisplayMediaStreamOptions | undefined;
+      navigator.mediaDevices.getDisplayMedia = (constraints) => {
+        options = constraints;
         picker = Promise.withResolvers<MediaStream>();
         return picker.promise;
       };
@@ -105,9 +116,13 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
         tracks,
         players,
         context,
+        get options() { return options; },
         deny() { picker.reject(new DOMException("Permission denied", "NotAllowedError")); },
-        async choose(mode: "audio" | "video-only" | "ended" = "audio") {
+        async choose(mode: "browser" | "window" | "monitor" | "video-only" | "ended" | "no-video" = "browser") {
           const stream = document.createElement("canvas").captureStream();
+          const [video] = stream.getVideoTracks();
+          video.getSettings = () => ({ displaySurface: mode === "window" || mode === "monitor" ? mode : "browser" });
+          if (mode === "no-video") video.stop();
           if (mode !== "video-only") {
             await context.resume();
             await recording.play();
@@ -151,13 +166,30 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
     assert.equal(sessions, 0);
   });
 
-  test("a tab that already stopped sharing never creates a session", async () => {
-    const before = sessions;
+  test("requests tab audio without system audio or browser audio processing", async () => {
     await start();
-    await capture.evaluate((c) => c.choose("ended"));
+    const options = await capture.evaluate((c) => c.options);
+    await capture.evaluate((c) => c.deny());
     await released("Stopped after startup error");
-    assert.equal(sessions, before);
+    assert.deepEqual(options?.video, { displaySurface: "browser" });
+    assert.deepEqual(options?.audio, {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      suppressLocalAudioPlayback: true,
+    });
+    assert.equal(options && "systemAudio" in options && options.systemAudio, "exclude");
   });
+
+  for (const mode of ["window", "monitor", "ended", "no-video"] as const) {
+    test(`rejects ${mode} capture before requesting a session`, async () => {
+      const before = sessions;
+      await start();
+      await capture.evaluate((c, mode) => c.choose(mode), mode);
+      await released("Stopped after startup error");
+      assert.equal(sessions, before);
+    });
+  }
 
   test("Stop cancels session setup and a failed retry releases capture", async (t) => {
     t.after(() => {
@@ -262,7 +294,7 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
         return peer.localDescription?.sdp;
       }, route.request().postData() ?? "");
       await route.fulfill({ contentType: "application/sdp", body: sdp });
-    });
+    }, { times: 1 });
     await start();
     await capture.evaluate((c) => c.choose());
     await page.getByText("Hola.", { exact: true }).waitFor();
@@ -307,10 +339,15 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
     assert.equal(await page.innerText("#outputAudioDeltas"), "1");
     const volumes = () => capture.evaluate(({ players }) => players.slice(-2).map((p) => p.volume));
     assert.deepEqual(await volumes(), [0.15, 0.85]);
+    assert.deepEqual(await page.locator(".mix-scale span").allTextContents(), ["Original 15%", "Translated 85%"]);
     await page.press("#audioMix", "Home");
+    await page.press("#audioMix", "ArrowLeft");
     assert.deepEqual(await volumes(), [1, 0]);
+    assert.equal(await page.innerText("#mixValue"), "0% translated");
     await page.press("#audioMix", "End");
+    await page.press("#audioMix", "ArrowRight");
     assert.deepEqual(await volumes(), [0, 1]);
+    assert.equal(await page.innerText("#mixValue"), "100% translated");
     await capture.evaluate(({ tracks }) => {
       const audio = tracks.findLast((track) => track.kind === "audio");
       audio?.dispatchEvent(new Event("ended"));
@@ -318,8 +355,32 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
     await released("Tab audio sharing ended");
   });
 
+  test("keeps scrollback in place and stops if the translated audio ends", async (t) => {
+    const { remote } = await connectPeer(t);
+    const append = (delta: string) => remote.evaluate(({ send }, delta) => {
+      send(JSON.stringify({ type: "session.output_transcript.delta", delta }));
+    }, delta);
+    const panel = page.locator("#translatedTranscript");
+    await append(" Hola.".repeat(400));
+    await page.waitForFunction(() => (document.querySelector("#translatedTranscript")?.scrollTop ?? 0) > 0);
+    await panel.evaluate((node) => {
+      const scrolled = new Promise<void>((resolve) => node.addEventListener("scroll", () => resolve(), { once: true }));
+      node.scrollTop = 0;
+      return scrolled;
+    });
+    await append(" Adiós.");
+    await panel.filter({ hasText: /Adiós/ }).waitFor();
+    assert.equal(await panel.evaluate((node) => node.scrollTop), 0);
+    await capture.evaluate(({ players }) => {
+      const stream = players.at(-1)?.srcObject;
+      if (stream instanceof MediaStream) stream.getAudioTracks()[0].dispatchEvent(new Event("ended"));
+    });
+    await released("Translated audio ended");
+  });
+
   for (const [event, status] of [
     ["stop", "Stopped"],
+    ["video ended", "Tab audio sharing ended"],
     ["session.closed", "Translation session ended"],
     ["error", "Translation session failed"],
     ["disconnect", "Translation channel closed"],
@@ -327,6 +388,9 @@ describe("browser translation without external requests", { timeout: 45_000 }, (
     test(`a restarted session cleans up after ${event}`, async (t) => {
       const { remote } = await connectPeer(t);
       if (event === "stop") await stop();
+      else if (event === "video ended") await capture.evaluate(({ tracks }) => {
+        tracks.findLast((track) => track.kind === "video")?.dispatchEvent(new Event("ended"));
+      });
       else if (event === "disconnect") await remote.evaluate((c) => c.close());
       else await remote.evaluate((c, type) => c.send(JSON.stringify({ type })), event);
       await released(status);

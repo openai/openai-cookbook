@@ -1,29 +1,42 @@
-import { buildAudioMixState } from "./audio-mix.ts";
-import { buildDisplayMediaOptions } from "./capture-options.ts";
+const captureOptions = {
+  video: { displaySurface: "browser" },
+  audio: {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+    suppressLocalAudioPlayback: true,
+  },
+  selfBrowserSurface: "exclude",
+  monitorTypeSurfaces: "exclude",
+  systemAudio: "exclude",
+  surfaceSwitching: "include",
+} as const;
 
 export async function captureTab(signal: AbortSignal, onEnded: () => void) {
   const devices = navigator.mediaDevices;
   if (!devices?.getDisplayMedia) throw new Error("This browser does not support tab audio capture.");
 
-  const stream = await devices.getDisplayMedia(buildDisplayMediaOptions(devices.getSupportedConstraints()));
+  const stream = await devices.getDisplayMedia(captureOptions);
   const release = () => {
     for (const track of stream.getTracks()) track.stop();
   };
   const [audio] = stream.getAudioTracks();
-  // The picker can resolve after the user clicked Stop.
-  if (signal.aborted || audio?.readyState !== "live") {
+  const [video] = stream.getVideoTracks();
+  // Picker options are hints. Check the actual surface before requesting a session.
+  const liveTab = video?.readyState === "live" && video.getSettings().displaySurface === "browser";
+  if (signal.aborted || !liveTab || audio?.readyState !== "live") {
     release();
     signal.throwIfAborted();
     throw new Error("No tab audio was shared. Pick a Chrome tab and enable tab audio.");
   }
   signal.addEventListener("abort", release, { once: true });
-  audio.addEventListener("ended", onEnded, { once: true, signal });
+  for (const track of [audio, video]) track.addEventListener("ended", onEnded, { once: true, signal });
   const settings = audio.getSettings();
   const suppressed =
     "suppressLocalAudioPlayback" in settings ? settings.suppressLocalAudioPlayback : "unknown";
   return {
-    stream,
-    description: `audio=${audio.readyState}, video=${stream.getVideoTracks().length}, suppressed=${suppressed}`,
+    stream: new MediaStream([audio]),
+    description: `tab audio live, suppressed=${suppressed}`,
   };
 }
 
@@ -66,9 +79,8 @@ export function createPlayers(signal: AbortSignal) {
       return translated.play();
     },
     setMix(percent: number) {
-      const mix = buildAudioMixState(percent);
-      original.volume = mix.originalVolume;
-      translated.volume = mix.translatedVolume;
+      original.volume = (100 - percent) / 100;
+      translated.volume = percent / 100;
     },
   };
 }

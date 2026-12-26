@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { getListenHost, handleSessionRequest, loadEnvFiles } from "./src/server.ts";
+import { demoHandler, getListenHost, loadEnvFiles } from "./src/server.ts";
 
 const root = resolve(import.meta.dirname, "src/public");
 
@@ -15,13 +15,10 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       {
-        name: "translation-session",
+        name: "translation-demo",
         apply: "serve",
         configureServer(server) {
-          server.middlewares.use("/session", (request, response, next) => {
-            if (request.method !== "POST" || request.url !== "/") return next();
-            handleSessionRequest(request, response).catch(next);
-          });
+          server.middlewares.use(demoHandler());
         },
       },
     ],

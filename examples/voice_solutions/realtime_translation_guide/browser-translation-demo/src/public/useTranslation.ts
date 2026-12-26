@@ -1,6 +1,5 @@
 import { OpenAIRealtimeWebRTC } from "openai/realtime/webrtc";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_TRANSLATED_MIX } from "./audio-mix.ts";
 import { captureTab, createPlayers, monitorInput } from "./media.ts";
 
 const initial = {
@@ -30,7 +29,7 @@ interface Run {
 export function useTranslation() {
   const active = useRef<Run | null>(null);
   const [state, setState] = useState(initial);
-  const [mix, setMix] = useState(DEFAULT_TRANSLATED_MIX);
+  const [mix, setMix] = useState(85);
 
   const stop = useCallback((status = "Stopped", error = false) => {
     if (!active.current) return;
@@ -120,6 +119,7 @@ export function useTranslation() {
       peer.addEventListener(
         "track",
         ({ streams, track }) => {
+          track.addEventListener("ended", () => stop("Translated audio ended", true), { signal });
           update({ remoteTracks: current.remoteTracks + 1 });
           log("remote.audio", "track received");
           void players.playTranslated(streams[0] ?? new MediaStream([track])).catch(() => {

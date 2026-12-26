@@ -1,10 +1,9 @@
-"""Load the Runtime project files packaged by the notebook."""
+"""Load the Runtime project files packaged by the script."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-
 
 _RUNTIME_SOURCE_ROOT = Path(__file__).with_name("runtime_source")
 _ALLOWED_RUNTIME_FILES = {

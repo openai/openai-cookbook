@@ -8,12 +8,12 @@
     "deploy:webhook": "wrangler deploy --config webhook_managed/wrangler.jsonc"
   },
   "dependencies": {
-    "@cloudflare/sandbox": "0.12.9",
+    "@cloudflare/sandbox": "1.0.3",
     "openai": ">=7.15.0 <8"
   },
   "devDependencies": {
     "@cloudflare/workers-types": ">=4.20260702.1",
-    "typescript": ">=5.9 <6",
+    "typescript": ">=5.9 <8",
     "wrangler": ">=4.90.0 <5"
   }
 }

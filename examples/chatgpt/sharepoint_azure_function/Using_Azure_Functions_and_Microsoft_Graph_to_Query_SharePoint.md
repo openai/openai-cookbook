@@ -11,12 +11,12 @@ This solution enables a GPT action to answer a user’s question with the contex
 
 There are two solutions below, with code for each in the repository. 
 
-The first solution **Solution 1** uses the ability to[ retrieve files in Actions](https://platform.openai.com/docs/actions/sending-files) and use them as if you had uploaded them directly to a conversation. The Azure Function returns a base64 string that ChatGPT converts into a file, treated the same way as if you uploaded the file directly to the conversation. This solution can handle more types of files than the other solution below, but does have size volume limitations (see docs [here](https://platform.openai.com/docs/actions/sending-files))
+**Solution 1** returns a base64 string from the Azure Function. ChatGPT converts it into a file and treats it like a file you uploaded to the conversation. This solution supports more file types than Solution 2, subject to the [file size and count limits for GPT Actions](https://developers.openai.com/api/docs/actions/sending-files#returning-files).
 
-The second solution **Solution 2** pre-processes the file within the Azure Function. The Azure Function returns text, instead of the base64 encoded file. Due to the pre-processing and the conversion to text, this solution is best used for large, unstructured documents, and for when you want to analyze more than the amount of files supported in the first solution (see documentation [here](https://platform.openai.com/docs/actions/sending-files)).
+**Solution 2** extracts text in the Azure Function and returns it to ChatGPT. Use it for large, unstructured documents or to analyze more files than Solution 1 can return in a single request.
 
 
-### Solution 1: Returning the file to GPT using the [Returning Files](https://platform.openai.com/docs/actions/sending-files) pattern
+### Solution 1: Returning the file to GPT using the [Returning Files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) pattern
 
 ![](../../../images/solution_1.gif)
 
@@ -26,7 +26,7 @@ This solution uses a Node.js Azure Function to, based on the logged in user:
 
 2. For each file that is found, convert it to a base64 string.
 
-3. Format the data in the structure ChatGPT is expecting [here](https://platform.openai.com/docs/actions/sending-files/inline-option).
+3. Format the data using the [inline file response format](https://developers.openai.com/api/docs/actions/sending-files#inline-option).
 
 4. Return that to ChatGPT. The GPT then can use those files as if you had uploaded it to the conversation.
 
@@ -46,7 +46,7 @@ This solution uses a Node.js Azure Function to, based on the logged in user:
 
 2. For each file that is found, convert it to a consistent readable format and retrieve all the text.
 
-3. Use GPT 3.5-turbo (gpt-3.5-turbo-0125) to extract the relevant text from the files based on the initial user’s question. Note the pricing of GPT 3.5 turbo [here](https://openai.com/pricing#language-models) - since we are dealing with small token chunks, the cost of this step is nominal.  
+3. Extract the text relevant to the user’s question. The walkthrough uses [GPT-3.5 Turbo](https://developers.openai.com/api/docs/models/gpt-3.5-turbo) (`gpt-3.5-turbo-0125`), which is no longer available. Before running the example, choose a [supported model](https://developers.openai.com/api/docs/models) and check its [API pricing](https://developers.openai.com/api/docs/pricing).
 
 4. Returns that data to ChatGPT. The GPT then uses that information to respond to the user's initial question.
 
@@ -58,11 +58,11 @@ As you can see from the below architecture diagram, the first three steps are th
 
 ### Why is this necessary instead of interacting with the Microsoft API directly?
 
-- Following the guide [here](https://learn.microsoft.com/en-us/graph/search-concept-files), the [Microsoft Graph Search API](https://learn.microsoft.com/en-us/graph/search-concept-files) returns references to files that fit the criteria, but not the file contents themselves. So, we need have two options, corresponding to the two solutions above:
+- The [Microsoft Graph Search API](https://learn.microsoft.com/en-us/graph/search-concept-files) returns references to matching files. To retrieve and process the contents, you have two options.
 
   - **Solution 1: restructure the response for compatibility:** 
 
-    1. We need to restructure the response from that API so that it matches the expected structure in `openaiFileResponse` outlined [here](https://platform.openai.com/docs/actions/getting-started/inline-option).
+    1. Restructure the response to match the [`openaiFileResponse` inline format](https://developers.openai.com/api/docs/actions/sending-files#inline-option).
 
   - **Solution 2: extract the text from the files directly:**
 
@@ -192,9 +192,9 @@ At this point, you should have a test function created, and you should have save
 
     1. **Grant Type:** Authorization Code
 
-    2. **Auth URL**: [https://login.microsoftonline.com/](about:blank)`TENANT_ID`[/oauth2/v2.0/authorize](about:blank)
+    2. **Auth URL**: `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/authorize`
 
-    3. **Auth Token URL**: [https://login.microsoftonline.com/`TENANT_ID`/oauth2/v2.0/token](about:blank)
+    3. **Auth Token URL**: `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/token`
 
     4. **Client ID:** `CLIENT_ID` from step 7 above
 
@@ -278,10 +278,10 @@ Now that you have an authenticated Azure Function, we can update the function to
 26. Test out the GPT and it should work as expected.
 
 
-## Solution 1 Detailed Walkthrough: Returning the File to GPT using the [Returning Files](https://platform.openai.com/docs/actions/sending-files) Pattern
+## Solution 1 Detailed Walkthrough: Returning the File to GPT using the [Returning Files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) Pattern
 
 
-The below walks through setup instructions and walkthrough unique to this solution. You can find the entire code [here](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_one_file_retrieval.js). If you are interested in Solution 2 instead, you can jump [here](#solution-2-converting-the-file-to-text-in-the-azure-function-1). 
+Follow along with the [Solution 1 source code](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_one_file_retrieval.js). For text extraction, see the [Solution 2 overview](#solution-2-converting-the-file-to-text-in-the-azure-function) or jump to the [Solution 2 walkthrough](#solution-2-detailed-walkthrough-converting-the-file-to-text-in-the-azure-function).
 
 ### Code Walkthrough
 
@@ -478,13 +478,13 @@ Below are some potential areas to customize. 
 
 - You can update the code to only return certain types of files. For example, only return structured data / CSVs. 
 
-- You can customize the amount of files it searches through within the call to Microsoft Graph. Note that you should only put a maximum of 10 files based on the documentation [here](https://platform.openai.com/docs/actions/getting-started). 
+- Adjust the number of files you search through Microsoft Graph. An action can [return up to 10 files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) per request.
 
 ### Considerations
 
-Note that all the same limitations of Actions apply here, with regards to returning 100K characters or less and the [45 second timeout](https://platform.openai.com/docs/actions/production/timeouts).
+GPT Actions have a [45-second timeout](https://developers.openai.com/api/docs/actions/production#timeouts). Keep each request and response [under 100,000 characters](https://developers.openai.com/api/docs/actions/production#additional-limitations).
 
-- Make sure you read the documentation here around [returning files](https://platform.openai.com/docs/actions/sending-files) and [file uploads](https://help.openai.com/en/articles/8555545-file-uploads-faq), as those limitations apply here.
+- Review the limits for [returning files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) and [uploading files to ChatGPT](https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt).
 
 ### Sample GPT Instructions
 
@@ -522,7 +522,7 @@ Be sure to be explicit about what you are searching for at each step.
 In either scenario, try to answer the user's question. If you cannot answer the user's question based on the knowledge you find, let the user know and ask them to go check the HR Docs in SharePoint. 
 ```
 ### Sample OpenAPI Spec
-This expects a response that matches the file retrieval structure in our doc [here](https://platform.openai.com/docs/actions/sending-files) and passes in a `searchTerm` parameter to inform the search.
+The action passes a `searchTerm` parameter and expects the [file response format](https://developers.openai.com/api/docs/actions/sending-files#returning-files).
 >Make sure to switch the function app name, function name and code based on link copied in screenshot [here](#part-3-set-up-test-function)
 
 ```yaml
@@ -831,7 +831,7 @@ Below are some potential areas to customize. 
 
 ### Considerations
 
-Note that all the same limitations of Actions apply here, with regards to returning 100K characters or less and the [45 second timeout](https://platform.openai.com/docs/actions/production/timeouts).
+GPT Actions have a [45-second timeout](https://developers.openai.com/api/docs/actions/production#timeouts). Keep each request and response [under 100,000 characters](https://developers.openai.com/api/docs/actions/production#additional-limitations).
 
 
 - This only works for text, not for images. With some additional code in the Azure Function, you could customize this by using GPT-4o to extract summarizations of images.
@@ -841,7 +841,7 @@ Note that all the same limitations of Actions apply here, with regards to return
 ### Sample GPT Instructions
 
 
-```
+```text
 You are a Q&A helper that helps answer users questions. You have access to a documents repository through your API action. When a user asks a question, you pass in that question exactly as stated to the "query" parameter, and for the "searchTerm" you use a single keyword or term you think you should use for the search.
 
 ****

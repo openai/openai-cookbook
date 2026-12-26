@@ -1,0 +1,9 @@
+# Python 3.11+. The offline walkthrough needs only the standard library.
+aiortc==1.17.2
+# PyAV 19 has no Python 3.11 wheels.
+av==18.1.1 ; python_version == "3.11"
+av==19.1.0 ; python_version >= "3.12"
+httpx==0.29.0
+pyahocorasick==2.3.1
+regex==2026.12.10
+websockets==17.4

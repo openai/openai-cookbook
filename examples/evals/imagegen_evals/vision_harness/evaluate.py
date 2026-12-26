@@ -5,7 +5,7 @@ from typing import Any
 from .graders import Grader
 from .runners import ImageEditRunner, ImageGenerationRunner
 from .storage import OutputStore
-from .types import ModelRun, Score, TestCase
+from .types import ModelResponse, ModelRun, Score, TestCase
 
 
 def _as_score_list(score_or_scores: Score | list[Score]) -> list[Score]:
@@ -38,25 +38,34 @@ def evaluate(
             else:
                 raise ValueError(f"Unknown task_type: {case.task_type}")
 
-            score_map: dict[str, Any] = {}
-            reason_map: dict[str, str] = {}
+            if not response.artifacts:
+                raise ValueError(f"No image returned for {case.id}.")
+            for artifact in response.artifacts:
+                candidate = ModelResponse(artifacts=[artifact], raw=response.raw)
+                score_map: dict[str, Any] = {}
+                reason_map: dict[str, str] = {}
 
-            for grader in graders:
-                scored = grader.grade(response, case)
-                for score in _as_score_list(scored):
-                    score_map[score.key] = score.value
-                    reason_map[score.key] = score.reason
+                for grader in graders:
+                    scored = grader.grade(candidate, case)
+                    for score in _as_score_list(scored):
+                        score_map[score.key] = score.value
+                        reason_map[score.key] = score.reason
 
-            results.append(
-                {
-                    "test_id": case.id,
-                    "model_label": run_cfg.label,
-                    "task_type": case.task_type,
-                    "artifact_paths": [str(a.path) for a in response.artifacts],
-                    "scores": score_map,
-                    "reasons": reason_map,
-                    "run_params": run_cfg.params,
-                }
-            )
+                results.append(
+                    {
+                        "test_id": case.id,
+                        "model_label": run_cfg.label,
+                        "judge_models": [
+                            grader.judge_model
+                            for grader in graders
+                            if hasattr(grader, "judge_model")
+                        ],
+                        "task_type": case.task_type,
+                        "artifact_paths": [str(artifact.path)],
+                        "scores": score_map,
+                        "reasons": reason_map,
+                        "run_params": run_cfg.params,
+                    }
+                )
 
     return results

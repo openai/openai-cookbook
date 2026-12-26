@@ -1,0 +1,21 @@
+{
+  "usage": {
+    "2026-01-01": [
+      {"model": "example-a", "num_model_requests": 4, "input_tokens": 280, "output_tokens": 80},
+      {"model": "example-b", "num_model_requests": 1, "input_tokens": 20, "output_tokens": 10}
+    ],
+    "2026-01-02": [
+      {"model": "example-a", "num_model_requests": 2, "input_tokens": 160, "output_tokens": 40}
+    ]
+  },
+  "costs": {
+    "2026-01-01": [
+      {"line_item": "Input", "amount": {"currency": "usd", "value": 0.10}},
+      {"line_item": "Output", "amount": {"currency": "usd", "value": 0.20}}
+    ],
+    "2026-01-02": [
+      {"line_item": "Output", "amount": {"currency": "usd", "value": 0.08}},
+      {"line_item": "Credit", "amount": {"currency": "usd", "value": -0.025}}
+    ]
+  }
+}

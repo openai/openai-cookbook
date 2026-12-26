@@ -46,7 +46,7 @@
   <body>
     <main>
       <header><h1>Data agent</h1><span class="badge">Read-only warehouse access</span></header>
-      <p class="intro">Ask about your business. Your agent finds relevant data, checks definitions, and shows the SQL behind every answer.</p>
+      <p class="intro">Ask a question about your data. Each question uses the OpenAI API. Review the SQL below the answer.</p>
       <section class="metrics">
         <div class="metric"><span>Data source</span><strong id="engine">Loading...</strong></div>
         <div class="metric"><span>Connected tables</span><strong id="tables">Loading...</strong></div>
@@ -55,8 +55,8 @@
       </section>
       <section class="panel">
         <h2>Ask your data</h2>
-        <form id="question-form"><input id="question" aria-label="Question about your data" placeholder="Why did paid conversions drop last week?" autocomplete="off" required /><button type="submit">Ask the agent</button></form>
-        <div class="ideas"><button class="idea" type="button">Why did conversions drop last week?</button><button class="idea" type="button">Compare conversion by acquisition channel.</button><button class="idea" type="button">Only include enterprise customers.</button></div>
+        <form id="question-form"><input id="question" aria-label="Question about your data" placeholder="How many signups were paid?" autocomplete="off" required /><button type="submit">Ask the agent</button></form>
+        <div class="ideas"><button class="idea" type="button">How many signups were paid?</button><button class="idea" type="button">Compare paid signups by channel.</button><button class="idea" type="button">Only include enterprise signups. Run a new SQL count with a segment filter.</button></div>
         <div id="answer" role="status"></div><div id="sql"></div>
       </section>
       <section class="panel memory">
@@ -168,10 +168,10 @@
           conversationId = result.conversation_id;
           answer.textContent = result.answer || result.detail || 'Something went wrong.';
           const queries = result.queries || [];
-          document.querySelector('#sql').textContent = queries.length ? `Verified SQL:\n${queries.join('\n\n')}` : '';
+          document.querySelector('#sql').textContent = queries.length ? `SQL executed:\n${queries.join('\n\n')}` : '';
           if (result.memories) showMemories(result.memories);
         } catch {
-          answer.textContent = 'Could not reach the data agent. Please try again.';
+          answer.textContent = 'The analyst could not finish. If the server restarted, reload this page to start a new conversation.';
         } finally {
           busy = false;
           submit.disabled = false;

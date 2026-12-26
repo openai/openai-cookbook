@@ -108,7 +108,8 @@ def test_refresh_replaces_an_existing_recording(tmp_path: Path) -> None:
     assert len(generated) == 2
 
 
-def test_corrupted_recording_is_regenerated(tmp_path: Path) -> None:
+@pytest.mark.parametrize("damage", ["invalid_header", "missing_sample"])
+def test_corrupted_recording_is_regenerated(tmp_path: Path, damage: str) -> None:
     generated: list[bytes] = []
 
     def synthesize() -> bytes:
@@ -117,7 +118,7 @@ def test_corrupted_recording_is_regenerated(tmp_path: Path) -> None:
 
     cache = CallerAudioCache(tmp_path / "recordings")
     original = cache.load_or_create("restaurant_003", **_parameters(), synthesize=synthesize)
-    original.path.write_bytes(b"not a WAV recording")
+    original.path.write_bytes(b"not a WAV recording" if damage == "invalid_header" else original.path.read_bytes()[:-2])
     repaired = cache.load_or_create("restaurant_003", **_parameters(), synthesize=synthesize)
 
     assert repaired.path == original.path
@@ -125,6 +126,7 @@ def test_corrupted_recording_is_regenerated(tmp_path: Path) -> None:
     assert len(generated) == 2
     with wave.open(str(repaired.path), "rb") as recording:
         assert recording.getframerate() == 24_000
+        assert recording.readframes(recording.getnframes()) == generated[1]
 
 
 def test_cache_rejects_empty_or_incomplete_pcm(tmp_path: Path) -> None:
@@ -182,7 +184,7 @@ async def test_offline_evaluations_do_not_create_or_reuse_synthetic_recordings(t
 def test_cached_caller_recordings_are_ignored_and_excluded_from_distributions() -> None:
     project_root = Path(__file__).resolve().parents[2]
     with (project_root / "pyproject.toml").open("rb") as stream:
-        excluded = tomllib.load(stream)["tool"]["hatch"]["build"]["exclude"]
+        excluded = tomllib.load(stream)["tool"]["uv"]["build-backend"]["source-exclude"]
 
     assert {"**/.audio_cache", "**/.audio_cache/**"}.issubset(excluded)
     assert "/crawl_harness/.audio_cache/" in (project_root / ".gitignore").read_text(encoding="utf-8")

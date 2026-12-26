@@ -10,6 +10,7 @@ import os
 import stat
 import time
 from pathlib import Path
+from unittest.mock import AsyncMock, call, patch
 
 import aiohttp
 import pytest
@@ -27,10 +28,12 @@ from shared.artifacts import create_run_directory
 from shared.audio.conversation import ConversationRecorder
 from shared.audio.pcm import write_mono_wav
 from shared.metrics.interaction import write_ticks
+from shared.observability import redaction
 from shared.observability.redaction import REDACTED, TraceRedactor
 from shared.observability.trace import append_trace_events, record_event, sanitize_trace_value
 from shared.private_files import private_directory, private_open, private_write_text
 from shared.reporting.results import write_json
+from shared.single_turn.runtime import stream_audio_to_connection
 
 
 @pytest.mark.parametrize("validate", [validate_live_endpoint, validate_endpoint])
@@ -199,6 +202,54 @@ async def test_normal_audio_burst_does_not_overflow() -> None:
     for _ in range(650):
         assert await queue.receive() == event
     assert queue.queued_bytes == 0
+
+
+async def test_audio_trace_resolves_redaction_once_per_stream(monkeypatch: pytest.MonkeyPatch) -> None:
+    connection = AsyncMock()
+    log = io.StringIO()
+    monkeypatch.setenv("GPT_LIVE_EVALS_REDACT_FIELDS", "audio")
+    redaction.default_redactor()  # Warm the compiled patterns before counting lookups.
+
+    with patch.object(redaction, "_environment_secrets", wraps=redaction._environment_secrets) as lookup:
+        await stream_audio_to_connection(
+            connection,
+            bytes(960 * 8),
+            20,
+            24_000,
+            False,
+            log_file=log,
+            started_at=time.monotonic(),
+            event_index_state={"value": 0},
+        )
+        lookup.assert_called_once()
+
+    events = [json.loads(line) for line in log.getvalue().splitlines()]
+    assert len(events) == connection.send_json.await_count == 8
+    assert all(event["event"]["audio"] == REDACTED for event in events)
+
+
+def test_audio_traces_reuse_environment_name_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EXAMPLE_AUDIO_TOKEN", "opaque-test-value")
+    packet = {"type": "session.input_audio.append", "audio": "AAAA"}
+    sanitize_trace_value(packet)
+
+    with patch.object(redaction, "normalized_field", wraps=redaction.normalized_field) as normalize:
+        assert sanitize_trace_value(packet)["audio"] == "[base64 PCM; 4 characters]"
+        assert call("EXAMPLE_AUDIO_TOKEN") not in normalize.call_args_list
+
+
+def test_trace_redaction_tracks_environment_changes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EXAMPLE_AUDIO_TOKEN", "short")
+    assert sanitize_trace_value("short") == "short"
+    monkeypatch.setenv("EXAMPLE_AUDIO_TOKEN", "initial-value")
+    assert sanitize_trace_value("initial-value") == REDACTED
+    monkeypatch.setenv("EXAMPLE_AUDIO_TOKEN", "rotated-value")
+    assert sanitize_trace_value("rotated-value") == REDACTED
+
+    # Replacing a name can leave the size of the environment unchanged.
+    monkeypatch.delenv("EXAMPLE_AUDIO_TOKEN")
+    monkeypatch.setenv("EXAMPLE_AUDIO_API_KEY", "replacement-value")
+    assert sanitize_trace_value("rotated-value replacement-value") == f"rotated-value {REDACTED}"
 
 
 def test_nested_trace_redaction_preserves_metrics_and_delegation_text(monkeypatch: pytest.MonkeyPatch) -> None:

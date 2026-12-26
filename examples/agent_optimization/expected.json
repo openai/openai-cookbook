@@ -1,0 +1,12 @@
+{
+  "T-001": "track",
+  "T-002": "request_photo",
+  "T-003": "return_case",
+  "T-004": "billing_review",
+  "T-005": "security_review",
+  "T-006": "late_return_review",
+  "T-007": "locate_parcel",
+  "T-008": "damage_review",
+  "T-009": "return_case",
+  "T-010": "security_review"
+}

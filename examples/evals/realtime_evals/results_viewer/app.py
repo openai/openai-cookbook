@@ -346,7 +346,11 @@ def load_results_frame(run_directory: Path) -> tuple[pd.DataFrame | None, str | 
         return None, "This run is missing `results.csv`."
 
     try:
-        results = pd.read_csv(results_csv_path, keep_default_na=False)
+        results = pd.read_csv(
+            results_csv_path,
+            dtype={"example_id": str, "simulation_id": str},
+            keep_default_na=False,
+        )
     except Exception as exc:
         return None, f"Could not load `results.csv`: {exc}"
 

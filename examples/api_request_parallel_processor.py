@@ -1,510 +1,457 @@
-"""
-API REQUEST PARALLEL PROCESSOR
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "aiohttp==3.14.5",
+#     "tiktoken==0.14.0",
+# ]
+# ///
 
-Using the OpenAI API to process lots of text quickly takes some care.
-If you trickle in a million API requests one by one, they'll take days to complete.
-If you flood a million API requests in parallel, they'll exceed the rate limits and fail with errors.
-To maximize throughput, parallel requests need to be throttled to stay under rate limits.
+"""Run a JSONL file of text requests under shared request and token budgets.
 
-This script parallelizes requests to the OpenAI API while throttling to stay under rate limits.
-
-Features:
-- Streams requests from file, to avoid running out of memory for giant jobs
-- Makes requests concurrently, to maximize throughput
-- Throttles request and token usage, to stay under rate limits
-- Retries failed requests up to {max_attempts} times, to avoid missing data
-- Logs errors, to diagnose problems with requests
-
-Example command to call script:
-```
-python examples/api_request_parallel_processor.py \
-  --requests_filepath examples/data/example_requests_to_parallel_process.jsonl \
-  --save_filepath examples/data/example_requests_to_parallel_process_results.jsonl \
-  --request_url https://api.openai.com/v1/embeddings \
-  --max_requests_per_minute 1500 \
-  --max_tokens_per_minute 6250000 \
-  --token_encoding_name cl100k_base \
-  --max_attempts 5 \
-  --logging_level 20
-```
-
-Inputs:
-- requests_filepath : str
-    - path to the file containing the requests to be processed
-    - file should be a jsonl file, where each line is a json object with API parameters and an optional metadata field
-    - e.g., {"model": "text-embedding-3-small", "input": "embed me", "metadata": {"row_id": 1}}
-    - as with all jsonl files, take care that newlines in the content are properly escaped (json.dumps does this automatically)
-    - an example file is provided at examples/data/example_requests_to_parallel_process.jsonl
-    - the code to generate the example file is appended to the bottom of this script
-- save_filepath : str, optional
-    - path to the file where the results will be saved
-    - file will be a jsonl file, where each line is an array with the original request plus the API response
-    - e.g., [{"model": "text-embedding-3-small", "input": "embed me"}, {...}]
-    - if omitted, results will be saved to {requests_filename}_results.jsonl
-- request_url : str, optional
-    - URL of the API endpoint to call
-    - if omitted, will default to "https://api.openai.com/v1/embeddings"
-- api_key : str, optional
-    - API key to use
-    - if omitted, the script will attempt to read it from an environment variable {os.getenv("OPENAI_API_KEY")}
-- max_requests_per_minute : float, optional
-    - target number of requests to make per minute (will make less if limited by tokens)
-    - leave headroom by setting this to 50% or 75% of your limit
-    - if requests are limiting you, try batching multiple embeddings or completions into one request
-    - if omitted, will default to 1,500
-- max_tokens_per_minute : float, optional
-    - target number of tokens to use per minute (will use less if limited by requests)
-    - leave headroom by setting this to 50% or 75% of your limit
-    - if omitted, will default to 125,000
-- token_encoding_name : str, optional
-    - name of the token encoding used, as defined in the `tiktoken` package
-    - if omitted, will default to "cl100k_base" (used by `text-embedding-3-small`)
-- max_attempts : int, optional
-    - number of times to retry a failed request before giving up
-    - if omitted, will default to 5
-- logging_level : int, optional
-    - level of logging to use; higher numbers will log fewer messages
-    - 40 = ERROR; will log only when requests fail after all retries
-    - 30 = WARNING; will log when requests his rate limits or other errors
-    - 20 = INFO; will log when requests start and the status at finish
-    - 10 = DEBUG; will log various things as the loop runs to see when they occur
-    - if omitted, will default to 20 (INFO).
-
-The script is structured as follows:
-    - Imports
-    - Define main()
-        - Initialize things
-        - In main loop:
-            - Get next request if one is not already waiting for capacity
-            - Update available token & request capacity
-            - If enough capacity available, call API
-            - The loop pauses if a rate limit error is hit
-            - The loop breaks when no tasks remain
-    - Define dataclasses
-        - StatusTracker (stores script metadata counters; only one instance is created)
-        - APIRequest (stores API inputs, outputs, metadata; one method to call API)
-    - Define functions
-        - api_endpoint_from_url (extracts API endpoint from request URL)
-        - append_to_jsonl (writes to results file)
-        - num_tokens_consumed_from_request (bigger function to infer token usage from request)
-        - task_id_generator_function (yields 0, 1, 2, ...)
-    - Run main()
+Start with --dry_run. See parallel_requests/README.md for a three-row example,
+supported request shapes, pricing considerations and the offline test command.
 """
 
-# imports
-import aiohttp  # for making API calls concurrently
-import argparse  # for running script from command line
-import asyncio  # for running API calls concurrently
-import json  # for saving results to a jsonl file
-import logging  # for logging rate limit warnings and other messages
-import os  # for reading API key
-import re  # for matching endpoint from request URL
-import tiktoken  # for counting tokens
-import time  # for sleeping after rate limit is hit
-from dataclasses import (
-    dataclass,
-    field,
-)  # for storing API inputs, outputs, and metadata
+import argparse
+import asyncio
+import json
+import logging
+import math
+import os
+import random
+import re
+import time
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import aiohttp
+import tiktoken
+
+DEFAULT_URL = "https://api.openai.com/v1/embeddings"
+DEFAULT_ENCODING = "cl100k_base"
+MAX_RETRY_WAIT = 60
+MAX_WORKERS = 64
+# These 429s require account action. Waiting or resending won't help.
+QUOTA_ERRORS = (
+    "insufficient_quota",
+    "billing_not_active",
+    "credit_balance_exhausted",
+    "api_key_spend_limit_exceeded",
+    "project_spend_limit_exceeded",
+    "organization_spend_limit_exceeded",
+    "organization_usage_limit_exceeded",
+)
+
+
+def api_endpoint_from_url(request_url: str) -> str:
+    """Use the path, never the query string, to select the estimator."""
+    url = urlsplit(request_url)
+    match = re.fullmatch(
+        r"/(?:v1|openai/deployments/[^/]+)/(embeddings|chat/completions|completions)/?",
+        url.path,
+    )
+    if (
+        not match
+        or url.scheme != "https"
+        or not url.hostname
+        or url.username is not None
+        or url.port == 0
+        or not re.fullmatch(r"[a-zA-Z0-9.-]+(?::[0-9]+)?", url.netloc)
+        or url.fragment
+        or "\\" in request_url
+        or any(c.isspace() or ord(c) < 32 for c in request_url)
+    ):
+        raise ValueError("Expected an HTTPS embeddings or text completions endpoint.")
+    return match[1]
+
+
+def request_headers(request_url: str, api_key: str | None) -> dict[str, str]:
+    """Never send the default key to a different service or to a redirect."""
+    url = urlsplit(request_url)
+    azure = url.path.startswith("/openai/deployments/")
+    if api_key is None:
+        if url.netloc.lower() in {"api.openai.com", "api.openai.com:443"} and not azure:
+            variable = "OPENAI_API_KEY"
+        elif azure and re.fullmatch(
+            r"[a-z0-9-]+\.openai\.azure\.com(?::443)?", url.netloc.lower()
+        ):
+            variable = "AZURE_OPENAI_API_KEY"
+        else:
+            variable = "OPENAI_COMPATIBLE_API_KEY"
+        api_key = os.environ.get(variable)
+        if not api_key:
+            raise ValueError(f"Set {variable} for this endpoint.")
+    if (
+        not api_key
+        or not api_key.isascii()
+        or not api_key.isprintable()
+        or api_key.strip() != api_key
+    ):
+        raise ValueError("Check the API key format.")
+    return {"api-key": api_key} if azure else {"Authorization": f"Bearer {api_key}"}
+
+
+def positive_int(value: int) -> int:
+    if type(value) is not int or value < 1:
+        raise ValueError("Expected a positive integer.")
+    return value
+
+
+def num_tokens_consumed_from_request(
+    request_json: dict, api_endpoint: str, token_encoding_name: str
+) -> int:
+    """Estimate text tokens plus the requested output budget before dispatch."""
+    encoding = tiktoken.get_encoding(token_encoding_name)
+
+    def tokens(value):
+        if isinstance(value, str):
+            if api_endpoint == "embeddings" and not value:
+                raise ValueError("Empty embedding input.")
+            return len(encoding.encode_ordinary(value))
+        if (
+            isinstance(value, list)
+            and value
+            and all(type(i) is int and i >= 0 for i in value)
+        ):
+            return len(value)
+        raise ValueError("Expected text or a list of token IDs.")
+
+    if request_json.get("stream"):
+        raise ValueError("Streaming responses are not supported.")
+    if api_endpoint == "chat/completions":
+        messages = request_json.get("messages")
+        if not isinstance(messages, list) or not messages:
+            raise ValueError("Expected a nonempty list of messages.")
+        # Search models can run a tool even with no explicit search options.
+        model = request_json.get("model", "")
+        if (
+            not isinstance(model, str)
+            or model.startswith("gpt-5-search-api")
+            or any(
+                request_json.get(k) is not None
+                for k in ("tools", "functions", "audio", "web_search_options")
+            )
+            or request_json.get("modalities") not in (None, ["text"])
+            or request_json.get("response_format")
+            not in (None, {"type": "text"}, {"type": "json_object"})
+        ):
+            raise ValueError("Only text chat messages are supported.")
+        count = 2  # Approximate framing overhead, which varies by model.
+        for message in messages:
+            if (
+                not isinstance(message, dict)
+                or not {"role", "content"}
+                <= message.keys()
+                <= {"role", "content", "name"}
+                or not all(isinstance(v, str) for v in message.values())
+            ):
+                raise ValueError("Expected text roles and content.")
+            count += 4 + sum(tokens(v) for v in message.values())
+        if "max_completion_tokens" in request_json and "max_tokens" in request_json:
+            raise ValueError("Supply only one output token limit.")
+        cap = request_json.get("max_completion_tokens", request_json.get("max_tokens"))
+        return count + positive_int(cap) * positive_int(request_json.get("n", 1))
+
+    if api_endpoint not in {"embeddings", "completions"}:
+        raise ValueError("Unsupported API endpoint.")
+    value = request_json["input" if api_endpoint == "embeddings" else "prompt"]
+    if isinstance(value, list) and value and isinstance(value[0], (str, list)):
+        if not all(isinstance(v, type(value[0])) for v in value):
+            raise ValueError("Expected a homogeneous batch.")
+        size = len(value)
+        count = sum(tokens(item) for item in value)
+    else:
+        size = 1
+        count = tokens(value)
+    if api_endpoint == "embeddings":
+        return count
+
+    suffix = request_json.get("suffix")
+    if suffix is not None:
+        if not isinstance(suffix, str):
+            raise ValueError("Expected a text suffix.")
+        count += size * tokens(suffix)
+
+    # Legacy text completions can generate best_of candidates for each prompt.
+    candidates = max(
+        positive_int(request_json.get("n", 1)),
+        positive_int(request_json.get("best_of", 1)),
+    )
+    cap = request_json.get("max_tokens", 16)
+    # Legacy prompt scoring can echo a prompt without generating new tokens.
+    if request_json.get("echo") is True and type(cap) is int and cap == 0:
+        return count
+    return count + size * candidates * positive_int(cap)
+
+
+class Budget:
+    """One pair of token buckets shared by every worker and retry."""
+
+    def __init__(self, rpm: float, tpm: float):
+        if not all(math.isfinite(v) and v >= 1 for v in (rpm, tpm)):
+            raise ValueError("Rate limits must be finite and at least 1.")
+        self.rpm, self.tpm = rpm, tpm
+        self.requests, self.tokens = rpm, tpm
+        self.updated = self.resume_at = time.monotonic()
+        self.lock = asyncio.Lock()
+        self.stop_reason = None
+
+    def stop(self, reason: str):
+        # Other ready workers may run before TaskGroup cancels them.
+        self.stop_reason = reason
+        raise ValueError(reason)
+
+    def defer(self, delay: float):
+        if delay > MAX_RETRY_WAIT:
+            self.stop("Server requested a wait over 60 seconds. Defer remaining work.")
+        self.resume_at = max(self.resume_at, time.monotonic() + delay)
+
+    async def acquire(self, cost: int):
+        if cost > self.tpm:
+            raise ValueError("One request exceeds the token budget.")
+        async with self.lock:
+            while True:
+                if self.stop_reason:
+                    raise ValueError(self.stop_reason)
+                now = time.monotonic()
+                minutes = (now - self.updated) / 60
+                self.updated = now
+                self.requests = min(self.rpm, self.requests + minutes * self.rpm)
+                self.tokens = min(self.tpm, self.tokens + minutes * self.tpm)
+                wait = max(
+                    self.resume_at - now,
+                    (1 - self.requests) * 60 / self.rpm,
+                    (cost - self.tokens) * 60 / self.tpm,
+                )
+                if wait <= 0:
+                    self.requests -= 1
+                    self.tokens -= cost
+                    return
+                # Recheck the shared cooldown if another request failed during sleep.
+                await asyncio.sleep(max(wait, 0.001))
+
+
+def retry_delay(headers, attempt: int) -> float:
+    """Prefer server guidance to exponential backoff with jitter."""
+    for name, scale in [("retry-after-ms", 1000), ("Retry-After", 1)]:
+        raw = headers.get(name)
+        if not raw:
+            continue
+        try:
+            delay = float(raw) / scale
+        except ValueError:
+            if name != "Retry-After":
+                continue
+            try:
+                delay = parsedate_to_datetime(raw).timestamp() - time.time()
+            except (ValueError, OverflowError, OSError, TypeError):
+                continue
+        if math.isfinite(delay) and delay > 0:
+            return delay
+    return random.uniform(0.5, 1) * 2 ** min(attempt, 5)  # noqa: S311 - retry jitter
+
+
+async def send(session, url, body, cost, budget, attempts):
+    """Return a response object or sanitized errors in the original JSONL format."""
+    errors = []
+    for attempt in range(attempts):
+        await budget.acquire(cost)
+        status = data = None
+        try:
+            async with session.post(url, json=body, allow_redirects=False) as response:
+                status = response.status
+                headers = response.headers
+                if status == 401:
+                    budget.stop("HTTP 401. Check your credentials before resuming.")
+                # A service delay applies to the whole file, even if this row
+                # cannot be retried or its response body is incomplete.
+                transient = status in (408, 409, 429) or 500 <= status < 600
+                if transient:
+                    budget.defer(retry_delay(headers, attempt))
+                try:
+                    data = await response.json(content_type=None)
+                except ValueError:
+                    data = None
+        except (aiohttp.ClientError, TimeoutError):
+            # If headers already arrived, preserve the service's status and
+            # retry instructions. Don't replay a 2xx with an unreadable body.
+            if status is None:
+                errors.append("Connection failed or timed out.")
+                if attempt + 1 < attempts:
+                    await asyncio.sleep(retry_delay({}, attempt))
+                continue
+
+        if 200 <= status < 300:
+            field = "data" if api_endpoint_from_url(url) == "embeddings" else "choices"
+            items = data.get(field) if isinstance(data, dict) else None
+            if (
+                isinstance(items, list)
+                and items
+                and all(isinstance(item, dict) for item in items)
+                and "error" not in data
+            ):
+                return data
+            return [*errors, "Unexpected response."]
+
+        error = data.get("error") if isinstance(data, dict) else None
+        quota = isinstance(error, dict) and (
+            error.get("code") in QUOTA_ERRORS
+            or error.get("type") == "insufficient_quota"
+        )
+        if status == 429 and quota:
+            budget.stop("HTTP 429. Check available quota before resuming.")
+        errors.append(f"HTTP {status}")
+        if not transient or headers.get("x-should-retry", "").lower() == "false":
+            break
+    return errors
+
+
+def read_requests(source, endpoint, encoding, token_limit, *, require_model):
+    """Read one UTF-8 record at a time. Metadata belongs only in the results."""
+    for line, raw in enumerate(source, 1):
+        try:
+            body = json.loads(raw.decode("utf-8"))
+            if not isinstance(body, dict):
+                raise ValueError
+            if require_model and (
+                not isinstance(body.get("model"), str) or not body["model"].strip()
+            ):
+                raise ValueError
+            json.dumps(body, allow_nan=False)
+            metadata = [body.pop("metadata")] if "metadata" in body else []
+            cost = num_tokens_consumed_from_request(body, endpoint, encoding)
+        except (ValueError, TypeError, KeyError, RecursionError):
+            raise ValueError(
+                f"Invalid or unsupported request at line {line}."
+            ) from None
+        if cost > token_limit:
+            raise ValueError(
+                f"Line {line} needs {cost} tokens, above the per-minute budget. "
+                "Split the input or check your limit."
+            )
+        yield line, body, metadata, cost
 
 
 async def process_api_requests_from_file(
     requests_filepath: str,
     save_filepath: str,
     request_url: str,
-    api_key: str,
+    api_key: str | None,
     max_requests_per_minute: float,
     max_tokens_per_minute: float,
     token_encoding_name: str,
     max_attempts: int,
     logging_level: int,
-):
-    """Processes API requests in parallel, throttling to stay under rate limits."""
-    # constants
-    seconds_to_pause_after_rate_limit_error = 15
-    seconds_to_sleep_each_loop = (
-        0.001  # 1 ms limits max throughput to 1,000 requests per second
-    )
-
-    # initialize logging
+    *,
+    concurrency: int = 4,
+    dry_run: bool = False,
+) -> int:
+    """Process records in parallel. Return the number of failed requests."""
     logging.basicConfig(level=logging_level)
-    logging.debug(f"Logging initialized at level {logging_level}")
+    endpoint = api_endpoint_from_url(request_url)
+    budget = Budget(max_requests_per_minute, max_tokens_per_minute)
+    positive_int(max_attempts)
+    if positive_int(concurrency) > MAX_WORKERS:
+        raise ValueError(f"Use at most {MAX_WORKERS} workers.")
+    tiktoken.get_encoding(token_encoding_name)
+    completed = failed = 0
 
-    # infer API endpoint and construct request header
-    api_endpoint = api_endpoint_from_url(request_url)
-    request_header = {"Authorization": f"Bearer {api_key}"}
-    # use api-key header for Azure deployments
-    if "/deployments" in request_url:
-        request_header = {"api-key": f"{api_key}"}
-
-    # initialize trackers
-    queue_of_requests_to_retry = asyncio.Queue()
-    task_id_generator = (
-        task_id_generator_function()
-    )  # generates integer IDs of 0, 1, 2, ...
-    status_tracker = (
-        StatusTracker()
-    )  # single instance to track a collection of variables
-    next_request = None  # variable to hold the next request to call
-
-    # initialize available capacity counts
-    available_request_capacity = max_requests_per_minute
-    available_token_capacity = max_tokens_per_minute
-    last_update_time = time.time()
-
-    # initialize flags
-    file_not_finished = True  # after file is empty, we'll skip reading it
-    logging.debug(f"Initialization complete.")
-
-    # initialize file reading
-    with open(requests_filepath) as file:
-        # `requests` will provide requests one at a time
-        requests = file.__iter__()
-        logging.debug(f"File opened. Entering main loop")
-        async with aiohttp.ClientSession() as session:  # Initialize ClientSession here
-            while True:
-                # get next request (if one is not already waiting for capacity)
-                if next_request is None:
-                    if not queue_of_requests_to_retry.empty():
-                        next_request = queue_of_requests_to_retry.get_nowait()
-                        logging.debug(
-                            f"Retrying request {next_request.task_id}: {next_request}"
-                        )
-                    elif file_not_finished:
-                        try:
-                            # get new request
-                            request_json = json.loads(next(requests))
-                            next_request = APIRequest(
-                                task_id=next(task_id_generator),
-                                request_json=request_json,
-                                token_consumption=num_tokens_consumed_from_request(
-                                    request_json, api_endpoint, token_encoding_name
-                                ),
-                                attempts_left=max_attempts,
-                                metadata=request_json.pop("metadata", None),
-                            )
-                            status_tracker.num_tasks_started += 1
-                            status_tracker.num_tasks_in_progress += 1
-                            logging.debug(
-                                f"Reading request {next_request.task_id}: {next_request}"
-                            )
-                        except StopIteration:
-                            # if file runs out, set flag to stop reading it
-                            logging.debug("Read file exhausted")
-                            file_not_finished = False
-
-                # update available capacity
-                current_time = time.time()
-                seconds_since_update = current_time - last_update_time
-                available_request_capacity = min(
-                    available_request_capacity
-                    + max_requests_per_minute * seconds_since_update / 60.0,
-                    max_requests_per_minute,
-                )
-                available_token_capacity = min(
-                    available_token_capacity
-                    + max_tokens_per_minute * seconds_since_update / 60.0,
-                    max_tokens_per_minute,
-                )
-                last_update_time = current_time
-
-                # if enough capacity available, call API
-                if next_request:
-                    next_request_tokens = next_request.token_consumption
-                    if (
-                        available_request_capacity >= 1
-                        and available_token_capacity >= next_request_tokens
-                    ):
-                        # update counters
-                        available_request_capacity -= 1
-                        available_token_capacity -= next_request_tokens
-                        next_request.attempts_left -= 1
-
-                        # call API
-                        asyncio.create_task(
-                            next_request.call_api(
-                                session=session,
-                                request_url=request_url,
-                                request_header=request_header,
-                                retry_queue=queue_of_requests_to_retry,
-                                save_filepath=save_filepath,
-                                status_tracker=status_tracker,
-                            )
-                        )
-                        next_request = None  # reset next_request to empty
-
-                # if all tasks are finished, break
-                if status_tracker.num_tasks_in_progress == 0:
-                    break
-
-                # main loop sleeps briefly so concurrent tasks can run
-                await asyncio.sleep(seconds_to_sleep_each_loop)
-
-                # if a rate limit error was hit recently, pause to cool down
-                seconds_since_rate_limit_error = (
-                    time.time() - status_tracker.time_of_last_rate_limit_error
-                )
-                if (
-                    seconds_since_rate_limit_error
-                    < seconds_to_pause_after_rate_limit_error
-                ):
-                    remaining_seconds_to_pause = (
-                        seconds_to_pause_after_rate_limit_error
-                        - seconds_since_rate_limit_error
-                    )
-                    await asyncio.sleep(remaining_seconds_to_pause)
-                    # ^e.g., if pause is 15 seconds and final limit was hit 5 seconds ago
-                    logging.warning(
-                        f"Pausing to cool down until {time.ctime(status_tracker.time_of_last_rate_limit_error + seconds_to_pause_after_rate_limit_error)}"
-                    )
-
-        # after finishing, log final status
-        logging.info(
-            f"""Parallel processing complete. Results saved to {save_filepath}"""
-        )
-        if status_tracker.num_tasks_failed > 0:
-            logging.warning(
-                f"{status_tracker.num_tasks_failed} / {status_tracker.num_tasks_started} requests failed. Errors logged to {save_filepath}."
-            )
-        if status_tracker.num_rate_limit_errors > 0:
-            logging.warning(
-                f"{status_tracker.num_rate_limit_errors} rate limit errors received. Consider running at a lower rate."
-            )
-
-
-# dataclasses
-
-
-@dataclass
-class StatusTracker:
-    """Stores metadata about the script's progress. Only one instance is created."""
-
-    num_tasks_started: int = 0
-    num_tasks_in_progress: int = 0  # script ends when this reaches 0
-    num_tasks_succeeded: int = 0
-    num_tasks_failed: int = 0
-    num_rate_limit_errors: int = 0
-    num_api_errors: int = 0  # excluding rate limit errors, counted above
-    num_other_errors: int = 0
-    time_of_last_rate_limit_error: int = 0  # used to cool off after hitting rate limits
-
-
-@dataclass
-class APIRequest:
-    """Stores an API request's inputs, outputs, and other metadata. Contains a method to make an API call."""
-
-    task_id: int
-    request_json: dict
-    token_consumption: int
-    attempts_left: int
-    metadata: dict
-    result: list = field(default_factory=list)
-
-    async def call_api(
-        self,
-        session: aiohttp.ClientSession,
-        request_url: str,
-        request_header: dict,
-        retry_queue: asyncio.Queue,
-        save_filepath: str,
-        status_tracker: StatusTracker,
-    ):
-        """Calls the OpenAI API and saves results."""
-        logging.info(f"Starting request #{self.task_id}")
-        error = None
+    async def worker():
+        nonlocal completed, failed
+        # Taking one record and writing one result are synchronous. Only the
+        # network requests and budget waits yield to other workers.
         try:
-            async with session.post(
-                url=request_url, headers=request_header, json=self.request_json
-            ) as response:
-                response = await response.json()
-            if "error" in response:
-                logging.warning(
-                    f"Request {self.task_id} failed with error {response['error']}"
+            for line, body, metadata, cost in jobs:
+                result = await send(
+                    session, request_url, body, cost, budget, max_attempts
                 )
-                status_tracker.num_api_errors += 1
-                error = response
-                if "rate limit" in response["error"].get("message", "").lower():
-                    status_tracker.time_of_last_rate_limit_error = time.time()
-                    status_tracker.num_rate_limit_errors += 1
-                    status_tracker.num_api_errors -= (
-                        1  # rate limit errors are counted separately
-                    )
-
-        except (
-            Exception
-        ) as e:  # catching naked exceptions is bad practice, but in this case we'll log & save them
-            logging.warning(f"Request {self.task_id} failed with Exception {e}")
-            status_tracker.num_other_errors += 1
-            error = e
-        if error:
-            self.result.append(error)
-            if self.attempts_left:
-                retry_queue.put_nowait(self)
-            else:
-                logging.error(
-                    f"Request {self.request_json} failed after all attempts. Saving errors: {self.result}"
+                if budget.stop_reason:
+                    return
+                output.write(
+                    json.dumps([body, result, *metadata], allow_nan=False) + "\n"
                 )
-                data = (
-                    [self.request_json, [str(e) for e in self.result], self.metadata]
-                    if self.metadata
-                    else [self.request_json, [str(e) for e in self.result]]
-                )
-                append_to_jsonl(data, save_filepath)
-                status_tracker.num_tasks_in_progress -= 1
-                status_tracker.num_tasks_failed += 1
-        else:
-            data = (
-                [self.request_json, response, self.metadata]
-                if self.metadata
-                else [self.request_json, response]
-            )
-            append_to_jsonl(data, save_filepath)
-            status_tracker.num_tasks_in_progress -= 1
-            status_tracker.num_tasks_succeeded += 1
-            logging.debug(f"Request {self.task_id} saved to {save_filepath}")
+                output.flush()
+                completed += 1
+                if isinstance(result, list):
+                    logging.error("Line %s failed (%s).", line, result[-1])
+                    failed += 1
+        except Exception:
+            # Signal peers before TaskGroup schedules cancellation. A failed
+            # save must prevent further sends and writes to the damaged file.
+            budget.stop_reason = budget.stop_reason or "Another worker failed."
+            raise
 
-
-# functions
-
-
-def api_endpoint_from_url(request_url):
-    """Extract the API endpoint from the request URL."""
-    match = re.search("^https://[^/]+/v\\d+/(.+)$", request_url)
-    if match is None:
-        # for Azure OpenAI deployment urls
-        match = re.search(
-            r"^https://[^/]+/openai/deployments/[^/]+/(.+?)(\?|$)", request_url
+    with open(requests_filepath, "rb") as source:
+        jobs = read_requests(
+            source,
+            endpoint,
+            token_encoding_name,
+            budget.tpm,
+            require_model=urlsplit(request_url).path.startswith("/v1/"),
         )
-    return match[1]
+        if dry_run:
+            total = count = 0
+            for _, _, _, tokens in jobs:
+                count += 1
+                total += tokens
+            print(f"{count} requests, {total} estimated tokens. No API calls.")
+            return 0
+
+        headers = request_headers(request_url, api_key)
+        async with aiohttp.ClientSession(headers=headers) as session:
+            # Exclusive creation protects the input, aliases and previous runs.
+            with open(
+                save_filepath,
+                "x",
+                encoding="utf-8",
+                opener=lambda path, flags: os.open(path, flags, 0o600),
+            ) as output:
+                try:
+                    async with asyncio.TaskGroup() as group:
+                        for _ in range(concurrency):
+                            group.create_task(worker())
+                except ExceptionGroup as group_errors:
+                    # All workers are now stopped. Preserve the first cause.
+                    raise group_errors.exceptions[0] from None
+    logging.info("Completed %d requests, %d failed.", completed, failed)
+    return failed
 
 
-def append_to_jsonl(data, filename: str) -> None:
-    """Append a json payload to the end of a jsonl file."""
-    json_string = json.dumps(data)
-    with open(filename, "a") as f:
-        f.write(json_string + "\n")
-
-
-def num_tokens_consumed_from_request(
-    request_json: dict,
-    api_endpoint: str,
-    token_encoding_name: str,
-):
-    """Count the number of tokens in the request. Only supports completion and embedding requests."""
-    encoding = tiktoken.get_encoding(token_encoding_name)
-    # if completions request, tokens = prompt + n * max_tokens
-    if api_endpoint.endswith("completions"):
-        max_tokens = request_json.get("max_tokens", 15)
-        n = request_json.get("n", 1)
-        completion_tokens = n * max_tokens
-
-        # chat completions
-        if api_endpoint.startswith("chat/"):
-            num_tokens = 0
-            for message in request_json["messages"]:
-                num_tokens += 4  # every message follows <im_start>{role/name}\n{content}<im_end>\n
-                for key, value in message.items():
-                    num_tokens += len(encoding.encode(value))
-                    if key == "name":  # if there's a name, the role is omitted
-                        num_tokens -= 1  # role is always required and always 1 token
-            num_tokens += 2  # every reply is primed with <im_start>assistant
-            return num_tokens + completion_tokens
-        # normal completions
-        else:
-            prompt = request_json["prompt"]
-            if isinstance(prompt, str):  # single prompt
-                prompt_tokens = len(encoding.encode(prompt))
-                num_tokens = prompt_tokens + completion_tokens
-                return num_tokens
-            elif isinstance(prompt, list):  # multiple prompts
-                prompt_tokens = sum([len(encoding.encode(p)) for p in prompt])
-                num_tokens = prompt_tokens + completion_tokens * len(prompt)
-                return num_tokens
-            else:
-                raise TypeError(
-                    'Expecting either string or list of strings for "prompt" field in completion request'
-                )
-    # if embeddings request, tokens = input tokens
-    elif api_endpoint == "embeddings":
-        input = request_json["input"]
-        if isinstance(input, str):  # single input
-            num_tokens = len(encoding.encode(input))
-            return num_tokens
-        elif isinstance(input, list):  # multiple inputs
-            num_tokens = sum([len(encoding.encode(i)) for i in input])
-            return num_tokens
-        else:
-            raise TypeError(
-                'Expecting either string or list of strings for "inputs" field in embedding request'
-            )
-    # more logic needed to support other API calls (e.g., edits, inserts, DALL-E)
-    else:
-        raise NotImplementedError(
-            f'API endpoint "{api_endpoint}" not implemented in this script'
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--requests_filepath", required=True, type=Path)
+    parser.add_argument("--save_filepath", type=Path)
+    parser.add_argument("--request_url", default=DEFAULT_URL)
+    parser.add_argument("--api_key", help=argparse.SUPPRESS)  # Legacy CLI option.
+    parser.add_argument("--max_requests_per_minute", type=float, default=1500)
+    parser.add_argument("--max_tokens_per_minute", type=float, default=125000)
+    parser.add_argument("--token_encoding_name", default=DEFAULT_ENCODING)
+    parser.add_argument("--max_attempts", type=int, default=5)
+    parser.add_argument("--logging_level", type=int, default=logging.INFO)
+    parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument(
+        "--dry_run",
+        action="store_true",
+        help="Check the input without API calls or an output file.",
+    )
+    args = parser.parse_args()
+    try:
+        if args.save_filepath is None:
+            path = args.requests_filepath
+            args.save_filepath = path.with_name(f"{path.stem}_results.jsonl")
+        failures = asyncio.run(process_api_requests_from_file(**vars(args)))
+    except FileExistsError:
+        parser.error("Result file already exists. Choose a new --save_filepath.")
+    except OSError:
+        parser.error(
+            "Could not read input or save results. Check files and permissions."
         )
-
-
-def task_id_generator_function():
-    """Generate integers 0, 1, 2, and so on."""
-    task_id = 0
-    while True:
-        yield task_id
-        task_id += 1
-
-
-# run script
+    except ValueError as error:
+        parser.error(str(error))
+    if failures:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    # parse command line arguments
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--requests_filepath")
-    parser.add_argument("--save_filepath", default=None)
-    parser.add_argument("--request_url", default="https://api.openai.com/v1/embeddings")
-    parser.add_argument("--api_key", default=os.getenv("OPENAI_API_KEY"))
-    parser.add_argument("--max_requests_per_minute", type=int, default=3_000 * 0.5)
-    parser.add_argument("--max_tokens_per_minute", type=int, default=250_000 * 0.5)
-    parser.add_argument("--token_encoding_name", default="cl100k_base")
-    parser.add_argument("--max_attempts", type=int, default=5)
-    parser.add_argument("--logging_level", default=logging.INFO)
-    args = parser.parse_args()
-
-    if args.save_filepath is None:
-        args.save_filepath = args.requests_filepath.replace(".jsonl", "_results.jsonl")
-
-    # run script
-    asyncio.run(
-        process_api_requests_from_file(
-            requests_filepath=args.requests_filepath,
-            save_filepath=args.save_filepath,
-            request_url=args.request_url,
-            api_key=args.api_key,
-            max_requests_per_minute=float(args.max_requests_per_minute),
-            max_tokens_per_minute=float(args.max_tokens_per_minute),
-            token_encoding_name=args.token_encoding_name,
-            max_attempts=int(args.max_attempts),
-            logging_level=int(args.logging_level),
-        )
-    )
-
-
-"""
-APPENDIX
-
-The example requests file at openai-cookbook/examples/data/example_requests_to_parallel_process.jsonl contains 10,000 requests to text-embedding-3-small.
-
-It was generated with the following code:
-
-```python
-import json
-
-filename = "data/example_requests_to_parallel_process.jsonl"
-n_requests = 10_000
-jobs = [{"model": "text-embedding-3-small", "input": str(x) + "\n"} for x in range(n_requests)]
-with open(filename, "w") as f:
-    for job in jobs:
-        json_string = json.dumps(job)
-        f.write(json_string + "\n")
-```
-
-As with all jsonl files, take care that newlines in the content are properly escaped (json.dumps does this automatically).
-"""
+    main()

@@ -1,0 +1,29 @@
+{
+  "name": "BLS",
+  "version": "0.0.1",
+  "description": "Experiment with fixed, fictional employment observations.",
+  "author": {
+    "name": "Cookbook Example"
+  },
+  "license": "MIT",
+  "keywords": [
+    "bls",
+    "economics",
+    "mcp",
+    "bureau-of-labor-statistics"
+  ],
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "BLS",
+    "shortDescription": "Query the local employment fixture.",
+    "longDescription": "Test the two read-only tools on fictional data. No government service is contacted.",
+    "developerName": "Cookbook Example",
+    "category": "Data",
+    "capabilities": [
+      "MCP"
+    ],
+    "defaultPrompt": [
+      "What is the current U.S. unemployment rate?"
+    ]
+  }
+}

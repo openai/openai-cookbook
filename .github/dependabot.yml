@@ -1,0 +1,48 @@
+version: 2
+updates:
+  # Limit routine PRs. Security updates have a separate GitHub-managed limit.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+  - package-ecosystem: npm
+    directories:
+      - "/examples/**/*"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+  - package-ecosystem: uv
+    directories:
+      - "/.github"
+      - "/examples/**/*"
+    exclude-paths:
+      - "**/requirements*.txt"
+      - "**/requirements*.in"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+  - package-ecosystem: pip
+    # Dependabot uses the pip ecosystem for standalone requirements files read by uv.
+    directories:
+      - "/examples/agent_optimization"
+      - "/examples/agents_api/**/*"
+      - "/examples/agents_sdk/**/*"
+      - "/examples/audio/**/*"
+      - "/examples/codex/**/*"
+      - "/examples/completions_usage_api"
+      - "/examples/csv_insights_skill"
+      - "/examples/decisions/**/*"
+      - "/examples/evals/**/*"
+      - "/examples/gpt_live_guardrails"
+      - "/examples/harmony_response_format"
+      - "/examples/multimodal/**/*"
+      - "/examples/partners/**/*"
+      - "/examples/prompting/**/*"
+      - "/examples/responses/**/*"
+    # uv owns project metadata.
+    exclude-paths:
+      - "**/pyproject.toml"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1

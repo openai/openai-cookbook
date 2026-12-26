@@ -1,2 +1,2 @@
-openai-agents
-daytona
+openai-agents==0.27.0
+daytona==0.242.0

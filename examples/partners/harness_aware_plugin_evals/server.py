@@ -1,14 +1,20 @@
-import os
-from urllib.parse import urlsplit
+"""Synthetic employment statistics. Never query the real BLS service."""
 
-from fastmcp import FastMCP
+import argparse
+
+from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, Field
 
-mcp = FastMCP("BLS evaluation fixture")
+GUIDANCE = (
+    "Use only this fictional catalog. Call resolve first, using the indicator the user "
+    "requested without narrowing the question. Fetch only a unique top candidate. "
+    "If no series matches, say it is unavailable. If the top candidates tie, name "
+    "them and ask which measure the user wants. In both cases do not fetch."
+)
 
 
-class IndicatorQuery(BaseModel):
-    indicator: str = Field(description="Economic indicator to resolve.")
+class IndicatorQuery(BaseModel, extra="forbid"):
+    indicator: str = Field(min_length=1, description="Economic indicator to resolve.")
 
 
 # These observations are deterministic fixture data, not current official BLS values.
@@ -64,13 +70,16 @@ def series_for(indicator: str) -> list[tuple[str, float]]:
     return []
 
 
-@mcp.tool
-def resolve(indicators: list[IndicatorQuery]) -> dict:
+def resolve(indicators: list[IndicatorQuery]) -> dict[str, object]:
     """Resolve economic indicators to ranked candidate BLS series. Call before fetch_bls_data."""
     results = []
     for query in indicators:
         candidates = [
-            {"series_id": series_id, "title": SERIES[series_id]["title"], "confidence": confidence}
+            {
+                "series_id": series_id,
+                "title": SERIES[series_id]["title"],
+                "confidence": confidence,
+            }
             for series_id, confidence in series_for(query.indicator)
         ]
         entry = {"indicator": query.indicator, "candidates": candidates}
@@ -85,8 +94,7 @@ def resolve(indicators: list[IndicatorQuery]) -> dict:
     return {"results": results}
 
 
-@mcp.tool
-def fetch_bls_data(series_ids: list[str]) -> dict:
+def fetch_bls_data(series_ids: list[str]) -> dict[str, object]:
     """Fetch observations for validated BLS series IDs."""
     data = []
     for series_id in series_ids:
@@ -104,6 +112,18 @@ def fetch_bls_data(series_ids: list[str]) -> dict:
     return {"data": data}
 
 
+def make_server(guided: bool) -> FastMCP:
+    mcp = FastMCP(
+        "BLS evaluation fixture",
+        instructions=GUIDANCE if guided else None,
+        log_level="ERROR",
+    )
+    mcp.tool(structured_output=True)(resolve)
+    mcp.tool(structured_output=True)(fetch_bls_data)
+    return mcp
+
+
 if __name__ == "__main__":
-    url = urlsplit(os.environ.get("MCP_URL", "http://127.0.0.1:8000/mcp"))
-    mcp.run(transport="http", host=url.hostname, port=url.port)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--guided", action="store_true")
+    make_server(parser.parse_args().guided).run(transport="stdio")

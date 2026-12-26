@@ -1,3 +1,4 @@
 -r requirements.txt
-pytest==9.0.3
-jsonschema==4.23.0
+pytest==9.2.0
+jsonschema==4.26.0
+ruff==0.17.8

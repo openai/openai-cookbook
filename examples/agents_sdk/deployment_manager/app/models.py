@@ -95,6 +95,7 @@ class SessionInfo(BaseModel):
     expense_id: str
     status: str
     event_count: int
+    error_count: int = 0
     trace_id: str | None = None
     trace_url: str | None = None
     started_at: str | None = None

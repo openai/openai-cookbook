@@ -1,0 +1,29 @@
+{
+  "policy": {
+    "source": "ACME-B1-001",
+    "quote": "reviewed within five business days",
+    "assessment": "Check whether the exception was logged and reviewed on time."
+  },
+  "initial_note": {
+    "source": "ACME-B1-002",
+    "quote": "approved verbally",
+    "assessment": "The note records verbal approval without showing the Finance Ops log."
+  },
+  "clarification": {
+    "source": "ACME-B2-002",
+    "quote": "Finance Ops approval was still pending",
+    "assessment": "Legal approval did not establish Finance Ops approval at release."
+  },
+  "open_question": {
+    "source": "ACME-B2-001",
+    "quote": "received post-approval review",
+    "assessment": "Did Finance Ops complete a later review? The request gives no answer."
+  },
+  "next_step": {
+    "source": "ACME-B3-001",
+    "quote": "reconcile all verbal vendor exceptions from Q4",
+    "assessment": "Ask Finance Ops for the reconciliation and retrospective attestations."
+  },
+  "finance_approval_at_release": "pending",
+  "subsequent_review": "unknown"
+}

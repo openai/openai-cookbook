@@ -9,7 +9,7 @@ destroys the sandbox, and deletes the session.
 
 You need a sandbox-enabled DigitalOcean account with access to the
 `codex-agentapi` template. [DigitalOcean Managed Agents](https://docs.digitalocean.com/products/managed-agents/)
-is in public preview. Use [PyDo 0.41.0 or later](https://github.com/digitalocean/pydo/releases)
+is in public preview. Use [PyDo 0.49.0 or later](https://github.com/digitalocean/pydo/releases)
 with async support (`pydo[aio]`).
 The DigitalOcean CLI is not required for this flow.
 

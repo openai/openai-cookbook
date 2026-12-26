@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["openai>=3.19.0", "databricks-sdk>=0.153.0"]
+# dependencies = ["openai>=3.72.0", "databricks-sdk>=0.175.0"]
 # ///
 """Run an OpenAI Agents API task in a Databricks sandbox (application-managed).
 
@@ -61,7 +61,8 @@ async def main(args):
             print(f"Session: {session.id}", flush=True)
 
             name = provision_sandbox(
-                workspace_client, args.sandbox_id, inactivity_timeout_s=args.inactivity_timeout
+                workspace_client, args.sandbox_id, inactivity_timeout_s=args.inactivity_timeout,
+                keep_sandbox=args.keep_sandbox,
             )
             print(f"Sandbox: {name}", flush=True)
             prepare_workspace(workspace_client, name)
@@ -96,7 +97,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default=os.environ.get("DATABRICKS_CONFIG_PROFILE"))
     parser.add_argument("--sandbox-id", default="openai-agent-sandbox")
-    parser.add_argument("--model", default="gpt-5.6-sol")
+    parser.add_argument("--model", default="gpt-6.2-sol")
     parser.add_argument("--inactivity-timeout", type=int, default=900)
     parser.add_argument(
         "--executor-api-key",

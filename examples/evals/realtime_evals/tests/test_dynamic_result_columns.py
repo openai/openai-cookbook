@@ -183,7 +183,7 @@ def test_trace_grade_row_indices_targets_last_row_only() -> None:
 def test_walk_parse_args_does_not_expose_max_output_tokens() -> None:
     original_argv = sys.argv
     try:
-        sys.argv = ["walk_harness/run_realtime_evals.py"]
+        sys.argv = ["walk_harness/run_realtime_evals.py", "--live"]
         args = parse_walk_args()
     finally:
         sys.argv = original_argv

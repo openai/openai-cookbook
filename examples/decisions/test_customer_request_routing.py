@@ -4,6 +4,7 @@ Set RUN_LIVE_ROUTING=1 and OPENAI_API_KEY to include one paid prediction.
 """
 
 import contextlib
+import http.client
 import io
 import json
 import os
@@ -239,23 +240,64 @@ class RoutingTests(unittest.TestCase):
             answer["answers"][0][field] = value
             self.assertEqual(parse_prediction(answer), (None, None))
 
-    def test_http_network_and_invalid_json_errors_are_not_retried(self):
-        errors = [
-            urllib.error.HTTPError(API_URL, 429, "limited", {}, None),
-            urllib.error.URLError("offline"),
-        ]
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only-placeholder"}):
-            for error in errors:
-                with patch("routing._OPENER.open", side_effect=error) as send:
-                    with self.assertRaisesRegex(RuntimeError, "No automatic retry"):
-                        request_prediction("My card is late.")
-                    send.assert_called_once()
-            with patch(
-                "routing._OPENER.open", return_value=io.BytesIO(b"invalid JSON")
-            ) as send:
-                with self.assertRaisesRegex(RuntimeError, "invalid JSON"):
-                    request_prediction("My card is late.")
+    def test_http_error_preserves_status_and_closes_response_without_retry(self):
+        body = io.BytesIO(b"private response")
+        error = urllib.error.HTTPError(API_URL, 429, "limited", Message(), body)
+        with (
+            patch("routing._OPENER.open", side_effect=error) as send,
+            self.assertRaises(routing.RoutingError) as raised,
+        ):
+            request_prediction("My card is late.", api_key="test-only-placeholder")
+        self.assertEqual(
+            str(raised.exception),
+            "Decisions request failed with HTTP 429. No automatic retry",
+        )
+        send.assert_called_once()
+        self.assertTrue(body.closed)
+
+    def test_invalid_json_and_encoding_are_reported_without_retry(self):
+        for body in (b"invalid JSON", b'{"answers": "\xff"}'):
+            response = io.BytesIO(body)
+            with (
+                self.subTest(body=body),
+                patch("routing._OPENER.open", return_value=response) as send,
+            ):
+                with self.assertRaises(routing.RoutingError) as raised:
+                    request_prediction(
+                        "My card is late.", api_key="test-only-placeholder"
+                    )
+                self.assertEqual(
+                    str(raised.exception),
+                    "Decisions returned invalid JSON. No automatic retry",
+                )
                 send.assert_called_once()
+                self.assertTrue(response.closed)
+
+    def test_response_body_errors_are_reported_without_retry(self):
+        errors = (
+            TimeoutError("private"),
+            ConnectionResetError("private"),
+            http.client.IncompleteRead(b'{"answers":', 5),
+        )
+        for error in errors:
+            response = io.BytesIO()
+            with (
+                self.subTest(error=type(error).__name__),
+                patch("routing._OPENER.open", return_value=response) as send,
+                patch.object(response, "read", side_effect=error) as read,
+            ):
+                with self.assertRaises(routing.RoutingError) as raised:
+                    request_prediction(
+                        "My card is late.", api_key="test-only-placeholder"
+                    )
+                self.assertEqual(
+                    str(raised.exception),
+                    "Decisions network request failed. No automatic retry",
+                )
+                self.assertTrue(raised.exception.__suppress_context__)
+                send.assert_called_once()
+                read.assert_called_once()
+                self.assertTrue(response.closed)
 
     def test_live_custom_message_displays_only_the_result(self):
         output = io.StringIO()
@@ -479,7 +521,10 @@ class RoutingTests(unittest.TestCase):
         )
         self.assertEqual(row["route"], "human_review")
         self.assertIsNone(row["confidence"])
-        self.assertIn("Example 2 failed", errors.getvalue())
+        self.assertIn(
+            "Example 2 failed. Decisions network request failed. No automatic retry",
+            errors.getvalue(),
+        )
         for value in ("private", "test-only-placeholder", "Traceback"):
             self.assertNotIn(value, output.getvalue() + errors.getvalue())
 

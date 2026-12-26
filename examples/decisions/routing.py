@@ -1,10 +1,12 @@
 """Shared data, request, and response helpers for the Decisions routing demo."""
 
+import http.client
 import json
 import os
 import time
 import urllib.error
 import urllib.request
+from contextlib import suppress
 from pathlib import Path
 
 MODEL = "gpt-6-luna"
@@ -140,14 +142,18 @@ def request_prediction(message, *, api_key=None):
         with _OPENER.open(request, timeout=30) as response:
             result = json.load(response)
     except urllib.error.HTTPError as error:
+        # The opener raised before entering the response context. Keep the status
+        # even if closing the error response also fails.
+        with suppress(OSError, http.client.HTTPException):
+            error.close()
         raise RoutingError(
             f"Decisions request failed with HTTP {error.code}. No automatic retry"
         ) from None
-    except urllib.error.URLError:
+    except (OSError, http.client.HTTPException):
         raise RoutingError(
             "Decisions network request failed. No automatic retry"
         ) from None
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
         raise RoutingError(
             "Decisions returned invalid JSON. No automatic retry"
         ) from None

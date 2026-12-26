@@ -60,7 +60,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_expiry_after_partial_output_fails_and_cleans_up(self):
-        (self.inputs / "contract.txt").write_text("Example contract")
+        (self.inputs / "contract.txt").write_text("Example contract", encoding="utf-8")
         self.events.__aiter__.return_value = [
             SimpleNamespace(
                 type="agent.session.turn.output_text.delta", delta="partial"
@@ -246,7 +246,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.sessions.delete.assert_awaited_once_with("session")
 
     async def test_contract_review_and_cleanup(self):
-        (self.inputs / "contract.txt").write_text("Example contract")
+        (self.inputs / "contract.txt").write_text("Example contract", encoding="utf-8")
 
         def launch(inputs, output, environment_id, remote_url):
             report = {
@@ -255,8 +255,10 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
                 "policy_id": "test-policy",
                 "decision": "needs_info",
             }
-            (output / "contract.json").write_text(json.dumps(report))
-            (output / "summary.json").write_text(json.dumps({"document_count": 1}))
+            (output / "contract.json").write_text(json.dumps(report), encoding="utf-8")
+            (output / "summary.json").write_text(
+                json.dumps({"document_count": 1}), encoding="utf-8"
+            )
             return container
 
         container = MagicMock()
@@ -265,10 +267,79 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "awaiting_approval")
         self.assertEqual(result["reviews"][0]["document"], "contract.txt")
         self.assertEqual(
-            json.loads((self.output / "review-activity.json").read_text()), []
+            json.loads(
+                (self.output / "review-activity.json").read_text(encoding="utf-8")
+            ),
+            [],
         )
         container.remove.assert_called_once_with(force=True)
         self.sessions.delete.assert_awaited_once_with("session")
+
+    async def test_utf8_reports_and_activity_use_explicit_utf8(self):
+        document_name = "caf\u00e9.txt"
+        note = "Section \u2014 \u20ac100 \u201capproved\u201d"
+        (self.inputs / document_name).write_text(note, encoding="utf-8")
+
+        def launch(inputs, output, environment_id, remote_url):
+            report = {
+                "document": document_name,
+                "document_type": "contract",
+                "policy_id": "test-policy",
+                "decision": "needs_info",
+                "notes": note,
+            }
+            (output / "caf\u00e9.json").write_text(
+                json.dumps(report, ensure_ascii=False), encoding="utf-8"
+            )
+            (output / "summary.json").write_text(
+                json.dumps(
+                    {"document_count": 1, "recommendation": note},
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            return MagicMock()
+
+        self.executor.side_effect = launch
+        activity = [{"command": f"cat {document_name}"}]
+        original_read_text = Path.read_text
+        original_write_text = Path.write_text
+        write_encodings: dict[str, str | None] = {}
+
+        def ascii_default_read_text(path, encoding=None, errors=None, newline=None):
+            return original_read_text(
+                path,
+                encoding="ascii" if encoding is None else encoding,
+                errors=errors,
+                newline=newline,
+            )
+
+        def record_write_text(path, data, encoding=None, errors=None, newline=None):
+            write_encodings[path.name] = encoding
+            return original_write_text(
+                path,
+                data,
+                encoding="ascii" if encoding is None else encoding,
+                errors=errors,
+                newline=newline,
+            )
+
+        with (
+            patch.object(agent, "review_activity", AsyncMock(return_value=activity)),
+            patch.object(Path, "read_text", ascii_default_read_text),
+            patch.object(Path, "write_text", record_write_text),
+        ):
+            result = await agent.review_documents(self.inputs, self.output)
+
+        self.assertEqual(result["reviews"][0]["report"]["notes"], note)
+        self.assertEqual(result["report"]["recommendation"], note)
+        self.assertEqual(write_encodings["review-activity.json"], "utf-8")
+        self.assertEqual(
+            json.loads(
+                (self.output / "review-activity.json").read_text(encoding="utf-8")
+            ),
+            activity,
+        )
 
     async def test_case_variants_cannot_overwrite_reserved_reports(self):
         for name in ("SUMMARY.txt", "Review-Activity.pdf"):

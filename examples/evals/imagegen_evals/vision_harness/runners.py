@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping
 from contextlib import ExitStack
 from typing import Optional
 
@@ -9,6 +10,31 @@ from openai import OpenAI
 from .io import image_mime_type
 from .storage import OutputStore
 from .types import Artifact, ModelResponse, ModelRun, TestCase
+
+IMAGE_COUNTS = range(1, 11)
+
+
+def validate_image_count(params: Mapping[str, object]) -> int:
+    """Use the CLI's count limits and integer syntax for programmatic runs."""
+    # The SDK merges extra_body after the named arguments.
+    extra_body = params.get("extra_body")
+    if extra_body is not None:
+        if not isinstance(extra_body, Mapping):
+            raise ValueError("extra_body must be a mapping.")
+        if "n" in extra_body:
+            raise ValueError("Move extra_body.n to the top-level n parameter.")
+
+    value = params.get("n", 1)
+    message = "n must be an integer from 1 to 10."
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise ValueError(message)
+    try:
+        count = int(value, 10) if isinstance(value, str) else int(value)
+    except ValueError:
+        raise ValueError(message) from None
+    if count not in IMAGE_COUNTS:
+        raise ValueError(message)
+    return count
 
 
 def _save_images(response, expected, store, run_cfg, run_dir):
@@ -42,18 +68,17 @@ class ImageGenerationRunner:
 
         params = dict(run_cfg.params)
         model = params.pop("model")
-        n = int(params.pop("n", 1))
+        params["n"] = validate_image_count(params)
 
         run_dir = store.run_dir(case.id, run_cfg.label)
 
         images_response = self.client.images.generate(
             model=model,
             prompt=case.prompt,
-            n=n,
             **params,
         )
 
-        return _save_images(images_response, n, store, run_cfg, run_dir)
+        return _save_images(images_response, params["n"], store, run_cfg, run_dir)
 
 
 class ImageEditRunner:
@@ -76,7 +101,7 @@ class ImageEditRunner:
 
         params = dict(run_cfg.params)
         model = params.pop("model")
-        n = int(params.pop("n", 1))
+        params["n"] = validate_image_count(params)
 
         run_dir = store.run_dir(case.id, run_cfg.label)
 
@@ -94,7 +119,6 @@ class ImageEditRunner:
                 model=model,
                 prompt=case.prompt,
                 image=image_files,
-                n=n,
                 **params,
             )
             if mask_file is not None:
@@ -102,4 +126,4 @@ class ImageEditRunner:
 
             images_response = self.client.images.edit(**edit_kwargs)
 
-        return _save_images(images_response, n, store, run_cfg, run_dir)
+        return _save_images(images_response, params["n"], store, run_cfg, run_dir)

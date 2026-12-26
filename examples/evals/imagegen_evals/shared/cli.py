@@ -8,6 +8,8 @@ from pathlib import Path
 
 from openai import OpenAIError
 
+from vision_harness.runners import IMAGE_COUNTS
+
 
 def parse_options(folder: Path, cases: tuple[str, ...], *, generation: bool = False):
     parser = argparse.ArgumentParser(
@@ -23,7 +25,7 @@ def parse_options(folder: Path, cases: tuple[str, ...], *, generation: bool = Fa
     parser.add_argument("--run-name", help="A new folder name under --results-dir.")
     parser.add_argument("--model", default="gpt-image-2.6-sunburst")
     parser.add_argument("--judge-model", default="gpt-6.1-terra")
-    parser.add_argument("--num-images", type=int, choices=range(1, 11), default=1)
+    parser.add_argument("--num-images", type=int, choices=IMAGE_COUNTS, default=1)
     parser.add_argument(
         "--cases",
         default=",".join(cases),

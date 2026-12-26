@@ -2,8 +2,33 @@
 
 import json
 from dataclasses import dataclass, field
+from numbers import Integral
+from operator import index
 from pathlib import Path
 from typing import Any, Mapping
+
+
+def parse_integer(value: object) -> int:
+    """Accept integer scalars and integer strings without truncating floats."""
+    if isinstance(value, str):
+        return int(value)
+    if isinstance(value, Integral) and not isinstance(value, bool):
+        # NumPy durations register as Integral but cannot be used as indices.
+        try:
+            return index(value)
+        except TypeError:
+            pass
+    raise ValueError("Expected an integer or integer string.")
+
+
+def required_summary_int(
+    summary: Mapping[str, object], key: str, summary_path: Path | None = None
+) -> int:
+    try:
+        return parse_integer(summary.get(key))
+    except ValueError as exc:
+        location = f" in {summary_path}" if summary_path is not None else ""
+        raise ValueError(f"`{key}` must be an integer{location}.") from exc
 
 
 def _coerce_str(value: Any) -> str:
@@ -469,11 +494,15 @@ class CrawlEvalRunSummary:
 
     @classmethod
     def from_flat_summary(
-        cls, summary: Mapping[str, Any], config: CrawlEvalRunConfig
+        cls,
+        summary: Mapping[str, Any],
+        config: CrawlEvalRunConfig,
+        *,
+        summary_path: Path | None = None,
     ) -> "CrawlEvalRunSummary":
         return cls(
-            total_examples=int(summary.get("total_examples", 0)),
-            failed_examples=int(summary.get("failed_examples", 0)),
+            total_examples=required_summary_int(summary, "total_examples", summary_path),
+            failed_examples=required_summary_int(summary, "failed_examples", summary_path),
             grade_mean=float(summary.get("grade_mean", 0.0)),
             config=config,
             tool_call_correctness_mean=_coerce_optional_float(
@@ -580,11 +609,15 @@ class WalkEvalRunSummary:
 
     @classmethod
     def from_flat_summary(
-        cls, summary: Mapping[str, Any], config: WalkEvalRunConfig
+        cls,
+        summary: Mapping[str, Any],
+        config: WalkEvalRunConfig,
+        *,
+        summary_path: Path | None = None,
     ) -> "WalkEvalRunSummary":
         return cls(
-            total_examples=int(summary.get("total_examples", 0)),
-            failed_examples=int(summary.get("failed_examples", 0)),
+            total_examples=required_summary_int(summary, "total_examples", summary_path),
+            failed_examples=required_summary_int(summary, "failed_examples", summary_path),
             grade_mean=float(summary.get("grade_mean", 0.0)),
             config=config,
             tool_call_correctness_mean=_coerce_optional_float(
@@ -785,7 +818,11 @@ class RunEvalRunSummary:
 
     @classmethod
     def from_flat_summary(
-        cls, summary: Mapping[str, Any], config: RunEvalRunConfig
+        cls,
+        summary: Mapping[str, Any],
+        config: RunEvalRunConfig,
+        *,
+        summary_path: Path | None = None,
     ) -> "RunEvalRunSummary":
         grade_means: dict[str, float] = {}
         overall_grade_mean = _coerce_optional_float(summary.get("grade_mean"))
@@ -799,8 +836,10 @@ class RunEvalRunSummary:
             }
         )
         return cls(
-            total_rows=int(summary.get("total_rows", 0)),
-            failed_simulations=int(summary.get("failed_simulations", 0)),
+            total_rows=required_summary_int(summary, "total_rows", summary_path),
+            failed_simulations=required_summary_int(
+                summary, "failed_simulations", summary_path
+            ),
             grade_means=grade_means,
             config=config,
             latency_first_audio_ms=NumericMetricSummary.from_flat_summary(

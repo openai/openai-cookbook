@@ -107,6 +107,27 @@ class PolicyTests(unittest.TestCase):
         control.update_agent_runtime.assert_not_called()
         control.delete_agent_runtime.assert_not_called()
 
+    def test_cleanup_leaves_token_generation_to_sdk_for_short_names(self):
+        control = Mock()
+        control.exceptions.ResourceNotFoundException = LookupError
+        control.get_agent_runtime.side_effect = [{"status": "DELETING"}, LookupError]
+        runtime_id = "A-0123456789"
+        with patch.object(demo.time, "sleep") as sleep:
+            demo.delete_created_runtime(control, runtime_id, runtime_id)
+        control.delete_agent_runtime.assert_called_once_with(agentRuntimeId=runtime_id)
+        sleep.assert_called_once_with(5)
+        self.assertEqual(control.get_agent_runtime.call_count, 2)
+
+    def test_cleanup_rejects_external_runtime(self):
+        control = Mock()
+        for created_id in (None, "Other-0123456789"):
+            with (
+                self.subTest(created_id=created_id),
+                self.assertRaisesRegex(RuntimeError, "externally supplied"),
+            ):
+                demo.delete_created_runtime(control, "A-0123456789", created_id)
+        control.delete_agent_runtime.assert_not_called()
+
     def test_default_checks_real_pdf_and_empty_retrieval(self):
         with (
             patch.object(sys, "argv", ["policy"]),

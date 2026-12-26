@@ -1404,6 +1404,23 @@ def check_prompts(
         )
 
 
+def delete_created_runtime(control, runtime_id, created_runtime_id):
+    if not created_runtime_id or runtime_id != created_runtime_id:
+        raise RuntimeError(
+            "This script will not delete an externally supplied Runtime."
+        )
+    # Let the SDK generate the idempotency token. Short runtime IDs can fall
+    # below the service's 33-character minimum for a caller-supplied token.
+    control.delete_agent_runtime(agentRuntimeId=runtime_id)
+    for _ in range(120):
+        try:
+            control.get_agent_runtime(agentRuntimeId=runtime_id)
+        except control.exceptions.ResourceNotFoundException:
+            return
+        time.sleep(5)
+    raise TimeoutError("AgentCore Runtime deletion did not finish within 10 minutes.")
+
+
 def run_managed(
     config: RuntimeConfig, REQUEST_PAYLOAD, args, session, validate_runtime_result
 ):
@@ -1831,25 +1848,8 @@ def run_managed(
         print("Operational inspection skipped; no Runtime was identified.")
 
     if args.cleanup and args.deploy:
-        if not created_runtime_id or runtime_id != created_runtime_id:
-            raise RuntimeError(
-                "This script will not delete an externally supplied Runtime."
-            )
         control = session.client("bedrock-agentcore-control")
-        control.delete_agent_runtime(
-            agentRuntimeId=runtime_id,
-            clientToken=f"cleanup-{runtime_id}",
-        )
-        for _ in range(120):
-            try:
-                control.get_agent_runtime(agentRuntimeId=runtime_id)
-            except control.exceptions.ResourceNotFoundException:
-                break
-            time.sleep(5)
-        else:
-            raise TimeoutError(
-                "AgentCore Runtime deletion did not finish within 10 minutes."
-            )
+        delete_created_runtime(control, runtime_id, created_runtime_id)
         runtime_arn = None
         print("AgentCore Runtime created by this run was removed.")
     else:

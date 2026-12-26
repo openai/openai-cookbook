@@ -1,9 +1,36 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+)
+
+DEFAULT_APP_PORT = 8421
+TCP_PORT_MIN = 1
+TCP_PORT_MAX = 65535
+_STORED_RECORD = object()
+
+
+def _validate_port(
+    value: object, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
+) -> int:
+    if isinstance(value, bool):
+        raise ValueError("A port cannot be a boolean")
+    # Older managers wrote out-of-range integers. Keep them visible for cleanup.
+    if info.context is _STORED_RECORD and isinstance(value, int):
+        return value
+    return handler(value)
+
+
+TCPPort = Annotated[
+    int, Field(ge=TCP_PORT_MIN, le=TCP_PORT_MAX), WrapValidator(_validate_port)
+]
 
 
 def now_iso() -> str:
@@ -18,11 +45,23 @@ class CreateDeploymentRequest(BaseModel):
     project_id: str
     name: str | None = None
     target: Literal["local-process", "local-docker"] = "local-docker"
-    port: int | None = None
+    port: TCPPort | None = None
     sandbox_backend: str = "docker"
 
 
-class Project(BaseModel):
+class _PortRecord(BaseModel):
+    port: TCPPort = DEFAULT_APP_PORT
+
+    @classmethod
+    def from_store(cls, record: object) -> Self:
+        return cls.model_validate(record, context=_STORED_RECORD)
+
+    @property
+    def has_valid_port(self) -> bool:
+        return TCP_PORT_MIN <= self.port <= TCP_PORT_MAX
+
+
+class Project(_PortRecord):
     id: str
     name: str
     path: str
@@ -31,7 +70,6 @@ class Project(BaseModel):
     executor_entrypoint: str | None = None
     run_command: list[str] = Field(default_factory=list)
     app_url: str | None = None
-    port: int = 8421
     package_manager: str = "uv"
     dependencies: list[str] = Field(default_factory=list)
     required_env: list[str] = Field(default_factory=list)
@@ -43,13 +81,12 @@ class Project(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class Deployment(BaseModel):
+class Deployment(_PortRecord):
     id: str
     project_id: str
     name: str
     target: Literal["local-process", "local-docker"]
     status: Literal["draft", "starting", "running", "stopped", "failed"] = "draft"
-    port: int = 8421
     sandbox_backend: str = "docker"
     requires_docker_socket: bool = False
     process_pid: int | None = None

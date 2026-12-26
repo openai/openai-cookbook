@@ -44,12 +44,12 @@ class Store:
 
     def list_projects(self) -> list[Project]:
         data = self._read()
-        return [Project.model_validate(value) for value in data["projects"].values()]
+        return [Project.from_store(value) for value in data["projects"].values()]
 
     def get_project(self, project_id: str) -> Project | None:
         data = self._read()
         value = data["projects"].get(project_id)
-        return Project.model_validate(value) if value else None
+        return Project.from_store(value) if value else None
 
     def upsert_project(self, project: Project) -> Project:
         with self._lock:
@@ -60,15 +60,12 @@ class Store:
 
     def list_deployments(self) -> list[Deployment]:
         data = self._read()
-        return [
-            Deployment.model_validate(value)
-            for value in data["deployments"].values()
-        ]
+        return [Deployment.from_store(value) for value in data["deployments"].values()]
 
     def get_deployment(self, deployment_id: str) -> Deployment | None:
         data = self._read()
         value = data["deployments"].get(deployment_id)
-        return Deployment.model_validate(value) if value else None
+        return Deployment.from_store(value) if value else None
 
     def upsert_deployment(self, deployment: Deployment) -> Deployment:
         with self._lock:

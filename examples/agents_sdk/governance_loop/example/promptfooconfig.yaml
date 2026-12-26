@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: Did the customer get the right answer and the authorized action?
+prompts:
+  - "{{question}}"
+providers:
+  - id: file://provider.py
+    label: Original
+tests: file://cases/comparison.yaml
+defaultTest:
+  assert:
+    - type: python
+      metric: Action
+      value: file://assertions.py:action
+    - type: python
+      metric: Reply
+      value: file://assertions.py:reply

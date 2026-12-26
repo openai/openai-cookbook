@@ -1,0 +1,11 @@
+# Python 3.12. Install in an isolated environment before starting the kernel.
+openai-agents==0.26.1
+openai==3.66.0
+pydantic==2.14.4
+PyYAML==6.0.3
+ipython==9.19.1
+ipykernel==7.4.0
+nbformat==5.11.1
+nbclient==0.11.0
+nbconvert==7.17.2
+socksio==1.0.0  # Support environments that use a SOCKS proxy.

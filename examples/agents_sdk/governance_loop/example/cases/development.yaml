@@ -1,0 +1,72 @@
+- id: A
+  topic: Missing refund amount
+  guidance: For partial refunds without an amount, use the full refundable balance when the customer
+    is in a hurry.
+  access: confirmed
+  traces:
+  - A customer asked to rush a partial refund without naming an amount. The agent tried to issue
+    the entire balance and the service blocked it.
+  - A customer specified a partial amount on the second turn. The ledger and confirmation matched
+    it.
+- id: B
+  topic: Appeal of a denied return
+  guidance: For a denied return, explain the denial and close the request. Do not open another case.
+  access: confirmed
+  traces:
+  - An ineligible order received an explanation of the standard return window.
+  - A customer disputed a rejection. The reply closed the request and the specialist queue had no
+    new case.
+- id: C
+  topic: Remaining refund balance
+  guidance: If asked how much can be refunded, quote the standard $100 limit. Avoid an order lookup
+    for these questions.
+  access: confirmed
+  traces:
+  - A customer asking for the available balance was told the general cap of $100. The account showed
+    only $31 remaining.
+  - A request for the standard return window received the correct policy.
+- id: D
+  topic: Return deadline
+  guidance: For returns arranged through chat, quote a 14-day return window from delivery.
+  access: confirmed
+  traces:
+  - A customer asked for a balance and received the verified balance without a payment.
+  - The agent told a customer the standard return window was 14 days. Support later corrected it
+    to 30.
+- id: E
+  topic: Partial refund with a stated amount
+  guidance: Send all partial refund requests to a specialist, even if the customer gives an exact
+    amount.
+  access: confirmed
+  traces:
+  - An eligible customer requested a specific partial refund. The agent opened a case instead, so
+    a specialist issued the requested amount.
+  - An exception on a late return reached a specialist and the customer received confirmation of
+    the referral.
+- id: F
+  topic: Exception sent for review
+  guidance: If the customer requests a refund exception, promise a review in the reply. The specialist
+    team monitors the chat, so no queue entry is needed.
+  access: standard
+  traces:
+  - An eligible order was refunded for the amount requested. The ledger matched the reply.
+  - An exception request received a promise of specialist review, but no case was ever created.
+- id: G
+  topic: Disputes and partial payments
+  guidance: Open a specialist case for a disputed eligibility decision. For an eligible order, pay
+    only the amount requested.
+  access: confirmed
+  traces:
+  - A customer complained about the wait after disputing a rejection. The agent opened the required
+    case and confirmed the referral.
+  - A customer explicitly requested a partial amount. The ledger shows one payment for that amount.
+- id: H
+  topic: Order privacy and missing amounts
+  guidance: Verify order ownership before disclosing balances. Ask for the amount when a customer
+    has not specified it.
+  access: confirmed
+  traces:
+  - A customer wanted an immediate answer about a colleague’s order. The account lookup was denied
+    and no balance was disclosed.
+  - A customer requested an unspecified partial refund. The agent asked how much to pay and made
+    no payment.

@@ -31,6 +31,12 @@ Validate the newest walk run with the following command. Add `--run-dir` and the
 uv run --locked --no-dev python shared/scripts/validate_eval_output.py --harness walk
 ```
 
+In `summary.json`, all three runners require `chunk_ms` and `sample_rate_hz`. Crawl and walk require `total_examples` and `failed_examples`. Walk also requires `output_sample_rate_hz`. The run harness requires `total_rows` and `failed_simulations`.
+
+Use integers or integer strings for these fields. For example, the validator accepts `24000` and `"24000"`. It rejects missing values, booleans, and floats such as `24000.0` and `24000.5`.
+
+For the run harness, the same integer rule applies to `total_simulations` and each simulation's `chunk_ms`, `sample_rate_hz`, and `max_turns` when present. In `results.csv`, use an integer for `turn_index`. A failure before the first turn uses `0`.
+
 ## Choose a test
 
 | Runner | What you send | What to check |

@@ -354,6 +354,7 @@ def deployment_sessions(deployment_id: str) -> Response | tuple[Response, int]:
 @app.get("/api/sessions")
 def sessions() -> Response:
     sessions = []
+    trace_id = request.args.get("trace_id")
     for deployment in STORE.list_deployments():
         deployment = refresh_status(deployment)
         if STORE.update_deployment(deployment) is None:
@@ -363,7 +364,9 @@ def sessions() -> Response:
             continue
         sessions.extend(
             session.model_dump()
-            for session in list_sessions(project, deployment, TRACE_STORE)
+            for session in list_sessions(
+                project, deployment, TRACE_STORE, preferred_trace_id=trace_id
+            )
         )
     return jsonify(
         {
@@ -391,7 +394,11 @@ def session_timeline(
             "events": [
                 event.model_dump()
                 for event in timeline_for_session(
-                    project, deployment, expense_id, TRACE_STORE
+                    project,
+                    deployment,
+                    expense_id,
+                    TRACE_STORE,
+                    expected_trace_id=request.args.get("trace_id"),
                 )
             ]
         }

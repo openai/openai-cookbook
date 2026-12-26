@@ -1,14 +1,14 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import formBody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
-import { fileURLToPath } from "node:url";
+import type { WebSocket } from "ws";
 import { languageLabelForCode } from "./languages.ts";
 import { logSafely, type Logger } from "./logging.ts";
 import {
   DEFAULT_TRANSLATION_MODEL,
   createRealtimeTranslationBridge,
 } from "./realtime-translation.ts";
-import { TranslationRoom } from "./room.ts";
+import { type Caller, type CallerInfo, TranslationRoom } from "./room.ts";
 import {
   busyTwiml,
   chooseLanguageTwiml,
@@ -94,7 +94,7 @@ export function buildApp(env = process.env, logger: Logger = console) {
   app.register(async (scopedApp) => {
     const stream = { websocket: true as const, preValidation: authorizeTwilio };
     scopedApp.get("/media-stream", stream, (socket) => {
-      let caller: ReturnType<typeof createCaller> | undefined;
+      let caller: Caller | undefined;
 
       function leaveRoom() {
         if (caller) room.removeCaller(caller);
@@ -160,31 +160,20 @@ export function buildApp(env = process.env, logger: Logger = console) {
   return app;
 }
 
-function createCaller({
-  callSid,
-  language,
-  languageLabel,
-  logger,
-  socket,
-  streamSid,
-}: {
-  callSid: string;
-  language: string;
-  languageLabel: string;
-  logger: Logger;
-  socket: import("ws").WebSocket;
+type TwilioStream = CallerInfo & {
   streamSid: string;
-}) {
+  socket: WebSocket;
+  logger: Logger;
+};
+
+function createCaller({ logger, socket, ...info }: TwilioStream): Caller {
   return {
-    callSid,
-    language,
-    languageLabel,
-    streamSid,
+    ...info,
     close() {
       try {
         socket.close();
       } catch (error) {
-        logSafely(logger, "warn", `[twilio:${callSid}] failed to close socket`, error);
+        logSafely(logger, "warn", `[twilio:${info.callSid}] failed to close socket`, error);
       }
     },
     sendTwilioMedia(payload: string) {
@@ -194,7 +183,7 @@ function createCaller({
       socket.send(
         JSON.stringify({
           event: "media",
-          streamSid,
+          streamSid: info.streamSid,
           media: { payload },
         }),
       );
@@ -212,7 +201,7 @@ function parseTwilioMessage(raw: unknown, logger: Logger) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     process.loadEnvFile();
   } catch (error) {

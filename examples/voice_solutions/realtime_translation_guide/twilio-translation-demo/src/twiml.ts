@@ -1,3 +1,4 @@
+import type { CallerInfo } from "./room.ts";
 import {
   classifyLanguageSelection,
   languageMenuText,
@@ -89,12 +90,7 @@ export function chooseLanguageTwiml({
   });
 }
 
-export function streamTwiml({ host, callSid, language, languageLabel }: {
-  host: string;
-  callSid: string;
-  language: string;
-  languageLabel: string;
-}) {
+export function streamTwiml({ host, callSid, language, languageLabel }: CallerInfo & { host: string }) {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     "<Response>",

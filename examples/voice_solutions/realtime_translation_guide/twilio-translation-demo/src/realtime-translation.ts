@@ -1,4 +1,11 @@
-import WebSocket from "ws";
+import OpenAI from "openai";
+import { OpenAIRealtimeTranslationWS, type RealtimeTranslationEvent } from "openai/realtime/translations/ws";
+import type {
+  RealtimeTranslationClientEvent,
+  RealtimeTranslationServerEvent,
+  RealtimeTranslationSessionUpdateEvent,
+} from "openai/resources/realtime/realtime";
+import type { TranslationDirection } from "./room.ts";
 import {
   realtimeAudioToTwilioMedia,
   twilioMediaToRealtimeAudio,
@@ -7,8 +14,6 @@ import { logSafely, type Logger } from "./logging.ts";
 
 export const DEFAULT_TRANSLATION_MODEL = "gpt-realtime-translate";
 export const DEFAULT_INPUT_TRANSCRIPTION_MODEL = "gpt-realtime-whisper";
-export const TRANSLATION_ENDPOINT =
-  "wss://api.openai.com/v1/realtime/translations";
 
 const INPUT_TRANSCRIPT_EVENTS = new Set([
   "conversation.item.input_audio_transcription.delta",
@@ -26,13 +31,7 @@ const OUTPUT_TRANSCRIPT_EVENTS = new Set([
   "response.output_audio_transcript.done",
 ]);
 
-export function buildTranslationUrl(model = DEFAULT_TRANSLATION_MODEL) {
-  const url = new URL(TRANSLATION_ENDPOINT);
-  url.searchParams.set("model", model);
-  return url.toString();
-}
-
-export function buildSessionUpdate(targetLanguage: string) {
+export function buildSessionUpdate(targetLanguage: string): RealtimeTranslationSessionUpdateEvent {
   return {
     type: "session.update",
     session: {
@@ -53,117 +52,93 @@ export function createRealtimeTranslationBridge({
   sourceLabel,
   target,
   targetLanguage,
-  WebSocketImpl = WebSocket,
+  onFailure,
   logger = console,
-}: {
-  apiKey: string | undefined;
-  model?: string;
-  sourceLabel: string;
-  target: { sendTwilioMedia(payload: string): void };
-  targetLanguage: string;
-  WebSocketImpl?: new (url: string, options: WebSocket.ClientOptions) =>
-    Pick<WebSocket, "readyState" | "send" | "close"> & {
-      on(event: string, listener: (data: unknown) => void): void;
-    };
-  logger?: Logger;
-}) {
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is required.");
-  }
-  if (!targetLanguage) {
-    throw new Error("targetLanguage is required.");
-  }
+}: TranslationDirection & { apiKey?: string; model?: string; logger?: Logger }) {
+  if (!apiKey) throw new Error("OPENAI_API_KEY is required.");
+  if (!targetLanguage) throw new Error("targetLanguage is required.");
 
-  const socket = new WebSocketImpl(buildTranslationUrl(model), {
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-    },
-  });
-  const pendingEvents: string[] = [];
+  const client = new OpenAI({ apiKey });
+  // The SDK opens asynchronously. Send session.update before the first audio frame.
+  const pending: RealtimeTranslationClientEvent[] = [buildSessionUpdate(targetLanguage)];
+  let connection: OpenAIRealtimeTranslationWS | undefined;
+  let ready = false;
+  let closed = false;
 
-  const sendEvent = (event: { type: string; audio: string }) => {
-    const payload = JSON.stringify(event);
-    if (socket.readyState === 1) {
-      socket.send(payload);
-      return;
-    }
-    pendingEvents.push(payload);
-  };
-
-  socket.on("open", () => {
-    socket.send(JSON.stringify(buildSessionUpdate(targetLanguage)));
-    while (pendingEvents.length > 0) {
-      const payload = pendingEvents.shift();
-      if (payload !== undefined) socket.send(payload);
-    }
-    logSafely(logger, "info", `[translation:${sourceLabel}] connected -> ${targetLanguage}`);
-  });
-
-  socket.on("message", (data) => {
-    const text = Buffer.isBuffer(data) ? data.toString("utf8") : String(data);
-    let event: TranslationEvent;
+  function close() {
+    if (closed) return;
+    closed = true;
+    pending.length = 0;
     try {
-      event = JSON.parse(text);
-    } catch {
-      logSafely(logger, "warn", `[translation:${sourceLabel}] non-JSON message`, text);
+      connection?.close();
+    } catch (error) {
+      logSafely(logger, "warn", "[translation] cleanup failed", error);
+    }
+  }
+
+  function fail(error: unknown) {
+    // The SDK can report both an error and a socket close for one disconnect.
+    if (closed) return;
+    close();
+    onFailure(error);
+  }
+
+  function send(event: RealtimeTranslationClientEvent) {
+    if (closed) return;
+    if (!connection || !ready) {
+      pending.push(event);
       return;
     }
+    try {
+      connection.send(event);
+    } catch (error) {
+      fail(error);
+    }
+  }
 
-    if (event.type === "session.output_audio.delta" && typeof event.delta === "string") {
-      target.sendTwilioMedia(realtimeAudioToTwilioMedia(event.delta));
+  async function connect() {
+    const session = await OpenAIRealtimeTranslationWS.create(client, {
+      model,
+      options: { handshakeTimeout: 10_000 },
+    });
+    session.on("error", fail);
+    // The Twilio caller may have left while the SDK was resolving credentials.
+    if (closed) {
+      session.close();
       return;
     }
-
-    if (
-      logTranscriptEvent({
-        direction: transcriptDirection(event.type),
-        event,
-        logger,
-        sourceLabel,
-        targetLanguage,
-      })
-    ) {
-      return;
-    }
-
-    if (event.type === "error") {
-      logSafely(logger, "error", `[translation:${sourceLabel}]`, event.error ?? event);
-    }
-  });
-
-  socket.on("close", () => {
-    logSafely(logger, "info", `[translation:${sourceLabel}] closed`);
-  });
-
-  socket.on("error", (error) => {
-    logSafely(logger, "error", `[translation:${sourceLabel}] websocket error`, error);
-  });
-
-  return {
-    sendTwilioMedia(payload: string) {
-      if (!payload) {
+    connection = session;
+    session.socket.once("close", () => fail(new Error("Translation session closed.")));
+    session.on("event", (event) => {
+      if (closed) return;
+      if (event.type === "session.output_audio.delta" && typeof event.delta === "string") {
+        target.sendTwilioMedia(realtimeAudioToTwilioMedia(event.delta));
         return;
       }
-      sendEvent({
+      logTranscriptEvent(event, sourceLabel, targetLanguage, logger);
+    });
+
+    session.socket.once("open", () => {
+      if (closed) return;
+      ready = true;
+      for (const event of pending) send(event);
+      pending.length = 0;
+    });
+  }
+
+  // Return a closeable bridge immediately so pairing and hangup stay synchronous.
+  void connect().catch(fail);
+  return {
+    sendTwilioMedia(payload: string) {
+      if (closed || !payload) return;
+      send({
         type: "session.input_audio_buffer.append",
         audio: twilioMediaToRealtimeAudio(payload),
       });
     },
-    close() {
-      socket.close();
-    },
+    close,
   };
 }
-
-type TranslationEvent = {
-  type: string;
-  delta?: string;
-  transcript?: string;
-  text?: string;
-  item_id?: string;
-  response_id?: string;
-  error?: unknown;
-};
 
 function transcriptDirection(eventType: string) {
   if (INPUT_TRANSCRIPT_EVENTS.has(eventType)) {
@@ -175,27 +150,20 @@ function transcriptDirection(eventType: string) {
   return null;
 }
 
-function logTranscriptEvent({
-  direction,
-  event,
-  logger,
-  sourceLabel,
-  targetLanguage,
-}: {
-  direction: ReturnType<typeof transcriptDirection>;
-  event: TranslationEvent;
-  logger: Logger;
-  sourceLabel: string;
-  targetLanguage: string;
-}) {
-  if (!direction) {
-    return false;
-  }
-
-  const text = transcriptText(event);
-  if (!text) {
-    return false;
-  }
+// The SDK also delivers older transcript aliases through its generic event listener.
+function logTranscriptEvent(
+  event: RealtimeTranslationServerEvent | RealtimeTranslationEvent,
+  sourceLabel: string,
+  targetLanguage: string,
+  logger: Logger,
+) {
+  const direction = transcriptDirection(event.type);
+  if (!direction) return;
+  let text: string | undefined;
+  if ("delta" in event && typeof event.delta === "string") text = event.delta;
+  else if ("transcript" in event && typeof event.transcript === "string") text = event.transcript;
+  else if ("text" in event && typeof event.text === "string") text = event.text;
+  if (!text) return;
 
   logSafely(
     logger,
@@ -207,25 +175,11 @@ function logTranscriptEvent({
         phase: transcriptPhase(event.type),
         targetLanguage,
         eventType: event.type,
-        itemId: event.item_id,
-        responseId: event.response_id,
+        itemId: "item_id" in event ? event.item_id : undefined,
+        responseId: "response_id" in event ? event.response_id : undefined,
         text,
       }),
   );
-  return true;
-}
-
-function transcriptText(event: TranslationEvent) {
-  if (typeof event.delta === "string") {
-    return event.delta;
-  }
-  if (typeof event.transcript === "string") {
-    return event.transcript;
-  }
-  if (typeof event.text === "string") {
-    return event.text;
-  }
-  return "";
 }
 
 function transcriptPhase(eventType: string) {

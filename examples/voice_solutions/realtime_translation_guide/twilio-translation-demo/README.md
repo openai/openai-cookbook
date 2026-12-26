@@ -15,7 +15,7 @@ Twilio Media Streams are already server-side WebSocket connections. The server r
 
 ## Install and test offline
 
-Use Node.js 24 and npm. From the Cookbook root, install the locked dependencies and run the same TypeScript 7 checks, lint, and unit tests as CI. These checks need no API key or Twilio account.
+This demo requires Node.js 26. From the Cookbook root, install the locked dependencies with npm and run the same TypeScript 7 checks, lint, and tests as CI. The tests connect the OpenAI SDK to a local WebSocket server. You need no API key or Twilio account.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/twilio-translation-demo
@@ -94,8 +94,8 @@ Adding original-audio fallback requires a server-side playout/mixing layer that 
 
 ## Notes
 
-- This demo intentionally uses direct server-side Realtime Translation WebSockets, not browser client secrets.
-- Direct server-side WebSockets select the translation model with the `model` query parameter, then configure the target language with `session.audio.output.language`.
+- The [translation bridge](src/realtime-translation.ts) uses the OpenAI Node SDK's `OpenAIRealtimeTranslationWS.create()` for each direction. The SDK uses `ws` for the connection. The Twilio streams also use `ws`.
+- The bridge sends `session.update` before queued audio. If a connection fails or a caller hangs up during setup, the room closes both sides of the call.
 - Input and output transcripts are emitted as JSON log lines prefixed with `[translation-transcript]`. Each line includes `callSid`, `direction`, `targetLanguage`, `phase`, `eventType`, and `text` so eval tooling can compare input speech against translated output.
 - Twilio two-way Media Streams receive only the inbound track and allow the server to send audio back to the call.
 - The demo keeps call state in memory. Use durable state if you deploy beyond local demos.

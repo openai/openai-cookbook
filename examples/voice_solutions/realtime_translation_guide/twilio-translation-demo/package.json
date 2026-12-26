@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^22.18.0 || ^24.0.0 || >=26.0.0"
+    "node": "26.x"
   },
   "scripts": {
     "start": "node src/server.ts",
@@ -19,13 +19,14 @@
     "@fastify/formbody": "9.0.2",
     "@fastify/websocket": "11.3.8",
     "fastify": "5.12.10",
+    "openai": "7.82.1",
     "ws": "8.23.3"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "vitest": "5.1.2",
+    "@types/node": "^26",
+    "@types/ws": "^8",
     "typescript": "7.1.2",
-    "@types/node": "^24",
-    "@types/ws": "^8"
+    "vitest": "5.1.2"
   }
 }

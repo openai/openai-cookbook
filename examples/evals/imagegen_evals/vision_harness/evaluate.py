@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from .graders import Grader
-from .runners import ImageEditRunner, ImageGenerationRunner
+from .runners import ImageEditRunner, ImageGenerationRunner, validate_image_count
 from .storage import OutputStore
 from .types import ModelResponse, ModelRun, Score, TestCase
 
@@ -21,6 +21,12 @@ def evaluate(
     graders: list[Grader],
     output_store: OutputStore,
 ) -> list[dict[str, Any]]:
+    # A bad count late in a sweep should fail before the first paid request.
+    selected_tasks = {case.task_type for case in cases}
+    for run_cfg in model_runs:
+        if run_cfg.task_type in selected_tasks:
+            validate_image_count(run_cfg.params)
+
     gen_runner = ImageGenerationRunner()
     edit_runner = ImageEditRunner()
 

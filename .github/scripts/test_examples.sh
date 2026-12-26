@@ -252,6 +252,9 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   node --check run_harness/tests/viewer_dom_test.cjs
   # Exercise deterministic contracts in each harness alongside the viewer.
   run_uv --locked pytest -q \
+    assistants/tests/test_security_hardening.py::test_audio_trace_resolves_redaction_once_per_stream \
+    assistants/tests/test_security_hardening.py::test_audio_traces_reuse_environment_name_checks \
+    assistants/tests/test_security_hardening.py::test_trace_redaction_tracks_environment_changes \
     assistants/tests/test_restaurant_baseline.py \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_required_tool_progress.py \

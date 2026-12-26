@@ -17,6 +17,7 @@ from shared.audio.conversation import ConversationRecorder, LiveMonitor
 from shared.audio.pacing import AudioPacer
 from shared.audio.pcm import AudioQueue, speech_intervals_pcm16
 from shared.metrics.latency import elapsed_ms
+from shared.observability.redaction import default_redactor
 from shared.observability.timeline import Timeline, project_agent_event
 from shared.observability.trace import record_event
 from shared.single_turn.response import ResponseCollector
@@ -134,6 +135,8 @@ async def stream_audio_to_connection(
         raise ValueError("Audio chunk duration must produce a positive, even PCM16 byte count")
     queue = AudioQueue(sample_rate_hz, chunk_ms, "clean", 0)
     queue.enqueue(input_audio)
+    # Outbound audio has fixed fields. Resolve trace settings once before the packet clock starts.
+    redactor = default_redactor()
     pacer = AudioPacer(chunk_ms)
     offset_ms = 0
     while queue.queued_chunks:
@@ -147,6 +150,7 @@ async def stream_audio_to_connection(
             event_index_state=event_index_state,
             source="caller_audio",
             direction="client_to_server",
+            redactor=redactor,
         )
         if recorder is not None:
             recorder.add("user", offset_ms, chunk)
@@ -174,6 +178,7 @@ async def stream_audio_to_connection(
                     event_index_state=event_index_state,
                     source="caller_audio",
                     direction="internal",
+                    redactor=redactor,
                 )
             await asyncio.sleep(delay)
         else:
@@ -195,6 +200,7 @@ async def _continue_audio_clock(
     if caller_audio_completion is not None:
         await caller_audio_completion.completed.wait()
     queue = AudioQueue(sample_rate_hz, chunk_ms, "clean", 0)
+    redactor = default_redactor()
     pacer = AudioPacer(chunk_ms)
     while True:
         silence, _ = queue.next_chunk()
@@ -209,6 +215,7 @@ async def _continue_audio_clock(
             event_index_state=event_index_state,
             source="caller_audio",
             direction="client_to_server",
+            redactor=redactor,
         )
         delay, lag_ms = pacer.next_delay()
         if lag_ms is not None:
@@ -219,6 +226,7 @@ async def _continue_audio_clock(
                 event_index_state=event_index_state,
                 source="caller_audio",
                 direction="internal",
+                redactor=redactor,
             )
         await asyncio.sleep(delay)
 

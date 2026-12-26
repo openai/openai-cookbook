@@ -23,6 +23,7 @@ provider compute; each example documents cleanup of both.
 | [Docker](docker/README.md) | [Run](docker/application_managed/README.md) | Not included |
 | [E2B](e2b/README.md) | [Run](e2b/application_managed/README.md) | [Deploy](e2b/webhook_managed/README.md) |
 | [Modal](modal/README.md) | [Run](modal/application_managed/README.md) | [Deploy](modal/webhook_managed/README.md) |
+| [macOS](macos/README.md) | [Run](macos/application_managed/README.md) | Not included |
 | [AWS Lambda MicroVMs](aws/README.md) | [Run](aws/application_managed/README.md) | [Deploy](aws/webhook_managed/README.md) |
 | [OCI](oci/README.md) | [Run](oci/application_managed/README.md) | Not included |
 | [Vercel](vercel/README.md) | [Run](vercel/application_managed/README.md) | [Deploy](vercel/webhook_managed/README.md) |

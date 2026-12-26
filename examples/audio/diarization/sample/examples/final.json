@@ -1,0 +1,7 @@
+{
+  "segments": [
+    {"speaker": "S1", "start": 0, "end": 2, "text": "Hello everyone."},
+    {"speaker": "S2", "start": 2, "end": 4, "text": "Shall we begin?"},
+    {"speaker": "S1", "start": 5, "end": 6, "text": "Yes please."}
+  ]
+}

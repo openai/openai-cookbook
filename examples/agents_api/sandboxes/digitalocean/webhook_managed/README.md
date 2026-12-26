@@ -22,12 +22,12 @@ is in public preview. Create the agent
 using the [shared setup](../../webhook_managed.md#set-up-once) with this provider's
 `webhook_managed/client.py`.
 
-Use [PyDo 0.41.0 or later](https://github.com/digitalocean/pydo/releases) with
+Use [PyDo 0.49.0 or later](https://github.com/digitalocean/pydo/releases) with
 async support. The script declares this dependency inline.
 To install it separately:
 
 ```bash
-pip install "pydo[aio]>=0.41.0"
+pip install "pydo[aio]>=0.49.0"
 ```
 
 App Platform deploys from a Git repository. Push a copy of these examples
@@ -37,7 +37,7 @@ to your own repository, preserving the `examples/agents_api/` paths. Set
 builds from the repository root, and installs dependencies
 at build time; credentials are available only at runtime.
 
-This recipe uses OpenAI Python SDK `3.13.0` or later with `client.beta.agents`.
+This recipe uses OpenAI Python SDK `3.72.0` or later with `client.beta.agents`.
 Do not add API keys or Git tokens to the Dockerfile or build context.
 
 Install [doctl 1.170.0 or later](https://github.com/digitalocean/doctl/releases)

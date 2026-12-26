@@ -1,0 +1,2 @@
+# Offline replay and tests use only the Python standard library.
+websocket-client==1.9.2

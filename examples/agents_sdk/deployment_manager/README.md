@@ -1,27 +1,38 @@
 # Agents SDK Deployment Manager
 
-Local control-plane app for running and observing Agents SDK demo projects.
+Run Agents SDK demo projects on your machine and inspect their
+[traces](https://developers.openai.com/api/docs/guides/agents/integrations-observability#tracing)
+in a browser.
 
 ## Prerequisites
 
-- `uv`
-- `npm`
+- Python 3.12 or later and [uv](https://docs.astral.sh/uv/)
+- Node.js 24 with npm
+- Make
 - Docker, when using the default `local-docker` target
 
 ## Run
+
+Start the manager from `examples/agents_sdk/deployment_manager`.
 
 ```bash
 make run
 ```
 
-Open:
+Open <http://127.0.0.1:8732> to see your deployments. Stop the manager with
+Ctrl+C. Only import projects you trust. Deployed apps can run code on your
+machine and use credentials from your environment.
 
-```text
-http://127.0.0.1:8732
+`make run` installs the versions in `package-lock.json` and `uv.lock`. Each
+build replaces `node_modules/`. Vite builds the React UI from `frontend/`
+into `dist/`, and Flask serves `dist/` and `/api/*`.
+
+You can also check the build and request validation without deploying an app.
+
+```bash
+make build
+uv run --locked python -m unittest discover -s tests -t . -v
 ```
-
-Vite builds the React UI from `frontend/` into `dist/`, and the Flask backend
-serves `dist/` plus `/api/*`.
 
 ## Screenshots
 
@@ -113,6 +124,25 @@ links via `?trace_id=...`, and JSON export.
 
 This means local tracing keeps working without bind-mounting trace files into app
 containers and without fetching spans from the OpenAI Platform dashboard API.
+
+### Find runs with errors
+
+Run cards and the activity chart show how many events recorded an error.
+Select **Errors only** to show runs with at least one error. If the selected
+run has no errors, the manager opens the most recent match. If no matches
+remain after a refresh, turn off the filter to see all runs. Browser navigation
+clears the filter so you can return to a run without errors.
+
+The count doesn't change the run status. An agent that recovers from a failed
+tool call still has an error. A traced run that stops on max turns or a guardrail
+still sends `trace_end`, so it can show `completed` with an error.
+
+Run the offline tests from this directory:
+
+```bash
+uv run --locked python -m unittest tests.test_run_errors
+node --test tests/runList.test.js
+```
 
 ## Make Targets
 

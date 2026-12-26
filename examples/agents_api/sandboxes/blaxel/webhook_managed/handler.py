@@ -1,11 +1,11 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "blaxel",
-#     "fastapi[standard]",
-#     "httpx",
-#     "openai>=3.13.0",
-#     "uvicorn",
+#     "blaxel>=0.4.30",
+#     "fastapi[standard]>=0.167.0",
+#     "httpx>=0.29.0",
+#     "openai>=3.72.0",
+#     "uvicorn>=0.56.0",
 # ]
 # ///
 

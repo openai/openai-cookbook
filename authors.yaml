@@ -3,6 +3,21 @@
 # You can optionally customize how your information shows up cookbook.openai.com over here.
 # If your information is not present here, it will be pulled from your GitHub profile.
 
+yixin-jiang-oai:
+  name: "Yixin Jiang"
+  website: "https://www.linkedin.com/in/yixin-jiang-4ba23716b"
+  avatar: "https://avatars.githubusercontent.com/u/256362506?v=4"
+
+jbeckwith-oai:
+  name: Justin Beckwith
+  website: https://github.com/jbeckwith-oai
+  avatar: https://avatars.githubusercontent.com/u/269036200?v=4
+
+chandra-oai:
+  name: Chandra
+  website: https://github.com/chandra-oai
+  avatar: https://github.com/chandra-oai.png
+
 openai:
   name: "OpenAI"
   website: "https://openai.com"
@@ -716,3 +731,23 @@ neusebius-oai:
   name: "Nitin Eusebius"
   website: "https://github.com/neusebius-oai"
   avatar: "https://avatars.githubusercontent.com/u/348544410?v=4"
+
+anchit-oai:
+  name: "Anchit Nishant"
+  website: "https://github.com/anchit-oai"
+  avatar: "https://avatars.githubusercontent.com/u/280154412?v=4"
+
+duixo:
+  name: "Duygu Ider-Schuetz"
+  website: "https://github.com/duixo"
+  avatar: "https://avatars.githubusercontent.com/u/304545034?v=4"
+
+marlene-oai:
+  name: "Marlene Spangenberg"
+  website: "https://github.com/marlene-oai"
+  avatar: "https://avatars.githubusercontent.com/u/323302516?v=4"
+
+ritik-OAI:
+  name: "Ritik Bhatia"
+  website: "https://github.com/ritik-OAI"
+  avatar: "https://avatars.githubusercontent.com/u/307241221?s=460&v=4"

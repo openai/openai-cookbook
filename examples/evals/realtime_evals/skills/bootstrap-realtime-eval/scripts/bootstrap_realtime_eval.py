@@ -5,16 +5,15 @@ import json
 import re
 import shlex
 import shutil
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-
 HARNESS_ROOT = Path(__file__).resolve().parents[3]
 ROOT_DIR = HARNESS_ROOT.parents[2]
-PROJECT_PATH = HARNESS_ROOT.relative_to(ROOT_DIR).as_posix()
 
 CRAWL_REQUIRED_COLUMNS = [
     "example_id",
@@ -156,6 +155,11 @@ def copy_or_write_text(
 def write_tools_file(source_path: Path | None, destination_path: Path) -> None:
     ensure_dir(destination_path.parent)
     if source_path is not None:
+        tools = json.loads(source_path.read_text(encoding="utf-8"))
+        if not isinstance(tools, list) or not all(
+            isinstance(tool, dict) for tool in tools
+        ):
+            raise ValueError("The tools file must contain a JSON array of objects.")
         shutil.copy2(source_path, destination_path)
         return
     destination_path.write_text("[]\n", encoding="utf-8")
@@ -170,7 +174,7 @@ def parse_json_object(json_text: str) -> dict[str, Any]:
     return parsed
 
 
-def parse_json_array(json_text: str) -> list[dict[str, Any]]:
+def parse_tool_mocks(json_text: str) -> list[dict[str, Any]]:
     if not json_text.strip():
         return []
     parsed = json.loads(json_text)
@@ -178,17 +182,21 @@ def parse_json_array(json_text: str) -> list[dict[str, Any]]:
         raise ValueError("Expected a JSON array.")
     normalized: list[dict[str, Any]] = []
     for item in parsed:
-        if isinstance(item, dict):
-            normalized.append(item)
+        if not isinstance(item, dict):
+            raise ValueError("Expected a JSON array of objects.")
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Each tool mock needs a non-empty name.")
+        if not isinstance(item.get("output", {}), dict):
+            raise ValueError("A tool mock output must be a JSON object.")
+        normalized.append(item)
     return normalized
 
 
 def profile_dataframe(dataframe: pd.DataFrame) -> dict[str, Any]:
-    missing_counts = {
-        column: int(dataframe[column].isna().sum())
-        for column in dataframe.columns
-        if int(dataframe[column].isna().sum()) > 0
-    }
+    # Keep literal IDs like "NA" while counting blanks in imported CSVs.
+    counts = dataframe.replace(r"^\s*$", pd.NA, regex=True).isna().sum()
+    missing_counts = {str(name): int(count) for name, count in counts.items() if count}
     return {
         "rows": int(dataframe.shape[0]),
         "columns": list(dataframe.columns),
@@ -209,7 +217,7 @@ def normalize_crawl_dataset(
         dataframe = pd.DataFrame(columns=CRAWL_REQUIRED_COLUMNS)
         source_mode = "awaiting_model_authored_starter_data"
     else:
-        dataframe = pd.read_csv(data_path)
+        dataframe = pd.read_csv(data_path, dtype=str, keep_default_na=False)
         source_mode = "copied_csv"
         if "user_text" not in dataframe.columns:
             raise ValueError("CSV must include a user_text column for crawl or walk.")
@@ -235,7 +243,7 @@ def normalize_crawl_dataset(
     ensure_dir(destination_path.parent)
     dataframe.to_csv(destination_path, index=False)
     return {
-        "data_path": repo_relative(destination_path),
+        "data_path": destination_path,
         "profile": profile_dataframe(dataframe),
         "source_mode": source_mode,
     }
@@ -260,15 +268,15 @@ def normalize_walk_dataset(
             expected_tool_args_json,
         )
         return {
-            "source_csv_path": repo_relative(source_csv_path),
-            "walk_csv_path": repo_relative(data_dir / "walk_dataset.csv"),
-            "audio_dir": repo_relative(data_dir / "audio"),
+            "source_csv_path": source_csv_path,
+            "walk_csv_path": data_dir / "walk_dataset.csv",
+            "audio_dir": data_dir / "audio",
             "audio_generation_required": True,
             "profile": crawl_info["profile"],
             "source_mode": "awaiting_model_authored_starter_data",
         }
 
-    dataframe = pd.read_csv(data_path)
+    dataframe = pd.read_csv(data_path, dtype=str, keep_default_na=False)
     if "audio_path" in dataframe.columns:
         for column in CRAWL_REQUIRED_COLUMNS:
             if column not in dataframe.columns:
@@ -288,7 +296,7 @@ def normalize_walk_dataset(
         dataframe = dataframe.loc[:, WALK_REQUIRED_COLUMNS]
         dataframe.to_csv(walk_csv_path, index=False)
         return {
-            "walk_csv_path": repo_relative(walk_csv_path),
+            "walk_csv_path": walk_csv_path,
             "audio_generation_required": False,
             "profile": profile_dataframe(dataframe),
             "source_mode": "copied_walk_csv",
@@ -304,9 +312,9 @@ def normalize_walk_dataset(
         expected_tool_args_json,
     )
     return {
-        "source_csv_path": repo_relative(source_csv_path),
-        "walk_csv_path": repo_relative(data_dir / "walk_dataset.csv"),
-        "audio_dir": repo_relative(data_dir / "audio"),
+        "source_csv_path": source_csv_path,
+        "walk_csv_path": data_dir / "walk_dataset.csv",
+        "audio_dir": data_dir / "audio",
         "audio_generation_required": True,
         "profile": crawl_info["profile"],
         "source_mode": "normalized_from_text_csv",
@@ -362,16 +370,22 @@ def normalize_run_dataset(
     simulator_system_prompt: str,
     expected_tool_name: str,
     expected_tool_args_json: str,
-    tool_mocks_json: str,
+    tool_mocks: list[dict[str, Any]],
+    eval_path: Path,
     turn_graders: list[str],
     trace_graders: list[str],
 ) -> dict[str, Any]:
     simulations_csv_path = eval_dir / "data" / "simulations.csv"
     if data_path is not None:
-        simulations_df = pd.read_csv(data_path)
+        simulations_df = pd.read_csv(data_path, dtype=str, keep_default_na=False)
+        missing = {"simulation_id", "simulation_path"}.difference(
+            simulations_df.columns
+        )
+        if missing:
+            raise ValueError(f"Missing required columns: {sorted(missing)}")
         simulations_df.to_csv(simulations_csv_path, index=False)
         return {
-            "simulations_csv_path": repo_relative(simulations_csv_path),
+            "simulations_csv_path": simulations_csv_path,
             "profile": profile_dataframe(simulations_df),
             "source_mode": "copied_csv",
         }
@@ -380,19 +394,18 @@ def normalize_run_dataset(
     expected_tool_args = (
         parse_json_object(expected_tool_args_json) if expected_tool_args_json else {}
     )
-    tool_mocks = parse_json_array(tool_mocks_json) if tool_mocks_json else []
     template_simulation = {
         "simulation_id": f"{eval_slug}_replace_me",
         "scenario": scenario or "Replace with the scenario being evaluated.",
         "assistant": {
-            "system_prompt_file": f"{eval_dir.name}/system_prompt.txt",
-            "tools_file": f"{eval_dir.name}/tools.json",
-            "model": "gpt-realtime",
+            "system_prompt_file": f"{eval_path.as_posix()}/system_prompt.txt",
+            "tools_file": f"{eval_path.as_posix()}/tools.json",
+            "model": "gpt-realtime-2.1",
         },
         "simulator": {
             "system_prompt": simulator_system_prompt
             or "Replace with the simulator prompt.",
-            "model": "gpt-realtime",
+            "model": "gpt-realtime-2.1",
             "voice": "marin",
         },
         "audio": {
@@ -430,8 +443,8 @@ def normalize_run_dataset(
     simulations_df.to_csv(simulations_csv_path, index=False)
 
     return {
-        "simulations_csv_path": repo_relative(simulations_csv_path),
-        "simulation_template_path": repo_relative(template_path),
+        "simulations_csv_path": simulations_csv_path,
+        "simulation_template_path": template_path,
         "profile": profile_dataframe(simulations_df),
         "source_mode": "awaiting_model_authored_starter_data",
     }
@@ -440,19 +453,18 @@ def normalize_run_dataset(
 def build_run_commands(
     harness: str, eval_dir: Path, walk_info: dict[str, Any]
 ) -> dict[str, str]:
-    run_python = f"uv run --project {PROJECT_PATH} python"
-    results_dir = repo_relative(eval_dir / "results")
-    prompt_path = repo_relative(eval_dir / "system_prompt.txt")
-    tools_path = repo_relative(eval_dir / "tools.json")
+    results_dir = shlex.quote(repo_relative(eval_dir / "results"))
+    prompt_path = shlex.quote(repo_relative(eval_dir / "system_prompt.txt"))
+    tools_path = shlex.quote(repo_relative(eval_dir / "tools.json"))
 
     if harness == "crawl":
-        data_path = repo_relative(eval_dir / "data" / "eval_dataset.csv")
+        data_path = shlex.quote(repo_relative(eval_dir / "data" / "eval_dataset.csv"))
         base_command = (
-            f"{run_python} {PROJECT_PATH}/crawl_harness/run_realtime_evals.py "
-            f"--data-csv {shlex.quote(data_path)} "
-            f"--system-prompt-file {shlex.quote(prompt_path)} "
-            f"--tools-file {shlex.quote(tools_path)} "
-            f"--results-dir {shlex.quote(results_dir)}"
+            "uv run --locked python examples/evals/realtime_evals/crawl_harness/run_realtime_evals.py --live "
+            f"--data-csv {data_path} "
+            f"--system-prompt-file {prompt_path} "
+            f"--tools-file {tools_path} "
+            f"--results-dir {results_dir}"
         )
         return {
             "prep": "",
@@ -461,22 +473,22 @@ def build_run_commands(
         }
 
     if harness == "walk":
+        data_path = shlex.quote(walk_info["walk_csv_path"])
         if walk_info["audio_generation_required"]:
             prep_command = (
-                f"{run_python} {PROJECT_PATH}/walk_harness/generate_audio.py "
+                "uv run --locked python examples/evals/realtime_evals/walk_harness/generate_audio.py --live "
                 f"--source-csv {shlex.quote(walk_info['source_csv_path'])} "
                 f"--output-dir {shlex.quote(walk_info['audio_dir'])} "
-                f"--output-csv {shlex.quote(walk_info['walk_csv_path'])}"
+                f"--output-csv {data_path}"
             )
         else:
             prep_command = ""
-        data_path = walk_info["walk_csv_path"]
         base_command = (
-            f"{run_python} {PROJECT_PATH}/walk_harness/run_realtime_evals.py "
-            f"--data-csv {shlex.quote(data_path)} "
-            f"--system-prompt-file {shlex.quote(prompt_path)} "
-            f"--tools-file {shlex.quote(tools_path)} "
-            f"--results-dir {shlex.quote(results_dir)}"
+            "uv run --locked python examples/evals/realtime_evals/walk_harness/run_realtime_evals.py --live "
+            f"--data-csv {data_path} "
+            f"--system-prompt-file {prompt_path} "
+            f"--tools-file {tools_path} "
+            f"--results-dir {results_dir}"
         )
         return {
             "prep": prep_command,
@@ -484,17 +496,17 @@ def build_run_commands(
             "full": base_command + " --run-name full",
         }
 
-    data_path = repo_relative(eval_dir / "data" / "simulations.csv")
+    data_path = shlex.quote(repo_relative(eval_dir / "data" / "simulations.csv"))
     base_command = (
-        f"{run_python} {PROJECT_PATH}/run_harness/run_realtime_evals.py "
-        f"--data-csv {shlex.quote(data_path)} "
-        f"--assistant-system-prompt-file {shlex.quote(prompt_path)} "
-        f"--assistant-tools-file {shlex.quote(tools_path)} "
-        f"--results-dir {shlex.quote(results_dir)}"
+        "uv run --locked python examples/evals/realtime_evals/run_harness/run_realtime_evals.py --live "
+        f"--data-csv {data_path} "
+        f"--assistant-system-prompt-file {prompt_path} "
+        f"--assistant-tools-file {tools_path} "
+        f"--results-dir {results_dir}"
     )
     return {
         "prep": "",
-        "smoke": base_command + " --run-name smoke --max-examples 1",
+        "smoke": base_command + " --run-name smoke --max-examples 1 --max-turns 3",
         "full": base_command + " --run-name full",
     }
 
@@ -515,14 +527,14 @@ def build_readme(
     tools_source: Path | None,
 ) -> str:
     harness_explanation = {
-        "crawl": "Chosen for fast single-turn iteration with text prompts, expected tool calls, and deterministic replay.",
+        "crawl": "A Realtime caller reads the text for each case. The audio can vary between runs. Use walk to replay the same recording.",
         "walk": "Chosen for saved-audio replay and more realistic telephony-style evaluation while staying comparable across runs.",
         "run": "Chosen for multi-turn simulated conversations, tool mocks, and conversation-level grading.",
     }[harness]
 
     file_edit_lines = [
-        f"- `system_prompt.txt`: assistant instructions for this eval.",
-        f"- `tools.json`: tool schema the assistant can call.",
+        "- `system_prompt.txt`: assistant instructions for this eval.",
+        "- `tools.json`: tool schema the assistant can call.",
     ]
     if harness == "run":
         file_edit_lines.append("- `data/simulations.csv`: index of simulations to run.")
@@ -568,8 +580,8 @@ def build_readme(
         missing_summary = "- None detected in the scaffolded CSV."
 
     data_contract = {
-        "crawl": "- Required columns: `example_id`, `user_text`.\n- Optional tool-grading columns: `gt_tool_call`, `gt_tool_call_arg`.",
-        "walk": "- Required columns: `example_id`, `user_text`, `audio_path`.\n- Optional tool-grading columns: `gt_tool_call`, `gt_tool_call_arg`.",
+        "crawl": "- Include `example_id`, `user_text`, `gt_tool_call`, and `gt_tool_call_arg`. Leave both tool values blank to expect no call.",
+        "walk": "- Include `example_id`, `user_text`, `audio_path`, `gt_tool_call`, and `gt_tool_call_arg` for replay. Leave both tool values blank to expect no call.",
         "run": "- Required index columns: `simulation_id`, `simulation_path`.\n- Each `sim_*.json` file should define assistant config, simulator prompt, audio config, turns, tool mocks, and graders.",
     }[harness]
 
@@ -597,7 +609,7 @@ def build_readme(
     if commands["prep"]:
         prep_section = (
             "## Preparation\n\n"
-            "Run this once before the eval commands:\n\n"
+            "This paid step generates audio for every input row. Start with one row and use fresh paths to regenerate audio.\n\n"
             "```bash\n"
             f"{commands['prep']}\n"
             "```\n\n"
@@ -660,9 +672,17 @@ This folder bootstraps a **{harness}** realtime eval under `examples/evals/realt
 From the repository root:
 
 ```bash
-uv sync --project {PROJECT_PATH} --group dev
-export OPENAI_API_KEY="your_api_key"
+export UV_PROJECT="$PWD/examples/evals/realtime_evals"
+uv sync --locked
 ```
+
+The default installation runs the evaluation without the plotting tools.
+For plots, add `--group dev` after `uv run --locked` in a run command.
+
+The commands with `--live` make paid calls and save local artifacts. Set
+`OPENAI_API_KEY` in your environment first. Review the inputs and tools,
+use synthetic data, and keep results private. Use a new `--run-name` on
+each repeat. Delete the generated run directory when you finish.
 
 {prep_section}## Smoke Test
 
@@ -679,7 +699,7 @@ export OPENAI_API_KEY="your_api_key"
 ## Harness Test Suite
 
 ```bash
-uv run --project {PROJECT_PATH} pytest {PROJECT_PATH}/tests -q
+uv run --locked --group dev python -m pytest examples/evals/realtime_evals/tests -q
 ```
 
 ## Results Viewer
@@ -687,7 +707,7 @@ uv run --project {PROJECT_PATH} pytest {PROJECT_PATH}/tests -q
 After a run finishes, inspect it in the shared Streamlit viewer:
 
 ```bash
-make -C {PROJECT_PATH} streamlit
+make -C examples/evals/realtime_evals streamlit
 ```
 
 Then open the local Streamlit URL and use:
@@ -726,30 +746,19 @@ The viewer auto-discovers runs written under `{repo_relative(eval_dir / "results
 """
 
 
-def main() -> None:
-    args = parse_args()
+def build_eval(
+    args: argparse.Namespace, eval_slug: str, staged: Path, output_dir: Path
+) -> None:
+    tool_mocks = parse_tool_mocks(args.tool_mocks_json) if args.harness == "run" else []
+    expected_tool_args_json = args.expected_tool_args_json.strip()
+    if expected_tool_args_json:
+        parse_json_object(expected_tool_args_json)
 
-    eval_slug = slugify(args.name)
-    output_dir = args.output_dir or (HARNESS_ROOT / f"{eval_slug}_realtime_eval")
-    output_dir = output_dir.resolve()
-    try:
-        output_dir.relative_to(HARNESS_ROOT)
-    except ValueError as exc:
-        raise ValueError(f"Output directory must live under {HARNESS_ROOT}") from exc
+    ensure_dir(staged / "data")
+    ensure_dir(staged / "results")
 
-    if output_dir.exists():
-        if not args.force:
-            raise FileExistsError(
-                f"{output_dir} already exists. Use --force to overwrite it."
-            )
-        shutil.rmtree(output_dir)
-
-    ensure_dir(output_dir)
-    ensure_dir(output_dir / "data")
-    ensure_dir(output_dir / "results")
-
-    prompt_path = output_dir / "system_prompt.txt"
-    tools_path = output_dir / "tools.json"
+    prompt_path = staged / "system_prompt.txt"
+    tools_path = staged / "tools.json"
     starter_user_text = (
         args.fixed_first_user_turn
         or args.scenario
@@ -761,20 +770,19 @@ def main() -> None:
     )
     simulator_prompt_text = (
         args.simulator_system_prompt
-        or "You are the user in a voice call. Stay in character, answer briefly, and end with END_CALL once the goal is complete."
+        or "You are the user in a voice call. Stay in character and answer briefly. "
+        "Once the goal is complete, reply with END_CALL alone, with no other words or punctuation."
     )
 
     copy_or_write_text(args.system_prompt_file, prompt_path, system_prompt_text)
+    if not prompt_path.read_text(encoding="utf-8").strip():
+        raise ValueError("The system prompt must not be empty.")
     write_tools_file(args.tools_file, tools_path)
-
-    expected_tool_args_json = args.expected_tool_args_json.strip()
-    if expected_tool_args_json:
-        parse_json_object(expected_tool_args_json)
 
     if args.harness == "crawl":
         data_info = normalize_crawl_dataset(
             args.data_path,
-            output_dir / "data" / "eval_dataset.csv",
+            staged / "data" / "eval_dataset.csv",
             starter_user_text,
             args.scenario,
             args.expected_tool_name.strip(),
@@ -783,7 +791,7 @@ def main() -> None:
     elif args.harness == "walk":
         data_info = normalize_walk_dataset(
             args.data_path,
-            output_dir / "data",
+            staged / "data",
             starter_user_text,
             args.scenario,
             args.expected_tool_name.strip(),
@@ -793,17 +801,25 @@ def main() -> None:
         data_info = normalize_run_dataset(
             data_path=args.data_path,
             eval_slug=eval_slug,
-            eval_dir=output_dir,
+            eval_dir=staged,
             scenario=args.scenario or "Replace this with the scenario being evaluated.",
             fixed_first_user_turn=starter_user_text,
             simulator_system_prompt=simulator_prompt_text,
             expected_tool_name=args.expected_tool_name.strip(),
             expected_tool_args_json=expected_tool_args_json,
-            tool_mocks_json=args.tool_mocks_json.strip(),
+            tool_mocks=tool_mocks,
+            eval_path=output_dir.relative_to(HARNESS_ROOT),
             turn_graders=args.turn_grader,
             trace_graders=args.trace_grader,
         )
 
+    # Generated commands and metadata must refer to the published directory.
+    data_info = {
+        key: repo_relative(output_dir / value.relative_to(staged))
+        if isinstance(value, Path)
+        else value
+        for key, value in data_info.items()
+    }
     manifest = {
         "name": args.name,
         "slug": eval_slug,
@@ -828,8 +844,55 @@ def main() -> None:
         args.system_prompt_file,
         args.tools_file,
     )
-    write_text(output_dir / "README.md", readme_text)
-    write_text(output_dir / "bootstrap_manifest.json", json.dumps(manifest, indent=2))
+    write_text(staged / "README.md", readme_text)
+    write_text(staged / "bootstrap_manifest.json", json.dumps(manifest, indent=2))
+
+
+def main() -> None:
+    args = parse_args()
+
+    eval_slug = slugify(args.name)
+    output_dir = args.output_dir or (HARNESS_ROOT / f"{eval_slug}_realtime_eval")
+    if output_dir.is_symlink():
+        raise ValueError("Output directory cannot be a symlink.")
+    output_dir = output_dir.resolve()
+    try:
+        relative = output_dir.relative_to(HARNESS_ROOT)
+    except ValueError as exc:
+        raise ValueError(f"Output directory must live under {HARNESS_ROOT}") from exc
+
+    if not relative.parts:
+        raise ValueError("Cannot overwrite the harness root.")
+    if output_dir.exists() and not args.force:
+        raise FileExistsError(
+            f"{output_dir} already exists. Use --force to overwrite it."
+        )
+    if output_dir.exists() and not output_dir.is_dir():
+        raise NotADirectoryError(output_dir)
+
+    # Build on the destination filesystem before moving any existing files.
+    ensure_dir(output_dir.parent)
+    work = Path(tempfile.mkdtemp(prefix=".bootstrap-", dir=output_dir.parent))
+    staged = work / "new"
+    backup = work / "previous"
+    try:
+        build_eval(args, eval_slug, staged, output_dir)
+        if output_dir.exists():
+            if not args.force or output_dir.is_symlink() or not output_dir.is_dir():
+                raise FileExistsError(output_dir)
+            output_dir.rename(backup)
+        try:
+            staged.rename(output_dir)
+        except BaseException:
+            if backup.exists():
+                backup.rename(output_dir)
+            raise
+        if backup.exists():
+            shutil.rmtree(backup)
+    finally:
+        # If rollback itself failed, keep the only remaining copy for recovery.
+        if not backup.exists():
+            shutil.rmtree(work)
 
     print(
         json.dumps(

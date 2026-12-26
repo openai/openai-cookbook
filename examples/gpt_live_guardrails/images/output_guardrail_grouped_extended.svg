@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800" role="img" aria-labelledby="title desc">
+  <title id="title">Output guardrail flow</title>
+  <desc id="desc">Check output transcript term matching while holding corresponding audio. On pass, release checked audio for playback; on fail, discard unplayed audio, stop the response and regenerate.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .fill-blue-soft { fill: #101c28; }
+      .fill-green-line { fill: #a8d7ae; }
+      .fill-green-soft { fill: #18271b; }
+      .fill-muted { fill: #b8ada4; }
+      .fill-paper { fill: #050505; }
+      .fill-raised { fill: #0b0b0a; }
+      .fill-red-soft { fill: #351d1c; }
+      .fill-red-text { fill: #f0aaa0; }
+      .fill-text { fill: #f2f0eb; }
+      .stroke-blue-line { stroke: #a1c6ff; }
+      .stroke-edge { stroke: #a8b1a5; }
+      .stroke-green-line { stroke: #a8d7ae; }
+      .stroke-node-line { stroke: #a6ada1; }
+      .stroke-red-line { stroke: #f0aaa0; }
+      .stroke-stage-line { stroke: #60685d; }
+    }
+  </style>
+  <defs>
+    <marker id="a" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto">
+      <path d="M2 2L14 8L2 14" fill="none" stroke="#616c60" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="stroke-edge"/>
+    </marker>
+    <marker id="green" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto">
+      <path d="M2 2L14 8L2 14" fill="none" stroke="#326143" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="stroke-green-line"/>
+    </marker>
+    <marker id="red" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" viewBox="0 0 16 16" refX="14" refY="8" orient="auto">
+      <path d="M2 2L14 8L2 14" fill="none" stroke="#9d5c54" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="stroke-red-line"/>
+    </marker>
+  </defs>
+  <rect x="0" width="1000" height="800" fill="#f8f9f5" class="fill-paper"/>
+  <g font-family="'OpenAI Sans', 'OpenAI Sans Variable', Arial, Helvetica, sans-serif" font-size="23" text-anchor="middle">
+    <g fill="none" stroke="#aeb7a8" stroke-width="1" stroke-dasharray="7 5" class="stroke-stage-line">
+      <rect x="25" y="112" width="950" height="145" rx="5" stroke="#aeb7a8" class="stroke-stage-line"/>
+      <rect x="25" y="280" width="950" height="495" rx="5" stroke="#aeb7a8" class="stroke-stage-line"/>
+    </g>
+    <g font-size="20" font-weight="600" text-anchor="start" fill="#5f665b" class="fill-muted">
+      <text x="45" y="141" font-weight="600">1. Implement the check</text>
+      <text x="45" y="310" font-weight="600">2. Handle the check result</text>
+    </g>
+    <g fill="#fbfcf9" stroke="#787f73" stroke-width="1.6" class="fill-raised stroke-node-line">
+      <rect x="65" y="15" width="390" height="70" rx="5"/>
+      <rect x="545" y="15" width="390" height="70" rx="5"/>
+      <rect x="545" y="335" width="390" height="65" rx="5"/>
+    </g>
+    <g fill="#20251d" class="fill-text">
+      <text x="260" y="58">Output transcript delta</text>
+      <text x="740" y="58">Output audio delta</text>
+      <text x="740" y="375">Hold audio</text>
+    </g>
+    <rect x="65" y="155" width="390" height="82" rx="5" fill="#eef4ff" stroke="#000944" stroke-width="1.6" class="fill-blue-soft stroke-blue-line"/>
+    <g fill="#20251d" class="fill-text">
+      <text x="260" y="187">In-process check</text>
+      <text x="260" y="215">Term matching</text>
+    </g>
+    <g fill="none" stroke="#616c60" stroke-width="2.4" stroke-linejoin="round" class="stroke-edge">
+      <path d="M340 85V151" marker-end="url(#a)"/>
+      <path d="M740 85V335" marker-end="url(#a)"/>
+      <path d="M340 237V324H260V420"/>
+      <path d="M260 420V480" stroke="#326143" marker-end="url(#green)" class="stroke-green-line"/>
+      <path d="M260 420H740V480" stroke="#9d5c54" marker-end="url(#red)" class="stroke-red-line"/>
+      <path d="M260 550V596" stroke="#326143" marker-end="url(#green)" class="stroke-green-line"/>
+      <path d="M740 550V596" stroke="#9d5c54" marker-end="url(#red)" class="stroke-red-line"/>
+      <path d="M740 655V701" stroke="#9d5c54" marker-end="url(#red)" class="stroke-red-line"/>
+    </g>
+    <g fill="none" stroke="#616c60" stroke-width="1.5" stroke-dasharray="5 4" class="stroke-edge">
+      <path d="M740 400V410H500V420"/>
+    </g>
+    <g font-weight="600" font-size="21" text-anchor="start">
+      <text x="278" y="458" fill="#326143" class="fill-green-line">Pass</text>
+      <text x="758" y="458" fill="#7d433b" class="fill-red-text">Fail</text>
+    </g>
+    <g fill="#edf5e8" stroke="#326143" stroke-width="1.6" class="fill-green-soft stroke-green-line">
+      <rect x="65" y="480" width="390" height="70" rx="5"/>
+      <rect x="65" y="600" width="390" height="55" rx="5"/>
+    </g>
+    <g fill="#20251d" class="fill-text">
+      <text x="260" y="523">Release checked audio</text>
+      <text x="260" y="635">Playback</text>
+    </g>
+    <g fill="#f9e7e4" stroke="#9d5c54" stroke-width="1.6" class="fill-red-soft stroke-red-line">
+      <rect x="545" y="480" width="390" height="70" rx="5"/>
+      <rect x="545" y="600" width="390" height="55" rx="5"/>
+      <rect x="545" y="705" width="390" height="55" rx="5"/>
+    </g>
+    <g fill="#20251d" class="fill-text">
+      <text x="740" y="523">Discard unplayed audio</text>
+      <text x="740" y="635">Stop current response</text>
+      <text x="740" y="740">Regenerate response</text>
+    </g>
+  </g>
+</svg>

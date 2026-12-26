@@ -15,7 +15,7 @@ cd examples/agents_api/sandboxes/cloudflare
 uv run webhook_managed/client.py --create-agent cloudflare-webhook-example
 ```
 
-Set a unique Worker name and `OPENAI_AGENT_ID` in `webhook_managed/wrangler.jsonc`.
+Set `OPENAI_AGENT_ID` in `webhook_managed/wrangler.jsonc` to the ID of the agent you created.
 Stay in the Cloudflare provider directory for the remaining commands. Deploy
 and add secrets using the CLI's prompts:
 
@@ -29,7 +29,7 @@ npx wrangler secret put SANDBOX_CONTROL_TOKEN --config webhook_managed/wrangler.
 
 Use a separate random control token for the cleanup endpoint. For the first
 deployment only, the signing value may be `pending-webhook-registration`; the
-receiver rejects it. The SDK and Dockerfile use matching Sandbox versions.
+receiver rejects it.
 
 Register `https://YOUR_WORKER.workers.dev/webhook` with OpenAI. Set the real signing
 secret using `npx wrangler secret put OPENAI_WEBHOOK_SECRET --config webhook_managed/wrangler.jsonc`.
@@ -60,8 +60,8 @@ response.raise_for_status()
 ```
 
 A following input triggers a new connection. Final cleanup also requires deleting
-the API session. The controller schedules a maximum-lifetime cleanup alarm because
-the executor keeps the container alive. Replacement containers have a fresh filesystem.
+the API session. The controller schedules cleanup 30 minutes after the first
+provisioning attempt. Replacement containers have a fresh filesystem.
 Remove the OpenAI webhook before deleting the Worker and its containers:
 
 ```bash

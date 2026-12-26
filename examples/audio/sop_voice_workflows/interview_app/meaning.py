@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from voice.config import LIVE_MODEL
+
 from .script import CHOICES
 
 FRONTEND = """Conduct a short scheduling availability interview. Speak naturally and briefly. Your application has retrieved the official opening below. When cued to begin, greet the caller and ask that question, including every option. Ask one official question at a time.
@@ -118,7 +120,7 @@ def start_event(voice="marin", *, opening=None):
         "type": "session.start",
         "event_id": "start",
         "session": {
-            "model": "gpt-live-1",
+            "model": LIVE_MODEL,
             "store": False,
             "instructions": instructions,
             "audio": {"format": {"type": "audio/pcm", "rate": 24000}, "output": {"voice": voice}},

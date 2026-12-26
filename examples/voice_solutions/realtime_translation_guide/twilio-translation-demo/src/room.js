@@ -1,5 +1,8 @@
+import { logSafely } from "./logging.js";
+
 export class TranslationRoom {
-  constructor({ createBridge, logger = console }) {
+  constructor({ createBridge, logger = console, maxCallers = Infinity }) {
+    this.maxCallers = maxCallers;
     this.createBridge = createBridge;
     this.logger = logger;
     this.waiting = [];
@@ -7,7 +10,15 @@ export class TranslationRoom {
     this.pairs = new Map();
   }
 
+  get isFull() {
+    return this.callers.size >= this.maxCallers;
+  }
+
   addCaller(caller) {
+    if (this.isFull || this.callers.has(caller.callSid)) {
+      return false;
+    }
+
     this.callers.set(caller.callSid, caller);
 
     const waitingCaller = this.waiting.find(
@@ -15,27 +26,31 @@ export class TranslationRoom {
     );
     if (!waitingCaller) {
       this.waiting.push(caller);
-      this.logger.info?.(`[room] ${caller.callSid} waiting in ${caller.language}`);
-      return null;
+      logSafely(this.logger, "info", `[room] ${caller.callSid} waiting in ${caller.language}`);
+      return true;
     }
 
     this.waiting = this.waiting.filter(
       (candidate) => candidate.callSid !== waitingCaller.callSid,
     );
-    return this.#pairCallers(waitingCaller, caller);
+    this.#pairCallers(waitingCaller, caller);
+    return true;
   }
 
-  handleMedia(callSid, payload) {
-    const caller = this.callers.get(callSid);
-    caller?.bridgeToPeer?.sendTwilioMedia(payload);
+  handleMedia(caller, payload) {
+    if (this.callers.get(caller.callSid) === caller) {
+      caller.bridgeToPeer?.sendTwilioMedia(payload);
+    }
   }
 
-  removeCaller(callSid) {
-    this.waiting = this.waiting.filter((caller) => caller.callSid !== callSid);
-    const caller = this.callers.get(callSid);
+  removeCaller(caller) {
+    const { callSid } = caller;
+    if (this.callers.get(callSid) !== caller) return;
+
+    this.waiting = this.waiting.filter((waiting) => waiting !== caller);
     this.callers.delete(callSid);
 
-    const pair = caller?.pairId ? this.pairs.get(caller.pairId) : null;
+    const pair = caller.pairId ? this.pairs.get(caller.pairId) : null;
     if (!pair) {
       return;
     }
@@ -64,24 +79,44 @@ export class TranslationRoom {
 
   #pairCallers(a, b) {
     const id = `${a.callSid}:${b.callSid}`;
+    let aBridge;
+    let bBridge;
+    try {
+      aBridge = this.createBridge({
+        sourceLabel: a.callSid,
+        target: b,
+        targetLanguage: b.language,
+      });
+      bBridge = this.createBridge({
+        sourceLabel: b.callSid,
+        target: a,
+        targetLanguage: a.language,
+      });
+    } catch (error) {
+      this.callers.delete(a.callSid);
+      this.callers.delete(b.callSid);
+      // A failed close must not prevent the remaining cleanup or mask setup failure.
+      for (const resource of [aBridge, a, b]) {
+        try {
+          resource?.close?.();
+        } catch (closeError) {
+          logSafely(this.logger, "warn", "[room] cleanup failed", closeError);
+        }
+      }
+      throw error;
+    }
+
     a.pairId = id;
     b.pairId = id;
-    a.bridgeToPeer = this.createBridge({
-      sourceLabel: a.callSid,
-      target: b,
-      targetLanguage: b.language,
-    });
-    b.bridgeToPeer = this.createBridge({
-      sourceLabel: b.callSid,
-      target: a,
-      targetLanguage: a.language,
-    });
+    a.bridgeToPeer = aBridge;
+    b.bridgeToPeer = bBridge;
 
     const pair = { id, a, b };
     this.pairs.set(id, pair);
-    this.logger.info?.(
+    logSafely(
+      this.logger,
+      "info",
       `[room] paired ${a.callSid} (${a.language}) <-> ${b.callSid} (${b.language})`,
     );
-    return pair;
   }
 }

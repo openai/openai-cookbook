@@ -1,0 +1,47 @@
+# SchemaFlow
+
+Use the [OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents/quickstart) to review one loyalty-tier change, then check it in a temporary PostgreSQL cluster. The [walkthrough](schemaflow_cookbook.md) explains the [synthetic mapping](data/sample_customer_loyalty_ifd.pdf) and the [expected fields](contract.py). The only supported SQL template is [rehearsal.sql](rehearsal.sql).
+
+## Run the offline checks
+
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). The PostgreSQL test needs Bash, macOS or Linux, and a local server installation with `pg_config`, `initdb`, `pg_ctl`, and `psql`. Run as a regular user. The Promptfoo checks use Node.js 24.15 or later in the 24.x series and the [shared lockfile](../../agents_sdk/agent_improvement/package-lock.json).
+
+Start in the repository root without an API key. If you only want the Python checks, skip npm and both Bash commands.
+
+```bash
+npm ci --prefix examples/agents_sdk/agent_improvement --ignore-scripts --include=dev --include=optional --no-audit --no-fund
+cd examples/partners/schemaflow_design_guide
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_schemaflow.py -v
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-demo
+bash check_fields.sh out-demo/review.json
+bash check_postgres.sh out-demo/review.sql
+```
+
+Both Bash scripts accept absolute paths and paths relative to your current directory. For example, from the repository root, run `bash examples/partners/schemaflow_design_guide/check_fields.sh examples/partners/schemaflow_design_guide/out-demo/review.json`.
+
+Expect five passing field checks. The SQL test checks four target rows, three null tiers, a non-unique index in the requested column order, and rollback. It rejects duplicate current rows and an oversized tier. The test creates and removes a temporary cluster on a private socket. It ignores PostgreSQL connection settings. It never executes the file you pass in.
+
+To try a failure, change `change.only_current` to `false` in a copy of `review.json`. Point `check_fields.sh` at the copy. The backfill check should fail. The script generates a fixed Promptfoo suite from local comparisons and sends only `match` or `drift` to its echo provider.
+
+## Run the paid comparison
+
+From this directory, set `OPENAI_API_KEY` in your shell. Choose a new directory under a trusted parent for each run. The live command makes three agent calls to `gpt-6-luna` and uses a temporary vector store for retrieval. API usage and storage can incur charges. It uploads only the packaged synthetic PDF, passes the synthetic request and retrieved text to the agents, disables SDK tracing, and sets `store=False` on model requests.
+
+```bash
+uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --live --out out-live
+bash check_fields.sh out-live/review.json
+bash check_postgres.sh out-live/review.sql
+```
+
+The live run checks deletion of the file and index, with expiration set to one hour after file creation and one day after the index's last activity. If interrupted or cleanup fails, check the project's files and vector stores for the sample PDF and `SchemaFlow synthetic mapping`. A failed run may leave a partial local directory. Inspect it and use a fresh name for the next attempt.
+
+Expect identical SQL in both bundles. The paid report records three agent token counts. The program stops if a proposal disagrees with the reviewed contract. Never point the rehearsal SQL at a real database. It takes strong locks and assumes a fresh fixture.
+
+## Maintenance
+
+This candidate still needs an agreed maintainer and review date. Repeat the offline checks and live comparison when the SDK, model, mapping, or contract changes. Review the PDF before updating its checksum. To reproduce CI lint and formatting locally, run these commands from this directory.
+
+```bash
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+uv run --no-env-file --python 3.14 --with ruff==0.17.8 ruff format --check .
+```

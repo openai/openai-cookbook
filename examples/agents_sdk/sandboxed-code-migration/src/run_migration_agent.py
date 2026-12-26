@@ -7,10 +7,11 @@ import os
 import sys
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 if __package__ is None or __package__ == "":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -19,14 +20,16 @@ from agents import ModelSettings, Runner
 from agents.mcp import MCPServer, MCPServerStreamableHttp
 from agents.run import RunConfig
 from agents.sandbox import Manifest, SandboxAgent, SandboxRunConfig
-from agents.sandbox.capabilities import ApplyPatch, Shell
+from agents.sandbox.capabilities import Filesystem, Shell
 from agents.sandbox.entries import LocalDir, LocalFile
-from agents.sandbox.sandboxes.docker import DockerSandboxClient, DockerSandboxClientOptions
+from agents.sandbox.sandboxes.docker import (
+    DockerSandboxClient,
+    DockerSandboxClientOptions,
+)
 from docker import from_env as docker_from_env
 
-
 EXAMPLE_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_MODEL = "gpt-5.4"
+DEFAULT_MODEL = "gpt-6.3-astra"
 DEFAULT_DOCKER_IMAGE = "python:3.14-slim"
 DEFAULT_PROMPT = (
     "Migrate the mounted repo from Chat Completions to the Responses API. "
@@ -51,6 +54,11 @@ DEVELOPER_INSTRUCTIONS = (
 )
 
 SandboxBackend = Literal["cloudflare", "docker", "e2b"]
+Outcome = Literal["passed", "failed", "not_run"]
+
+
+class CampaignInputError(ValueError):
+    """The selected tasks or their output location are unsuitable."""
 
 
 @dataclass(frozen=True)
@@ -65,14 +73,20 @@ class MigrationTask:
 
 class MigrationResult(BaseModel):
     baseline_test_command: str = Field(description="Baseline test command run from repo/.")
-    baseline_test_result: str = Field(description="Short pass/fail summary before edits.")
+    baseline_test_result: Outcome
     check_command: str = Field(description="Static check or formatting command run from repo/.")
-    check_result: str = Field(description="Short pass/fail summary for the check command.")
+    check_result: Outcome
     final_test_command: str = Field(description="Final test command run from repo/.")
-    final_test_result: str = Field(description="Short pass/fail summary after edits.")
+    final_test_result: Outcome
     changed_files: list[str] = Field(description="Workspace-relative paths changed by the agent.")
     migration_report: str = Field(description="Markdown summary of the migration.")
-    migration_patch: str = Field(description="Patch text for the migration.")
+    migration_patch: str = Field(description="One complete apply_patch update for all four files.")
+
+    @field_validator("migration_report", "migration_patch")
+    @classmethod
+    def normalize_newlines(cls, text: str) -> str:
+        # Keep the JSON fields and text files consistent on Windows, too.
+        return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 class MigrationTaskSummary(BaseModel):
@@ -81,7 +95,7 @@ class MigrationTaskSummary(BaseModel):
     report_path: str
     patch_path: str
     changed_files: list[str]
-    final_test_result: str
+    final_test_result: Outcome
 
 
 class MigrationCampaignResult(BaseModel):
@@ -146,10 +160,9 @@ def build_agent(
     return SandboxAgent(
         name="Code Migration Agent",
         model=model,
-        instructions=AGENT_INSTRUCTIONS,
-        developer_instructions=DEVELOPER_INSTRUCTIONS,
+        instructions=f"{AGENT_INSTRUCTIONS}\n{DEVELOPER_INSTRUCTIONS}",
         default_manifest=manifest,
-        capabilities=[Shell(), ApplyPatch()],
+        capabilities=[Shell(), Filesystem()],
         mcp_servers=list(mcp_servers or []),
         model_settings=ModelSettings(tool_choice="required"),
         output_type=MigrationResult,
@@ -189,17 +202,16 @@ async def create_sandbox(
         return client, session
 
     if backend == "e2b":
-        try:
-            from agents.extensions.sandbox import (  # type: ignore[attr-defined]
-                E2BSandboxClient,
-                E2BSandboxClientOptions,
-                E2BSandboxType,
-            )
-        except Exception as exc:
+        if find_spec("e2b") is None:
             raise SystemExit(
                 "E2B sandbox support is not installed in this environment. "
-                "Install the SDK E2B extra, or run with --backend docker."
-            ) from exc
+                "Run with --backend docker for the tested local setup."
+            )
+        from agents.extensions.sandbox import (
+            E2BSandboxClient,
+            E2BSandboxClientOptions,
+            E2BSandboxType,
+        )
 
         if not os.environ.get("E2B_API_KEY"):
             raise SystemExit(
@@ -217,7 +229,7 @@ async def create_sandbox(
     client = DockerSandboxClient(docker_from_env())
     session = await client.create(
         manifest=manifest,
-        options=DockerSandboxClientOptions(image=docker_image),
+        options=DockerSandboxClientOptions(image=docker_image, network_mode="none"),
     )
     return client, session
 
@@ -304,7 +316,8 @@ async def run_migration_task(
 ) -> MigrationResult:
     output_dir.mkdir(parents=True, exist_ok=True)
     audit_log_path = output_dir / "migration_audit.jsonl"
-    audit_log_path.unlink(missing_ok=True)
+    if any(output_dir.iterdir()):
+        raise CampaignInputError("Use an empty task directory for each migration.")
 
     for event in host_audit_events or []:
         append_audit_event(audit_log_path, event)
@@ -374,6 +387,15 @@ async def run_migration_campaign(
     output_root: Path,
     enable_hosted_tracing: bool,
 ) -> MigrationCampaignResult:
+    names = [task.name for task in tasks]
+    if not names or len(names) != len(set(names)):
+        raise CampaignInputError("Select each migration task only once.")
+    output_root = output_root.absolute()
+    if output_root.exists() and (
+        not output_root.is_dir() or any(p.name != ".gitkeep" for p in output_root.iterdir())
+    ):
+        raise CampaignInputError("Choose a fresh --output-dir for each campaign.")
+
     task_summaries: list[MigrationTaskSummary] = []
 
     async with AsyncExitStack() as stack:
@@ -443,17 +465,20 @@ def main() -> None:
     args = parser.parse_args()
 
     tasks = select_migration_tasks(args.task)
-    campaign = asyncio.run(
-        run_migration_campaign(
-            tasks=tasks,
-            backend=cast(SandboxBackend, args.backend),
-            model=args.model,
-            prompt=args.prompt,
-            docker_image=args.docker_image,
-            output_root=args.output_dir,
-            enable_hosted_tracing=args.enable_hosted_tracing,
+    try:
+        campaign = asyncio.run(
+            run_migration_campaign(
+                tasks=tasks,
+                backend=cast(SandboxBackend, args.backend),
+                model=args.model,
+                prompt=args.prompt,
+                docker_image=args.docker_image,
+                output_root=args.output_dir,
+                enable_hosted_tracing=args.enable_hosted_tracing,
+            )
         )
-    )
+    except CampaignInputError as exc:
+        parser.error(str(exc))
     for task_summary in campaign.task_summaries:
         print(
             f"{task_summary.task_name}: wrote {task_summary.patch_path} "

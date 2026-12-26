@@ -213,13 +213,6 @@ select {
   outline: none;
 }
 
-input[type="range"]:focus-visible,
-select:focus-visible,
-button:focus-visible {
-  outline: 3px solid rgb(196 95 38 / 24%);
-  outline-offset: 2px;
-}
-
 .mix-control {
   display: grid;
   align-content: center;
@@ -272,6 +265,13 @@ button {
   cursor: pointer;
   font-weight: 750;
   white-space: nowrap;
+}
+
+input[type="range"]:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid rgb(196 95 38 / 24%);
+  outline-offset: 2px;
 }
 
 #startButton {

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 import httpx
 from pydantic import ValidationError
 
-from .audit import AuditTrail
+from .audit import AuditTrail, Clock, utc_now
 from .codec import decode_json
 from .errors import MerchantRejectedPayment, PolicyDenied, ProtocolError
 from .merchant import (
@@ -38,11 +38,13 @@ class CommerceApplication:
         policy: PolicyEngine,
         payments: LocalPaymentProcessor,
         audit: AuditTrail | None = None,
+        clock: Clock = utc_now,
     ) -> None:
         self.client = client
         self.policy = policy
         self.payments = payments
         self.audit = audit or AuditTrail()
+        self._clock = clock
 
     def purchase(
         self,
@@ -51,7 +53,6 @@ class CommerceApplication:
         approval: ApprovalGrant | None = None,
         now: datetime | None = None,
     ) -> PurchaseResult:
-        now = now or datetime.now(UTC)
         self.audit.append(
             request_id=request.request_id,
             event_type=AuditEventType.RESOURCE_REQUESTED,
@@ -60,7 +61,7 @@ class CommerceApplication:
                 "purpose": request.purpose,
             },
         )
-        preflight = self.policy.preflight(request, now=now)
+        preflight = self.policy.preflight(request, now=now or self._clock())
         if not preflight.allowed:
             self.audit.append(
                 request_id=request.request_id,
@@ -89,11 +90,12 @@ class CommerceApplication:
             },
         )
 
+        # The challenge can be issued or expire while the HTTP request is in flight.
         decision = self.policy.authorize(
             request,
             required,
             approval=approval,
-            now=now,
+            now=now or self._clock(),
         )
         self.audit.append(
             request_id=request.request_id,
@@ -150,6 +152,7 @@ class CommerceApplication:
         if (
             not settlement.success
             or settlement.transaction != authorization.receipt.transaction
+            or settlement.network != authorization.receipt.network
         ):
             raise ProtocolError(
                 "settlement_receipt_mismatch",

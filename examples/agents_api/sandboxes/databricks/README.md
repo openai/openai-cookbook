@@ -37,7 +37,7 @@ executor_api_key = os.environ["OPENAI_EXECUTOR_API_KEY"]  # environment key -> C
 async with AsyncOpenAI(api_key=app_key) as client:
     # Create the self-hosted session first; it returns the environment to connect back to.
     session = await client.beta.agents.sessions.create(
-        agent={"model": "gpt-5.6-sol"},
+        agent={"model": "gpt-6.2-sol"},
         environment={"type": "self_hosted", "workspace_directory": WORK_DIR},
     )
 
@@ -113,5 +113,5 @@ You can examine the state of a sandbox with `w.sandbox.get_sandbox(name).status.
 
 - [Databricks Sandbox documentation](https://docs.databricks.com/aws/en/compute/serverless/sandbox)
 - [Sandbox SDK on databricks-sdk for Python](https://databricks-sdk-py.readthedocs.io/en/latest/workspace/sandbox/sandbox.html)
-- [Running commands in sandboxes](https://databricks-sdk-py.readthedocs.io/en/latest/sandbox-command-execution.html)
+- [Running commands in sandboxes](https://databricks-sdk-py.readthedocs.io/en/latest/sandbox.html#run-a-command)
 - [OpenAI Agents API, self-hosted sandboxes](https://developers.openai.com/api/docs/guides/agents-api/environments/self-hosted)

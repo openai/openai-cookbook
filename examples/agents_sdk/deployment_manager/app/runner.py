@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import socket
 import subprocess
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .dockerfile_writer import ensure_dockerfile
@@ -201,6 +203,7 @@ def start_local_process(
         }
     )
     handle = log_path.open("ab")
+    started_at = datetime.now(UTC).isoformat()
     process = subprocess.Popen(
         project.run_command,
         cwd=project.path,
@@ -214,7 +217,7 @@ def start_local_process(
     deployment.log_path = str(log_path)
     deployment.data_path = str(data_dir)
     deployment.app_url = f"http://127.0.0.1:{deployment.port}"
-    deployment.started_at = now_iso()
+    deployment.started_at = started_at
     deployment.stopped_at = None
     deployment.error = None
 
@@ -313,6 +316,7 @@ def start_local_docker(
     if deployment.requires_docker_socket:
         volume_args.extend(["-v", "/var/run/docker.sock:/var/run/docker.sock"])
 
+    started_at = datetime.now(UTC).isoformat()
     run = _docker_output(
         [
             "run",
@@ -351,7 +355,7 @@ def start_local_docker(
     deployment.log_path = str(log_path)
     deployment.data_path = str(data_dir)
     deployment.app_url = f"http://127.0.0.1:{deployment.port}"
-    deployment.started_at = now_iso()
+    deployment.started_at = started_at
     deployment.stopped_at = None
     deployment.error = None
 
@@ -395,23 +399,51 @@ def read_log(path: str | None, *, limit: int = 60000) -> str:
     return data[-limit:].decode("utf-8", errors="replace")
 
 
-def read_deployment_log(deployment: Deployment, *, limit: int = 60000) -> str:
-    if deployment.target == "local-docker" and (
-        deployment.container_id or deployment.container_name
+def _owns_container(container_id: str, deployment_id: str) -> bool:
+    result = _docker_output(
+        [
+            "ps",
+            "--all",
+            "--quiet",
+            "--no-trunc",
+            "--filter",
+            f"id={container_id}",
+            "--filter",
+            "label=agents-sdk.manager=true",
+            "--filter",
+            f"label=agents-sdk.deployment-id={deployment_id}",
+        ],
+        timeout=5,
+    )
+    return result.returncode == 0 and result.stdout.strip() == container_id
+
+
+def read_container_log(deployment: Deployment, *, tail: int = 200) -> str | None:
+    """Return verified Docker output, including empty logs, or None if unavailable."""
+    container_id = deployment.container_id
+    if (
+        deployment.target != "local-docker"
+        or not container_id
+        or not re.fullmatch(r"[0-9a-f]{64}", container_id)
     ):
-        try:
-            completed = _docker_output(
-                [
-                    "logs",
-                    "--tail",
-                    str(max(1, limit // 120)),
-                    deployment.container_id or deployment.container_name or "",
-                ],
-                timeout=5,
-            )
-        except (FileNotFoundError, subprocess.TimeoutExpired):
-            return read_log(deployment.log_path, limit=limit)
-        output = (completed.stdout or "") + (completed.stderr or "")
-        if output:
-            return output[-limit:]
+        return None
+    try:
+        if not _owns_container(container_id, deployment.id):
+            return None
+        completed = _docker_output(
+            ["logs", "--tail", str(tail), "--", container_id], timeout=5
+        )
+        # Docker can resolve a removed ID as another container's name. Discard
+        # the output if the original container disappeared during the read.
+        if completed.returncode or not _owns_container(container_id, deployment.id):
+            return None
+    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
+        return None
+    return completed.stdout + completed.stderr
+
+
+def read_deployment_log(deployment: Deployment, *, limit: int = 60000) -> str:
+    output = read_container_log(deployment, tail=max(1, limit // 120))
+    if output:
+        return output[-limit:]
     return read_log(deployment.log_path, limit=limit)

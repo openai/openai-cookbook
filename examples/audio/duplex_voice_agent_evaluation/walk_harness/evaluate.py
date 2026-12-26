@@ -726,6 +726,8 @@ def _failed_result(
 ) -> SingleTurnEvalResult:
     example_id = validate_artifact_id(scenario.id)
     recording_dir = scenario_audio_directory(audio_dir, example_id)
+    input_path = recording_dir / "input.wav"
+    events_path = artifact_path(events_dir, f"{example_id}.jsonl")
     output = recording_dir / "output.wav"
     conversation = recording_dir / "conversation.wav"
     transcript = artifact_path(transcripts_dir, f"{example_id}.json")
@@ -741,8 +743,8 @@ def _failed_result(
         tool_calls=[],
         tool_call_grade=ToolCallGrade(),
         artifact_paths=ResultArtifactPaths(
-            input_audio_path=recording_dir / "input.wav",
-            event_log_path=artifact_path(events_dir, f"{example_id}.jsonl"),
+            input_audio_path=input_path if input_path.is_file() else None,
+            event_log_path=events_path if events_path.is_file() else None,
             output_audio_path=output if output.is_file() else None,
             transcript_path=transcript if transcript.is_file() else None,
             conversation_audio_path=conversation if conversation.is_file() else None,

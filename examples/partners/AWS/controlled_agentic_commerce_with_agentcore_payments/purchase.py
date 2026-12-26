@@ -2,6 +2,33 @@
 
 import argparse
 import asyncio
+import json
+import os
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from threading import Lock
+
+from agents import Agent, ModelSettings, RunConfig, Runner, function_tool
+from openai import OpenAI
+from openai.providers import bedrock
+from openai.types.shared import Reasoning
+
+from agentic_commerce.agent import (
+    DEFAULT_PROMPT,
+    PurchaseResultRecorder,
+    SupplierResearchOutput,
+    SupplierResearchRun,
+    validate_supplier_research_output,
+)
+from agentic_commerce.demo import build_demo
+from agentic_commerce.errors import AgentResultInvalid, PolicyDenied
+from agentic_commerce.learning_model import ScriptedCommerceLearningModel
+from agentic_commerce.merchant import RESOURCE_URL
+from agentic_commerce.models import (
+    AgentPurchaseEvidence,
+    ApprovalGrant,
+    PurchaseRequest,
+)
 
 
 async def main():
@@ -17,13 +44,6 @@ async def main():
         help="Check readiness and allow the separately approved testnet transaction.",
     )
     args = parser.parse_args()
-    from datetime import UTC, datetime, timedelta
-    from decimal import Decimal
-
-    from agentic_commerce.demo import build_demo
-    from agentic_commerce.merchant import RESOURCE_URL
-    from agentic_commerce.models import ApprovalGrant
-
     now = datetime.now(UTC)
     application, merchant, local_payments = build_demo(now)
     approval = ApprovalGrant(
@@ -47,15 +67,6 @@ async def main():
             "approval_expires_at": approval.expires_at.isoformat(),
         }
     )
-
-    from threading import Lock
-
-    from agentic_commerce.agent import PurchaseResultRecorder, SupplierResearchOutput
-    from agentic_commerce.errors import AgentResultInvalid
-    from agentic_commerce.learning_model import ScriptedCommerceLearningModel
-    from agentic_commerce.models import AgentPurchaseEvidence, PurchaseRequest
-    from agents import Agent, ModelSettings, function_tool
-    from openai.types.shared import Reasoning
 
     recorder = PurchaseResultRecorder()
     model = ScriptedCommerceLearningModel()
@@ -107,13 +118,6 @@ async def main():
 
     print({"agent": agent.name, "tools": [tool.name for tool in agent.tools]})
 
-    from agentic_commerce.agent import (
-        DEFAULT_PROMPT,
-        SupplierResearchRun,
-        validate_supplier_research_output,
-    )
-    from agents import RunConfig, Runner
-
     result = await Runner.run(
         agent,
         DEFAULT_PROMPT,
@@ -138,12 +142,6 @@ async def main():
         }
     )
 
-    import json
-    import os
-
-    from openai import OpenAI
-    from openai.providers import bedrock
-
     responses_tool = {
         "type": "function",
         "name": "x402_fetch",
@@ -161,7 +159,7 @@ async def main():
     }
     responses_result = {
         "result": "SKIPPED",
-        "reason": "Set ALLOW_PAID_INFERENCE=1 to call the Bedrock model.",
+        "reason": "Use --responses with ALLOW_PAID_INFERENCE=1 to call the Bedrock model.",
         "model_calls": 0,
         "live_payment_calls": 0,
     }
@@ -304,8 +302,6 @@ async def main():
         ]
     )
 
-    from agentic_commerce.errors import PolicyDenied
-
     blocked_request = PurchaseRequest(
         request_id="request-cookbook-002",
         resource_url=RESOURCE_URL,
@@ -325,11 +321,6 @@ async def main():
         raise AssertionError("Unapproved purchase unexpectedly succeeded")
 
     print(blocked_result)
-
-    from agentic_commerce.agent import (
-        PurchaseResultRecorder,
-        validate_supplier_research_output,
-    )
 
     fabricated = run.output.model_copy(update={"receipt_id": "receipt-fabricated"})
     try:
@@ -361,8 +352,6 @@ async def main():
 
         agentcore_infrastructure = inspect_payment_instrument()
         print(agentcore_infrastructure)
-
-        import json
 
         agentcore_e2e_result = await run_managed_e2e()
         if agentcore_e2e_result["result"] not in {"PASSED", "SKIPPED"}:

@@ -46,6 +46,8 @@ run_ruff() {
     run_example_312 --with-requirements bedrock-requirements.txt python test_bedrock_responses.py
     run_example_312 --with-requirements bedrock-requirements.txt python bedrock_responses.py
     cd controlled_agentic_commerce_with_agentcore_payments
+    run_example_312 --group dev ruff check src tests purchase.py
+    run_example_312 --group dev ruff format --check src tests purchase.py
     run_example_312 --group dev python purchase.py
     run_example_312 --group dev python -m pytest -q tests
   )

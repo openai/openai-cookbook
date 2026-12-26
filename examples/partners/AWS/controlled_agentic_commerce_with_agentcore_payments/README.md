@@ -97,8 +97,8 @@ From the repository root, change into the example directory first:
 ```bash
 cd examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments
 uv run --group dev pytest -q
-uv run --group dev ruff check src tests
-uv run --group dev ruff format --check src tests
+uv run --group dev ruff check src tests purchase.py
+uv run --group dev ruff format --check src tests purchase.py
 ```
 
 The expected result is that all tests pass and Ruff reports no selected errors.

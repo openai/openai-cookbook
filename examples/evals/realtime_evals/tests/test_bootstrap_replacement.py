@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import shlex
 import sys
 from pathlib import Path
 
@@ -124,3 +125,36 @@ def test_force_can_use_old_inputs_and_publishes_final_paths(bootstrap, harness):
         )
         assert template["assistant"]["tools_file"] == "demo/tools.json"
     assert list(target.parent.iterdir()) == [target]
+
+
+@pytest.mark.parametrize(
+    ("harness", "dataset"),
+    [
+        ("crawl", "eval_dataset.csv"),
+        ("walk", "walk_dataset.csv"),
+        ("run", "simulations.csv"),
+    ],
+)
+def test_readme_commands_keep_paths_as_single_arguments(bootstrap, harness, dataset):
+    target, invoke = bootstrap
+    destination = target.with_name("Sam's demo")
+    invoke(harness=harness, destination=destination)
+
+    root = f"evals/{destination.name}"
+    readme = (destination / "README.md").read_text()
+    commands = [
+        shlex.split(line)
+        for line in readme.splitlines()
+        if "--data-csv " in line or "--source-csv " in line
+    ]
+    assert len(commands) == (3 if harness == "walk" else 2)
+    for argv in commands:
+        if "--source-csv" in argv:
+            assert f"{root}/data/source_eval_dataset.csv" in argv
+            assert f"{root}/data/audio" in argv
+            assert f"{root}/data/walk_dataset.csv" in argv
+        else:
+            assert f"{root}/data/{dataset}" in argv
+            assert f"{root}/system_prompt.txt" in argv
+            assert f"{root}/tools.json" in argv
+            assert f"{root}/results" in argv

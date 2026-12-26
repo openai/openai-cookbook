@@ -114,10 +114,14 @@ async def generate(args: argparse.Namespace) -> None:
         or manifest.resolve() == args.source_csv.resolve()
     ):
         raise ValueError("Use a separate .csv file for replay.")
-    relative_dir = output_dir.relative_to(manifest.parent.resolve())
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("Install FFmpeg before generating phone audio.")
     output_dir.mkdir(parents=True, exist_ok=True)
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    # Stage and publish in the same physical directory, even after a symlink and "..".
+    # Keep the filename intact so the checks below still reject symlink targets.
+    manifest = manifest.parent.resolve() / manifest.name
+    relative_dir = output_dir.relative_to(manifest.parent, walk_up=True)
     names = [f"{case}.wav" for case in dataset["example_id"]]
     for target in [manifest, *(output_dir / name for name in names)]:
         if target.is_symlink() or (target.exists() and not target.is_file()):
@@ -128,7 +132,7 @@ async def generate(args: argparse.Namespace) -> None:
             )
 
     # Finish every paid call and validate the entire set before replacing a recording.
-    # A nested audio directory may be a separate volume from the manifest.
+    # Stage each output on its own volume.
     with (
         tempfile.TemporaryDirectory(dir=output_dir) as staging,
         tempfile.TemporaryDirectory(dir=manifest.parent) as csv_staging,
@@ -150,7 +154,7 @@ async def generate(args: argparse.Namespace) -> None:
         for name in names:
             (Path(staging) / name).replace(output_dir / name)
         staged_manifest.replace(manifest)
-    print(f"Wrote {len(names)} recordings and {manifest}")
+    print(f"Wrote {len(names)} recordings and {args.output_csv}")
 
 
 def main() -> None:

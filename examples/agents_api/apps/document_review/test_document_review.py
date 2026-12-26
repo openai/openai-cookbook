@@ -159,12 +159,14 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         raw = json.dumps(report).replace(
             '"stated_subtotal": 999', '"stated_subtotal": 100.000000000000001'
         )
-        path.write_text(raw)
+        path.write_text(raw, encoding="utf-8")
         loaded = agent.load_review(path, "invoice.txt")
         self.assertEqual(
             loaded["calculation"]["stated_subtotal"], "100.000000000000001"
         )
-        path.write_text(raw.replace('"escalated"', '"ready_for_approval"'))
+        path.write_text(
+            raw.replace('"escalated"', '"ready_for_approval"'), encoding="utf-8"
+        )
         with self.assertRaisesRegex(ValueError, "escalation"):
             agent.load_review(path, "invoice.txt")
 
@@ -208,9 +210,12 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_subtotal_discrepancy_preserves_batch_and_activity(self):
         (self.inputs / "invoice.txt").write_text(
-            "2 boxes at $50 each\nSubtotal: $999\nShipping: $10\nTotal amount due: $110"
+            "2 boxes at $50 each\nSubtotal: $999\nShipping: $10\nTotal amount due: $110",
+            encoding="utf-8",
         )
-        (self.inputs / "contract.txt").write_text("Contract with unlimited liability")
+        (self.inputs / "contract.txt").write_text(
+            "Contract with unlimited liability", encoding="utf-8"
+        )
         self.events.__aiter__.return_value = [
             SimpleNamespace(
                 type="agent.session.subagent.created", subagent=SimpleNamespace(id=name)
@@ -230,10 +235,13 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         container = MagicMock()
 
         def launch(inputs, output, environment_id, remote_url):
-            (output / "contract.json").write_text(json.dumps(contract))
-            (output / "invoice.json").write_text(json.dumps(invoice))
+            (output / "contract.json").write_text(
+                json.dumps(contract), encoding="utf-8"
+            )
+            (output / "invoice.json").write_text(json.dumps(invoice), encoding="utf-8")
             (output / "summary.json").write_text(
-                json.dumps({"document_count": 2, "reviews": [contract, invoice]})
+                json.dumps({"document_count": 2, "reviews": [contract, invoice]}),
+                encoding="utf-8",
             )
             return container
 
@@ -276,7 +284,12 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.sessions.delete.assert_awaited_once_with("session")
 
     async def test_utf8_reports_and_activity_use_explicit_utf8(self):
+        # Keep testing UTF-8 content even on filesystems that can't encode the name.
         document_name = "caf\u00e9.txt"
+        try:
+            os.fsencode(document_name)
+        except UnicodeEncodeError:
+            document_name = "cafe.txt"
         note = "Section \u2014 \u20ac100 \u201capproved\u201d"
         (self.inputs / document_name).write_text(note, encoding="utf-8")
 
@@ -288,7 +301,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
                 "decision": "needs_info",
                 "notes": note,
             }
-            (output / "caf\u00e9.json").write_text(
+            (output / Path(document_name).with_suffix(".json")).write_text(
                 json.dumps(report, ensure_ascii=False), encoding="utf-8"
             )
             (output / "summary.json").write_text(
@@ -301,7 +314,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             return MagicMock()
 
         self.executor.side_effect = launch
-        activity = [{"command": f"cat {document_name}"}]
+        activity = [{"command": f"grep '{note}' {document_name}"}]
         original_read_text = Path.read_text
         original_write_text = Path.write_text
         write_encodings: dict[str, str | None] = {}
@@ -368,6 +381,11 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
                 TemporaryDirectory() as directory,
             ):
                 inputs = Path(directory)
+                try:
+                    os.fsencode(first)
+                    os.fsencode(second)
+                except UnicodeEncodeError:
+                    self.skipTest("Filename cannot be represented on this filesystem")
                 (inputs / first).touch()
                 (inputs / second).touch()
                 with self.assertRaisesRegex(ValueError, "unique stems"):

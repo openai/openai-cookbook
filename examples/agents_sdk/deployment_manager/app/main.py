@@ -209,8 +209,12 @@ def create_deployment() -> Response | tuple[Response, int]:
     project = STORE.get_project(deployment_request.project_id)
     if project is None:
         return _json_error("project not found", 404)
+    port = deployment_request.port
+    if port is None:
+        if not project.has_valid_port:
+            return _json_error("Provide a valid port or reimport the project.", 400)
+        port = project.port
     deployment_id = f"dep-{uuid.uuid4().hex[:8]}"
-    port = deployment_request.port or project.port
     deployment = Deployment(
         id=deployment_id,
         project_id=project.id,
@@ -253,6 +257,8 @@ def start_deployment(deployment_id: str) -> Response | tuple[Response, int]:
     project = STORE.get_project(deployment.project_id)
     if project is None:
         return _json_error("project not found", 404)
+    if not deployment.has_valid_port:
+        return _json_error("Recreate the deployment with a valid port.", 400)
     try:
         if deployment.target == "local-docker":
             deployment = start_local_docker(STATE_ROOT, project, deployment)

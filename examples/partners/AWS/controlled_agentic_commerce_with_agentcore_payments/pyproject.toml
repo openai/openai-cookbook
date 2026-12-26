@@ -39,7 +39,8 @@ source-include = [
   ".env.example",
   ".gitignore",
   "README.md",
-  "controlled_agentic_commerce.ipynb",
+  "controlled_agentic_commerce.md",
+  "purchase.py",
   "tests/test_*.py",
 ]
 source-exclude = ["**/.env", "*/**/.env.*", "**/.agentcore-session.env*", "**/.venv/**"]

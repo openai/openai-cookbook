@@ -16,11 +16,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  # Patched Tornado and filelock releases require Python 3.11 or later.
-  "ipykernel==7.3.0; python_version >= '3.11'",
-  "jupyterlab==4.6.4; python_version >= '3.11'",
-  "nbconvert==7.18.0; python_version >= '3.11'",
-  "nbformat==5.10.4",
   "pytest==9.0.3",
   "ruff==0.15.14",
   "ty==1.5.0",

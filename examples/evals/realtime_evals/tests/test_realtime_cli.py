@@ -141,6 +141,79 @@ def test_scaffold_profile_counts_blanks_without_losing_literal_ids(
     assert cases["example_id"].tolist() == ["01", "1", "002"]
 
 
+def run_audio_generator(
+    monkeypatch, output_dir: str, manifest: Path, *flags: str
+) -> None:
+    write_cases(Path("cases.csv"), "one")
+    monkeypatch.setattr(generate_audio.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate",
+            "--live",
+            "--source-csv",
+            "cases.csv",
+            "--output-dir",
+            output_dir,
+            "--output-csv",
+            str(manifest),
+            *flags,
+        ],
+    )
+    generate_audio.main()
+
+
+@pytest.mark.parametrize(
+    ("manifest_path", "expected"),
+    [
+        ("replay.csv", "audio/one.wav"),
+        ("manifests/replay.csv", "../audio/one.wav"),
+        ("audio/manifests/replay.csv", "../one.wav"),
+        ("audio/replay.csv", "one.wav"),
+    ],
+)
+@pytest.mark.parametrize("through_link", [False, True])
+def test_generated_audio_replays_relative_to_manifest(
+    tmp_path: Path, monkeypatch, manifest_path: str, expected: str, through_link: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    root = tmp_path / "runs"
+    if through_link:
+        # The parent of the link target differs from the parent of the link.
+        child = root / "session"
+        child.mkdir(parents=True)
+        link = tmp_path / "current"
+        try:
+            link.symlink_to(child, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            pytest.skip("Directory symlinks are unavailable")
+        if not (link / "..").samefile(root):
+            pytest.skip("This platform collapses '..' before following links")
+        root = link / ".."
+    manifest = root / manifest_path
+    recording = ROOT_DIR / "walk_harness/data/audio/cs_001.wav"
+
+    def encode(_pcm: bytes, output: Path, *_rates: int) -> None:
+        output.write_bytes(recording.read_bytes())
+
+    monkeypatch.setattr(generate_audio, "AsyncOpenAI", lambda: nullcontext(object()))
+    monkeypatch.setattr(
+        generate_audio, "synthesize_caller", AsyncMock(return_value=b"pcm")
+    )
+    monkeypatch.setattr(generate_audio, "encode_pcm_to_ulaw_wav", encode)
+    run_audio_generator(monkeypatch, "runs/audio", manifest)
+
+    monkeypatch.chdir(tmp_path.parent)
+    validate_input("walk", manifest)
+    with manifest.open(encoding="utf-8", newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert row["audio_path"] == expected
+    replay = walk.resolve_audio_path(row["audio_path"], manifest)
+    assert replay.samefile(tmp_path / "runs/audio/one.wav")
+    assert walk.read_ulaw_wav(replay, 8000) == walk.read_ulaw_wav(recording, 8000)
+
+
 @pytest.mark.parametrize("interrupt", [True, False])
 def test_audio_and_manifest_are_staged_on_their_own_volume(
     monkeypatch, tmp_path: Path, interrupt: bool
@@ -304,6 +377,30 @@ def test_generation_will_not_reuse_old_recordings(
     with pytest.raises(FileExistsError, match="fresh"):
         generate_audio.main()
     assert target.read_bytes() == b"old"
+
+
+@pytest.mark.parametrize("target", ["audio/one.wav", "manifests/replay.csv"])
+def test_overwrite_rejects_symlink_targets(
+    tmp_path: Path, monkeypatch, target: str
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    original = tmp_path / "original"
+    original.write_bytes(b"keep")
+    link = Path(target)
+    link.parent.mkdir()
+    try:
+        link.symlink_to(original)
+    except (OSError, NotImplementedError):
+        pytest.skip("File symlinks are unavailable")
+    monkeypatch.setattr(
+        generate_audio, "AsyncOpenAI", lambda: pytest.fail("Unexpected API client")
+    )
+    with pytest.raises(ValueError, match="without links"):
+        run_audio_generator(
+            monkeypatch, "audio", Path("manifests/replay.csv"), "--overwrite"
+        )
+    assert link.is_symlink()
+    assert original.read_bytes() == b"keep"
 
 
 def test_summary_uses_effective_audio_settings_and_keeps_mixed_runs() -> None:

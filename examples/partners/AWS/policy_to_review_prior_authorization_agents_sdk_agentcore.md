@@ -71,7 +71,7 @@ The repository includes a [sample room-air oximetry and arterial blood gas repor
 
 With `--provision`, the CloudFormation template creates a private encrypted S3 source bucket and a Bedrock Managed Knowledge Base with a service-managed embedding model, managed storage, and an S3 connector. Retrieval combines keyword and semantic matching and applies the service-managed reranker after the application supplies exact policy-applicability filters. Without this flag, the example uses `BEDROCK_KNOWLEDGE_BASE_ID` and creates nothing.
 
-Set `BEDROCK_KB_ROLE_ARN` to reuse an existing service role. Otherwise, the stack creates a least-privilege role trusted by `bedrock.amazonaws.com`. Use `BEDROCK_KB_ROLE_PATH` and `BEDROCK_KB_PERMISSIONS_BOUNDARY_ARN` when your organization requires them. The managed stack name and source-bucket suffix differ from the earlier S3 Vectors version, so this example does not replace that architecture in place. If the managed stack already exists, the example may update it but will not treat it as eligible for cleanup.
+Set `BEDROCK_KB_ROLE_ARN` to reuse an existing service role. Otherwise, the stack creates a least-privilege role trusted by `bedrock.amazonaws.com`. Use `BEDROCK_KB_ROLE_PATH` and `BEDROCK_KB_PERMISSIONS_BOUNDARY_ARN` when your organization requires them. The managed stack name and source-bucket suffix differ from the earlier S3 Vectors version, so this example does not replace that architecture in place. If the stack name is taken, creation stops. Choose a new name or supply the existing Knowledge Base ID.
 
 Hybrid retrieval improves recall for exact identifiers and related clinical language, but ranked passages do not prove that every dependency, exclusion, or cross-reference across a policy corpus has been found. A production adjudication system that must evaluate those relationships exhaustively should add a governed policy graph or formal rules layer and validate it separately.
 
@@ -131,7 +131,7 @@ Apply any role path or permissions boundary required by your organization. Restr
 
 After a managed invocation, the inspection step reads the Runtime version and status and checks for recent CloudWatch log streams. These checks confirm that the managed Runtime executed; the response validators are what confirm the selected policy, criteria, and citations.
 
-Use new names for `BEDROCK_KB_STACK_NAME` and `AGENTCORE_RUNTIME_NAME`. The creation commands stop if the stack or runtime already exists. To work with an existing deployment, set the knowledge base ID and use `--invoke` with its runtime ARN.
+Use new names for `BEDROCK_KB_STACK_NAME` and `AGENTCORE_RUNTIME_NAME`. Runtime names must start with a letter and contain up to 48 letters, digits, or underscores. The creation commands stop if the stack or runtime already exists. To work with an existing deployment, set the knowledge base ID and use `--invoke` with its runtime ARN.
 
 Add `--cleanup` to remove the runtime and stack created in this process after a successful run. Existing resources are excluded. On interruption or failure, inspect CloudFormation, S3 and AgentCore manually. Remove only resources that you created, including any deployment artifacts and log groups. Keep the execution role until cleanup finishes.
 

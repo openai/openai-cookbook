@@ -255,19 +255,27 @@ def run(
 
 
 @contextmanager
-def local_runtime_service(runtime_dir: Path) -> Generator[dict, None, None]:
+def local_runtime_service(runtime_dir: Path) -> Generator[tuple[str, dict], None, None]:
     """Start the credential-free HTTP service and stop it even if a check fails."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as port_check:
-        port_check.settimeout(0.5)
-        if port_check.connect_ex(("127.0.0.1", 8080)) == 0:
-            raise RuntimeError(
-                "Port 8080 is already in use; stop that process before running this step."
-            )
+        port_check.bind(("127.0.0.1", 0))
+        port = port_check.getsockname()[1]
+    base_url = f"http://127.0.0.1:{port}"
 
     service_env = selected_environment(overrides={"COOKBOOK_FORCE_LOCAL_TOOLS": "1"})
     with tempfile.TemporaryFile(mode="w+b") as service_log:
         service = subprocess.Popen(
-            [sys.executable, "runtime.py"],
+            # The SDK can bind to all interfaces in containers. Keep this demo local.
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "runtime:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+            ],
             cwd=runtime_dir,
             env=service_env,
             stdout=service_log,
@@ -287,9 +295,7 @@ def local_runtime_service(runtime_dir: Path) -> Generator[dict, None, None]:
                 if service.poll() is not None:
                     raise RuntimeError("AgentCore service exited before becoming healthy.")
                 try:
-                    with urllib.request.urlopen(
-                        "http://127.0.0.1:8080/ping", timeout=2
-                    ) as response:
+                    with urllib.request.urlopen(f"{base_url}/ping", timeout=2) as response:
                         health = json.loads(response.read())
                     if service.poll() is None:
                         break
@@ -301,7 +307,7 @@ def local_runtime_service(runtime_dir: Path) -> Generator[dict, None, None]:
                     )
                 time.sleep(0.25)
 
-            yield health
+            yield base_url, health
             check_output()
         except Exception as exc:
             terminate_process(service, grace_seconds=10)

@@ -198,20 +198,20 @@ If the trigger succeeds but no output appears, check these first:
 
 | Check | What to verify |
 | --- | --- |
-| Preview | Paste the exact `agent_input` text and confirm the agent writes to the destination |
+| Preview | Paste the exact `input` text printed by the preview and confirm the agent writes to the destination |
 | Destination | Set `WORKSPACE_AGENT_OUTPUT_DESTINATION` to the exact destination name before saving the event |
 | Permissions | Confirm the connected app can write to that destination during API-triggered runs |
 | Approval | Confirm the write action is auto-approved if the demo should write automatically |
 | Access | Confirm the token owner can run the agent and the saved API channel is active |
 
-From there, replace `source_event` with any backend event. The API call stays the same. The agent owner updates the instructions, destination, and approval behavior in ChatGPT.
+For a backend integration, map your event to the fields in `new_event()` and pass it to `handle_source_event()`. The API call stays the same. The agent owner updates the instructions, destination, and approval behavior in ChatGPT.
 
 Before rollout, run a small test matrix:
 
 | Test | Expected result |
 | --- | --- |
 | Happy path | Agent writes `Workspace Agent API demo received: <request_id>` to the configured destination |
-| Missing request ID | Agent asks for a request ID and does not write an ambiguous update |
+| Missing request ID | The backend rejects the event before sending it to the agent |
 | Duplicate retry with same idempotency key | API returns the original accepted outcome instead of enqueueing a second trigger event |
 | Token from unshared user | API returns `403 Forbidden` |
 | Wrong trigger ID | API returns `404 Not Found` |

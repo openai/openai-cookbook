@@ -37,6 +37,8 @@ run_ruff() {
   run_example_312() {
     uv run --python 3.12 --isolated --no-env-file "$@"
   }
+  run_example_312 --with-requirements examples/partners/AWS/bedrock-requirements.txt \
+    python -m unittest examples.partners.AWS.tests.test_bedrock_prompt_caching
   (cd examples/partners/AWS
     run_example_312 --with-requirements prior_authorization_agentcore/requirements.txt python test_prior_authorization.py
     run_example_312 --with-requirements aml-requirements.txt python test_aml_review.py

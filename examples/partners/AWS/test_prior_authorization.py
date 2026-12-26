@@ -45,6 +45,44 @@ class PolicyTests(unittest.TestCase):
             aws.delete_stack.assert_not_called()
             session.return_value.resource.assert_not_called()
 
+    def test_live_role_must_match_account_before_provisioning(self):
+        role = "arn:aws:iam::123456789012:role/example"
+        with (
+            patch.dict(
+                "os.environ", {"AGENTCORE_EXECUTION_ROLE_ARN": role}, clear=True
+            ),
+            patch.object(sys, "argv", ["policy", "--live", "--provision", "--deploy"]),
+            patch.object(demo.boto3, "Session") as session,
+            TemporaryDirectory() as project,
+        ):
+            aws = session.return_value.client.return_value
+            aws.get_caller_identity.return_value = {"Account": "999999999999"}
+            session.return_value.get_partition_for_region.return_value = "aws"
+            with self.assertRaisesRegex(ValueError, "current AWS account"):
+                demo.execute(demo.options(), Path(project))
+            session.return_value.client.assert_called_once_with("sts")
+            aws.create_stack.assert_not_called()
+
+    def test_deploy_rejects_unsafe_runtime_names_before_staging(self):
+        args = SimpleNamespace(deploy=True, invoke=False, cleanup=False)
+        with TemporaryDirectory() as project:
+            root = Path(project)
+            config = SimpleNamespace(
+                project_root=root, aws_account_id="000000000000", aws_region="us-east-1"
+            )
+            marker = root / "keep"
+            marker.touch()
+            for name in ("", "..", "../outside", str(root), "a" * 49):
+                session = Mock()
+                with (
+                    self.subTest(name=name),
+                    patch.dict("os.environ", {"AGENTCORE_RUNTIME_NAME": name}),
+                    self.assertRaisesRegex(ValueError, "AGENTCORE_RUNTIME_NAME"),
+                ):
+                    demo.run_managed(config, {}, args, session, Mock())
+                session.client.assert_not_called()
+                self.assertTrue(marker.is_file())
+
     def test_deploy_rejects_existing_runtime_before_upload(self):
         config = SimpleNamespace(
             aws_account_id="000000000000",
@@ -77,7 +115,13 @@ class PolicyTests(unittest.TestCase):
                 "Session",
                 side_effect=AssertionError("unexpected AWS session"),
             ),
-            patch.dict("os.environ", {}),
+            patch.dict(
+                "os.environ",
+                {
+                    "AGENTCORE_EXECUTION_ROLE_ARN": "arn:aws:iam::123456789012:role/example"
+                },
+                clear=True,
+            ),
         ):
             demo.main()
 

@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -440,14 +441,6 @@ def write_runtime(config: RuntimeConfig, TRUSTED_POLICY_DEFINITIONS):
         },
     }
     if config.agentcore_execution_role_arn:
-        expected_role_prefix = (
-            f"arn:{config.aws_partition}:iam::{config.aws_account_id}:role/"
-        )
-        if not config.agentcore_execution_role_arn.startswith(expected_role_prefix):
-            raise ValueError(
-                "AGENTCORE_EXECUTION_ROLE_ARN must identify an IAM role "
-                "in the current AWS account."
-            )
         runtime_config["executionRoleArn"] = config.agentcore_execution_role_arn
 
     agentcore_config = {
@@ -1424,6 +1417,10 @@ def run_managed(
         "AGENTCORE_RUNTIME_NAME",
         "PolicyToReview_AgentsSdk",
     )
+    if args.deploy and not re.fullmatch(
+        r"[A-Za-z][A-Za-z0-9_]{0,47}", AGENTCORE_RUNTIME_NAME
+    ):
+        raise ValueError("Invalid AGENTCORE_RUNTIME_NAME")
     AGENTCORE_ARTIFACT_BUCKET = os.getenv(
         "AGENTCORE_ARTIFACT_BUCKET",
         f"bedrock-agentcore-code-{config.aws_account_id}-{config.aws_region}",
@@ -1533,8 +1530,7 @@ def run_managed(
         staging_root = package_root / "staging" / AGENTCORE_RUNTIME_NAME
         artifact_root = package_root / "artifacts"
         artifact_path = artifact_root / f"{AGENTCORE_RUNTIME_NAME}.zip"
-        shutil.rmtree(staging_root, ignore_errors=True)
-        staging_root.mkdir(parents=True, exist_ok=True)
+        staging_root.mkdir(parents=True)
         artifact_root.mkdir(parents=True, exist_ok=True)
 
         subprocess.run(
@@ -1567,10 +1563,9 @@ def run_managed(
             else:
                 shutil.copy2(source, destination)
 
-        artifact_path.unlink(missing_ok=True)
         with zipfile.ZipFile(
             artifact_path,
-            "w",
+            "x",
             compression=zipfile.ZIP_DEFLATED,
             compresslevel=9,
         ) as archive:
@@ -1880,7 +1875,6 @@ def execute(args, PROJECT_ROOT):
     KNOWLEDGE_BASE_PERMISSIONS_BOUNDARY_ARN = (
         os.getenv("BEDROCK_KB_PERMISSIONS_BOUNDARY_ARN") or ""
     )
-    AGENTCORE_EXECUTION_ROLE_ARN = os.getenv("AGENTCORE_EXECUTION_ROLE_ARN") or None
     MIN_RETRIEVAL_SCORE = float(os.getenv("BEDROCK_KB_MIN_SCORE", "0.65"))
     if not math.isfinite(MIN_RETRIEVAL_SCORE) or not 0 <= MIN_RETRIEVAL_SCORE <= 1:
         raise ValueError(
@@ -1903,11 +1897,22 @@ def execute(args, PROJECT_ROOT):
     AGENTCORE_CLI_VERSION = "0.24.2"
     AWS_ACCOUNT_ID = "000000000000"
     AWS_PARTITION = "aws"
+    execution_role_arn = None
     if args.live:
         session = boto3.Session(profile_name=AWS_PROFILE, region_name=AWS_REGION)
         identity = session.client("sts").get_caller_identity()
         AWS_ACCOUNT_ID = identity["Account"]
         AWS_PARTITION = session.get_partition_for_region(AWS_REGION)
+        # Reject a mismatched role before provisioning any resources.
+        execution_role_arn = os.getenv("AGENTCORE_EXECUTION_ROLE_ARN") or None
+        expected_role_prefix = f"arn:{AWS_PARTITION}:iam::{AWS_ACCOUNT_ID}:role/"
+        if execution_role_arn and not execution_role_arn.startswith(
+            expected_role_prefix
+        ):
+            raise ValueError(
+                "AGENTCORE_EXECUTION_ROLE_ARN must identify an IAM role "
+                "in the current AWS account."
+            )
 
     APP_ROOT = PROJECT_ROOT / "app" / "PolicyToReview"
     PACKAGE_ROOT = APP_ROOT / "policy_to_review"
@@ -2161,7 +2166,7 @@ def execute(args, PROJECT_ROOT):
         app_root=APP_ROOT,
         config_root=CONFIG_ROOT,
         package_root=PACKAGE_ROOT,
-        agentcore_execution_role_arn=AGENTCORE_EXECUTION_ROLE_ARN,
+        agentcore_execution_role_arn=execution_role_arn,
         min_retrieval_score=MIN_RETRIEVAL_SCORE,
         kb_id=KB_ID,
         data_classification=DATA_CLASSIFICATION,

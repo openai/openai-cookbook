@@ -54,7 +54,7 @@ python3 research_memory.py
 
 Two ordered messages replay in the first session. A second session starts empty. This local check uses an in-memory message store and requires no credentials.
 
-## 1. Install the live dependencies
+## 1. Prepare the live environment
 
 The live path needs an Oracle AI Database configured for vector search and a dedicated schema with privileges to create tables. Use public research questions only. Model, embedding, database and web search calls can incur charges. The script creates persistent records in the selected schema.
 

@@ -604,6 +604,48 @@ def make_simple_pdf(lines: list[str]) -> bytes:
     return pdf
 
 
+TRANSCRIPT_FIELDS = {
+    "ticket_id": "TICKET-7429",
+    "customer": "Maya Chen",
+    "order_id": "ORDER-8831",
+    "product": "Standing desk replacement",
+}
+
+
+def check_transcript(text: str) -> None:
+    """Compare known transcript values and check the other requested fields."""
+    try:
+        payload = json.loads(text)
+        if not isinstance(payload, dict):
+            raise ValueError("Expected a JSON object")
+    except ValueError as exc:
+        record_check("Direct file inputs", "warn", {"error": str(exc)})
+        record_response("Support transcript extraction", "text", text[:1200])
+        print_labeled_text("Result", text[:1200])
+        return
+
+    mismatched = [
+        key
+        for key, expected in TRANSCRIPT_FIELDS.items()
+        if str(payload.get(key, "")).strip().lower() != expected.lower()
+    ]
+    empty = [
+        key
+        for key in ("issue", "requested_resolution", "policy_options")
+        if payload.get(key) in (None, "", [])
+    ]
+    if mismatched or empty:
+        record_check(
+            "Direct file inputs",
+            "warn",
+            {"missing_or_unexpected_fields": mismatched, "empty_fields": empty},
+        )
+    else:
+        record_check("Direct file inputs", "pass", payload)
+    record_response("Support transcript extraction", "json", payload)
+    print_labeled_json("Result", payload)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -955,7 +997,7 @@ def run_live():
             body = response.json() if response.text else {}
         except json.JSONDecodeError:
             body = {"raw_text": response.text}
-        if response.status_code >= 400:
+        if not 200 <= response.status_code < 300:
             raise RuntimeError(
                 json.dumps(normalize_error(response, body), indent=2, default=str)
             )
@@ -1060,13 +1102,14 @@ def run_live():
         print_request_shape(basic_curl_payload)
         try:
             basic_http_response = run_raw_http_request(basic_curl_payload)
-            record_check("Text generation", "pass", basic_http_response.get("id"))
             response_text_parts = []
             for item in basic_http_response.get("output", []):
                 for content in item.get("content", []):
                     if content.get("type") == "output_text":
                         response_text_parts.append(content.get("text", ""))
             raw_http_output = "".join(response_text_parts).strip()
+            require(raw_http_output, "Raw HTTPS response did not return output text.")
+            record_check("Text generation", "pass", basic_http_response.get("id"))
             record_response("First raw HTTPS request", "text", raw_http_output)
             print_labeled_text("Result", raw_http_output)
             print_labeled_json(
@@ -1751,13 +1794,6 @@ def run_live():
         file_text = "\n".join(file_lines)
         pdf_data = base64.b64encode(make_simple_pdf(file_lines)).decode("utf-8")
 
-        expected_direct_file_fields = {
-            "ticket_id": "TICKET-7429",
-            "customer": "Maya Chen",
-            "order_id": "ORDER-8831",
-            "product": "Standing desk replacement",
-        }
-
         direct_file_request = {
             "model": MODEL_ID,
             "input": [
@@ -1787,66 +1823,10 @@ def run_live():
 
         print_labeled_text("Result: PDF transcript preview", file_text)
         print_request_shape(direct_file_request)
-        print_labeled_json("Result: expected fields", expected_direct_file_fields)
+        print_labeled_json("Result: expected fields", TRANSCRIPT_FIELDS)
         try:
             direct_file_response = create_response(**direct_file_request)
-            raw_direct_file_output = output_text(direct_file_response).strip()
-            try:
-                direct_file_payload = json.loads(raw_direct_file_output)
-                missing_or_empty = [
-                    key
-                    for key, expected in expected_direct_file_fields.items()
-                    if str(direct_file_payload.get(key, "")).strip().lower()
-                    != expected.lower()
-                ]
-                null_fields = [
-                    key
-                    for key, value in direct_file_payload.items()
-                    if value in {None, "", []}
-                ]
-                if missing_or_empty or null_fields:
-                    record_check(
-                        "Direct file inputs",
-                        "warn",
-                        {
-                            "message": "The request completed, but the model did not extract the expected values from the attached PDF.",
-                            "missing_or_unexpected_fields": missing_or_empty,
-                            "empty_fields": null_fields,
-                            "payload": direct_file_payload,
-                        },
-                    )
-                    record_response(
-                        "Support transcript extraction returned by model",
-                        "json",
-                        direct_file_payload,
-                    )
-                    print_labeled_text(
-                        "Result",
-                        "The request completed, but the model did not extract the expected values from the attached PDF.",
-                    )
-                    print_labeled_json("Result: returned JSON", direct_file_payload)
-                else:
-                    record_check("Direct file inputs", "pass", direct_file_payload)
-                    record_response(
-                        "Support transcript extraction", "json", direct_file_payload
-                    )
-                    print_labeled_json("Result", direct_file_payload)
-            except Exception as parse_exc:
-                record_check(
-                    "Direct file inputs",
-                    "warn",
-                    {
-                        "message": "The request completed, but the response was not valid JSON.",
-                        "text_sample": raw_direct_file_output[:600],
-                        "error": str(parse_exc),
-                    },
-                )
-                record_response(
-                    "Support transcript extraction text",
-                    "text",
-                    raw_direct_file_output[:1200],
-                )
-                print_labeled_text("Result", raw_direct_file_output[:1200])
+            check_transcript(output_text(direct_file_response).strip())
             print_response_summary(direct_file_response)
             print_key_takeaway(
                 "Direct file input is useful when the file should be read in the current request context."

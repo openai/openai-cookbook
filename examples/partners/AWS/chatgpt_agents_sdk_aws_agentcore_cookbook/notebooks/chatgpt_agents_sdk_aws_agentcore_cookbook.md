@@ -45,10 +45,7 @@ Your Platform administrator must provision the hosted tunnel and associate it wi
 
 ## Prerequisites
 
-You'll need basic Python and command-line experience, plus:
-
-- Python 3.11 or newer;
-- [`uv`](https://docs.astral.sh/uv/getting-started/installation/), which installs and runs the Python environment;
+The local check uses Python 3.12 and uv. For the adapter and evaluation steps, install Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, with npm.
 
 ## 1. Install the pinned dependencies
 
@@ -86,13 +83,13 @@ Here, `tools` contains the selected function and `tool_choice` is its name. `sto
 
 By default, `build_bedrock_model()` uses the Amazon Bedrock model ID `openai.gpt-oss-120b`. To select a different model, set `OPENAI_AGENTS_MODEL` in the runtime environment. If you pass a model directly to `build_agent()`, it uses that model.
 
-First, build a search agent and inspect its tool without calling a model. The sample date defaults to UTC today plus 45 days; `COOKBOOK_DEMO_TRAVEL_DATE` can pin it for repeatable checks.
+The sample date defaults to UTC today plus 45 days. Set `COOKBOOK_DEMO_TRAVEL_DATE` to pin it for repeatable checks.
 
 Run the [developer checks](../README.md#developer-checks) for the agent and adapter. The local command calls the deterministic implementation directly. The production path uses the Agents SDK to select the tool and return its result.
 
 ## 3. Call the runtime HTTP interface locally
 
-Add `--http` to the local flight command to start a temporary server on loopback port 8080. The script checks `/ping` and posts a status request to `/invocations`. A response tagged `deployed` identifies the interface, even when the server runs on your workstation. The server stops at the end of the check.
+Add `--http` to the local flight command to start a temporary server on an available loopback port. The script checks `/ping` and posts a status request to `/invocations`. A response tagged `deployed` identifies the interface, even when the server runs on your workstation. The server stops at the end of the check.
 
 ## 4. Check the MCP adapter and widget
 
@@ -116,9 +113,20 @@ npm --prefix ../mcp-adapter run build
 
 [Promptfoo](../runtime-agent/promptfooconfig.agent.cjs) sends three flight scenarios through the local Agents SDK workflow, then checks each response's structure and expected behavior. **AWS Distro for OpenTelemetry (ADOT)** instruments the agent to record spans and export them to AWS. `COOKBOOK_TRACING_MODE=aws` is the default; `dual` also sends traces to OpenAI using a separate `OPENAI_TRACE_API_KEY`.
 
-Start with `eval:agent:validate`, which checks the evaluation configuration without invoking an agent. For another credential-free check, `eval:run` replays stored positive and negative examples, called **fixtures**, through an echo provider that returns them unchanged. That checks the assertions against sample responses.
+From the `notebooks` directory, validate the evaluation configuration and replay stored positive and negative examples through an echo provider. Neither command invokes an agent or requires credentials.
 
-To evaluate fresh agent responses, configure the [evaluation credentials](../README.md) and add `--evaluate` to the example command. This incurs model charges. You can select fewer cases with `PROMPTFOO_AGENT_EVALUATION_CASE_IDS`. The helper runs the guarded command and summarizes the new report. Reports stay in the ignored `runtime-agent/evals/results/` directory; Promptfoo sharing, telemetry, and remote generation are disabled. Real agent runs can incur model and telemetry charges.
+```bash
+npm --prefix ../runtime-agent run eval:agent:validate
+npm --prefix ../runtime-agent run eval:run
+```
+
+To evaluate fresh agent responses, configure the [local agent credentials](../README.md#standard-local-agent-path) in `../.env` and [sign in to AWS](../README.md#5-sign-in-to-aws-and-run-the-preflight). Set `AWS_PROFILE` in your shell if your account uses a named profile. Exported variables take precedence over values in the file. Leave the evaluation guard disabled in `../.env` and enable it only for this command. This step can incur model and telemetry charges. To run fewer cases, set `PROMPTFOO_AGENT_EVALUATION_CASE_IDS`.
+
+```bash
+RUN_PROMPTFOO_AGENT_EVALUATION=1 uv run --project ../runtime-agent --python 3.12 --locked --extra dev --env-file ../.env python ../runtime-agent/flight_demo.py --evaluate
+```
+
+The example passes only the required settings and credentials to the evaluation process and summarizes the new report. Reports stay in the ignored `runtime-agent/evals/results/` directory. Promptfoo sharing, telemetry, and remote generation are disabled.
 
 A passing report does not confirm trace delivery. Run the trace smoke command and use its **correlation ID**, an identifier shared by records from the same invocation, with the [AWS trace checker](../docs/tracing-and-publication.md#trace-verification-is-a-separate-step). Allow for ingestion delay. In dual mode, a verifier must also find the matching ID in OpenAI Traces; the example does not use an undocumented trace-query API.
 
@@ -128,7 +136,11 @@ A passing report does not confirm trace delivery. Run the trace smoke command an
 
 Skip this step if you are following the default local path. For an existing Runtime, this step makes two real `InvokeAgentRuntime` calls through the AWS SDK: a DAL-to-MDW search, followed by a status check for the first result. It validates both responses and checks that the flight and date stay the same. Trace and session identifiers are omitted from this step's output.
 
-Follow the [existing runtime setup](../docs/existing-agentcore-runtime.md) and configure `AWS_PROFILE`, `AGENTCORE_RUNTIME_AGENT_ARN` and `AGENTCORE_RUNTIME_REGION`. After building the adapter, add `--live` to the flight command. These AWS calls can incur charges.
+Follow the [existing runtime setup](../docs/existing-agentcore-runtime.md) and configure `AWS_PROFILE`, `AGENTCORE_RUNTIME_AGENT_ARN` and `AGENTCORE_RUNTIME_REGION`. After building the adapter, run this command from `notebooks`. These AWS calls can incur charges.
+
+```bash
+uv run --project ../runtime-agent --python 3.12 --locked --extra dev --env-file ../.env python ../runtime-agent/flight_demo.py --live
+```
 
 ## 7. Test the plugin connection in ChatGPT through Secure MCP Tunnel
 

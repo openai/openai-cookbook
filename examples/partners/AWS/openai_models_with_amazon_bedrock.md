@@ -35,23 +35,23 @@ Set `AWS_BEARER_TOKEN_BEDROCK` through your secret manager. The script builds th
 AWS_REGION=us-west-2 BEDROCK_MODEL=openai.gpt-5.4 uv run --python 3.12 --with-requirements bedrock-requirements.txt bedrock_responses.py --live
 ```
 
-The script prints each request shape and its result. It stops on a failed preflight. Review the summary for feature-specific warnings. Set `BEDROCK_RESPONSIVENESS_CHECK=0` to skip the additional latency measurements.
+The script prints each request shape and its result. It stops on a failed preflight. After cleanup, any warning in the summary makes the script exit with a nonzero status. A reported cache miss is a valid result. Set `BEDROCK_RESPONSIVENESS_CHECK=0` to skip the additional latency measurements.
 
-### 1.4 Discover Available Models
+### 1.1 Discover available models
 
 Discover available models when the selected endpoint exposes model-list metadata, then choose the model for the rest of the example. If `BEDROCK_MODEL` is set, the example uses that value; otherwise it prefers `openai.gpt-5.4`. The model-list call is optional because some compatible endpoints may allow inference even when model metadata is unavailable. Inspect the selected model and any returned catalog rows.
 
-### Helper Functions Setup
+### 1.2 Review the helper functions
 
 Define shared helpers for the workflow. These helpers render request shapes, normalize API errors, send raw HTTPS requests, wrap SDK calls with optional retries, extract `output_text`, summarize token usage, track stored response IDs, and display compact tables. The examples below stay focused on each API concept while the helpers handle repeated mechanics. Inspect this section if you want to understand how response text, usage, errors, and cleanup are processed.
 
-### Verify the Endpoint
+### 1.3 Verify the endpoint
 
 The first live call is intentionally tiny. It sends a minimal Responses request with `store=false` and a short text instruction so you can catch setup issues before running richer examples. Inspect the request shape, returned text, status, model, output item types, and token usage.
 
-### Normalize API Errors
+### 1.4 Normalize API errors
 
-Production integrations need consistent error logging for status codes, retry decisions, request IDs, and response bodies. This section documents the normalized error shape used by the example without intentionally making a failing request. Later step use the same shape when a live call fails or returns a non-2xx status.
+Production integrations need consistent error logging for status codes, retry decisions, request IDs, and response bodies. This section documents the normalized error shape used by the example without intentionally making a failing request. Later steps use the same shape when a live call fails or returns a non-2xx status.
 
 ## 2. Make Your First Responses Requests
 
@@ -129,7 +129,7 @@ Direct file input is separate from application-managed tools. A file can be incl
 
 ### 5.1 Attach a PDF as `input_file`
 
-This section generates a tiny PDF transcript in memory, attaches it as base64 file data, and asks for exact JSON fields from the document. Inspect the PDF preview, expected fields, parsed response, and usage summary.
+This section generates a tiny PDF transcript in memory, attaches it as base64 file data, and asks for exact JSON fields from the document. Check the ticket ID, customer, order ID, and product against the preview. The issue, requested resolution, and policy options must also be present and nonempty.
 
 ## 6. Manage Conversation State
 

@@ -847,7 +847,6 @@ Run the [flight walkthrough](notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook
 uv run --project runtime-agent --locked --extra dev python runtime-agent/flight_demo.py
 ```
 
-
 Run all credential-free checks:
 
 ```bash

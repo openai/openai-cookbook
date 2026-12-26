@@ -72,9 +72,9 @@ def main():
             "flight_number": flight["flightNumber"],
             "travel_date": date,
         }
-        with local_runtime_service(RUNTIME_DIR) as health:
+        with local_runtime_service(RUNTIME_DIR) as (base_url, health):
             request = urllib.request.Request(
-                "http://127.0.0.1:8080/invocations",
+                f"{base_url}/invocations",
                 data=json.dumps(query).encode(),
                 headers={"Content-Type": "application/json"},
             )

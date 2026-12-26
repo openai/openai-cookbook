@@ -90,7 +90,6 @@ uv run --python 3.12 --group dev python purchase.py
 
 Expect one synthetic payment, an audit trail, a blocked purchase and a rejected receipt. See the [walkthrough](controlled_agentic_commerce.md) for the optional Bedrock and testnet paths.
 
-
 ## Run the tests
 
 From the repository root, change into the example directory first:

@@ -1,10 +1,19 @@
+// These globals are supplied by the audio worklet scope, outside the window.
+declare const sampleRate: number;
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort;
+}
+declare function registerProcessor(name: string, processor: typeof Pcm16CaptureProcessor): void;
+
 class Pcm16CaptureProcessor extends AudioWorkletProcessor {
-  constructor(options) {
+  readonly targetSampleRate: number;
+
+  constructor(options: { processorOptions?: { targetSampleRate?: number } }) {
     super();
     this.targetSampleRate = options.processorOptions?.targetSampleRate ?? 24000;
   }
 
-  process(inputs) {
+  process(inputs: Float32Array[][]) {
     const input = inputs[0]?.[0];
     if (!input || input.length === 0) {
       return true;
@@ -28,7 +37,7 @@ class Pcm16CaptureProcessor extends AudioWorkletProcessor {
   }
 }
 
-function resampleLinear(input, sourceRate, targetRate) {
+function resampleLinear(input: Float32Array, sourceRate: number, targetRate: number) {
   const ratio = sourceRate / targetRate;
   const outputLength = Math.max(1, Math.round(input.length / ratio));
   const output = new Float32Array(outputLength);
@@ -44,7 +53,7 @@ function resampleLinear(input, sourceRate, targetRate) {
   return output;
 }
 
-function floatToPcm16(input) {
+function floatToPcm16(input: Float32Array) {
   const output = new Int16Array(input.length);
   for (let i = 0; i < input.length; i += 1) {
     const sample = Math.max(-1, Math.min(1, input[i]));
@@ -53,7 +62,7 @@ function floatToPcm16(input) {
   return output;
 }
 
-function rms(input) {
+function rms(input: Float32Array) {
   let sum = 0;
   for (let i = 0; i < input.length; i += 1) {
     sum += input[i] * input[i];

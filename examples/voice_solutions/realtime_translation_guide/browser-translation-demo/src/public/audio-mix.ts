@@ -1,6 +1,6 @@
 export const DEFAULT_TRANSLATED_MIX = 85;
 
-export function clampTranslatedMix(value) {
+export function clampTranslatedMix(value: number | string) {
   const parsed = Number.parseInt(String(value), 10);
   if (!Number.isFinite(parsed)) {
     return DEFAULT_TRANSLATED_MIX;
@@ -8,7 +8,7 @@ export function clampTranslatedMix(value) {
   return Math.min(100, Math.max(0, parsed));
 }
 
-export function buildAudioMixState(value) {
+export function buildAudioMixState(value: number | string) {
   const translatedPercent = clampTranslatedMix(value);
   const originalPercent = 100 - translatedPercent;
 

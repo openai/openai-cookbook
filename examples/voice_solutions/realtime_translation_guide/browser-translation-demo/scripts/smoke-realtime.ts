@@ -1,6 +1,6 @@
-import { loadEnvFiles } from "../src/server.js";
-import { createClientSecret } from "../src/session.js";
-import { checkTranslation, smokeTargetLanguage, sourceAudio } from "./translation-smoke.mjs";
+import { loadEnvFiles } from "../src/server.ts";
+import { createClientSecret } from "../src/session.ts";
+import { checkTranslation, smokeTargetLanguage, sourceAudio } from "./translation-smoke.ts";
 
 if (!process.argv.includes("--live")) throw new Error("Use npm run smoke for the paid test.");
 loadEnvFiles();
@@ -11,7 +11,7 @@ if (process.env.SMOKE_PHRASE !== undefined) {
 
 const targetLanguage = smokeTargetLanguage(process.env.SMOKE_TARGET_LANGUAGE);
 const audio = sourceAudio();
-let session;
+let session: Awaited<ReturnType<typeof createClientSecret>>;
 try {
   session = await createClientSecret({
     apiKey: process.env.OPENAI_API_KEY,
@@ -25,7 +25,7 @@ try {
 
 const url = new URL("wss://api.openai.com/v1/realtime/translations");
 url.searchParams.set("model", session.model);
-let socket;
+let socket: WebSocket;
 try {
   socket = new WebSocket(url, [`openai-insecure-api-key.${session.client_secret}`, "realtime"]);
 } catch {

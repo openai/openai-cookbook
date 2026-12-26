@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { PCM16_200MS_CHUNK_BYTES } from "../src/public/audio-chunks.js";
-import { normalizeTargetLanguage } from "../src/session.js";
+import type {
+  RealtimeTranslationClientEvent,
+  RealtimeTranslationServerEvent,
+} from "openai/resources/realtime/realtime";
+import { PCM16_200MS_CHUNK_BYTES } from "../src/public/audio-chunks.ts";
+import { type buildSessionUpdate, normalizeTargetLanguage } from "../src/session.ts";
 
 export function smokeTargetLanguage(value = "es") {
   const target = normalizeTargetLanguage(value);
@@ -22,7 +26,7 @@ export function sourceAudio() {
   return wav.subarray(4096);
 }
 
-function activeSamples(delta) {
+function activeSamples(delta: unknown) {
   if (typeof delta !== "string") throw new Error("Expected audio data.");
   const pcm = Buffer.from(delta, "base64");
   if (!pcm.length || pcm.length % 2 || pcm.toString("base64") !== delta) {
@@ -35,16 +39,22 @@ function activeSamples(delta) {
   return count;
 }
 
-export function checkTranslation(socket, update, audio) {
-  return new Promise((resolve, reject) => {
+export function checkTranslation(
+  socket: Pick<WebSocket, "addEventListener" | "send" | "close">,
+  update: ReturnType<typeof buildSessionUpdate>,
+  audio: Buffer,
+) {
+  const send = (event: RealtimeTranslationClientEvent) => socket.send(JSON.stringify(event));
+
+  return new Promise<{ activeSamples: number; captionLetters: number }>((resolve, reject) => {
     let phase = "creating";
     let offset = 0;
-    let timer;
+    let timer: NodeJS.Timeout | undefined;
     let voiced = 0;
     let letters = 0;
     const deadline = setTimeout(() => finish("Translation timed out."), 40_000);
 
-    function finish(error) {
+    function finish(error?: string) {
       if (phase === "done") return;
       phase = "done";
       clearTimeout(deadline);
@@ -59,13 +69,13 @@ export function checkTranslation(socket, update, audio) {
         const chunk = audio.subarray(offset, offset + PCM16_200MS_CHUNK_BYTES);
         if (!chunk.length) {
           phase = "draining";
-          socket.send(JSON.stringify({ type: "session.close" }));
+          send({ type: "session.close" });
           return;
         }
-        socket.send(JSON.stringify({
+        send({
           type: "session.input_audio_buffer.append",
           audio: chunk.toString("base64"),
-        }));
+        });
         offset += chunk.length;
         timer = setTimeout(sendChunk, 200);
       } catch {
@@ -78,12 +88,12 @@ export function checkTranslation(socket, update, audio) {
     socket.addEventListener("message", ({ data }) => {
       if (phase === "done") return;
       try {
-        const event = JSON.parse(data);
+        const event: RealtimeTranslationServerEvent = JSON.parse(data);
         if (event.type === "error") {
           finish("The translation service reported an error.");
         } else if (event.type === "session.created" && phase === "creating") {
           phase = "configuring";
-          socket.send(JSON.stringify(update));
+          send(update);
         } else if (event.type === "session.updated" && phase === "configuring") {
           if (event.session?.audio?.output?.language !== update.session.audio.output.language) {
             finish("The translation session did not confirm the target language.");

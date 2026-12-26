@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PCM16_200MS_CHUNK_BYTES, Pcm16Chunker } from "../src/public/audio-chunks.js";
+import { PCM16_200MS_CHUNK_BYTES, Pcm16Chunker } from "../src/public/audio-chunks.ts";
 
 test("PCM16_200MS_CHUNK_BYTES is 4,800 16-bit samples", () => {
   assert.equal(PCM16_200MS_CHUNK_BYTES, 4_800 * 2);
@@ -30,6 +30,7 @@ test("Pcm16Chunker flushes leftover bytes and resets state", () => {
 
   const flushed = chunker.flush();
 
+  assert.ok(flushed);
   assert.deepEqual([...flushed], [1, 2, 3]);
   assert.equal(chunker.pendingBytes, 0);
   assert.equal(chunker.flush(), null);

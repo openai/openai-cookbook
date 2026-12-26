@@ -1,42 +1,43 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 
-import { createClientSecret, normalizeTargetLanguage } from "./session.js";
+import { createClientSecret, normalizeTargetLanguage } from "./session.ts";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DEFAULT_PUBLIC_ROOT = path.join(__dirname, "public");
+const DEFAULT_PUBLIC_ROOT = path.resolve(import.meta.dirname, "../dist");
 const MAX_JSON_BYTES = 1_000_000;
 
-const CONTENT_TYPES = {
+const CONTENT_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".txt": "text/plain; charset=utf-8",
   ".vtt": "text/vtt; charset=utf-8",
   ".wav": "audio/wav",
 };
+
+interface ServerOptions {
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+  publicRoot?: string;
+}
 
 export function buildServer({
   env = process.env,
   fetchImpl = fetch,
   publicRoot = DEFAULT_PUBLIC_ROOT,
-} = {}) {
+}: ServerOptions = {}) {
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url ?? "/", "http://localhost");
 
       if (request.method === "POST" && url.pathname === "/session") {
-        await handleSessionRequest(request, response, { env, fetchImpl });
+        await handleSessionRequest(request, response, env, fetchImpl);
         return;
       }
 
       if (request.method === "GET" || request.method === "HEAD") {
-        await serveStatic(url.pathname, response, { method: request.method, publicRoot });
+        serveStatic(url.pathname, response, request.method, publicRoot);
         return;
       }
 
@@ -55,12 +56,19 @@ export function loadEnvFiles(env = process.env, cwd = process.cwd()) {
 
   for (const candidate of candidates) {
     if (existsSync(candidate)) {
-      loadEnvFile(candidate, env);
+      for (const [key, value] of Object.entries(parseEnv(readFileSync(candidate, "utf8")))) {
+        if (env[key] === undefined) env[key] = value;
+      }
     }
   }
 }
 
-async function handleSessionRequest(request, response, { env, fetchImpl }) {
+async function handleSessionRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  env: NodeJS.ProcessEnv,
+  fetchImpl: typeof fetch,
+) {
   const { host, origin } = request.headers;
   const local = ["127.0.0.1", "localhost", "::1"].includes(getListenHost(env));
   if (
@@ -76,7 +84,7 @@ async function handleSessionRequest(request, response, { env, fetchImpl }) {
     return;
   }
 
-  let body;
+  let body: unknown;
   try {
     body = await readJson(request);
   } catch {
@@ -84,9 +92,11 @@ async function handleSessionRequest(request, response, { env, fetchImpl }) {
     return;
   }
 
-  let targetLanguage;
+  let targetLanguage: string;
   try {
-    targetLanguage = normalizeTargetLanguage(body?.targetLanguage);
+    targetLanguage = normalizeTargetLanguage(
+      body && typeof body === "object" && "targetLanguage" in body ? body.targetLanguage : undefined,
+    );
   } catch (error) {
     sendJson(response, 400, {
       error: error instanceof Error ? error.message : "Invalid target language.",
@@ -112,7 +122,7 @@ async function handleSessionRequest(request, response, { env, fetchImpl }) {
       inputTranscriptionModel: env.OPENAI_INPUT_TRANSCRIPTION_MODEL,
       fetchImpl,
     });
-    sendJson(response, 200, result);
+    sendJson(response, 200, { client_secret: result.client_secret });
   } catch {
     if (!client.signal.aborted) {
       sendJson(response, 502, {
@@ -122,7 +132,7 @@ async function handleSessionRequest(request, response, { env, fetchImpl }) {
   }
 }
 
-async function serveStatic(urlPath, response, { method, publicRoot }) {
+function serveStatic(urlPath: string, response: ServerResponse, method: string, publicRoot: string) {
   const filePath = resolvePublicPath(urlPath, publicRoot);
   if (!filePath) {
     sendText(response, 404, "Not found.");
@@ -145,8 +155,8 @@ async function serveStatic(urlPath, response, { method, publicRoot }) {
   file.pipe(response);
 }
 
-function resolvePublicPath(urlPath, publicRoot) {
-  let pathname;
+function resolvePublicPath(urlPath: string, publicRoot: string) {
+  let pathname: string;
   try {
     pathname = decodeURIComponent(urlPath);
   } catch {
@@ -171,8 +181,8 @@ function resolvePublicPath(urlPath, publicRoot) {
   return absolutePath;
 }
 
-async function readJson(request) {
-  const chunks = [];
+async function readJson(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
   let totalBytes = 0;
 
   for await (const chunk of request) {
@@ -188,45 +198,10 @@ async function readJson(request) {
     return {};
   }
 
-  try {
-    return JSON.parse(rawBody);
-  } catch {
-    throw new Error("Invalid JSON body.");
-  }
+  return JSON.parse(rawBody);
 }
 
-function loadEnvFile(filePath, env) {
-  const contents = readFileSync(filePath, "utf8");
-  for (const line of contents.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue;
-    }
-
-    const equalsIndex = trimmed.indexOf("=");
-    if (equalsIndex === -1) {
-      continue;
-    }
-
-    const key = trimmed.slice(0, equalsIndex).trim();
-    const value = unquoteEnvValue(trimmed.slice(equalsIndex + 1).trim());
-    if (key && env[key] === undefined) {
-      env[key] = value;
-    }
-  }
-}
-
-function unquoteEnvValue(value) {
-  if (
-    (value.startsWith('"') && value.endsWith('"')) ||
-    (value.startsWith("'") && value.endsWith("'"))
-  ) {
-    return value.slice(1, -1);
-  }
-  return value;
-}
-
-function sendJson(response, status, body) {
+function sendJson(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, {
     "Cache-Control": "no-store",
     "Content-Type": "application/json; charset=utf-8",
@@ -234,7 +209,7 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-function sendText(response, status, body) {
+function sendText(response: ServerResponse, status: number, body: string) {
   response.writeHead(status, {
     "Cache-Control": "no-store",
     "Content-Type": "text/plain; charset=utf-8",
@@ -242,7 +217,7 @@ function sendText(response, status, body) {
   response.end(body);
 }
 
-function contentTypeFor(filePath) {
+function contentTypeFor(filePath: string) {
   return CONTENT_TYPES[path.extname(filePath)] ?? "application/octet-stream";
 }
 
@@ -250,7 +225,11 @@ export function getListenHost(env = process.env) {
   return env.HOST || "127.0.0.1";
 }
 
-if (process.argv[1] === __filename) {
+if (import.meta.main) {
+  if (process.argv.includes("--dev")) {
+    const { build } = await import("vite");
+    await build();
+  }
   loadEnvFiles();
   const port = Number.parseInt(process.env.PORT ?? "5173", 10);
   const host = getListenHost(process.env);

@@ -1,5 +1,7 @@
-export function buildDisplayMediaOptions(supportedConstraints = {}) {
-  const audio = {
+export function buildDisplayMediaOptions(
+  supportedConstraints: MediaTrackSupportedConstraints & { suppressLocalAudioPlayback?: boolean } = {},
+) {
+  const audio: MediaTrackConstraints & { suppressLocalAudioPlayback?: boolean } = {
     echoCancellation: false,
     noiseSuppression: false,
     autoGainControl: false,

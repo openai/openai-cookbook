@@ -4,20 +4,28 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^22.15.0 || ^24.0.0 || >=26.0.0"
+    "node": "26.x"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js",
+    "start": "npm run build && node src/server.ts",
+    "dev": "node --watch-path=src src/server.ts --dev",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint --error-on-warnings src scripts test vite.config.ts",
+    "test": "npm run build && node --test test/*.test.ts",
+    "verify": "npm run typecheck && npm run lint && npm test",
     "setup:browser": "playwright-core install chromium --only-shell",
-    "test:browser": "node --test test/browser.mjs",
-    "smoke": "node scripts/smoke-realtime.mjs --live",
-    "lint": "biome lint --error-on-warnings src scripts test",
-    "verify": "npm run lint && npm test"
+    "test:browser": "npm run build && node --test test/browser.ts",
+    "smoke": "node scripts/smoke-realtime.ts --live"
+  },
+  "dependencies": {
+    "openai": "7.82.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "playwright-core": "1.66.0"
+    "@types/node": "26.6.12",
+    "playwright-core": "1.66.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
   }
 }

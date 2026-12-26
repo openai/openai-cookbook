@@ -1,8 +1,8 @@
 # Translate browser tab audio with the Realtime API
 
 Play an English recording in one Chrome tab and hear Spanish speech with
-live captions in another. The [local server](src/server.js) creates a
-short-lived client secret. The [browser](src/public/app.js) sends the
+live captions in another. The [local server](src/server.ts) creates a
+short-lived client secret. The [browser](src/public/app.ts) sends the
 selected tab's audio to OpenAI over WebRTC. The API key stays on the server.
 
 See the [Realtime translation guide](https://developers.openai.com/api/docs/guides/realtime-translation)
@@ -11,8 +11,8 @@ for other ways to connect audio.
 
 ## Run locally
 
-Use desktop Chrome and Node.js 26 LTS with npm. The demo has no runtime
-package dependencies. From the repository root, run the following commands.
+Use desktop Chrome and Node.js 26 with npm. From the repository root,
+install the dependencies, including the OpenAI SDK, TypeScript 7 and Vite.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/browser-translation-demo
@@ -24,8 +24,11 @@ Use [.env.example](.env.example) as a template. Shell variables take precedence.
 The server also looks in the parent folder for missing settings.
 
 ```bash
-npm run dev
+npm start
 ```
+
+Vite builds both pages into `dist/`. Node runs the TypeScript server
+directly. Use `npm run dev` to rebuild and restart when files in `src/` change.
 
 Keep the server on its default loopback address. The demo has no user
 authentication or spending limits. Live translation and transcription use
@@ -37,7 +40,7 @@ your API account. Only share audio you have permission to send.
 4. Select the **Translation Source Audio** tab, enable tab audio and share.
 5. Listen for Spanish speech and look for Spanish captions describing the
    browser's audio test. Click **Stop** to end translation. Stop playback in
-   the sample tab separately.
+   the sample tab separately. Press Ctrl+C in the terminal to stop the server.
 
 If the app reports no shared audio, select a Chrome tab and enable tab audio
 in the picker. The mix starts at 85% translation and 15% original audio.
@@ -54,10 +57,12 @@ npm run setup:browser
 npm run test:browser
 ```
 
-The first command runs Biome and Node tests. The setup command installs
-Playwright's headless Chromium build. The browser test checks the sample
-captions and stops a simulated tab selection and session request without
-sharing a real tab.
+The first command runs strict type checks, Biome, a Vite production
+build and the Node.js tests. The setup command installs Playwright's
+headless Chromium build. The browser tests play the recording, simulate
+the tab picker and use a local WebRTC peer to check captions, audio
+mixing and cleanup. They also cover denied permission, missing audio,
+cancellation and session errors.
 [CI](../../../../.github/workflows/validate-browser-translation.yml) runs
 both checks.
 
@@ -67,7 +72,7 @@ To start one **paid** WebSocket translation session, run the next command.
 npm run smoke
 ```
 
-The [live test](scripts/smoke-realtime.mjs) sends the bundled English
+The [live test](scripts/smoke-realtime.ts) sends the bundled English
 recording once. It checks that the session acknowledges the target language,
 returns audio above a silence threshold and produces caption text before it
 closes. Look for `"ok":true` and positive counts for `activeSamples` and

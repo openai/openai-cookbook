@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildDisplayMediaOptions } from "../src/public/capture-options.js";
+import { buildDisplayMediaOptions } from "../src/public/capture-options.ts";
 
 test("buildDisplayMediaOptions requests local playback suppression when supported", () => {
   const options = buildDisplayMediaOptions({ suppressLocalAudioPlayback: true });

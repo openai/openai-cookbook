@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { checkTranslation, smokeTargetLanguage, sourceAudio } from "../scripts/translation-smoke.mjs";
-import { buildSessionUpdate } from "../src/session.js";
+import test, { type TestContext } from "node:test";
+import type { RealtimeTranslationClientEvent } from "openai/resources/realtime/realtime";
+import { checkTranslation, smokeTargetLanguage, sourceAudio } from "../scripts/translation-smoke.ts";
+import { buildSessionUpdate } from "../src/session.ts";
 
 const update = buildSessionUpdate({ targetLanguage: "es" });
 const recording = sourceAudio();
@@ -14,18 +15,19 @@ test("the bundled English recording requires a different target, unlike the tab 
   assert.equal(buildSessionUpdate({ targetLanguage: "en" }).session.audio.output.language, "en");
 });
 
-function start(t) {
+function start(t: TestContext) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const socket = new EventTarget();
-  const sent = [];
-  socket.send = (message) => sent.push(JSON.parse(message));
-  socket.close = t.mock.fn();
+  const sent: RealtimeTranslationClientEvent[] = [];
+  const socket = Object.assign(new EventTarget(), {
+    send(message: string) { sent.push(JSON.parse(message)); },
+    close: t.mock.fn(),
+  });
   const result = checkTranslation(socket, update, recording);
-  const emit = (type, data = {}) => {
+  const emit = (type: string, data: object = {}) => {
     socket.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ ...data, type }) }));
   };
   emit("session.created");
-  assert.deepEqual(sent, [update]);
+  assert.deepEqual(sent.slice(), [update]);
   return { socket, sent, result, emit };
 }
 
@@ -82,7 +84,7 @@ test("a deadline always fails even if some output arrived", async (t) => {
   emit("session.output_audio.delta", { delta: speech });
   emit("session.output_transcript.delta", { delta: "Hola." });
   for (let i = 0; i < 75; i++) t.mock.timers.tick(200);
-  assert.equal(sent.at(-1).type, "session.close");
+  assert.equal(sent.at(-1)?.type, "session.close");
   t.mock.timers.tick(25_000);
   await assert.rejects(result, /timed out/);
   assert.equal(socket.close.mock.callCount(), 1);
@@ -95,7 +97,7 @@ for (const type of ["error", "close", "session.closed", "service error"]) {
     if (type === "service error") emit("error", { error: { message: "private data" } });
     else if (type === "session.closed") emit(type);
     else socket.dispatchEvent(new Event(type));
-    await assert.rejects(result, (e) => !e.message.includes("private data"));
+    await assert.rejects(result, (e) => e instanceof Error && !e.message.includes("private data"));
     t.mock.timers.tick(500);
     assert.equal(sent.length, 2);
     assert.equal(socket.close.mock.callCount(), 1);

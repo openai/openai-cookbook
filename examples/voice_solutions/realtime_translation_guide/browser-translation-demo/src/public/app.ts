@@ -1,41 +1,42 @@
-import { buildAudioMixState } from "/audio-mix.js";
-import { buildDisplayMediaOptions } from "/capture-options.js";
+import type { RealtimeTranslationServerEvent } from "openai/resources/realtime/realtime";
+import { element } from "./element.ts";
+import { buildAudioMixState } from "./audio-mix.ts";
+import { buildDisplayMediaOptions } from "./capture-options.ts";
 
 const TRANSLATION_CALL_URL =
   "https://api.openai.com/v1/realtime/translations/calls";
 
-const OUTPUT_TRANSCRIPT_EVENTS = new Set(["session.output_transcript.delta"]);
-const INPUT_TRANSCRIPT_EVENTS = new Set(["session.input_transcript.delta"]);
+type Status = "idle" | "error" | "live";
 
-const targetLanguage = document.querySelector("#targetLanguage");
-const startButton = document.querySelector("#startButton");
-const stopButton = document.querySelector("#stopButton");
-const audioMix = document.querySelector("#audioMix");
-const mixValue = document.querySelector("#mixValue");
-const originalMixLabel = document.querySelector("#originalMixLabel");
-const translatedMixLabel = document.querySelector("#translatedMixLabel");
-const statusDot = document.querySelector("#statusDot");
-const statusText = document.querySelector("#statusText");
-const inputMeter = document.querySelector("#inputMeter");
-const queueProgress = document.querySelector("#queueProgress");
-const translatedTranscript = document.querySelector("#translatedTranscript");
-const eventLog = document.querySelector("#eventLog");
-const captureState = document.querySelector("#captureState");
-const chunksSent = document.querySelector("#chunksSent");
-const activeInputFrames = document.querySelector("#activeInputFrames");
-const peakInputLevel = document.querySelector("#peakInputLevel");
-const outputAudioDeltas = document.querySelector("#outputAudioDeltas");
-const transcriptDeltas = document.querySelector("#transcriptDeltas");
-const lastEventType = document.querySelector("#lastEventType");
+const targetLanguage = element<HTMLSelectElement>("targetLanguage");
+const startButton = element<HTMLButtonElement>("startButton");
+const stopButton = element<HTMLButtonElement>("stopButton");
+const audioMix = element<HTMLInputElement>("audioMix");
+const mixValue = element("mixValue");
+const originalMixLabel = element("originalMixLabel");
+const translatedMixLabel = element("translatedMixLabel");
+const statusDot = element("statusDot");
+const statusText = element("statusText");
+const inputMeter = element<HTMLMeterElement>("inputMeter");
+const queueProgress = element<HTMLProgressElement>("queueProgress");
+const translatedTranscript = element("translatedTranscript");
+const eventLog = element("eventLog");
+const captureState = element("captureState");
+const chunksSent = element("chunksSent");
+const activeInputFrames = element("activeInputFrames");
+const peakInputLevel = element("peakInputLevel");
+const outputAudioDeltas = element("outputAudioDeltas");
+const transcriptDeltas = element("transcriptDeltas");
+const lastEventType = element("lastEventType");
 
-let run = null;
-let captureStream = null;
-let meterContext = null;
-let meterSource = null;
-let meterAnalyser = null;
-let meterTimer = null;
-let sourceAudio = null;
-let translatedAudio = null;
+let run: AbortController | null = null;
+let captureStream: MediaStream | null = null;
+let meterContext: AudioContext | null = null;
+let meterSource: MediaStreamAudioSourceNode | null = null;
+let meterAnalyser: AnalyserNode | null = null;
+let meterTimer: number | null = null;
+let sourceAudio: HTMLAudioElement | null = null;
+let translatedAudio: HTMLAudioElement | null = null;
 let diagnostics = createEmptyDiagnostics();
 
 applyAudioMix();
@@ -64,11 +65,11 @@ startButton.addEventListener("click", async () => {
     startInputMeter(captureStream);
 
     setStatus("Creating Realtime Translation session", "idle");
-    const session = await createSession(targetLanguage.value, signal);
+    const clientSecret = await createSession(targetLanguage.value, signal);
     signal.throwIfAborted();
 
     setStatus("Connecting WebRTC", "idle");
-    await connectRealtimeTranslation(session, stream, signal);
+    await connectRealtimeTranslation(clientSecret, stream, signal);
   } catch (error) {
     if (signal.aborted) return;
     logEvent("error", error instanceof Error ? error.message : String(error));
@@ -80,30 +81,34 @@ stopButton.addEventListener("click", () => {
   stop("Stopped", "idle");
 });
 
-async function createSession(language, signal) {
+async function createSession(language: string, signal: AbortSignal) {
   const response = await fetch("/session", {
     signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ targetLanguage: language }),
   });
 
-  const body = await response.json();
+  const body: { error?: string; client_secret?: string } = await response.json();
   if (!response.ok) {
     throw new Error(body.error ?? "Failed to create session.");
   }
 
-  return body;
+  if (typeof body.client_secret !== "string" || !body.client_secret.trim()) {
+    throw new Error("Missing translation client secret.");
+  }
+  return body.client_secret;
 }
 
-async function connectRealtimeTranslation(session, stream, signal) {
+async function connectRealtimeTranslation(clientSecret: string, stream: MediaStream, signal: AbortSignal) {
   const peerConnection = new RTCPeerConnection();
   signal.addEventListener("abort", () => peerConnection.close(), { once: true });
   const dataChannel = peerConnection.createDataChannel("oai-events");
 
-  translatedAudio = new Audio();
-  translatedAudio.autoplay = true;
-  translatedAudio.playsInline = true;
+  const playback = new Audio();
+  playback.autoplay = true;
+  translatedAudio = playback;
   applyAudioMix();
 
   peerConnection.onconnectionstatechange = () => {
@@ -136,9 +141,9 @@ async function connectRealtimeTranslation(session, stream, signal) {
     if (signal.aborted) return;
     diagnostics.remoteAudioTracks += 1;
     outputAudioDeltas.textContent = String(diagnostics.remoteAudioTracks);
-    translatedAudio.srcObject = streams[0] ?? new MediaStream([track]);
+    playback.srcObject = streams[0] ?? new MediaStream([track]);
     applyAudioMix();
-    void translatedAudio.play().catch(() => {
+    void playback.play().catch(() => {
       if (!signal.aborted) stop("Allow audio playback and try again", "error");
     });
     logEvent("remote.audio", "track received");
@@ -173,7 +178,7 @@ async function connectRealtimeTranslation(session, stream, signal) {
     redirect: "error",
     method: "POST",
     headers: {
-      Authorization: `Bearer ${session.client_secret}`,
+      Authorization: `Bearer ${clientSecret}`,
       "Content-Type": "application/sdp",
     },
     body: offer.sdp,
@@ -189,11 +194,11 @@ async function connectRealtimeTranslation(session, stream, signal) {
   });
 }
 
-function stopTracks(stream) {
+function stopTracks(stream: MediaStream) {
   for (const track of stream.getTracks()) track.stop();
 }
 
-async function captureTabAudio(signal) {
+async function captureTabAudio(signal: AbortSignal) {
   if (!navigator.mediaDevices?.getDisplayMedia) {
     throw new Error("This browser does not support tab audio capture.");
   }
@@ -221,8 +226,9 @@ async function captureTabAudio(signal) {
     { once: true, signal },
   );
 
-  const audioSettings = audioTracks[0].getSettings?.() ?? {};
+  const audioSettings = audioTracks[0].getSettings();
   const suppressed =
+    "suppressLocalAudioPlayback" in audioSettings &&
     typeof audioSettings.suppressLocalAudioPlayback === "boolean"
       ? String(audioSettings.suppressLocalAudioPlayback)
       : "unknown";
@@ -235,16 +241,17 @@ async function captureTabAudio(signal) {
   return stream;
 }
 
-function startInputMeter(stream) {
+function startInputMeter(stream: MediaStream) {
   meterContext = new AudioContext();
   meterSource = meterContext.createMediaStreamSource(stream);
-  meterAnalyser = meterContext.createAnalyser();
-  meterAnalyser.fftSize = 2048;
-  meterSource.connect(meterAnalyser);
+  const analyser = meterContext.createAnalyser();
+  meterAnalyser = analyser;
+  analyser.fftSize = 2048;
+  meterSource.connect(analyser);
 
-  const samples = new Float32Array(meterAnalyser.fftSize);
+  const samples = new Float32Array(analyser.fftSize);
   meterTimer = window.setInterval(() => {
-    meterAnalyser.getFloatTimeDomainData(samples);
+    analyser.getFloatTimeDomainData(samples);
     let sum = 0;
     for (const sample of samples) {
       sum += sample * sample;
@@ -256,10 +263,9 @@ function startInputMeter(stream) {
   }, 100);
 }
 
-function startSourceAudio(stream, signal) {
+function startSourceAudio(stream: MediaStream, signal: AbortSignal) {
   sourceAudio = new Audio();
   sourceAudio.autoplay = true;
-  sourceAudio.playsInline = true;
   sourceAudio.srcObject = stream;
   applyAudioMix();
 
@@ -284,12 +290,13 @@ function applyAudioMix() {
   }
 }
 
-function handleRealtimeEvent(message) {
-  let event;
+function handleRealtimeEvent(message: MessageEvent<string>) {
+  let event: RealtimeTranslationServerEvent | { type: "output_audio_buffer.started" };
   try {
     event = JSON.parse(message.data);
+    if (typeof event?.type !== "string") throw new Error("Invalid event.");
   } catch {
-    logEvent("message", "Received non-JSON data channel message.");
+    logEvent("message", "Received an invalid data channel message.");
     return;
   }
 
@@ -305,14 +312,14 @@ function handleRealtimeEvent(message) {
     return;
   }
 
-  if (OUTPUT_TRANSCRIPT_EVENTS.has(event.type) && typeof event.delta === "string") {
+  if (event.type === "session.output_transcript.delta" && typeof event.delta === "string") {
     diagnostics.transcriptDeltas += 1;
     appendTranslatedText(event.delta);
     updateDiagnostics();
     return;
   }
 
-  if (INPUT_TRANSCRIPT_EVENTS.has(event.type) && typeof event.delta === "string") {
+  if (event.type === "session.input_transcript.delta" && typeof event.delta === "string") {
     logEvent("input", event.delta);
     return;
   }
@@ -328,7 +335,7 @@ function handleRealtimeEvent(message) {
   updateDiagnostics();
 }
 
-function stop(message, state = "idle") {
+function stop(message: string, state: Status = "idle") {
   if (!run) return;
   run.abort();
   run = null;
@@ -372,20 +379,20 @@ function stop(message, state = "idle") {
   setStatus(message, state);
 }
 
-function setControls({ running }) {
+function setControls({ running }: { running: boolean }) {
   startButton.disabled = running;
   stopButton.disabled = !running;
   targetLanguage.disabled = running;
 }
 
-function setStatus(message, state) {
+function setStatus(message: string, state: Status) {
   statusText.textContent = message;
   statusDot.className = `status-dot ${state === "live" ? "live" : ""} ${
     state === "error" ? "error" : ""
   }`;
 }
 
-function appendTranslatedText(text) {
+function appendTranslatedText(text: string) {
   translatedTranscript.textContent += text;
   translatedTranscript.scrollTop = translatedTranscript.scrollHeight;
 }
@@ -422,7 +429,7 @@ function updateDiagnostics() {
   lastEventType.textContent = diagnostics.lastEventType;
 }
 
-function logEvent(type, detail) {
+function logEvent(type: string, detail: string) {
   const entry = document.createElement("div");
   entry.className = "log-entry";
   entry.textContent = `[${new Date().toLocaleTimeString()}] ${type}: ${detail}`;

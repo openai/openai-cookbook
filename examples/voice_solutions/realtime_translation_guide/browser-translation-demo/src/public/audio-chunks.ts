@@ -1,19 +1,21 @@
 export const PCM16_200MS_CHUNK_BYTES = 4_800 * 2;
 
 export class Pcm16Chunker {
-  constructor(chunkBytes) {
+  readonly chunkBytes: number;
+  private pending = new Uint8Array(0);
+
+  constructor(chunkBytes: number) {
     if (!Number.isInteger(chunkBytes) || chunkBytes <= 0) {
       throw new Error("chunkBytes must be a positive integer.");
     }
     this.chunkBytes = chunkBytes;
-    this.pending = new Uint8Array(0);
   }
 
   get pendingBytes() {
     return this.pending.length;
   }
 
-  push(buffer) {
+  push(buffer: ArrayBuffer | Uint8Array) {
     const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
     const combined = new Uint8Array(this.pending.length + bytes.length);
     combined.set(this.pending, 0);

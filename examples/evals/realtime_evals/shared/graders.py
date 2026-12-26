@@ -14,6 +14,8 @@ import json
 import re
 import tempfile
 import wave
+from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Dict, Mapping, Sequence
 
@@ -146,7 +148,7 @@ def parse_json_dict(json_text: str) -> Dict[str, Any]:
         return {}
     try:
         parsed = json.loads(json_text)
-    except json.JSONDecodeError:
+    except (TypeError, ValueError, RecursionError):
         return {}
     if isinstance(parsed, dict):
         return parsed
@@ -262,64 +264,64 @@ def _tool_call_name(tool_call: ToolCallRecord | Mapping[str, Any]) -> str:
     return str(tool_call.get("name", ""))
 
 
-def _tool_call_arguments(
-    tool_call: ToolCallRecord | Mapping[str, Any],
-) -> Dict[str, Any]:
-    if isinstance(tool_call, ToolCallRecord):
-        return tool_call.arguments
-    arguments = tool_call.get("arguments", {})
-    return arguments if isinstance(arguments, dict) else {}
+def _reject_constant(token: str) -> None:
+    raise ValueError(f"Invalid JSON number: {token}")
+
+
+def _parse_grade_value(text: str) -> Any:
+    # Keep the original decimal digits when grading raw tool events and datasets.
+    try:
+        return json.loads(text, parse_float=Decimal, parse_constant=_reject_constant)
+    except (TypeError, ValueError, InvalidOperation, RecursionError):
+        return None
+
+
+def _number(value: Any) -> Decimal | None:
+    if isinstance(value, str):
+        value = _parse_grade_value(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        return None
+    number = Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+    return number if number.is_finite() else None
 
 
 def expected_args_subset(
     expected_args: Dict[str, Any], actual_args: Dict[str, Any]
 ) -> bool:
-    def values_match(expected_value: Any, actual_value: Any) -> bool:
-        if isinstance(expected_value, dict):
-            if not isinstance(actual_value, dict):
-                return False
-            return expected_args_subset(expected_value, actual_value)
+    """Match object subsets and ordered array prefixes without recursing.
 
-        if isinstance(expected_value, list):
-            if not isinstance(actual_value, list):
+    Only string pairs use text normalization. A number can also match a string
+    containing a complete JSON number. Booleans and null keep their own types.
+    """
+    pending: list[tuple[str | None, Any, Any]] = [(None, expected_args, actual_args)]
+    while pending:
+        key, expected, actual = pending.pop()
+        if isinstance(expected, dict):
+            if not isinstance(actual, dict):
                 return False
-            if len(expected_value) > len(actual_value):
+            for name, value in expected.items():
+                if name not in actual:
+                    return False
+                pending.append((name, value, actual[name]))
+        elif isinstance(expected, list):
+            if not isinstance(actual, list) or len(actual) < len(expected):
                 return False
-            return all(
-                values_match(expected_item, actual_item)
-                for expected_item, actual_item in zip(
-                    expected_value, actual_value, strict=False
-                )
-            )
-
-        if isinstance(expected_value, bool) or isinstance(actual_value, bool):
-            return expected_value is actual_value
-
-        if isinstance(expected_value, (int, float)) and isinstance(
-            actual_value, (int, float)
-        ):
-            return expected_value == actual_value
-
-        expected_text = str(expected_value)
-        actual_text = str(actual_value)
-        return normalize_text(expected_text) == normalize_text(actual_text)
-
-    for key, expected_value in expected_args.items():
-        if key not in actual_args:
-            return False
-        actual_value = actual_args.get(key)
-        if key == "new_address":
-            if normalize_address(str(expected_value)) != normalize_address(
-                str(actual_value)
-            ):
+            pending.extend((None, value, actual[i]) for i, value in enumerate(expected))
+        elif expected is None or isinstance(expected, bool):
+            if actual is not expected:
                 return False
-        elif key == "order_id":
-            if normalize_order_id(str(expected_value)) != normalize_order_id(
-                str(actual_value)
-            ):
+        elif isinstance(expected, str) and isinstance(actual, str):
+            normalize = normalize_text
+            if key == "order_id":
+                normalize = normalize_order_id
+            elif key == "new_address":
+                normalize = normalize_address
+            if normalize(expected) != normalize(actual):
                 return False
-        elif not values_match(expected_value, actual_value):
-            return False
+        else:
+            number = _number(expected)
+            if number is None or number != _number(actual):
+                return False
     return True
 
 
@@ -327,7 +329,7 @@ def check_tool_call_names_correct(
     tool_calls: Sequence[ToolCallRecord | Mapping[str, Any]],
     expected_tool_names: Sequence[str],
 ) -> tuple[bool, str]:
-    """Deterministically verify that the set of called tool names matches."""
+    """Check tool names and call counts in any order."""
 
     expected_names = [name.strip() for name in expected_tool_names if name.strip()]
     actual_names = [_tool_call_name(tool_call) for tool_call in tool_calls]
@@ -336,7 +338,7 @@ def check_tool_call_names_correct(
         return True, ""
     if not actual_names:
         return False, f"No tool calls found. Expected {expected_names}."
-    if set(actual_names) != set(expected_names):
+    if Counter(actual_names) != Counter(expected_names):
         return (
             False,
             f"Tool calls do not match. Expected {expected_names}, got {actual_names}.",
@@ -344,26 +346,67 @@ def check_tool_call_names_correct(
     return True, ""
 
 
+def _tool_call_arguments(
+    call: ToolCallRecord | Mapping[str, Any],
+) -> tuple[dict[str, Any] | None, str]:
+    """Keep the graded object and its JSON prediction together.
+
+    Reparse original events to preserve decimal precision and distinguish
+    malformed arguments from the empty object used by the event collector.
+    """
+    if isinstance(call, ToolCallRecord):
+        raw, arguments = call.raw_arguments, call.arguments
+    else:
+        raw, arguments = call.get("raw_arguments", ""), call.get("arguments", {})
+    if raw:
+        arguments = _parse_grade_value(raw) if isinstance(raw, str) else None
+    if not isinstance(arguments, dict):
+        return None, "{}"
+    try:
+        return arguments, raw or json.dumps(arguments, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        return None, "{}"
+
+
+def _match_tool_args(
+    tool_calls: Sequence[ToolCallRecord | Mapping[str, Any]],
+    expected_tool_name: str,
+    expected_args: dict[str, Any] | None,
+) -> tuple[bool, str | None]:
+    """Return the first match, or the first same-name failure for reporting."""
+    first_prediction = None
+    for call in tool_calls:
+        if _tool_call_name(call) != expected_tool_name:
+            continue
+        actual, prediction = _tool_call_arguments(call)
+        if first_prediction is None:
+            first_prediction = prediction
+        if (
+            expected_args is not None
+            and actual is not None
+            and expected_args_subset(expected_args, actual)
+        ):
+            return True, prediction
+    return False, first_prediction
+
+
 def check_tool_args_correct(
     tool_calls: Sequence[ToolCallRecord | Mapping[str, Any]],
     expected_tool_name: str,
     expected_args: Mapping[str, Any],
 ) -> tuple[bool, str]:
-    """Deterministically verify that a named tool call includes expected args."""
-
-    for tool_call in tool_calls:
-        if _tool_call_name(tool_call) != expected_tool_name:
-            continue
-        actual_args = _tool_call_arguments(tool_call)
-        if expected_args_subset(dict(expected_args), actual_args):
-            return True, ""
+    """Check whether any call to the named tool includes the expected arguments."""
+    passed, prediction = _match_tool_args(
+        tool_calls, expected_tool_name, dict(expected_args)
+    )
+    if prediction is None:
+        return False, f"Expected tool call {expected_tool_name} was not found."
+    if not passed:
         return (
             False,
-            f"Arguments for {expected_tool_name} did not match. "
-            f"Expected subset {dict(expected_args)}, got {actual_args}.",
+            f"Arguments for {expected_tool_name} did not match the expected subset.",
         )
-
-    return False, f"Expected tool call {expected_tool_name} was not found."
+    return True, ""
 
 
 def check_rubric_model_grader(
@@ -621,7 +664,7 @@ DEFAULT_GRADER_FUNCTIONS: Dict[str, Any] = {
 
 DEFAULT_GRADER_SPECS: Dict[str, Dict[str, Any]] = {
     "tool_call": {
-        "summary": "Deterministic grader for whether the expected tool names were called.",
+        "summary": "Deterministic grader for whether tool names and call counts match.",
         "required_kwargs": ("tool_calls", "expected_tool_names"),
     },
     "tool_call_args": {
@@ -678,53 +721,32 @@ def compute_tool_call_grade(
     expected_tool_args_text: str,
     tool_calls: Sequence[ToolCallRecord | Mapping[str, Any]],
 ) -> Dict[str, Any]:
-    """Compatibility helper used by the existing realtime harness scripts."""
-
+    """Grade names and arguments separately, reporting the call used for the score."""
     expected_tool_name = expected_tool_name.strip()
-    expected_args = parse_json_dict(expected_tool_args_text.strip())
+    text = expected_tool_args_text.strip()
+    expected = _parse_grade_value(text) if text else {}
+    name_correct, _ = check_tool_call_names_correct(tool_calls, [expected_tool_name])
+    if expected_tool_name:
+        args_correct, prediction = _match_tool_args(
+            tool_calls,
+            expected_tool_name,
+            expected if isinstance(expected, dict) else None,
+        )
+    else:
+        args_correct = not tool_calls and isinstance(expected, dict)
+        prediction = None
 
-    if not expected_tool_name:
-        if not tool_calls:
-            return {
-                "tool_call_correctness": 1,
-                "tool_call_arg_correctness": 1,
-                "pred_tool_call": "",
-                "pred_tool_call_arg": "",
-            }
-        first_call = tool_calls[0]
-        return {
-            "tool_call_correctness": 0,
-            "tool_call_arg_correctness": 0,
-            "pred_tool_call": _tool_call_name(first_call),
-            "pred_tool_call_arg": json.dumps(_tool_call_arguments(first_call)),
-        }
-
-    tool_name_correct, _ = check_tool_call_names_correct(
-        tool_calls, [expected_tool_name]
-    )
-    tool_args_correct, _ = check_tool_args_correct(
-        tool_calls, expected_tool_name, expected_args
-    )
-
-    matching_call = None
-    for tool_call in tool_calls:
-        if _tool_call_name(tool_call) == expected_tool_name:
-            matching_call = tool_call
-            break
-
-    if matching_call is None:
-        first_call = tool_calls[0] if tool_calls else {}
-        return {
-            "tool_call_correctness": int(tool_name_correct),
-            "tool_call_arg_correctness": int(tool_args_correct),
-            "pred_tool_call": _tool_call_name(first_call),
-            "pred_tool_call_arg": json.dumps(_tool_call_arguments(first_call)),
-        }
-
-    actual_args = _tool_call_arguments(matching_call)
+    predicted_name = expected_tool_name
+    if prediction is None:
+        if tool_calls:
+            predicted_name = _tool_call_name(tool_calls[0])
+            _, prediction = _tool_call_arguments(tool_calls[0])
+        else:
+            predicted_name = ""
+            prediction = "{}" if expected_tool_name else ""
     return {
-        "tool_call_correctness": int(tool_name_correct),
-        "tool_call_arg_correctness": int(tool_args_correct),
-        "pred_tool_call": _tool_call_name(matching_call),
-        "pred_tool_call_arg": json.dumps(actual_args),
+        "tool_call_correctness": int(name_correct),
+        "tool_call_arg_correctness": int(args_correct),
+        "pred_tool_call": predicted_name,
+        "pred_tool_call_arg": prediction,
     }

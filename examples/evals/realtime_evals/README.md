@@ -50,6 +50,14 @@ Use only trusted local results in the viewer.
 - Open `summary.json` for totals and metrics. Use `results.csv` to find the exact row that failed. Check `failure_stage` and `error_type`. A failed row makes the command exit with a nonzero status. A low grade by itself does not.
 - Check `events/` and `audio/` to compare what the model received and returned. A tool-only response can have no output recording. Walk reads its input recording from the dataset. The run harness also writes transcripts under `conversations/`.
 
+### Interpret tool-call scores
+
+In `results.csv`, `tool_call_correctness` checks the tool names and how often each tool ran. Order doesn't matter. If you expect one lookup and the assistant tries twice, this score is zero. The separate `tool_call_arg_correctness` score is one if either lookup has the expected arguments. In that case, `pred_tool_call_arg` shows the arguments from the first matching lookup. If neither lookup matches, it shows the arguments from the first attempt.
+
+For custom datasets, leave the expected arguments blank to accept any valid argument object. Otherwise, supply a JSON object. Each expected key must be present, even if its value is `null`. Extra keys and trailing array items are allowed. Array order matters.
+
+The grader normalizes case and punctuation in text. For example, the order ID `"12-34"` matches the string `"1234"`. When one value is a number, the other must represent the same JSON number. The number `1234` matches `"1234"` and fails against `"12-34"`. Booleans, nulls, objects and arrays keep their JSON types.
+
 ## Test and visualize locally
 
 Use Make and uv to install the development group and run the same Ruff, ty, and pytest checks as CI. The Makefile uses `uv run --locked --group dev` for these tools.

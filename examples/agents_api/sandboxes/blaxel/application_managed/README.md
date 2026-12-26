@@ -20,7 +20,7 @@ uv run examples/agents_api/sandboxes/blaxel/application_managed/main.py
 Dependencies are declared inline. The script allows six minutes for setup and
 execution and attempts both cleanup operations on failure. The sandbox has a
 ten-minute TTL. If creation times out before returning a sandbox, check Blaxel
-for `agents-api-<last 12 characters of the printed session ID>` before retrying.
+for the name printed after `Creating sandbox` before retrying.
 
 For follow-up turns, keep both resources until the application is finished.
 Do not attach a provisioning webhook handler to these sessions.

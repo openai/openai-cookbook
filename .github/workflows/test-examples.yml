@@ -1,0 +1,179 @@
+name: Test Cookbook examples
+
+on:
+  # Recheck dependency resolution and offline behavior even during quiet weeks.
+  schedule:
+    - cron: '23 8 * * 2'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'examples/agents_sdk/security_scanners/**'
+      - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
+      - 'examples/partners/harness_aware_plugin_evals/**'
+      - 'examples/partners/temporal_agents_with_knowledge_graphs/**'
+      - 'articles/openai-harmony.md'
+      - 'examples/harmony_response_format/**'
+      - '.github/workflows/test-examples.yml'
+      - '.github/scripts/test_examples.sh'
+      - 'examples/audio/speaker_aware_meeting_intelligence/**'
+      - 'examples/audio/diarization/**'
+      - 'examples/agents_api/**'
+      - 'examples/agents_sdk/evidence_review/**'
+      - 'examples/agents_sdk/building_reliable_agents_memory_compaction.md'
+      - 'examples/agents_sdk/agent_improvement_loop.md'
+      - 'examples/agents_sdk/agent_improvement/**'
+      - 'examples/agents_sdk/context_personalization.md'
+      - 'examples/agents_sdk/context_personalization/**'
+      - 'examples/agents_sdk/deployment_manager/**'
+      - 'examples/agents_sdk/sandboxed-code-migration/**'
+      - 'examples/agents_sdk/test_agent_improvement_workspace.py'
+      - 'examples/agents_sdk/session_memory.md'
+      - 'examples/agents_sdk/session_memory/**'
+      - 'examples/audio/audio_understanding_voice_tuning.md'
+      - 'examples/audio/audio_understanding_voice_tuning_guide.md'
+      - 'examples/audio/audio_understanding_voice_tuning/**'
+      - 'examples/audio/duplex_voice_agent_evaluation/**'
+      - 'articles/sop_to_voice_agent_builder.md'
+      - 'examples/audio/sop_voice_workflows/**'
+      - 'examples/audio/transcription_migration/**'
+      - 'examples/migrating_from_whisper_to_gpt_transcribe.md'
+      - 'examples/chatgpt/daily_usage_limits/**'
+      - 'examples/partners/schemaflow_design_guide/**'
+      - 'examples/evaluation/**'
+      - 'examples/chatgpt/workspace_agents/**'
+      - 'examples/chatgpt/sharepoint_site_access/**'
+      - 'examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/**'
+      - 'examples/codex/Build_iterative_repair_loops_with_Codex.md'
+      - 'examples/codex/iterative_repair/**'
+      - 'images/codex_iterative_repair_loop.png'
+      - 'examples/codex/data/docs/**'
+      - 'examples/codex/goals/**'
+      - 'examples/codex/using_goals_in_codex.md'
+      - 'examples/codex/workflow_review/**'
+      - 'examples/codex/iterating-development-workflows-with-codex.md'
+      - 'examples/codex/code_modernization.md'
+      - 'examples/codex/reporting_parity/**'
+      - 'examples/codex/test_iterative_repair.py'
+      - 'examples/codex/prompting/**'
+      - 'examples/codex/codex_prompting_guide.md'
+      - 'examples/completions_usage_api/**'
+      - 'examples/completions_usage_api.md'
+      - 'examples/gpt_live_guardrails/**'
+      - 'examples/decisions/**'
+      - 'examples/evals/imagegen_evals/**'
+      - 'examples/Realtime_eval_guide.md'
+      - 'images/realtime_eval_page_*.png'
+      - 'examples/evals/realtime_evals/**'
+      - 'examples/multimodal/image_evals.md'
+      - 'images/base_woman.png'
+      - 'images/jacket.png'
+      - 'images/logo_generation_1.png'
+      - 'examples/multimodal/document_and_multimodal_understanding_tips.md'
+      - 'examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.md'
+      - 'examples/multimodal/floorplan/**'
+      - 'examples/multimodal/grounded_spatial_reasoning_layouts.md'
+      - 'examples/multimodal/images/**'
+      - 'examples/multimodal/document_understanding/**'
+      - 'examples/multimodal/transparent_assets/**'
+      - 'examples/prompting/personalities/**'
+      - 'examples/prompting/prompt_personalities.md'
+      - 'examples/csv_insights_skill/**'
+      - 'examples/skills_in_api.md'
+      - 'examples/test_skills_in_api.py'
+      - 'examples/partners/macro_evals_for_agentic_systems/**'
+      - 'images/3C_insurance_form.png'
+      - 'examples/agents_sdk/migrate-from-claude-agent-sdk/**'
+      - 'images/NotRealCorp_chart.png'
+      - 'examples/agent_optimization/**'
+      - 'examples/api_request_parallel_processor.py'
+      - 'examples/parallel_requests/**'
+      - 'examples/data/example_requests_to_parallel_process.jsonl'
+      - 'LICENSE'
+      - 'articles/per_run_spending_controller_responses_api.md'
+      - 'examples/responses/run_budget/**'
+      - 'images/per_run_spending_controller/**'
+
+permissions:
+  contents: read
+
+jobs:
+  # New advisories can affect scripts whose dependencies haven't changed.
+  inline-audit:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/dependency-review.yml
+
+  offline-tests:
+    name: Offline example tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install uv
+        run: 'python -m pip install --only-binary=:all: uv==0.14.0'
+      - name: Test the Harmony renderer
+        working-directory: examples/harmony_response_format
+        env:
+          TIKTOKEN_ENCODINGS_BASE: ${{ runner.temp }}/harmony-vocab
+        run: |
+          # Harmony checks the vocabulary hash and reads this file offline.
+          mkdir -p "$TIKTOKEN_ENCODINGS_BASE"
+          curl --fail --silent --show-error --retry 2 --max-time 45 \
+            https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken \
+            -o "$TIKTOKEN_ENCODINGS_BASE/o200k_base.tiktoken"
+          test -f test_weather.py
+          run_harmony() {
+            uv run --no-env-file --python 3.14 --isolated --with-requirements requirements.txt python "$@"
+          }
+          reply=$(run_harmony weather.py)
+          test "$reply" = 'The temperature in Tokyo is 20 degrees Celsius.'
+          run_harmony -m unittest discover -v
+          uv run --no-env-file --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 .
+          uv run --no-env-file --with ruff==0.17.8 ruff format --check .
+      - name: Check for FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Run offline suites
+        run: bash .github/scripts/test_examples.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build the Agents SDK Deployment Manager
+        working-directory: examples/agents_sdk/deployment_manager
+        run: |
+          make -j2 build
+          test -s dist/index.html
+      - name: Check the ChatGPT usage budget starter
+        working-directory: examples/chatgpt/daily_usage_limits
+        run: |
+          python scripts/package_starter.py --check
+          uv run --no-env-file --with ruff==0.17.8 ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
+          for script in src/*.mjs; do node --check "$script"; done
+          node --test test/*.test.mjs
+      - name: Grade the agent improvement demo locally
+        working-directory: examples/agents_sdk/agent_improvement
+        run: |
+          npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
+          uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --out outputs/ci > scores.json
+          jq -e '. == {"security-baseline": false, "security-candidate": true}' scores.json
+          grep -Fx -- '- Improved for security' outputs/ci/codex_handoff.md
+      - name: Replay the saved evaluation with the same Promptfoo install
+        working-directory: examples/evaluation/promptfoo_migration
+        run: |
+          python verify.py > replay.txt
+          grep -Fx 'Replay matched all 3 saved grades (2 passed).' replay.txt
+      - name: Rehearse the SchemaFlow example in a disposable database
+        run: |
+          example=examples/partners/schemaflow_design_guide
+          (cd "$example" && uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-ci)
+          bash "$example/check_fields.sh" "$example/out-ci/review.json"
+          bash "$example/check_postgres.sh" "$example/out-ci/review.sql"

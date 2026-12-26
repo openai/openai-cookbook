@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "daytona>=0.207.0",
+#     "daytona>=0.240.0,<1",
 # ]
 # ///
 

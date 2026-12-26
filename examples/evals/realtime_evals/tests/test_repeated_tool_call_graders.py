@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import sys
 from pathlib import Path
@@ -11,6 +13,7 @@ from shared.graders import (
     check_tool_call_names_correct,
     compute_tool_call_grade,
 )
+from shared.result_types import CrawlEvalResult
 
 
 def test_tool_name_grader_preserves_duplicate_call_count() -> None:
@@ -63,3 +66,35 @@ def test_compatibility_grade_reports_matching_repeated_call_arguments() -> None:
     assert result["tool_call_correctness"] == 0
     assert result["tool_call_arg_correctness"] == 1
     assert json.loads(result["pred_tool_call_arg"]) == {"order_id": "ORD-1001"}
+
+
+def test_repeated_calls_from_saved_result_use_first_matching_arguments() -> None:
+    calls = [
+        {"name": "lookup_order", "arguments": {"order_id": order, "attempt": attempt}}
+        for attempt, order in enumerate(["WRONG", "ORD-1001", "ORD-1001"], start=1)
+    ]
+    row = {
+        "input_audio_path": "input.wav",
+        "event_log_path": "events.jsonl",
+        "gt_tool_call": "lookup_order",
+        "gt_tool_call_arg": '{"order_id":"ORD-1001"}',
+        "tool_calls": json.dumps(calls),
+    }
+    saved = io.StringIO()
+    writer = csv.DictWriter(saved, fieldnames=list(row))
+    writer.writeheader()
+    writer.writerow(row)
+    saved.seek(0)
+    restored = CrawlEvalResult.from_csv_row(next(csv.DictReader(saved)))
+    expected = restored.expected_tool_call
+
+    assert check_tool_call_names_correct(restored.tool_calls, [expected.name] * 3)[0]
+    assert not check_tool_call_names_correct(restored.tool_calls, [expected.name] * 2)[
+        0
+    ]
+    grade = compute_tool_call_grade(
+        expected.name, expected.arguments_json, restored.tool_calls
+    )
+    assert grade["tool_call_correctness"] == 0
+    assert grade["tool_call_arg_correctness"] == 1
+    assert json.loads(grade["pred_tool_call_arg"]) == calls[1]["arguments"]

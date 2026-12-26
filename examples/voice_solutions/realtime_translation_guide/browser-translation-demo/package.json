@@ -4,12 +4,20 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": "^22.15.0 || ^24.0.0 || >=26.0.0"
   },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test test/*.test.js",
-    "smoke": "node scripts/smoke-realtime.mjs"
+    "setup:browser": "playwright-core install chromium --only-shell",
+    "test:browser": "node --test test/browser.mjs",
+    "smoke": "node scripts/smoke-realtime.mjs --live",
+    "lint": "biome lint --error-on-warnings src scripts test",
+    "verify": "npm run lint && npm test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "playwright-core": "1.66.0"
   }
 }

@@ -71,8 +71,8 @@ class ToolCallGrade:
 
 @dataclass(slots=True, frozen=True)
 class ResultArtifactPaths:
-    input_audio_path: Path
-    event_log_path: Path
+    input_audio_path: Path | None
+    event_log_path: Path | None
     output_audio_path: Path | None = None
     transcript_path: Path | None = None
     conversation_audio_path: Path | None = None
@@ -232,8 +232,8 @@ class SingleTurnEvalResult:
             "failure_stage": self.error_info.failure_stage,
             "error_type": self.error_info.error_type,
             "error_message": self.error_info.error_message,
-            "event_log_path": str(self.artifact_paths.event_log_path),
-            "input_audio_path": str(self.artifact_paths.input_audio_path),
+            "event_log_path": str(self.artifact_paths.event_log_path or ""),
+            "input_audio_path": str(self.artifact_paths.input_audio_path or ""),
             "output_audio_path": str(self.artifact_paths.output_audio_path or ""),
             "latency_first_audio_ms": self.latencies.first_audio_ms,
             "latency_first_text_ms": self.latencies.first_text_ms,

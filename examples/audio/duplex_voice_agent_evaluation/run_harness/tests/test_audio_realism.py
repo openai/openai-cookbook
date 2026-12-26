@@ -390,6 +390,20 @@ def test_background_wav_is_normalized_and_provenance_is_reported(tmp_path: Path)
     assert str(path) in str(queue.realism_metadata)
 
 
+@pytest.mark.parametrize("channels", [1, 2])
+def test_background_speech_rejects_missing_frames_before_resampling(tmp_path: Path, channels: int) -> None:
+    path = tmp_path / "background.wav"
+    with wave.open(str(path), "wb") as recording:
+        recording.setnchannels(channels)
+        recording.setsampwidth(2)
+        recording.setframerate(8_000)
+        recording.writeframes(bytes(100 * channels * 2))
+    path.write_bytes(path.read_bytes()[: -channels * 2])
+
+    with pytest.raises(ValueError, match="truncated.*background.wav"):
+        AudioRealismProcessor("background_speech", realism=AudioRealism(background_speech=path))
+
+
 def test_missing_background_recording_fails_clearly(tmp_path: Path) -> None:
     path = tmp_path / "missing.wav"
 

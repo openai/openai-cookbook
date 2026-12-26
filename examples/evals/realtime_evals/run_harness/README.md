@@ -1,66 +1,35 @@
-# Run Harness
+# Test a conversation with mock tools
 
-Model-simulated multi-turn eval harness for the Realtime API. This harness uses
-one realtime model as the user simulator (audio-only) and another realtime model
-as the assistant under test. It replays fixed chunking (VAD off), mocks tools
-from the simulation JSON, and records full traces.
+The [simulation index](data/simulations.csv) links to one JSON file per scenario. In the [first case](data/sim_cs_order_status.json), the caller asks about order `ORD-1001`. The assistant can call `get_order_status`. A local mock returns an order status and delivery estimate. No orders change.
 
-## What it does
-
-- Loads `run_harness/data/simulations.csv` with pandas.
-- Reads per-simulation JSON files defining scenario, simulator identity, tool mocks,
-  and LLM-as-judge grading criteria.
-- Generates user audio turns via a realtime simulator model (audio-only).
-- Streams user audio to the assistant in fixed-size chunks and commits manually.
-- Captures assistant audio/text, tool calls, tool outputs, and latencies.
-- Grades turn-level and trace-level criteria with an LLM-as-judge.
-- Writes `results.csv`, `summary.json`, and full trace logs under `run_harness/results/`.
-- Renders styled PNG plots under `run_harness/results/<run_id>/plots/` by default.
-
-## Files
-
-- `run_harness/run_realtime_evals.py`: Run harness script.
-- `run_harness/data/simulations.csv`: Index of simulation files.
-- `run_harness/data/sim_*.json`: Simulation definitions (this repo currently ships 3 examples).
-- `run_harness/results/<run_id>/events/*.jsonl`: Full event trace per simulation.
-- `run_harness/results/<run_id>/conversations/*.txt`: Human-readable transcript with tool calls.
-
-## Simulation definitions (high level)
-
-Each `sim_*.json` file defines:
-
-- **the scenario** (what the user is trying to do)
-- **tool mocks** (what each tool should return when called)
-- **judge rubric** (what should be graded per turn / overall)
-
-This lets you run repeatable multi-turn evals without needing live backend integrations.
-
-## How to run
-
-From repo root:
+Follow the [offline setup](../README.md#check-the-data-offline). Run the input check from `examples/evals/realtime_evals`.
 
 ```bash
-python run_harness/run_realtime_evals.py --max-examples 1
+uv run --locked --no-dev python shared/scripts/validate_eval_input.py --harness run
 ```
 
-Common options:
+Set `OPENAI_API_KEY` in your environment. This paid example uses two `gpt-realtime-2.1` sessions for AI-generated speech and `gpt-6.3-astra` for text grading. Use fictional or authorized scenarios. The models receive the prompts, dialogue, and relevant tool data. Limit both the number of cases and the number of turns.
 
-- `--data-csv`: Simulation index CSV.
-- `--model`: Alias for the assistant model under test.
-- `--assistant-model`: Realtime model under test (overrides `--model`).
-- `--simulator-model`: Realtime model used as the user.
-- `--system-prompt-file`: Alias for assistant system prompt file.
-- `--tools-file`: Alias for assistant tools file.
-- `--assistant-system-prompt-file`: Override assistant system prompt file (more specific).
-- `--assistant-tools-file`: Override tools file for the assistant (more specific).
-- `--simulator-system-prompt`: Override simulator system prompt (string).
-- `--chunk-ms`, `--sample-rate-hz`, `--real-time`.
-- `--max-turns`, `--max-examples`.
-- `--skip-plots`.
+Keep audio, transcripts, and traces private. Delete the generated run directory after you finish.
 
-Notes:
+```bash
+uv run --locked --no-dev python run_harness/run_realtime_evals.py --live --max-examples 1 --max-turns 3
+uv run --locked --no-dev python shared/scripts/validate_eval_output.py --harness run
+```
 
-- Temperature and max output tokens are intentionally not supported.
-- The simulator emits audio only. Transcripts are captured from audio deltas if available.
-- Tool outputs are mocked deterministically from each simulation JSON.
-- `results.csv` includes an `event_log_path` column pointing to the JSONL trace.
+## Check the outcome
+
+The scorecard counts each simulation once. If any turn fails to run or to receive a grade, the simulation counts as failed. The turn chart counts each row separately. Check the grades to see whether the caller achieved the goal.
+
+1. Open the printed directory under `run_harness/results/`. Check each row's `status` in `results.csv` before interpreting its scores.
+2. Compare the order ID in the first tool request with the scenario. Check the assistant's answer against the mock output. A caller can finish before the turn limit. A positive CSV `max_turns_override` replaces the scenario limit. The `--max-turns` flag can only lower the resulting limit.
+3. Read the turn grades and rationales. If a turn fails, the runner keeps earlier turns and their grades, marks the failed turn, and skips conversation grading. For a completed first scenario, the last row also has `goal_completion_grade` and `goal_completion_rationale`. These reflect the judge's assessment. Human review can catch problems that the rubric misses.
+4. Open `summary.json` for aggregate scores. See `simulation_settings` for each completed simulation's models, turn cap, and audio settings. When settings vary, the top-level fields retain the defaults for those settings.
+
+## Adapt a simulation
+
+Copy the CSV and scenario files into your own folder. Use matching, unique `simulation_id` values. Paths to simulation files are relative to the CSV. Relative prompt and tool paths inside the JSON start at `examples/evals/realtime_evals`. Use trusted local files. The caller and assistant use 24 kHz mono PCM16.
+
+Tell the simulated caller to reply with `END_CALL` alone once the goal is complete. The runner treats a sentence containing the marker as another turn, which can incur additional charges.
+
+Pass `--data-csv` with the new index. Use `--assistant-model`, `--simulator-model`, and `--judge-model` to select compatible models. A grader can specify its own model. The assistant accepts `--assistant-system-prompt-file` and `--assistant-tools-file` overrides. Keep the simulator, mocks, and rubric fixed when comparing two prompts. A turn can trigger up to four follow-up responses after mock tool calls.

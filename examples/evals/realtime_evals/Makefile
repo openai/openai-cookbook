@@ -10,11 +10,12 @@ PYTEST := $(VENV_DIR)/bin/pytest
 STREAMLIT := $(VENV_DIR)/bin/streamlit
 RUN_PYTHON := $(VENV_PYTHON)
 else
-RUFF := uv run --with ruff ruff
-MYPY := uv run --with mypy --with pandas-stubs --with types-seaborn --with types-tqdm mypy
-PYTEST := uv run --with pytest pytest
-STREAMLIT := uv run --with streamlit streamlit
-RUN_PYTHON := uv run python
+RUN_DEV := uv run --locked --group dev
+RUFF := $(RUN_DEV) ruff
+MYPY := $(RUN_DEV) mypy
+PYTEST := $(RUN_DEV) pytest
+STREAMLIT := $(RUN_DEV) streamlit
+RUN_PYTHON := uv run --locked python
 endif
 
 .PHONY: install streamlit format lint lint-fix typecheck test validate-input validate-output
@@ -26,10 +27,9 @@ RUN_DIR ?=
 install:
 ifeq ($(UV_BIN),)
 	$(PYTHON_BIN) -m venv $(VENV_DIR)
-	$(VENV_PYTHON) -m pip install -r requirements.txt -r requirements-dev.txt
+	$(VENV_PYTHON) -m pip install --require-hashes -r requirements-dev.txt
 else
-	uv venv $(VENV_DIR)
-	uv sync --group dev
+	uv sync --locked --group dev
 endif
 
 format:
@@ -48,7 +48,7 @@ test:
 	$(PYTEST)
 
 streamlit:
-	cd results_viewer && $(STREAMLIT) run app.py
+	$(STREAMLIT) run results_viewer/app.py --server.address 127.0.0.1 --server.headless true
 
 validate-input:
 	@test -n "$(HARNESS)" || (echo "HARNESS is required, e.g. make validate-input HARNESS=run" && exit 2)

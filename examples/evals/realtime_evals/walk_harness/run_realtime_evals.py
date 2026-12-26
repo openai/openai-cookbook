@@ -3,10 +3,7 @@
 Replay saved G.711 mu-law WAV audio deterministically with fixed chunking and
 manual turn commits (VAD off) to keep runs comparable.
 
-How to run:
-1) Generate audio (one-time): python walk_harness/generate_audio.py
-2) Run evals: python walk_harness/run_realtime_evals.py
-3) Quick check: python walk_harness/run_realtime_evals.py --max-examples 2
+Replay one bundled example with python walk_harness/run_realtime_evals.py --live --max-examples 1.
 """
 
 import argparse
@@ -14,7 +11,6 @@ import asyncio
 import json
 import struct
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, cast
 
@@ -31,20 +27,23 @@ if str(ROOT_DIR) not in sys.path:
 
 from shared.graders import compute_tool_call_grade
 from shared.metrics_utils import add_numeric_summaries, order_columns
-from shared.plotting_utils import build_realtime_eval_plots
 from shared.realtime_harness_utils import (
+    DEFAULT_REALTIME_MODEL,
     RealtimeResponseError,
     audio_format_config,
     collect_realtime_response,
+    create_run_dir,
     ensure_dir,
+    load_cases,
+    render_run_plots,
     stream_audio_to_connection,
     write_pcm16_wav,
 )
 from shared.result_types import (
+    EvalErrorInfo,
     ExpectedToolCall,
     OutputTokenUsage,
     ResultLatencies,
-    EvalErrorInfo,
     ToolCallGrade,
     ToolCallRecord,
     WalkEvalResult,
@@ -58,7 +57,7 @@ DEFAULT_RESULTS_DIR = ROOT_DIR / "walk_harness" / "results"
 DEFAULT_SYSTEM_PROMPT_PATH = SHARED_DIR / "system_prompt.txt"
 DEFAULT_TOOLS_PATH = SHARED_DIR / "tools.json"
 
-DEFAULT_MODEL = "gpt-realtime"
+DEFAULT_MODEL = DEFAULT_REALTIME_MODEL
 DEFAULT_VOICE = "marin"
 DEFAULT_CHUNK_MS = 20
 DEFAULT_SAMPLE_RATE_HZ = 8000
@@ -69,7 +68,14 @@ DEFAULT_OUTPUT_SAMPLE_RATE_HZ = 24000
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         description="Run realtime walk evals with saved-audio replay."
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        required=True,
+        help="Allow paid API calls. Use only synthetic or authorized inputs.",
     )
     parser.add_argument("--data-csv", type=Path, default=DEFAULT_DATA_CSV)
     parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR)
@@ -105,7 +111,19 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Skip rendering styled summary plots into results/<run_id>/plots/.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.chunk_ms <= 0:
+        parser.error("--chunk-ms must be positive.")
+    if args.max_examples < 0:
+        parser.error("--max-examples must be nonnegative.")
+    if (
+        args.input_audio_format != DEFAULT_INPUT_AUDIO_FORMAT
+        or args.sample_rate_hz != DEFAULT_SAMPLE_RATE_HZ
+        or args.output_audio_format != DEFAULT_OUTPUT_AUDIO_FORMAT
+        or args.output_sample_rate_hz != DEFAULT_OUTPUT_SAMPLE_RATE_HZ
+    ):
+        parser.error("Walk expects 8 kHz mu-law input and 24 kHz PCM16 output.")
+    return args
 
 
 def load_system_prompt(path: Path) -> str:
@@ -117,18 +135,11 @@ def load_tools(path: Path) -> List[Dict[str, Any]]:
 
 
 def load_dataset(path: Path) -> pd.DataFrame:
-    data = pd.read_csv(path)
-    required_columns = {
+    return load_cases(
+        path,
         "example_id",
-        "user_text",
-        "gt_tool_call",
-        "gt_tool_call_arg",
-        "audio_path",
-    }
-    missing = required_columns.difference(data.columns)
-    if missing:
-        raise ValueError(f"Missing required columns: {sorted(missing)}")
-    return data
+        {"user_text", "gt_tool_call", "gt_tool_call_arg", "audio_path"},
+    )
 
 
 def read_ulaw_wav(audio_path: Path, expected_sample_rate_hz: int) -> bytes:
@@ -179,7 +190,7 @@ def read_ulaw_wav(audio_path: Path, expected_sample_rate_hz: int) -> bytes:
 
     if not fmt_info:
         raise ValueError(f"Missing fmt chunk in {audio_path}")
-    if data_bytes is None:
+    if not data_bytes:
         raise ValueError(f"Missing data chunk in {audio_path}")
 
     if fmt_info["audio_format"] != 7:
@@ -199,10 +210,7 @@ def read_ulaw_wav(audio_path: Path, expected_sample_rate_hz: int) -> bytes:
 def resolve_audio_path(audio_path_value: str, dataset_path: Path) -> Path:
     if not audio_path_value:
         raise ValueError("audio_path is empty")
-    audio_path = Path(audio_path_value)
-    if not audio_path.is_absolute():
-        audio_path = dataset_path.parent / audio_path
-    return audio_path
+    return (dataset_path.parent / audio_path_value).absolute()
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
@@ -232,12 +240,7 @@ def build_failed_result(
         "" if bool(pd.isna(row["gt_tool_call_arg"])) else str(row["gt_tool_call_arg"])
     )
     audio_path_value = str(row.get("audio_path", "")).strip()
-    if audio_path_value:
-        audio_path = Path(audio_path_value)
-        if not audio_path.is_absolute():
-            audio_path = dataset_path.parent / audio_path
-    else:
-        audio_path = dataset_path.parent / "missing_audio.wav"
+    audio_path = resolve_audio_path(audio_path_value or "missing_audio.wav", dataset_path)
     event_log_path = events_dir / f"{example_id}.jsonl"
     return WalkEvalResult(
         example_id=example_id,
@@ -466,9 +469,8 @@ async def run_evals() -> None:
     if args.max_examples > 0:
         dataset = dataset.head(args.max_examples)
 
-    run_timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    run_name = args.run_name or run_timestamp
-    run_dir = args.results_dir / run_name
+    run_dir = create_run_dir(args.results_dir, args.run_name)
+    run_name = run_dir.name
     run_audio_dir = run_dir / "audio"
     run_events_dir = run_dir / "events"
     ensure_dir(run_audio_dir)
@@ -485,28 +487,29 @@ async def run_evals() -> None:
         "voice": args.voice,
     }
 
-    async_client = AsyncOpenAI()
-
     results: List[WalkEvalResult] = []
     total_examples = int(dataset.shape[0])
     print(f"Running walk evals: {total_examples} examples -> {run_dir}")
-    for _, row in tqdm(dataset.iterrows(), total=total_examples, desc="Walk evals"):
-        try:
-            result = await run_single_eval(
-                async_client,
-                row,
-                system_prompt,
-                tools,
-                run_audio_dir,
-                run_events_dir,
-                config,
-                args.data_csv,
-            )
-        except Exception as exc:
-            error_info = build_error_info(exc, "example_execution")
-            tqdm.write(f"[walk] example {row['example_id']} failed: {exc}")
-            result = build_failed_result(row, args.data_csv, run_events_dir, error_info)
-        results.append(result)
+    async with AsyncOpenAI() as async_client:
+        for _, row in tqdm(dataset.iterrows(), total=total_examples, desc="Walk evals"):
+            try:
+                result = await run_single_eval(
+                    async_client,
+                    row,
+                    system_prompt,
+                    tools,
+                    run_audio_dir,
+                    run_events_dir,
+                    config,
+                    args.data_csv,
+                )
+            except Exception as exc:
+                error_info = build_error_info(exc, "example_execution")
+                tqdm.write(f"[walk] example {row['example_id']} failed: {exc}")
+                result = build_failed_result(
+                    row, args.data_csv, run_events_dir, error_info
+                )
+            results.append(result)
 
     results_df = pd.DataFrame(
         [
@@ -543,14 +546,7 @@ async def run_evals() -> None:
     summary_dict = summary.to_flat_summary()
     summary_path.write_text(json.dumps(summary_dict, indent=2), encoding="utf-8")
     if not args.skip_plots:
-        plot_paths = build_realtime_eval_plots(
-            results=results_df,
-            summary=summary_dict,
-            output_dir=run_dir / "plots",
-            harness_label="walk harness",
-            run_name=run_name,
-        )
-        print(f"Wrote {len(plot_paths)} plot(s) to {run_dir / 'plots'}")
+        render_run_plots(results_df, summary_dict, run_dir, "walk harness")
     print(
         "Summary:"
         f" grade_mean={summary.grade_mean:.3f}"
@@ -558,6 +554,10 @@ async def run_evals() -> None:
         f" tool_call_arg_correctness_mean={summary.tool_call_arg_correctness_mean or 0:.3f}"
     )
     print(f"Wrote results to {run_dir}")
+    if (results_df["status"] != "ok").any():
+        raise SystemExit(
+            "At least one evaluation failed. Inspect the status and failure_stage columns."
+        )
 
 
 def main() -> None:

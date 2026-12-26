@@ -1,0 +1,1978 @@
+{
+  "label": "AMI EN2002a · 831–1311 s of the original recording",
+  "duration_seconds": 480,
+  "segments": [
+    {
+      "speaker": "FEO072",
+      "start": 0,
+      "end": 5.480000000000018,
+      "text": "it just develops I'm not aiming for anything Do we wanna aim for something"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 6.779999999999973,
+      "end": 7.850000000000023,
+      "text": "Um"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 10.509999999999991,
+      "end": 15.759999999999991,
+      "text": "I'm I'm pretty much getting there anyway to be honest It's not it's not gonna be a lot more work"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 13.909999999999968,
+      "end": 14.07000000000005,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 15.629999999999995,
+      "end": 25.32000000000005,
+      "text": "I guess it is I mean just to try it and I mean for us to to be able to do something that we can include with your thing so so eas yeah Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 23.58000000000004,
+      "end": 25.08000000000004,
+      "text": "Yeah Mm-hmm Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 23.700000000000045,
+      "end": 29.16999999999996,
+      "text": "Yeah that's what we need yeah Something just slightly more than just that on its own Yep"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 25.5,
+      "end": 25.82000000000005,
+      "text": "Oh"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 27.470000000000027,
+      "end": 27.850000000000023,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 27.539999999999964,
+      "end": 28.850000000000023,
+      "text": "Yeah so we can plug it in and"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 27.82000000000005,
+      "end": 33.73000000000002,
+      "text": "Yeah Yeah Just so see the integration works sort of between the different compo"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 34.120000000000005,
+      "end": 34.75,
+      "text": "Mm true"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 34.360000000000014,
+      "end": 35.41999999999996,
+      "text": "Yep definitely"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 35.84000000000003,
+      "end": 36.460000000000036,
+      "text": "Um"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 37.450000000000045,
+      "end": 37.889999999999986,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 37.879999999999995,
+      "end": 40.00999999999999,
+      "text": "So I guess that's what we need to aim for"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 39.940000000000055,
+      "end": 45.14999999999998,
+      "text": "I think that's kinda as well isn't it really Seeing it seeing it sort of start to do stuff rather than just be"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 41.77999999999997,
+      "end": 42.07000000000005,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 45.35000000000002,
+      "end": 46.47000000000003,
+      "text": "Oh right I see Hmm"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 46.66999999999996,
+      "end": 46.97000000000003,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 47.01999999999998,
+      "end": 48.210000000000036,
+      "text": "a prototype with a GUI"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 48.32000000000005,
+      "end": 57.66999999999996,
+      "text": "Yeah Well if I guess I mean that was probably our intention but we might not have written it down So I guess I know"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 55.41999999999996,
+      "end": 58.75999999999999,
+      "text": "Yeah yeah Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 56.360000000000014,
+      "end": 56.450000000000045,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 59.84000000000003,
+      "end": 60.200000000000045,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 60.97000000000003,
+      "end": 74.98000000000002,
+      "text": "Actually is the code accessible like the the GUI stuff that you've done yeah Like can we just like copy like the latest stuff out of your directory somewhere Or Like if we're gonna just try and like take a look or something try and just plug some stuff I think you can if"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 69.40999999999997,
+      "end": 74.23000000000002,
+      "text": "Um probably not I don't know can you access other people's"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 74.03999999999996,
+      "end": 76.85000000000002,
+      "text": "You can make it if you make it world readable then anybody can access it"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 76.32000000000005,
+      "end": 81.63999999999999,
+      "text": "Well if you just tell us the directory and just make the file readable then we c know the directory to get in then and just"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 79.50999999999999,
+      "end": 79.82000000000005,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 81.45000000000005,
+      "end": 86.35000000000002,
+      "text": "Yeah sure I don't know if it's readable at the moment but you can sure have a d have a look"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 82.62,
+      "end": 84.05999999999995,
+      "text": "That might be might be an idea"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 85.50999999999999,
+      "end": 89.14999999999998,
+      "text": "Yeah I think by default they are I think really Or"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 85.83000000000004,
+      "end": 94.44000000000005,
+      "text": "No uh i i it no they're not world-readable It not the default they're only default then only you can read them by default You can see them but you can't read them"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 87.33000000000004,
+      "end": 87.63,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 89.15999999999997,
+      "end": 89.5,
+      "text": "Alright"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 91.50999999999999,
+      "end": 93.21000000000004,
+      "text": "Yeah Okay"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 92.63,
+      "end": 93.22000000000003,
+      "text": "Alright"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 94.57000000000005,
+      "end": 101.41999999999996,
+      "text": "'Kay Right well I'll make that readable then Um so the directory is my number"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 94.64999999999998,
+      "end": 95.52999999999997,
+      "text": "Okay alright"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 96.86000000000001,
+      "end": 97.13,
+      "text": "Okay"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 96.99000000000001,
+      "end": 97.35000000000002,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 101.61000000000001,
+      "end": 105.26999999999998,
+      "text": "Or you could just email to us Okay yeah yeah okay right Yeah right okay"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 103.69000000000005,
+      "end": 115.76999999999998,
+      "text": "Well this is not difficult It's in all the emails Not O_ four O_ four five five five"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 105.41999999999996,
+      "end": 106.61000000000001,
+      "text": "What's your number"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 106.35000000000002,
+      "end": 106.78999999999996,
+      "text": "Okay"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 108.19000000000005,
+      "end": 112.74000000000001,
+      "text": "Yeah Yes"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 109.0,
+      "end": 110.35000000000002,
+      "text": "Okay your number"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 112.95000000000005,
+      "end": 113.34000000000003,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 117.51999999999998,
+      "end": 118.05999999999995,
+      "text": "six O_"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 118.80999999999995,
+      "end": 119.82000000000005,
+      "text": "Say that again O_ four"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 119.75999999999999,
+      "end": 121.53999999999996,
+      "text": "O_ four five five five six O_"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 121.96000000000004,
+      "end": 122.82000000000005,
+      "text": "And then it's"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 123.92999999999995,
+      "end": 127.32000000000005,
+      "text": "And then um there's a folder um N_L_S_S_D_"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 127.83000000000004,
+      "end": 128.39999999999998,
+      "text": "N_L_S_S_D_"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 128.53999999999996,
+      "end": 130.82000000000005,
+      "text": "and it's called the M_ browser"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 131.52999999999997,
+      "end": 133.76,
+      "text": "The M_ browser for meeting"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 132.72000000000003,
+      "end": 135.33000000000004,
+      "text": "Yes M_ for meeting"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 133.03999999999996,
+      "end": 135.05999999999995,
+      "text": "Lower case"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 135.05999999999995,
+      "end": 151.36,
+      "text": "Hope you hope you never have to look in my directory It's just pure chaos S Mine is serious chaos Files everywhere"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 136.58000000000004,
+      "end": 136.73000000000002,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 139.01,
+      "end": 144.86,
+      "text": "Really No I'm I'm extremely organised you see I've got folders for everything I love folders"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 144.61,
+      "end": 145.13,
+      "text": "Oh yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 150.48000000000002,
+      "end": 150.90999999999997,
+      "text": "Mm"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 153.87,
+      "end": 154.0,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 155.33000000000004,
+      "end": 155.73000000000002,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 155.52999999999997,
+      "end": 158.28999999999996,
+      "text": "Yep so that's me done Someone else wanna talk about their stuff"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 160.94000000000005,
+      "end": 163.73000000000002,
+      "text": "Don't all jump at once"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 163.49,
+      "end": 165.97000000000003,
+      "text": "I could tell you what I done in S_P_ two"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 165.87,
+      "end": 167.77999999999997,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 166.52999999999997,
+      "end": 168.13,
+      "text": "Right"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 168.98000000000002,
+      "end": 180.60000000000002,
+      "text": "Oh um I don't know I basi I s started like browsing a bit just like trying to see if there's anything out there to use s sort of um just"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 178.94000000000005,
+      "end": 179.17999999999995,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 180.40999999999997,
+      "end": 181.94000000000005,
+      "text": "W what where you doing again"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 181.89999999999998,
+      "end": 188.63,
+      "text": "Um all the searching stuff Like the the in inverted file stuff and um the next search query and all that Hmm"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 182.08000000000004,
+      "end": 193.75,
+      "text": "yeah searching yeah well yeah We're doing the Yeah yeah So it just found a tutorial but i inverted search in indexing but I haven't read it yet But"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 184.17999999999995,
+      "end": 185.02999999999997,
+      "text": "The search okay"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 184.79999999999995,
+      "end": 186.30999999999995,
+      "text": "Yeah what was on it"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 187.98000000000002,
+      "end": 188.30999999999995,
+      "text": "Okay"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 191.54999999999995,
+      "end": 200.49,
+      "text": "Yeah So you could probably just use that code like that was behind the question she asked him earlier Just You know the re-using code and stuff was just like okay good"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 193.27999999999997,
+      "end": 193.76,
+      "text": "Indexing"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 196.1400000000001,
+      "end": 198.01,
+      "text": "Yeah Yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 197.17000000000007,
+      "end": 197.75,
+      "text": "Oh"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 199.1099999999999,
+      "end": 201.3900000000001,
+      "text": "Oh right Oh that's pretty much there is it"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 199.96000000000004,
+      "end": 200.1199999999999,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 200.0,
+      "end": 202.43000000000006,
+      "text": "Oh you found some code for it For the inde"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 201.80999999999995,
+      "end": 210.49,
+      "text": "Yeah well I don't know if it's usable I uh can have a look th at it But but I found some code for like from a tutorial about i indexing Uh whatever Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 201.8699999999999,
+      "end": 202.70000000000005,
+      "text": "Um apparently"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 204.58999999999992,
+      "end": 206.8699999999999,
+      "text": "Yeah Yeah Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 204.82999999999993,
+      "end": 205.22000000000003,
+      "text": "Alright"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 206.96000000000004,
+      "end": 207.81999999999994,
+      "text": "Of making"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 208.76999999999998,
+      "end": 214.01999999999998,
+      "text": "Alright Cool cool So even if it doesn't work you can jiggery pokery around and make it work Y yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 209.71000000000004,
+      "end": 210.3900000000001,
+      "text": "Oh great"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 210.02999999999997,
+      "end": 210.26999999999998,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 213.22000000000003,
+      "end": 219.19000000000005,
+      "text": "Yeah probably We'll probably still have to do some other file manage while I don't know creation Messing around still though Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 213.57999999999993,
+      "end": 214.28999999999996,
+      "text": "Yeah yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 217.32999999999993,
+      "end": 221.19000000000005,
+      "text": "Yeah yeah All sorts of nonsense But yeah By the basics is uh oh okay that's good"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 219.6099999999999,
+      "end": 219.92000000000007,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 221.0,
+      "end": 221.44000000000005,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 221.1099999999999,
+      "end": 221.3699999999999,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 222.1400000000001,
+      "end": 222.91000000000008,
+      "text": "Yeah that's handy"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 223.08999999999992,
+      "end": 224.49,
+      "text": "Yeah Um"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 223.67000000000007,
+      "end": 225.80999999999995,
+      "text": "Um yeah I guess that's it"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 225.47000000000003,
+      "end": 227.01,
+      "text": "So you think it shouldn't be too difficult"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 229.17000000000007,
+      "end": 246.71000000000004,
+      "text": "I don't know Uh I'm I was a bit worried about when well when he talked about this with the mm file messing around with files I mean uh how much do we actually need to do Like extracting things from the X_M_L_ files and stuff to be able to do the indexing"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 245.04999999999995,
+      "end": 245.3499999999999,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 246.96000000000004,
+      "end": 251.53999999999996,
+      "text": "Oh I see Yeah You have to convert it to some sort of format I suppose"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 248.6199999999999,
+      "end": 249.04999999999995,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 251.6400000000001,
+      "end": 251.8499999999999,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 252.43000000000006,
+      "end": 272.6199999999999,
+      "text": "I've been trying to g write something to read the X_M_L_ and get rid of it And I can get rid of it but I'm having trouble putting it anywhere else So it will come up on the screen For the moment I haven't managed to put it into a vector or whatever in Java to play with it But I guess it's not very difficult Yeah in Java yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 261.52,
+      "end": 264.9000000000001,
+      "text": "Huh Okay Right"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 264.6099999999999,
+      "end": 265.1300000000001,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 268.6199999999999,
+      "end": 273.98,
+      "text": "Okay What are you writing in Java or yeah okay Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 270.18000000000006,
+      "end": 270.5,
+      "text": "Okay"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 272.9100000000001,
+      "end": 273.1300000000001,
+      "text": "Right"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 273.75,
+      "end": 274.05999999999995,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 275.43000000000006,
+      "end": 277.4100000000001,
+      "text": "you know a bunch about file things"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 275.73,
+      "end": 285.3800000000001,
+      "text": "I mean you should look at look have a look at the the browser code then because um you know they already extract for example transcripts Put it into a window at least"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 283.4000000000001,
+      "end": 286.5,
+      "text": "Yeah yeah I'm sure they do Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 287.4000000000001,
+      "end": 288.0,
+      "text": "Yeah it's good idea"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 288.4000000000001,
+      "end": 299.49,
+      "text": "Yeah Oh yeah I will I'm sure it's nothing difficult I'm sure I'm making a meal of it at the moment actually"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 302.94000000000005,
+      "end": 317.4100000000001,
+      "text": "Um yeah I guess I mean it was a good point you had that like collaborating with the file things I mean if you already started on on doing your stuff I guess we can"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 311.23,
+      "end": 311.55999999999995,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 314.72,
+      "end": 316.52,
+      "text": "Yeah yeah Absolutely yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 317.9000000000001,
+      "end": 319.25,
+      "text": "Should share as much as possible"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 319.22,
+      "end": 319.72,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 319.78,
+      "end": 321.03999999999996,
+      "text": "Mm-hmm libraries"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 321.75,
+      "end": 322.1199999999999,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 322.3800000000001,
+      "end": 325.3699999999999,
+      "text": "Yeah Should we I don't know"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 322.53999999999996,
+      "end": 322.71000000000004,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 327.28999999999996,
+      "end": 338.72,
+      "text": "meet up and see what we could do I mean I don't know see what you've done and see what we need when we know more of what we need maybe Or what do we need Yeah Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 333.6300000000001,
+      "end": 334.03,
+      "text": "Yep"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 333.72,
+      "end": 340.96000000000004,
+      "text": "Right Yeah Yeah Yeah exactly exactly So you're still working I see"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 336.28999999999996,
+      "end": 355.69000000000005,
+      "text": "Next week sometime yeah I actually haven't done anything this week 'cause this week's been manic But well whatever it was last week then The the the week as it as is rather than the proper week do you know what I mean Do you know that it's been all a bit manic the last m the last yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 342.6300000000001,
+      "end": 349.48,
+      "text": "Yes exactly same Yeah I mean betwe um I sup yeah Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 342.93000000000006,
+      "end": 344.5999999999999,
+      "text": "Yep Yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 344.26,
+      "end": 346.71000000000004,
+      "text": "What do you mean This week's only two days old"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 347.6400000000001,
+      "end": 349.4000000000001,
+      "text": "Well"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 347.93000000000006,
+      "end": 349.1600000000001,
+      "text": "Oh"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 353.1500000000001,
+      "end": 353.28999999999996,
+      "text": "Right"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 354.78,
+      "end": 358.8699999999999,
+      "text": "Well well you're in S_P_N_L_P_ and S_P_ two right So yeah Yeah that's where I'm at"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 357.21000000000004,
+      "end": 365.03,
+      "text": "Yeah that's right yeah And then we had to do an I_R_P_ whatever it was last week as well Which is only a page long but it's quite difficult to write a page"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 357.6199999999999,
+      "end": 357.8499999999999,
+      "text": "Yep"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 362.94000000000005,
+      "end": 363.0799999999999,
+      "text": "Hmm"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 365.51,
+      "end": 366.72,
+      "text": "Yeah Yeah oh yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 365.9000000000001,
+      "end": 370.8499999999999,
+      "text": "Yeah Oh that's complete rubbish anyway Never mind Just so stupid"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 366.96000000000004,
+      "end": 379.27,
+      "text": "More diffi it was it wasn't marked but it was I had to sit there and think about it for a bit which is a bit irritating Yeah but S_P_N_L_P_ Yeah"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 374.8599999999999,
+      "end": 376.01,
+      "text": "Yeah that's fun"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 378.31999999999994,
+      "end": 378.55999999999995,
+      "text": "Oh yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 378.97,
+      "end": 379.28,
+      "text": "Oh"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 380.1600000000001,
+      "end": 395.03999999999996,
+      "text": "Okay So Yeah I was thinking that we can probably get uh start attacking this seriously and then just um yeah hopefully have something by next week that we can sorta try integrating into the GUI Okay Think that should be possible"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 380.81999999999994,
+      "end": 381.31999999999994,
+      "text": "Um"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 383.1600000000001,
+      "end": 384.3499999999999,
+      "text": "Yeah we're gonna meet up"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 385.03999999999996,
+      "end": 385.26,
+      "text": "Yep"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 392.0899999999999,
+      "end": 392.45000000000005,
+      "text": "Mm-hmm"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 392.9100000000001,
+      "end": 393.18000000000006,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 394.0999999999999,
+      "end": 412.71000000000004,
+      "text": "Well ye the browser as I use it now or as uh you know it was there when I took it um uses the um the N_X_T_ search to get the data out of the out the files which I think is odd but I'm not quite sure how it works yet I don't quite understand it"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 394.21000000000004,
+      "end": 394.98,
+      "text": "'Cause it's now"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 405.97,
+      "end": 407.06999999999994,
+      "text": "Okay Why"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 413.8399999999999,
+      "end": 415.3399999999999,
+      "text": "So when it when it"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 416.3699999999999,
+      "end": 424.73,
+      "text": "To get the data i for example to get the summarisation data you have to search for I think the I_D_s or something Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 425.45000000000005,
+      "end": 428.51,
+      "text": "That's pretty bizarre isn't it Well I guess that's how it works They've got d"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 426.53999999999996,
+      "end": 427.0799999999999,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 430.6199999999999,
+      "end": 431.73,
+      "text": "That is pretty bizarre"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 432.72,
+      "end": 438.06999999999994,
+      "text": "So they don't you know they don't say look in that and that folder but they say search everything"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 436.18000000000006,
+      "end": 437.28,
+      "text": "Yeah yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 439.51,
+      "end": 440.28999999999996,
+      "text": "That is pretty bizarre"
+    },
+    {
+      "speaker": "MEE073",
+      "start": 441.77,
+      "end": 450.25,
+      "text": "Hmm Well they did say it wasn't the most efficient Very clearly yeah Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 443.48,
+      "end": 448.1600000000001,
+      "text": "Okay"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 446.54999999999995,
+      "end": 452.0,
+      "text": "Oh it does load up quite quickly So you know it's not too bad But you know you could have a look at them"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 449.4100000000001,
+      "end": 460.51,
+      "text": "Okay But it what what is it like a window where you have to wr write the search query Or is it just what's behind it So or how does it work then D Okay"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 458.1600000000001,
+      "end": 475.68000000000006,
+      "text": "No this is not the actual search This is just when you open what you know to load the transcript for example to find the transcript for a certain meeting it does does an N_X_T_ search for the string I don't know transcript or text or whatever"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 464.18000000000006,
+      "end": 464.4100000000001,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 465.98,
+      "end": 466.18000000000006,
+      "text": "Yeah"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 474.6700000000001,
+      "end": 474.8699999999999,
+      "text": "Wh"
+    },
+    {
+      "speaker": "FEO070",
+      "start": 475.04999999999995,
+      "end": 475.3399999999999,
+      "text": "Okay"
+    },
+    {
+      "speaker": "MEE071",
+      "start": 475.98,
+      "end": 480,
+      "text": "Four and it w it li it just has an open variable transparent s list"
+    },
+    {
+      "speaker": "FEO072",
+      "start": 479.69000000000005,
+      "end": 479.93000000000006,
+      "text": "Yeah"
+    }
+  ],
+  "diarization_segments": [
+    {
+      "speaker": "FEO072",
+      "start": 0,
+      "end": 5.480000000000018
+    },
+    {
+      "speaker": "MEE071",
+      "start": 6.779999999999973,
+      "end": 7.850000000000023
+    },
+    {
+      "speaker": "FEO072",
+      "start": 10.509999999999991,
+      "end": 15.759999999999991
+    },
+    {
+      "speaker": "MEE073",
+      "start": 13.909999999999968,
+      "end": 14.069999999999936
+    },
+    {
+      "speaker": "FEO070",
+      "start": 15.629999999999995,
+      "end": 25.32000000000005
+    },
+    {
+      "speaker": "MEE073",
+      "start": 23.58000000000004,
+      "end": 25.08000000000004
+    },
+    {
+      "speaker": "MEE071",
+      "start": 23.700000000000045,
+      "end": 29.170000000000073
+    },
+    {
+      "speaker": "FEO072",
+      "start": 25.5,
+      "end": 25.82000000000005
+    },
+    {
+      "speaker": "FEO072",
+      "start": 27.470000000000027,
+      "end": 27.850000000000023
+    },
+    {
+      "speaker": "MEE073",
+      "start": 27.539999999999964,
+      "end": 28.84999999999991
+    },
+    {
+      "speaker": "FEO070",
+      "start": 27.82000000000005,
+      "end": 33.73000000000002
+    },
+    {
+      "speaker": "FEO072",
+      "start": 34.120000000000005,
+      "end": 34.75
+    },
+    {
+      "speaker": "MEE071",
+      "start": 34.360000000000014,
+      "end": 35.41999999999996
+    },
+    {
+      "speaker": "FEO070",
+      "start": 35.84000000000003,
+      "end": 36.460000000000036
+    },
+    {
+      "speaker": "MEE073",
+      "start": 37.450000000000045,
+      "end": 37.8900000000001
+    },
+    {
+      "speaker": "FEO070",
+      "start": 37.879999999999995,
+      "end": 40.00999999999999
+    },
+    {
+      "speaker": "MEE071",
+      "start": 39.940000000000055,
+      "end": 45.15000000000009
+    },
+    {
+      "speaker": "FEO070",
+      "start": 41.77999999999997,
+      "end": 42.069999999999936
+    },
+    {
+      "speaker": "FEO072",
+      "start": 45.35000000000002,
+      "end": 46.47000000000003
+    },
+    {
+      "speaker": "MEE073",
+      "start": 46.66999999999996,
+      "end": 46.969999999999914
+    },
+    {
+      "speaker": "MEE071",
+      "start": 47.01999999999998,
+      "end": 48.210000000000036
+    },
+    {
+      "speaker": "FEO070",
+      "start": 48.32000000000005,
+      "end": 57.67000000000007
+    },
+    {
+      "speaker": "MEE071",
+      "start": 55.41999999999996,
+      "end": 58.75999999999999
+    },
+    {
+      "speaker": "MEE073",
+      "start": 56.360000000000014,
+      "end": 56.450000000000045
+    },
+    {
+      "speaker": "FEO070",
+      "start": 59.84000000000003,
+      "end": 60.200000000000045
+    },
+    {
+      "speaker": "MEE073",
+      "start": 60.97000000000003,
+      "end": 74.98000000000002
+    },
+    {
+      "speaker": "FEO072",
+      "start": 69.40999999999997,
+      "end": 74.23000000000002
+    },
+    {
+      "speaker": "MEE071",
+      "start": 74.03999999999996,
+      "end": 76.84999999999991
+    },
+    {
+      "speaker": "MEE073",
+      "start": 76.32000000000005,
+      "end": 81.6400000000001
+    },
+    {
+      "speaker": "MEE071",
+      "start": 79.50999999999999,
+      "end": 79.81999999999994
+    },
+    {
+      "speaker": "FEO072",
+      "start": 81.45000000000005,
+      "end": 86.35000000000002
+    },
+    {
+      "speaker": "MEE073",
+      "start": 82.62,
+      "end": 84.06000000000006
+    },
+    {
+      "speaker": "MEE073",
+      "start": 85.50999999999999,
+      "end": 89.14999999999998
+    },
+    {
+      "speaker": "MEE071",
+      "start": 85.83000000000004,
+      "end": 94.44000000000005
+    },
+    {
+      "speaker": "FEO070",
+      "start": 87.33000000000004,
+      "end": 87.63
+    },
+    {
+      "speaker": "FEO070",
+      "start": 89.15999999999997,
+      "end": 89.5
+    },
+    {
+      "speaker": "MEE073",
+      "start": 91.50999999999999,
+      "end": 93.21000000000004
+    },
+    {
+      "speaker": "FEO072",
+      "start": 92.63,
+      "end": 93.22000000000003
+    },
+    {
+      "speaker": "FEO072",
+      "start": 94.57000000000005,
+      "end": 101.42000000000007
+    },
+    {
+      "speaker": "MEE073",
+      "start": 94.64999999999998,
+      "end": 95.52999999999997
+    },
+    {
+      "speaker": "MEE073",
+      "start": 96.86000000000001,
+      "end": 97.13
+    },
+    {
+      "speaker": "MEE071",
+      "start": 96.99000000000001,
+      "end": 97.35000000000002
+    },
+    {
+      "speaker": "MEE073",
+      "start": 101.61000000000001,
+      "end": 105.26999999999998
+    },
+    {
+      "speaker": "FEO072",
+      "start": 103.69000000000005,
+      "end": 115.7700000000001
+    },
+    {
+      "speaker": "MEE071",
+      "start": 105.41999999999996,
+      "end": 106.61000000000001
+    },
+    {
+      "speaker": "MEE073",
+      "start": 106.35000000000002,
+      "end": 106.79000000000008
+    },
+    {
+      "speaker": "MEE073",
+      "start": 108.19000000000005,
+      "end": 112.74000000000001
+    },
+    {
+      "speaker": "MEE071",
+      "start": 109.0,
+      "end": 110.35000000000002
+    },
+    {
+      "speaker": "MEE071",
+      "start": 112.95000000000005,
+      "end": 113.34000000000003
+    },
+    {
+      "speaker": "FEO072",
+      "start": 117.51999999999998,
+      "end": 118.05999999999995
+    },
+    {
+      "speaker": "FEO070",
+      "start": 118.80999999999995,
+      "end": 119.81999999999994
+    },
+    {
+      "speaker": "FEO072",
+      "start": 119.75999999999999,
+      "end": 121.53999999999996
+    },
+    {
+      "speaker": "MEE071",
+      "start": 121.96000000000004,
+      "end": 122.82000000000005
+    },
+    {
+      "speaker": "FEO072",
+      "start": 123.92999999999995,
+      "end": 127.31999999999994
+    },
+    {
+      "speaker": "MEE071",
+      "start": 127.83000000000004,
+      "end": 128.4000000000001
+    },
+    {
+      "speaker": "FEO072",
+      "start": 128.53999999999996,
+      "end": 130.81999999999994
+    },
+    {
+      "speaker": "MEE071",
+      "start": 131.52999999999997,
+      "end": 133.76
+    },
+    {
+      "speaker": "FEO072",
+      "start": 132.72000000000003,
+      "end": 135.33000000000004
+    },
+    {
+      "speaker": "MEE073",
+      "start": 133.03999999999996,
+      "end": 135.05999999999995
+    },
+    {
+      "speaker": "MEE071",
+      "start": 135.05999999999995,
+      "end": 151.3599999999999
+    },
+    {
+      "speaker": "MEE073",
+      "start": 136.58000000000004,
+      "end": 136.73000000000002
+    },
+    {
+      "speaker": "FEO072",
+      "start": 139.01,
+      "end": 144.86
+    },
+    {
+      "speaker": "FEO070",
+      "start": 144.61,
+      "end": 145.13
+    },
+    {
+      "speaker": "FEO070",
+      "start": 150.48000000000002,
+      "end": 150.90999999999997
+    },
+    {
+      "speaker": "MEE073",
+      "start": 153.87,
+      "end": 154.0
+    },
+    {
+      "speaker": "FEO070",
+      "start": 155.33000000000004,
+      "end": 155.73000000000002
+    },
+    {
+      "speaker": "FEO072",
+      "start": 155.52999999999997,
+      "end": 158.28999999999996
+    },
+    {
+      "speaker": "MEE071",
+      "start": 160.94000000000005,
+      "end": 163.73000000000002
+    },
+    {
+      "speaker": "FEO070",
+      "start": 163.49,
+      "end": 165.97000000000003
+    },
+    {
+      "speaker": "MEE071",
+      "start": 165.87,
+      "end": 167.77999999999997
+    },
+    {
+      "speaker": "MEE073",
+      "start": 166.52999999999997,
+      "end": 168.13
+    },
+    {
+      "speaker": "FEO070",
+      "start": 168.98000000000002,
+      "end": 180.60000000000002
+    },
+    {
+      "speaker": "FEO072",
+      "start": 178.94000000000005,
+      "end": 179.18000000000006
+    },
+    {
+      "speaker": "FEO072",
+      "start": 180.40999999999997,
+      "end": 181.93999999999994
+    },
+    {
+      "speaker": "MEE073",
+      "start": 181.89999999999998,
+      "end": 188.63
+    },
+    {
+      "speaker": "FEO070",
+      "start": 182.08000000000004,
+      "end": 193.75
+    },
+    {
+      "speaker": "FEO072",
+      "start": 184.17999999999995,
+      "end": 185.02999999999997
+    },
+    {
+      "speaker": "MEE071",
+      "start": 184.79999999999995,
+      "end": 186.30999999999995
+    },
+    {
+      "speaker": "FEO072",
+      "start": 187.98000000000002,
+      "end": 188.31000000000006
+    },
+    {
+      "speaker": "MEE073",
+      "start": 191.54999999999995,
+      "end": 200.49
+    },
+    {
+      "speaker": "FEO072",
+      "start": 193.27999999999997,
+      "end": 193.76
+    },
+    {
+      "speaker": "FEO070",
+      "start": 196.1400000000001,
+      "end": 198.01
+    },
+    {
+      "speaker": "FEO072",
+      "start": 197.17000000000007,
+      "end": 197.75
+    },
+    {
+      "speaker": "FEO072",
+      "start": 199.1099999999999,
+      "end": 201.38999999999987
+    },
+    {
+      "speaker": "FEO070",
+      "start": 199.96000000000004,
+      "end": 200.12000000000012
+    },
+    {
+      "speaker": "MEE071",
+      "start": 200.0,
+      "end": 202.43000000000006
+    },
+    {
+      "speaker": "FEO070",
+      "start": 201.80999999999995,
+      "end": 210.49
+    },
+    {
+      "speaker": "MEE073",
+      "start": 201.8699999999999,
+      "end": 202.69999999999982
+    },
+    {
+      "speaker": "MEE073",
+      "start": 204.58999999999992,
+      "end": 206.8699999999999
+    },
+    {
+      "speaker": "MEE071",
+      "start": 204.82999999999993,
+      "end": 205.22000000000003
+    },
+    {
+      "speaker": "FEO072",
+      "start": 206.96000000000004,
+      "end": 207.81999999999994
+    },
+    {
+      "speaker": "MEE071",
+      "start": 208.76999999999998,
+      "end": 214.01999999999998
+    },
+    {
+      "speaker": "FEO072",
+      "start": 209.71000000000004,
+      "end": 210.3900000000001
+    },
+    {
+      "speaker": "MEE073",
+      "start": 210.02999999999997,
+      "end": 210.26999999999998
+    },
+    {
+      "speaker": "MEE073",
+      "start": 213.22000000000003,
+      "end": 219.19000000000005
+    },
+    {
+      "speaker": "FEO070",
+      "start": 213.57999999999993,
+      "end": 214.28999999999996
+    },
+    {
+      "speaker": "MEE071",
+      "start": 217.32999999999993,
+      "end": 221.18999999999983
+    },
+    {
+      "speaker": "FEO070",
+      "start": 219.6099999999999,
+      "end": 219.91999999999985
+    },
+    {
+      "speaker": "FEO070",
+      "start": 221.0,
+      "end": 221.44000000000005
+    },
+    {
+      "speaker": "MEE073",
+      "start": 221.1099999999999,
+      "end": 221.3699999999999
+    },
+    {
+      "speaker": "FEO072",
+      "start": 222.1400000000001,
+      "end": 222.91000000000008
+    },
+    {
+      "speaker": "MEE073",
+      "start": 223.08999999999992,
+      "end": 224.49
+    },
+    {
+      "speaker": "FEO070",
+      "start": 223.67000000000007,
+      "end": 225.81000000000017
+    },
+    {
+      "speaker": "FEO072",
+      "start": 225.47000000000003,
+      "end": 227.01
+    },
+    {
+      "speaker": "FEO070",
+      "start": 229.17000000000007,
+      "end": 246.71000000000004
+    },
+    {
+      "speaker": "MEE073",
+      "start": 245.04999999999995,
+      "end": 245.3499999999999
+    },
+    {
+      "speaker": "FEO072",
+      "start": 246.96000000000004,
+      "end": 251.53999999999996
+    },
+    {
+      "speaker": "MEE071",
+      "start": 248.6199999999999,
+      "end": 249.04999999999995
+    },
+    {
+      "speaker": "MEE073",
+      "start": 251.6400000000001,
+      "end": 251.85000000000014
+    },
+    {
+      "speaker": "MEE071",
+      "start": 252.43000000000006,
+      "end": 272.6200000000001
+    },
+    {
+      "speaker": "MEE073",
+      "start": 261.52,
+      "end": 264.9000000000001
+    },
+    {
+      "speaker": "FEO070",
+      "start": 264.6099999999999,
+      "end": 265.1299999999999
+    },
+    {
+      "speaker": "FEO070",
+      "start": 268.6199999999999,
+      "end": 273.9799999999998
+    },
+    {
+      "speaker": "MEE073",
+      "start": 270.18000000000006,
+      "end": 270.5
+    },
+    {
+      "speaker": "MEE073",
+      "start": 272.9100000000001,
+      "end": 273.1300000000001
+    },
+    {
+      "speaker": "MEE071",
+      "start": 273.75,
+      "end": 274.05999999999995
+    },
+    {
+      "speaker": "FEO070",
+      "start": 275.43000000000006,
+      "end": 277.4100000000001
+    },
+    {
+      "speaker": "FEO072",
+      "start": 275.73,
+      "end": 285.3800000000001
+    },
+    {
+      "speaker": "MEE071",
+      "start": 283.4000000000001,
+      "end": 286.5
+    },
+    {
+      "speaker": "MEE073",
+      "start": 287.4000000000001,
+      "end": 288.0
+    },
+    {
+      "speaker": "MEE071",
+      "start": 288.4000000000001,
+      "end": 299.49
+    },
+    {
+      "speaker": "FEO070",
+      "start": 302.94000000000005,
+      "end": 317.4100000000001
+    },
+    {
+      "speaker": "MEE073",
+      "start": 311.23,
+      "end": 311.55999999999995
+    },
+    {
+      "speaker": "MEE071",
+      "start": 314.72,
+      "end": 316.52
+    },
+    {
+      "speaker": "MEE071",
+      "start": 317.9000000000001,
+      "end": 319.25
+    },
+    {
+      "speaker": "FEO070",
+      "start": 319.22,
+      "end": 319.72
+    },
+    {
+      "speaker": "MEE073",
+      "start": 319.78,
+      "end": 321.03999999999996
+    },
+    {
+      "speaker": "MEE071",
+      "start": 321.75,
+      "end": 322.1199999999999
+    },
+    {
+      "speaker": "FEO070",
+      "start": 322.3800000000001,
+      "end": 325.3700000000001
+    },
+    {
+      "speaker": "MEE073",
+      "start": 322.53999999999996,
+      "end": 322.71000000000004
+    },
+    {
+      "speaker": "FEO070",
+      "start": 327.28999999999996,
+      "end": 338.72
+    },
+    {
+      "speaker": "MEE071",
+      "start": 333.6300000000001,
+      "end": 334.0300000000002
+    },
+    {
+      "speaker": "MEE073",
+      "start": 333.72,
+      "end": 340.96000000000004
+    },
+    {
+      "speaker": "MEE071",
+      "start": 336.28999999999996,
+      "end": 355.69000000000005
+    },
+    {
+      "speaker": "MEE073",
+      "start": 342.6300000000001,
+      "end": 349.48
+    },
+    {
+      "speaker": "FEO070",
+      "start": 342.93000000000006,
+      "end": 344.60000000000014
+    },
+    {
+      "speaker": "FEO072",
+      "start": 344.26,
+      "end": 346.71000000000004
+    },
+    {
+      "speaker": "FEO070",
+      "start": 347.6400000000001,
+      "end": 349.4000000000001
+    },
+    {
+      "speaker": "FEO072",
+      "start": 347.93000000000006,
+      "end": 349.1600000000001
+    },
+    {
+      "speaker": "MEE073",
+      "start": 353.1500000000001,
+      "end": 353.2900000000002
+    },
+    {
+      "speaker": "MEE073",
+      "start": 354.78,
+      "end": 358.8699999999999
+    },
+    {
+      "speaker": "MEE071",
+      "start": 357.21000000000004,
+      "end": 365.03
+    },
+    {
+      "speaker": "FEO070",
+      "start": 357.6199999999999,
+      "end": 357.8499999999999
+    },
+    {
+      "speaker": "MEE073",
+      "start": 362.94000000000005,
+      "end": 363.08000000000015
+    },
+    {
+      "speaker": "MEE073",
+      "start": 365.51,
+      "end": 366.72
+    },
+    {
+      "speaker": "FEO072",
+      "start": 365.9000000000001,
+      "end": 370.85000000000014
+    },
+    {
+      "speaker": "MEE071",
+      "start": 366.96000000000004,
+      "end": 379.27
+    },
+    {
+      "speaker": "MEE073",
+      "start": 374.8599999999999,
+      "end": 376.01
+    },
+    {
+      "speaker": "MEE073",
+      "start": 378.31999999999994,
+      "end": 378.55999999999995
+    },
+    {
+      "speaker": "FEO070",
+      "start": 378.97,
+      "end": 379.28
+    },
+    {
+      "speaker": "MEE073",
+      "start": 380.1600000000001,
+      "end": 395.0400000000002
+    },
+    {
+      "speaker": "FEO070",
+      "start": 380.81999999999994,
+      "end": 381.31999999999994
+    },
+    {
+      "speaker": "FEO070",
+      "start": 383.1600000000001,
+      "end": 384.35000000000014
+    },
+    {
+      "speaker": "MEE071",
+      "start": 385.03999999999996,
+      "end": 385.26
+    },
+    {
+      "speaker": "FEO072",
+      "start": 392.0899999999999,
+      "end": 392.4499999999998
+    },
+    {
+      "speaker": "FEO070",
+      "start": 392.9100000000001,
+      "end": 393.18000000000006
+    },
+    {
+      "speaker": "FEO072",
+      "start": 394.0999999999999,
+      "end": 412.7099999999998
+    },
+    {
+      "speaker": "FEO070",
+      "start": 394.21000000000004,
+      "end": 394.98
+    },
+    {
+      "speaker": "MEE073",
+      "start": 405.97,
+      "end": 407.06999999999994
+    },
+    {
+      "speaker": "MEE071",
+      "start": 413.8399999999999,
+      "end": 415.3399999999999
+    },
+    {
+      "speaker": "FEO072",
+      "start": 416.3699999999999,
+      "end": 424.7299999999998
+    },
+    {
+      "speaker": "MEE071",
+      "start": 425.45000000000005,
+      "end": 428.51
+    },
+    {
+      "speaker": "FEO072",
+      "start": 426.53999999999996,
+      "end": 427.0799999999999
+    },
+    {
+      "speaker": "MEE071",
+      "start": 430.6199999999999,
+      "end": 431.7299999999998
+    },
+    {
+      "speaker": "FEO072",
+      "start": 432.72,
+      "end": 438.06999999999994
+    },
+    {
+      "speaker": "MEE071",
+      "start": 436.18000000000006,
+      "end": 437.28
+    },
+    {
+      "speaker": "MEE071",
+      "start": 439.51,
+      "end": 440.28999999999996
+    },
+    {
+      "speaker": "MEE073",
+      "start": 441.77,
+      "end": 450.25
+    },
+    {
+      "speaker": "FEO070",
+      "start": 443.48,
+      "end": 448.1600000000001
+    },
+    {
+      "speaker": "FEO072",
+      "start": 446.54999999999995,
+      "end": 452.0
+    },
+    {
+      "speaker": "FEO070",
+      "start": 449.4100000000001,
+      "end": 460.51
+    },
+    {
+      "speaker": "FEO072",
+      "start": 458.1600000000001,
+      "end": 475.68000000000006
+    },
+    {
+      "speaker": "FEO070",
+      "start": 464.18000000000006,
+      "end": 464.4100000000001
+    },
+    {
+      "speaker": "FEO070",
+      "start": 465.98,
+      "end": 466.18000000000006
+    },
+    {
+      "speaker": "MEE071",
+      "start": 474.6700000000001,
+      "end": 474.8700000000001
+    },
+    {
+      "speaker": "FEO070",
+      "start": 475.04999999999995,
+      "end": 475.3399999999999
+    },
+    {
+      "speaker": "MEE071",
+      "start": 475.98,
+      "end": 480
+    },
+    {
+      "speaker": "FEO072",
+      "start": 479.69000000000005,
+      "end": 479.93000000000006
+    }
+  ],
+  "source": {
+    "kind": "AMI human word and utterance XML plus supplied reference RTTM",
+    "meeting": "EN2002a",
+    "original_start_seconds": 831,
+    "original_end_seconds": 1311,
+    "annotations_sha256": "b56e5babb2496b8795deeeda7e71178d7fbc9963f94276cf2a3f4b56ebbc9f9d",
+    "rttm_sha256": "a93919ae5f18e476614b7e5a2713c4dc6bba23e95149fba18dbe68602b13ee40",
+    "uem_sha256": "3126782a9c64efc2ed2919b8c9e1666a6254b1abedf6279de9512829472244d1",
+    "untimed_lexical_words_in_whole_meeting_excluded": 0,
+    "boundary_words": "Words intersecting the requested span are retained in full.",
+    "scoring_span": "Full cropped span, verified inside the supplied corpus UEM region."
+  }
+}

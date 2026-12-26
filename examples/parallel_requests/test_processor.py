@@ -1,0 +1,558 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "aiohttp==3.14.5",
+#     "tiktoken==0.14.0",
+# ]
+# ///
+
+"""Run with uv run --no-env-file examples/parallel_requests/test_processor.py."""
+
+import asyncio
+import io
+import json
+import logging
+import os
+import sys
+import tempfile
+import unittest
+from contextlib import asynccontextmanager, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from aiohttp import ClientSession
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import api_request_parallel_processor as processor
+
+SAMPLE = (
+    Path(__file__).resolve().parents[1]
+    / "data"
+    / "example_requests_to_parallel_process.jsonl"
+)
+OK = {"data": [{"embedding": [0.25]}]}
+LIMITED = {"error": {"code": "rate_limit_exceeded"}}
+
+
+@asynccontextmanager
+async def response(status=200, data=OK, headers=None, *, read_error=None):
+    yield SimpleNamespace(
+        status=status,
+        headers=headers or {},
+        json=AsyncMock(return_value=data, side_effect=read_error),
+    )
+
+
+class InputTests(unittest.TestCase):
+    def setUp(self):
+        # One character per token keeps these tests independent of tokenizer downloads.
+        self.enterContext(
+            patch.object(
+                processor.tiktoken,
+                "get_encoding",
+                return_value=SimpleNamespace(encode_ordinary=list),
+            )
+        )
+
+    def test_embeddings_and_token_id_batches(self):
+        for value, expected in [
+            ("abc", 3),
+            (["abc", "d"], 4),
+            ([0, 1], 2),
+            ([[5], [6, 7]], 3),
+        ]:
+            with self.subTest(value=value):
+                self.assertEqual(
+                    processor.num_tokens_consumed_from_request(
+                        {"input": value}, "embeddings", "stub"
+                    ),
+                    expected,
+                )
+        for value in ["", [""], [], [-1], [True], [[1], "two"], [1, "two"]]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                processor.num_tokens_consumed_from_request(
+                    {"input": value}, "embeddings", "stub"
+                )
+
+    def test_generation_reserves_requested_output_per_choice_and_prompt(self):
+        row = {
+            "messages": [{"role": "user", "content": "hello"}],
+            "max_completion_tokens": 1024,
+            "n": 2,
+        }
+        count = processor.num_tokens_consumed_from_request(
+            row, "chat/completions", "stub"
+        )
+        self.assertEqual(count, 2 + 4 + 4 + 5 + 2048)
+        for explicit in [
+            {"response_format": {"type": "text"}},
+            {"response_format": {"type": "json_object"}},
+            {"modalities": ["text"]},
+        ]:
+            with self.subTest(explicit=explicit):
+                self.assertEqual(
+                    processor.num_tokens_consumed_from_request(
+                        row | explicit, "chat/completions", "stub"
+                    ),
+                    count,
+                )
+        legacy = {"prompt": ["a", "bc"], "best_of": 3, "max_tokens": 20}
+        self.assertEqual(
+            processor.num_tokens_consumed_from_request(legacy, "completions", "stub"),
+            123,
+        )
+        for key in [
+            {"max_completion_tokens": None},
+            {"stream": True},
+            {"tools": []},
+            {"web_search_options": {"search_context_size": "high"}},
+            {"model": "gpt-5-search-api"},
+            {"response_format": {"type": "json_schema"}},
+            {"modalities": ["text", "audio"]},
+            {"messages": [{"role": "user", "content": [{}]}]},
+        ]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                processor.num_tokens_consumed_from_request(
+                    row | key, "chat/completions", "stub"
+                )
+
+    def test_zero_output_for_legacy_prompt_scoring(self):
+        estimate = processor.num_tokens_consumed_from_request
+        job = {"prompt": "abc", "echo": True, "logprobs": 1, "max_tokens": 0}
+        self.assertEqual(estimate(job, "completions", "stub"), 3)
+        for invalid in ({"max_tokens": False}, {"max_tokens": -1}, {"echo": False}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                estimate(job | invalid, "completions", "stub")
+
+    def test_completion_suffix_counts_once_per_prompt(self):
+        estimate = processor.num_tokens_consumed_from_request
+        job = {"prompt": ["x", "y"], "max_tokens": 1, "suffix": "z" * 2000}
+        self.assertEqual(estimate(job, "completions", "stub"), 4004)
+
+    def test_url_and_credential_selection(self):
+        parse = processor.api_endpoint_from_url
+        self.assertEqual(
+            parse(processor.DEFAULT_URL + "?note=chat/completions"), "embeddings"
+        )
+        azure = "https://tenant.openai.azure.com/openai/deployments/demo/chat/completions?api-version=test"
+        self.assertEqual(parse(azure), "chat/completions")
+        with patch.dict(
+            os.environ,
+            {"OPENAI_API_KEY": "test", "AZURE_OPENAI_API_KEY": "other"},
+            clear=True,
+        ):
+            self.assertEqual(
+                processor.request_headers(processor.DEFAULT_URL, None),
+                {"Authorization": "Bearer test"},
+            )
+            self.assertEqual(
+                processor.request_headers(azure, None), {"api-key": "other"}
+            )
+            for host in [
+                "api.openai.com.example.org",
+                "example.org",
+                "api.openai.com:444",
+            ]:
+                with self.subTest(host=host), self.assertRaises(ValueError):
+                    processor.request_headers(f"https://{host}/v1/embeddings", None)
+        for url in [
+            "http://api.openai.com/v1/embeddings",
+            "https://example.com",
+            "https://api.openai.com@other.example/v1/embeddings",
+            processor.DEFAULT_URL + "#ignored",
+        ]:
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                parse(url)
+
+    def test_delays_use_milliseconds_seconds_http_date_and_bounded_fallback(self):
+        delay = processor.retry_delay
+        self.assertEqual(delay({"retry-after-ms": "500", "Retry-After": "9"}, 0), 0.5)
+        self.assertEqual(delay({"retry-after-ms": "nan", "Retry-After": "5"}, 0), 5)
+        with patch.object(processor.time, "time", return_value=1):
+            self.assertEqual(
+                delay({"Retry-After": "Thu, 01 Jan 1970 00:00:11 GMT"}, 0), 10
+            )
+        self.assertTrue(0 < delay({"Retry-After": "invalid"}, 10000) <= 32)
+
+
+class FileTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.input = folder / "input"
+        self.output = folder / "output"
+        self.input.write_text('{"model":"test","input":"hello"}\n', encoding="utf-8")
+        self.enterContext(
+            patch.object(
+                processor.tiktoken,
+                "get_encoding",
+                return_value=SimpleNamespace(encode_ordinary=list),
+            )
+        )
+        self.client = self.enterContext(
+            patch.object(processor.aiohttp, "ClientSession")
+        )
+        self.post = MagicMock()
+        self.client.return_value.__aenter__.return_value.post = self.post
+        self.post.side_effect = lambda *args, **kwargs: response()
+        self.opts = dict(
+            requests_filepath=self.input,
+            save_filepath=self.output,
+            request_url=processor.DEFAULT_URL,
+            api_key="test",
+            max_requests_per_minute=1000,
+            max_tokens_per_minute=10000,
+            token_encoding_name=processor.DEFAULT_ENCODING,
+            max_attempts=3,
+            logging_level=logging.WARNING,
+        )
+
+    async def process(self, **options):
+        async with asyncio.timeout(3):
+            return await processor.process_api_requests_from_file(
+                **(self.opts | options)
+            )
+
+    def results(self):
+        return [
+            json.loads(line)
+            for line in self.output.read_text(encoding="utf-8").splitlines()
+        ]
+
+    async def test_dry_run_checks_bundled_data_without_client_or_output(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            await self.process(requests_filepath=SAMPLE, dry_run=True, api_key=None)
+        self.assertIn("3 requests", buf.getvalue())
+        self.assertFalse(self.output.exists())
+        self.client.assert_not_called()
+        self.assertEqual(
+            [json.loads(line)["model"] for line in SAMPLE.read_text().splitlines()],
+            ["text-embedding-3-small"] * 3,
+        )
+
+    async def test_empty_explicit_key_does_not_use_the_environment(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "other-project"}):
+            with self.assertRaises(ValueError):
+                await self.process(api_key="")
+            self.client.assert_not_called()
+            self.assertFalse(self.output.exists())
+            await self.process(api_key=None)
+            self.assertEqual(
+                self.client.call_args.kwargs["headers"],
+                {"Authorization": "Bearer other-project"},
+            )
+
+    async def test_slow_chat_response_is_saved_without_replaying(self):
+        row = {
+            "model": "test",
+            "messages": [{"role": "user", "content": "hello"}],
+            "max_completion_tokens": 100,
+        }
+        reply = {"choices": [{"message": {"content": "hi"}}]}
+        self.input.write_text(json.dumps(row) + "\n", encoding="utf-8")
+
+        def slow_post(session, url, **kwargs):
+            # Simulate 90 seconds to first headers using the effective timeout.
+            timeout = kwargs.get("timeout", session.timeout)
+            if any(
+                limit and limit < 90 for limit in (timeout.total, timeout.sock_read)
+            ):
+                raise TimeoutError
+            return response(data=reply)
+
+        self.client.side_effect = ClientSession
+        with (
+            patch.object(
+                ClientSession, "post", autospec=True, side_effect=slow_post
+            ) as post,
+            patch.object(processor, "retry_delay", return_value=0),
+        ):
+            failures = await self.process(
+                request_url="https://api.openai.com/v1/chat/completions"
+            )
+        post.assert_called_once()
+        self.assertEqual(failures, 0)
+        self.assertEqual(self.results(), [[row, reply]])
+
+    async def test_rejects_limits_or_oversize_before_dispatch(self):
+        for option in [
+            {"max_requests_per_minute": float("inf")},
+            {"max_tokens_per_minute": 0},
+            {"max_requests_per_minute": 0.5},
+            {"max_tokens_per_minute": float("nan")},
+            {"max_attempts": 0},
+            {"concurrency": 0},
+            {"concurrency": 65},
+        ]:
+            with self.subTest(option=option), self.assertRaises(ValueError):
+                await self.process(**option)
+        with self.assertRaisesRegex(ValueError, "Line 1 needs 5 tokens"):
+            await self.process(max_tokens_per_minute=4)
+        self.post.assert_not_called()
+
+    async def test_input_diagnostics_omit_contents_and_use_physical_lines(self):
+        self.input.write_bytes(
+            b'{"model":"test","input":"ok"}\n{"input": "private\xff"}\n'
+        )
+        with self.assertRaisesRegex(ValueError, "line 2") as error:
+            await self.process(dry_run=True)
+        self.assertNotIn("private", str(error.exception))
+        self.client.assert_not_called()
+
+    async def test_metadata_stays_local_even_when_empty(self):
+        notes = [{}, 0, False, None, {"id": "東京"}]
+        self.input.write_text(
+            "".join(
+                json.dumps(
+                    {"model": "test", "input": "café", "metadata": note},
+                    ensure_ascii=False,
+                )
+                + "\n"
+                for note in notes
+            ),
+            encoding="utf-8",
+        )
+        self.assertEqual(await self.process(concurrency=1), 0)
+        self.assertEqual(
+            self.results(),
+            [[{"model": "test", "input": "café"}, OK, note] for note in notes],
+        )
+        for call in self.post.call_args_list:
+            self.assertEqual(
+                call.kwargs,
+                {"json": {"model": "test", "input": "café"}, "allow_redirects": False},
+            )
+        if os.name == "posix":
+            self.assertFalse(self.output.stat().st_mode & 0o077)
+
+    async def test_does_not_append_to_input_or_existing_results(self):
+        original = self.input.read_bytes()
+        self.output.write_text("untouched")
+        for path in [self.output, self.input]:
+            with self.subTest(path=path), self.assertRaises(FileExistsError):
+                await self.process(save_filepath=path)
+        self.assertEqual(self.input.read_bytes(), original)
+        self.assertEqual(self.output.read_text(), "untouched")
+        self.post.assert_not_called()
+
+    async def test_workers_are_bounded_and_each_line_finishes_once(self):
+        self.input.write_text(
+            "".join(
+                json.dumps({"model": "test", "input": str(i)}) + "\n" for i in range(40)
+            )
+        )
+        occupied = peak = 0
+
+        @asynccontextmanager
+        async def slow_post(*args, **kwargs):
+            nonlocal occupied, peak
+            occupied += 1
+            peak = max(peak, occupied)
+            await asyncio.sleep(0)
+            async with response() as item:
+                yield item
+            occupied -= 1
+
+        self.post.side_effect = slow_post
+        await self.process(concurrency=3)
+        self.assertEqual(peak, 3)
+        self.assertEqual(
+            sorted(int(body["input"]) for body, result in self.results()),
+            list(range(40)),
+        )
+
+    async def test_retry_consumes_request_and_token_capacity_and_obeys_cooldown(self):
+        now = 100.0
+
+        async def wait(delay):
+            nonlocal now
+            now += delay
+
+        self.post.side_effect = [
+            response(429, LIMITED, {"retry-after-ms": "2500"}),
+            response(503, {}, {"Retry-After": "1"}),
+            response(),
+        ]
+        with (
+            patch.object(processor, "time", SimpleNamespace(monotonic=lambda: now)),
+            patch.object(processor.asyncio, "sleep", wait),
+        ):
+            self.assertEqual(
+                await self.process(max_requests_per_minute=2, max_tokens_per_minute=10),
+                0,
+            )
+        self.assertAlmostEqual(now, 130, places=2)
+        self.assertEqual(self.post.call_count, 3)
+        self.assertEqual(self.results(), [[{"model": "test", "input": "hello"}, OK]])
+
+    async def test_no_retry_on_redirect_stop_header_or_bad_payload(self):
+        self.input.write_text('{"model":"test","input":"sensitive"}\n' * 4)
+        self.post.side_effect = [
+            response(400, {"error": {"message": "private"}}),
+            response(307),
+            response(503, {}, {"x-should-retry": "false"}),
+            response(200, {"data": "unexpected"}),
+        ]
+        with self.assertLogs(level="ERROR") as logs:
+            self.assertEqual(await self.process(concurrency=1), 4)
+        self.assertEqual(self.post.call_count, 4)
+        self.assertTrue(all(isinstance(items[1], list) for items in self.results()))
+        self.assertNotIn("sensitive", str(logs.output))
+        self.assertNotIn("private", str(logs.output) + self.output.read_text())
+
+    async def test_credentials_and_quota_stop_scheduling(self):
+        self.input.write_text('{"model":"test","input":"first"}\n' * 3)
+        for status, code in [
+            (401, "invalid_api_key"),
+            (429, "insufficient_quota"),
+            (429, "credit_balance_exhausted"),
+            (429, "project_spend_limit_exceeded"),
+        ]:
+            self.post.reset_mock()
+            self.post.side_effect = [response(status, {"error": {"code": code}})]
+            with (
+                self.subTest(status=status),
+                self.assertRaisesRegex(ValueError, f"HTTP {status}"),
+            ):
+                await self.process(
+                    concurrency=1, save_filepath=self.output.with_suffix(f".{code}")
+                )
+            self.post.assert_called_once()
+
+    async def test_missing_model_fails_except_on_deployment_urls(self):
+        self.input.write_text('{"input":"text"}\n')
+        with self.assertRaisesRegex(ValueError, "line 1"):
+            await self.process(dry_run=True)
+        with redirect_stdout(io.StringIO()):
+            await self.process(
+                dry_run=True,
+                request_url="https://tenant.openai.azure.com/openai/deployments/demo/embeddings",
+            )
+        self.client.assert_not_called()
+
+    async def test_transport_retry_exhaustion(self):
+        self.post.side_effect = TimeoutError("do not log")
+        with (
+            patch.object(processor.asyncio, "sleep", AsyncMock()),
+            self.assertLogs(level="ERROR"),
+        ):
+            self.assertEqual(await self.process(max_attempts=2), 1)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(len(self.results()[0][1]), 2)
+        self.assertNotIn("do not log", self.output.read_text())
+
+    async def test_throttle_without_error_code_also_delays_the_next_row(self):
+        now = 100.0
+
+        async def wait(delay):
+            nonlocal now
+            now += delay
+
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 2)
+        headers = {"Retry-After": "3", "x-should-retry": "false"}
+        self.post.side_effect = [response(429, {}, headers), response()]
+        with (
+            patch.object(processor, "time", SimpleNamespace(monotonic=lambda: now)),
+            patch.object(processor.asyncio, "sleep", wait),
+            self.assertLogs(level="ERROR"),
+        ):
+            self.assertEqual(await self.process(concurrency=1, max_attempts=2), 1)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(now, 103)
+        self.assertEqual(self.results()[0][1], ["HTTP 429"])
+
+    async def test_401_stops_other_workers_before_reading_the_body(self):
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 3)
+        self.post.side_effect = [
+            response(401, read_error=AssertionError("401 body was read")),
+            response(),
+            response(),
+        ]
+        with self.assertRaisesRegex(ValueError, "HTTP 401"):
+            await self.process(concurrency=2)
+        self.post.assert_called_once()
+
+    async def test_stop_headers_survive_truncated_bodies(self):
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 2)
+        for status, error in [
+            (401, TimeoutError()),
+            (429, processor.aiohttp.ClientPayloadError()),
+            (503, TimeoutError()),
+            (500, TimeoutError()),
+        ]:
+            self.post.reset_mock()
+            self.post.side_effect = [
+                response(
+                    status,
+                    {},
+                    {"Retry-After": "90", "x-should-retry": "false"},
+                    read_error=error,
+                ),
+                response(),
+            ]
+            with (
+                self.subTest(status=status),
+                self.assertRaisesRegex(
+                    ValueError, "HTTP 401" if status == 401 else "Defer"
+                ),
+            ):
+                await self.process(
+                    concurrency=1,
+                    max_attempts=1,
+                    save_filepath=self.output.with_suffix(f".{status}"),
+                )
+            self.post.assert_called_once()
+
+    async def test_server_delay_over_limit_does_not_retry_early(self):
+        self.post.side_effect = [
+            response(429, {"error": {"code": "429"}}, {"Retry-After": "90"})
+        ]
+        with self.assertRaisesRegex(ValueError, "Defer"):
+            await self.process()
+        self.assertEqual(self.post.call_count, 1)
+
+    async def test_save_error_prevents_new_calls_and_further_writes(self):
+        self.input.write_text('{"model":"test","input":"hello"}\n' * 10)
+
+        @asynccontextmanager
+        async def concurrent_post(*args, **kwargs):
+            await asyncio.sleep(0)
+            async with response() as reply:
+                yield reply
+
+        self.post.side_effect = concurrent_post
+        for operation in ("write", "flush"):
+            with self.subTest(operation=operation):
+                self.post.reset_mock()
+                sink = MagicMock()
+                sink.__enter__.return_value = sink
+                getattr(sink, operation).side_effect = [
+                    OSError("result file full"),
+                    None,
+                    None,
+                ]
+                with (
+                    patch.object(
+                        processor,
+                        "open",
+                        side_effect=[self.input.open("rb"), sink],
+                        create=True,
+                    ),
+                    self.assertRaisesRegex(OSError, "result file full"),
+                ):
+                    await self.process(concurrency=3)
+                self.assertEqual(self.post.call_count, 3)
+                sink.write.assert_called_once()
+                sink.__exit__.assert_called_once()
+
+    async def test_worker_failure_does_not_hang(self):
+        self.post.side_effect = RuntimeError("worker failed")
+        with self.assertRaisesRegex(RuntimeError, "worker failed"):
+            await self.process()
+        self.client.return_value.__aexit__.assert_awaited_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

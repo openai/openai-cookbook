@@ -10,11 +10,11 @@ Design notes:
   core named graders in `DEFAULT_GRADER_FUNCTIONS`.
 """
 
-from collections import Counter
 import json
 import re
 import tempfile
 import wave
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Mapping, Sequence
 
@@ -22,9 +22,9 @@ from openai import APIConnectionError, APIError, APITimeoutError, RateLimitError
 
 from shared.result_types import ToolCallRecord
 
-DEFAULT_GRADER_MODEL = "gpt-5.2"
-DEFAULT_GRADER_REASONING_EFFORT = "none"
-DEFAULT_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe"
+DEFAULT_GRADER_MODEL = "gpt-6.3-astra"
+DEFAULT_GRADER_REASONING_EFFORT: str | None = None
+DEFAULT_TRANSCRIPTION_MODEL = "gpt-transcribe"
 
 PASS_FAIL_REASON_SCHEMA = {
     "type": "object",
@@ -224,7 +224,7 @@ def _parse_bool_field(value: Any) -> bool | None:
     return None
 
 
-def _run_json_schema_grader(
+def run_json_schema_grader(
     client: Any,
     system_prompt: str,
     user_content: str,
@@ -236,6 +236,7 @@ def _run_json_schema_grader(
 ) -> Dict[str, Any]:
     request_kwargs: Dict[str, Any] = {
         "model": model,
+        "store": False,
         "input": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
@@ -287,7 +288,9 @@ def expected_args_subset(
                 return False
             return all(
                 values_match(expected_item, actual_item)
-                for expected_item, actual_item in zip(expected_value, actual_value)
+                for expected_item, actual_item in zip(
+                    expected_value, actual_value, strict=False
+                )
             )
 
         if isinstance(expected_value, bool) or isinstance(actual_value, bool):
@@ -384,7 +387,7 @@ def check_rubric_model_grader(
         f"<Output>\n{response_text.strip()}\n</Output>\n\n"
         f"<Criteria>\n{criteria.strip()}\n</Criteria>"
     )
-    response_data = _run_json_schema_grader(
+    response_data = run_json_schema_grader(
         client,
         GENERAL_RUBRIC_GRADER_SYSTEM_PROMPT,
         grader_input,
@@ -415,7 +418,7 @@ def check_instruction_following_model_grader(
         f"<instructions>\n{instructions.strip()}\n</instructions>\n\n"
         f"<response>\n{response_text.strip()}\n</response>"
     )
-    response_data = _run_json_schema_grader(
+    response_data = run_json_schema_grader(
         client,
         INSTRUCTION_FOLLOWING_GRADER_SYSTEM_PROMPT,
         grader_input,
@@ -449,7 +452,7 @@ def grade_audio_text_mismatch(
         f"<assistant_text>\n{assistant_text.strip()}\n</assistant_text>\n\n"
         f"<audio_transcript>\n{audio_transcript.strip()}\n</audio_transcript>"
     )
-    response_data = _run_json_schema_grader(
+    response_data = run_json_schema_grader(
         client,
         AUDIO_TEXT_MISMATCH_GRADER_SYSTEM_PROMPT,
         grader_input,
@@ -483,7 +486,7 @@ def grade_stt_then_text(
         f"<assistant_text>\n{assistant_text.strip()}\n</assistant_text>\n\n"
         f"<criteria>\n{criteria.strip()}\n</criteria>"
     )
-    response_data = _run_json_schema_grader(
+    response_data = run_json_schema_grader(
         client,
         STT_THEN_TEXT_GRADER_SYSTEM_PROMPT,
         grader_input,
@@ -644,7 +647,12 @@ DEFAULT_GRADER_SPECS: Dict[str, Dict[str, Any]] = {
     },
     "stt_then_text": {
         "summary": "LLM-as-judge grader that treats a provided STT transcript as source of truth.",
-        "required_kwargs": ("client", "user_audio_transcript", "assistant_text", "criteria"),
+        "required_kwargs": (
+            "client",
+            "user_audio_transcript",
+            "assistant_text",
+            "criteria",
+        ),
     },
 }
 

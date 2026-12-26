@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["openai>=3.19.0", "boto3>=1.43.34", "httpx[socks]>=0.27"]
+# dependencies = ["openai>=3.72.0", "boto3>=1.44.22", "httpx[socks]>=0.29.0"]
 # ///
 """Run an Agents API task in an AWS Lambda MicroVM."""
 
@@ -39,7 +39,7 @@ async def main(args):
     microvms.get_microvm_image(imageIdentifier=image["image_arn"])
     async with AsyncOpenAI(timeout=60) as client:
         session = await client.beta.agents.sessions.create(
-            agent={"model": "gpt-5.6-sol"},
+            agent={"model": "gpt-6.2-sol"},
             environment={"type": "self_hosted", "workspace_directory": "/workspace"},
         )
         print(f"Session: {session.id}", flush=True)

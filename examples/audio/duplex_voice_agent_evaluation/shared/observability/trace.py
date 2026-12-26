@@ -25,6 +25,7 @@ def record_event(
     event_index_state: dict[str, int],
     source: str,
     direction: str,
+    redactor: TraceRedactor | None = None,
 ) -> None:
     """Immediately persist an ordered event with its origin and transport direction."""
     event_index_state["value"] += 1
@@ -54,7 +55,7 @@ def record_event(
         "event_time_ms": round((time.monotonic() - started_at) * 1_000, 3),
         "source": source,
         "direction": direction,
-        "event": sanitize_trace_value(payload),
+        "event": sanitize_trace_value(payload, redactor=redactor),
     }
     log_file.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
     log_file.flush()

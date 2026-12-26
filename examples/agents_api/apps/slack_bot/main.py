@@ -1,11 +1,12 @@
 # /// script
 # requires-python = ">=3.14"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "aiohttp",
-#     "docker",
-#     "python-dotenv",
-#     "slack-bolt",
+#     "openai>=3.72.0",
+#     "aiohttp>=3.14.5",
+#     "docker>=7.2.0",
+#     "python-dotenv>=1.2.4",
+#     "slack-sdk>=3.50.0",
+#     "slack-bolt>=1.31.1",
 # ]
 # ///
 
@@ -120,7 +121,10 @@ async def run_slack() -> None:
                 if thread_ts is None:
                     return
                 thread_id = f"{context.team_id}:{event['channel']}:{thread_ts}"
-                if thread_id not in bot.sessions:
+                if (
+                    thread_id not in bot.sessions
+                    and thread_id not in bot.expired_threads
+                ):
                     return
             await handle_message(event, context, say)
 

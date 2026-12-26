@@ -3,12 +3,12 @@ from __future__ import annotations
 import json
 import subprocess
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from .models import ContainerInfo, Deployment, Project, SessionInfo, TimelineEvent
-from .trace_store import TraceStore
+from .trace_store import TraceStore, duration_ms, timestamp_key
 
 
 def _event_id() -> str:
@@ -88,6 +88,10 @@ def _error_count(events: list[TimelineEvent]) -> int:
 def _run_event_level(payload: dict[str, Any]) -> str:
     status = str(payload.get("status") or "").lower()
     return "error" if status in {"error", "failed"} else "info"
+
+
+def session_sort_key(session: SessionInfo) -> tuple[str, str]:
+    return timestamp_key(session.updated_at), session.id
 
 
 def list_sessions(
@@ -204,7 +208,7 @@ def list_sessions(
     for key, session in captured_sessions.items():
         if key not in used_captured_sessions:
             results.append(session)
-    return sorted(results, key=lambda item: item.updated_at or "", reverse=True)
+    return sorted(results, key=session_sort_key, reverse=True)
 
 
 def _trace_info_from_events(
@@ -334,16 +338,10 @@ def _open_capture_status(trace: dict[str, Any], deployment: Deployment) -> str:
     if trace.get("ended_at") or deployment.status in {"stopped", "failed"}:
         return "incomplete"
     # Restarts reuse the deployment ID. Only the current launch can still be active.
-    first = trace.get("first_recorded_at")
-    if first and deployment.started_at:
-        try:
-            # Older deployments stored the manager's local time without an offset.
-            captured = datetime.fromisoformat(first).astimezone(UTC)
-            launched = datetime.fromisoformat(deployment.started_at).astimezone(UTC)
-        except (ValueError, OverflowError, OSError):
-            return "running"
-        if captured < launched:
-            return "incomplete"
+    captured = timestamp_key(trace.get("first_recorded_at"))
+    launched = timestamp_key(deployment.started_at)
+    if captured and launched and captured < launched:
+        return "incomplete"
     return "running"
 
 
@@ -475,7 +473,7 @@ def _timeline_events_for_captured_trace(
                 "parent_id": payload.get("parent_id"),
                 "started_at": payload.get("started_at"),
                 "ended_at": payload.get("ended_at"),
-                "duration_ms": _duration_ms(
+                "duration_ms": duration_ms(
                     payload.get("started_at"), payload.get("ended_at")
                 ),
                 "span_data": span_data,
@@ -549,17 +547,6 @@ def _span_source(span_type: str, span_data: dict[str, Any]) -> str:
     if span_type in {"task", "turn"}:
         return "session"
     return "trace"
-
-
-def _duration_ms(started_at: Any, ended_at: Any) -> int | None:
-    if not started_at or not ended_at:
-        return None
-    try:
-        started = datetime.fromisoformat(str(started_at).replace("Z", "+00:00"))
-        ended = datetime.fromisoformat(str(ended_at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return max(0, int((ended - started).total_seconds() * 1000))
 
 
 def _platform_trace_url(trace_id: str) -> str:

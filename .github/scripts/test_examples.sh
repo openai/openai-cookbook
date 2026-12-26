@@ -346,6 +346,14 @@ run_if_present() {
 }
 
 (
+  cd examples/evaluation/topk
+  test -f test_topk_eval.py
+  run_uv --no-project python -m unittest discover -s . -p test_topk_eval.py -v
+  run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_ruff format --check .
+)
+
+(
   cd examples/evaluation/promptfoo_migration
   test -f test_migration.py
   run_uv python -m unittest discover -s . -p test_migration.py -v

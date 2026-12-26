@@ -13,8 +13,10 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-
 DEFAULT_MANAGER_PORT = 8732
+# Start is synchronous. Allow for Docker build (180s), run (30s), health
+# checks (30s), inspection, log collection and cleanup.
+START_REQUEST_TIMEOUT = 360
 
 
 def main() -> int:
@@ -26,7 +28,9 @@ def main() -> int:
     parser.add_argument("--app-port", type=int)
     parser.add_argument("--name")
     parser.add_argument("--sandbox-backend", default="docker")
-    parser.add_argument("--target", default="local-docker", choices=["local-process", "local-docker"])
+    parser.add_argument(
+        "--target", default="local-docker", choices=["local-process", "local-docker"]
+    )
     parser.add_argument("--no-start", action="store_true")
     args = parser.parse_args()
 
@@ -46,7 +50,9 @@ def main() -> int:
         start_manager(manager_root, args.manager_port)
         wait_for_manager(manager_url)
 
-    project = post_json(manager_url, "/api/projects/import", {"path": str(project_path)})["project"]
+    project = post_json(
+        manager_url, "/api/projects/import", {"path": str(project_path)}
+    )["project"]
     deployment = ensure_deployment(
         manager_url=manager_url,
         project=project,
@@ -56,9 +62,12 @@ def main() -> int:
         deployment_name=args.name,
     )
     if not args.no_start:
-        deployment = post_json(manager_url, f"/api/deployments/{deployment['id']}/start", {})[
-            "deployment"
-        ]
+        deployment = post_json(
+            manager_url,
+            f"/api/deployments/{deployment['id']}/start",
+            {},
+            timeout=START_REQUEST_TIMEOUT,
+        )["deployment"]
         if deployment.get("status") == "failed":
             raise SystemExit(deployment.get("error") or "deployment failed")
         wait_for_app(str(deployment.get("app_url") or ""))
@@ -126,7 +135,9 @@ def print_layout(project_path: Path, layout: dict[str, Any]) -> None:
         print(f"- {key}: {value}")
     missing = [key for key in ("pyproject", "main", "openai_agents") if not layout[key]]
     if missing:
-        print(f"Warning: missing expected Agents SDK layout signals: {', '.join(missing)}")
+        print(
+            f"Warning: missing expected Agents SDK layout signals: {', '.join(missing)}"
+        )
 
 
 def start_manager(manager_root: Path, port: int) -> None:
@@ -184,7 +195,12 @@ def wait_for_app(app_url: str) -> None:
         try:
             request(health_url, timeout=1)
             return
-        except (urllib.error.URLError, TimeoutError, http.client.HTTPException, OSError):
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            http.client.HTTPException,
+            OSError,
+        ):
             pass
         time.sleep(0.5)
     raise SystemExit(f"App did not become healthy: {health_url}")
@@ -211,10 +227,16 @@ def get_json(base_url: str, path: str) -> dict[str, Any]:
     return json.loads(request(f"{base_url}{path}").decode("utf-8"))
 
 
-def post_json(base_url: str, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+def post_json(
+    base_url: str, path: str, payload: dict[str, Any], *, timeout: float = 10
+) -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
-    return json.loads(request(f"{base_url}{path}", data=body, headers=headers).decode("utf-8"))
+    return json.loads(
+        request(
+            f"{base_url}{path}", data=body, headers=headers, timeout=timeout
+        ).decode("utf-8")
+    )
 
 
 def request(
@@ -234,4 +256,4 @@ if __name__ == "__main__":
         raise SystemExit(main())
     except urllib.error.HTTPError as exc:
         sys.stderr.write(exc.read().decode("utf-8", errors="replace") + "\n")
-        raise SystemExit(exc.code)
+        raise SystemExit(exc.code) from exc

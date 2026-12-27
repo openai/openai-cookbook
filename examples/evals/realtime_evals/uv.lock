@@ -1421,22 +1421,22 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "openai", extras = ["realtime"], specifier = "==3.76.1" },
-    { name = "pandas", specifier = "==3.1.2" },
-    { name = "tqdm", specifier = "==4.70.2" },
+    { name = "openai", extras = ["realtime"], specifier = ">=3.76.1,<4" },
+    { name = "pandas", specifier = ">=3.1.2,<4" },
+    { name = "tqdm", specifier = ">=4.70.2,<5" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "matplotlib", specifier = "==3.11.2" },
-    { name = "pandas-stubs" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "seaborn", specifier = "==0.13.2" },
-    { name = "streamlit" },
-    { name = "ty", specifier = "==1.5.0" },
-    { name = "types-seaborn" },
-    { name = "types-tqdm" },
+    { name = "matplotlib", specifier = ">=3.11.2,<4" },
+    { name = "pandas-stubs", specifier = ">=3.1.2.261202,<4" },
+    { name = "pytest", specifier = ">=9.2.0,<10" },
+    { name = "ruff", specifier = ">=0.17.8,<0.18" },
+    { name = "seaborn", specifier = ">=0.13.2,<0.14" },
+    { name = "streamlit", specifier = ">=1.69.0,<2" },
+    { name = "ty", specifier = ">=1.5.0,<2" },
+    { name = "types-seaborn", specifier = ">=0.13.2.20261217,<0.14" },
+    { name = "types-tqdm", specifier = ">=4.70.0.20261217,<5" },
 ]
 
 [[package]]

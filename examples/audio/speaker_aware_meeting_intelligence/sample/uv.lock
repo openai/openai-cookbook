@@ -35,8 +35,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "openai", specifier = "==3.76.1" },
-    { name = "pydantic", specifier = "==2.14.4" },
+    { name = "openai", specifier = ">=3.76.1,<4" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
 ]
 
 [[package]]

@@ -23,9 +23,8 @@ class LoopTests(unittest.TestCase):
         self.cases, self.docs = analyst.fixtures()
         self.case = next(c for c in self.cases if c.id == "security")
         self.runs = analyst.demo()
-        self.version = json.loads((analyst.HERE / "package.json").read_bytes())[
-            "devDependencies"
-        ]["promptfoo"]
+        lock = json.loads((analyst.HERE / "package-lock.json").read_bytes())
+        self.version = lock["packages"]["node_modules/promptfoo"]["version"]
 
     def test_invalid_inputs_stop_before_paid_calls(self):
         rows = [c.model_dump() for c in self.cases]

@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "openai-harmony", specifier = "==0.0.8" }]
+requires-dist = [{ name = "openai-harmony", specifier = ">=0.0.8,<0.1" }]
 
 [[package]]
 name = "openai-harmony"

@@ -33,7 +33,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "openai", extras = ["realtime"], specifier = "==3.76.1" }]
+requires-dist = [{ name = "openai", extras = ["realtime"], specifier = ">=3.76.1,<4" }]
 
 [[package]]
 name = "h11"

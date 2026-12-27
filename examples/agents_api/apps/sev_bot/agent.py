@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import docker
+import docker.errors
 from docker.models.containers import Container
 from openai import AsyncOpenAI, NotFoundError
 from openai.types.beta import AgentSessionEvent
@@ -59,6 +60,15 @@ def start_executor(environment_id: str, remote_url: str) -> Container:
         working_dir="/workspace",
         detach=True,
     )
+
+
+def alert_fingerprint(alert: dict[str, Any]) -> str:
+    if fingerprint := alert.get("fingerprint"):
+        return str(fingerprint)
+    labels = alert.get("labels", {})
+    if not isinstance(labels, dict):
+        raise ValueError("Alert labels must be an object.")
+    return f"{labels.get('service', '')}:{labels.get('alertname', '')}"
 
 
 @dataclass
@@ -133,20 +143,28 @@ class IncidentBot:
         return get_service(self.operations, name)
 
     def start_incident(self, alert: dict[str, Any]) -> Incident:
-        labels = alert.get("labels", {})
-        annotations = alert.get("annotations", {})
-        service = str(labels.get("service", ""))
-        fingerprint = str(
-            alert.get("fingerprint") or f"{service}:{labels.get('alertname', '')}"
-        )
+        fingerprint = alert_fingerprint(alert)
         existing = self.fingerprints.get(fingerprint)
         if existing is not None:
             return self.incidents[existing]
 
+        incident = self.prepare_incident(alert, fingerprint)
+        self.register_incident(incident)
+        return incident
+
+    def prepare_incident(
+        self, alert: dict[str, Any], fingerprint: str, *, offset: int = 0
+    ) -> Incident:
+        """Build an incident without reserving its number or fingerprint."""
+        labels = alert.get("labels", {})
+        annotations = alert.get("annotations", {})
+        if not isinstance(labels, dict) or not isinstance(annotations, dict):
+            raise ValueError("Alert labels and annotations must be objects.")
+        service = str(labels.get("service", ""))
         service_info = self.service(service)
         severity = "SEV-1" if labels.get("severity") == "critical" else "SEV-2"
         incident = Incident(
-            id=f"INC-{self.next_incident_number}",
+            id=f"INC-{self.next_incident_number + offset}",
             fingerprint=fingerprint,
             service=service,
             severity=severity,
@@ -155,11 +173,13 @@ class IncidentBot:
             ),
             team=str(service_info["team"]),
         )
-        self.next_incident_number += 1
         incident.record(f"Received {severity} alert for {service}.")
-        self.incidents[incident.id] = incident
-        self.fingerprints[fingerprint] = incident.id
         return incident
+
+    def register_incident(self, incident: Incident) -> None:
+        self.next_incident_number += 1
+        self.incidents[incident.id] = incident
+        self.fingerprints[incident.fingerprint] = incident.id
 
     def get_service_evidence(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return get_service_evidence(self.operations, arguments)
@@ -567,6 +587,11 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             save_history(self.history_path, history)
             self.history = history
             incident.status = "resolved"
+            # A new firing can arrive while Slack is posting the resolution.
+            if self.fingerprints.get(incident.fingerprint) == incident.id:
+                del self.fingerprints[incident.fingerprint]
+            if incident.slack_thread_ts is not None:
+                self.slack_threads.pop(incident.slack_thread_ts, None)
             if (
                 incident.action is not None
                 and incident.action["status"] == "awaiting_approval"
@@ -581,10 +606,6 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
                 incident.status = "failed"
             raise
         finally:
-            if incident.status == "resolved":
-                if incident.slack_thread_ts is not None:
-                    self.slack_threads.pop(incident.slack_thread_ts, None)
-                self.fingerprints.pop(incident.fingerprint, None)
             await self.close_runtime(incident)
             incident.record("Closed the incident session and sandbox.")
 

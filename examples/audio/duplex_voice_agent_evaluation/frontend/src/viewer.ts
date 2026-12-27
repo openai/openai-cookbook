@@ -35,6 +35,9 @@ function renderViewer(data: ViewerData) {
     assistant: element("assistant-track", "div"),
     events: element("events-track", "div"),
     playhead: element("playhead", "div"),
+    overlapDetails: element("overlap-details", "details"),
+    overlapSummary: element("overlap-summary", "summary"),
+    overlapList: element("overlap-list", "ol"),
     caption: element("timeline-caption", "span"),
     tickCaption: element("tick-caption", "span"),
     transcript: element("transcript-list", "ol"),
@@ -129,9 +132,37 @@ function renderViewer(data: ViewerData) {
   function makeOverlap(item: Interval) {
     const region = create("div", "overlap-region");
     region.style.left = percent(item.startMs) + "%";
-    region.style.width = Math.max(0.16, percent(item.endMs) - percent(item.startMs)) + "%";
-    region.title = "Overlapping speech · " + formatPrecise(item.endMs - item.startMs);
+    region.style.width = (percent(item.endMs) - percent(item.startMs)) + "%";
+    region.title = "Overlapping speech · " + (item.endMs - item.startMs) + " ms";
     return region;
+  }
+
+  function formatTimestamp(milliseconds: number) {
+    return formatClock(milliseconds) + "." + String(milliseconds % 1000).padStart(3, "0");
+  }
+
+  // Short intervals can occupy less than one pixel. Keep each one reachable without hovering.
+  function renderOverlaps() {
+    const { overlaps } = state.scenario;
+    elements.overlapList.scrollTop = 0;
+    elements.overlapDetails.open = false;
+    elements.overlapDetails.hidden = overlaps.length === 0;
+    elements.overlapList.replaceChildren();
+    let total = 0;
+    for (const { startMs, endMs } of overlaps) {
+      const duration = endMs - startMs;
+      total += duration;
+      const label = formatTimestamp(startMs) + "–" + formatTimestamp(endMs) + " · " + duration + " ms";
+      const button = create("button", "", label);
+      button.type = "button";
+      button.setAttribute("aria-label", "Seek to overlap " + label);
+      button.addEventListener("click", () => seek(startMs));
+      const item = create("li");
+      item.appendChild(button);
+      elements.overlapList.appendChild(item);
+    }
+    elements.overlapSummary.textContent = overlaps.length + (overlaps.length === 1 ? " overlap" : " overlaps")
+      + " · " + total + " ms total";
   }
 
   function drawWaveform(container: HTMLElement, role: Role) {
@@ -709,6 +740,7 @@ function renderViewer(data: ViewerData) {
     renderRuler();
     renderTrack(elements.caller, "caller");
     renderTrack(elements.assistant, "assistant");
+    renderOverlaps();
     renderEvents();
     renderTranscript();
     renderEvidence();

@@ -1,7 +1,10 @@
 """Structured dataclasses for crawl, walk, and run harness outputs."""
 
 import json
+import re
+import sys
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from numbers import Integral
 from operator import index
 from pathlib import Path
@@ -46,6 +49,24 @@ def _coerce_optional_float(value: Any) -> float | None:
 def _coerce_optional_int(value: Any) -> int | None:
     if value in (None, ""):
         return None
+    # Pandas writes counts such as "42.0" when a column also has missing values.
+    # Limit the new syntax because Decimal silently strips misplaced underscores.
+    if (
+        isinstance(value, str)
+        and any(mark in value for mark in ".eE")
+        and re.fullmatch(r"\s*[0-9.eE+-]+\s*", value, re.ASCII)
+    ):
+        try:
+            number = Decimal(value)
+        except InvalidOperation as exc:
+            raise ValueError(f"Expected an integer count, got {value!r}") from exc
+        if not number.is_finite() or number != number.to_integral_value():
+            raise ValueError(f"Expected an integer count, got {value!r}")
+        # int(Decimal(...)) bypasses Python's limit on integer string conversions.
+        limit = sys.get_int_max_str_digits() or sys.int_info.default_max_str_digits
+        if not number.is_zero() and number.adjusted() >= limit:
+            raise ValueError("Token count exceeds the integer digit limit.")
+        return int(number)
     return int(value)
 
 

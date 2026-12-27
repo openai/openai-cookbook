@@ -7,7 +7,7 @@ dependencies = []
 [dependency-groups]
 aml = [
     "openai[bedrock]==3.76.1",
-    "openai-agents==0.29.0",
+    "openai-agents==0.30.0",
     "pydantic==2.14.4",
 ]
 bedrock = [

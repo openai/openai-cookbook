@@ -18,6 +18,9 @@ PREFIX = "chatgpt-usage-budget-starter/"
 SOURCE_PATTERNS = (
     ".gitignore", "README.md", "package.json", "package-lock.json",
     "assets/*.svg", "assets/release-explorer.html", "docs/*.md", "src/*.mjs",
+    "release-explorer/index.html", "release-explorer/*.ts", "release-explorer/tsconfig.json",
+    "release-explorer/package.json", "release-explorer/package-lock.json",
+    "release-explorer/test/*.test.ts",
     "test/*.test.mjs", "aws/*.mjs", "aws/template.yaml",
     "aws/parameters.example.json", "aws/package.json", "aws/package-lock.json",
 )

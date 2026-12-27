@@ -38,6 +38,16 @@ Open the [interactive example](assets/release-explorer.html). Choose **Credits**
 
 Unused released credits remain available within the month. You choose the total monthly budget and when each portion becomes available.
 
+The downloaded `assets/release-explorer.html` works offline without an install. To edit the TypeScript calculator, use **Node.js 26** and run these commands from the starter folder.
+
+```bash
+cd release-explorer
+npm ci
+npm start
+```
+
+Open the local URL that Vite prints. Choose **Next** to see the first 500 credits, then **Next release** to see 1,000 credits on day 8. Press Ctrl+C in the terminal to stop the server.
+
 ## Choose dollars or credits
 
 Use the billing unit shown in your workspace's usage settings for your customer agreement. Choose **Credits** for a credit-based workspace or **US dollars (USD)** for a workspace with dollar-denominated usage and limits. The controller checks the API's reported unit before applying a plan.

@@ -69,3 +69,15 @@ jobs:
       - name: Verify AWS archive
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
         run: python -m zipfile -t aws/dist/controller.zip
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: runner.os == 'Linux'
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Check the downloaded release explorer in Chrome
+        if: runner.os == 'Linux'
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter/release-explorer
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test

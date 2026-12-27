@@ -8,7 +8,7 @@ Run these commands from the extracted starter folder, or from `examples/chatgpt/
 
 | Check | Reproduce it | What it establishes |
 | --- | --- | --- |
-| Complete automated suite | `npm test` | Policy arithmetic, native credit/USD handling, cadence and period guards, ID/email/group selection, cohort review, API parsing, durable state, retries, recovery, and restore behavior against test inputs. |
+| Controller and AWS tests | `npm test` | Policy arithmetic, native credit/USD handling, cadence and period guards, ID/email/group selection, cohort review, API parsing, durable state, retries, recovery, and restore behavior against test inputs. |
 | Credit demonstration | `node src/demo.mjs --unit credit` | Three fictional members with a 2,000-credit monthly target and 500-credit weekly releases: preview, partial success, reconciliation, the next slot, manual-edit conflict, and exact restoration. This simulation keeps its state in memory. |
 | Dollar demonstration | `node src/demo.mjs --unit usd` | The same lifecycle with a separate $200.00 monthly example and $50.00 weekly releases. Native USD tests also cover fractional usage, cent precision, all three policies, renewal, queued retries, and exact restoration. |
 | AWS runtime tests | `node --test test/aws*.test.mjs` | Connection checks, queued work, control-part integrity, progress records, lease fencing, same-stack renewal, and the shared controller work with injected service responses. |
@@ -21,7 +21,20 @@ Run these commands from the extracted starter folder, or from `examples/chatgpt/
 
 After packaging, test the extracted ZIP as well as the source directory. Verify the shared-module and AWS SDK imports, then run the handler probe with injected dependencies. Record the Node.js version and source revision with the result.
 
-The SVG assets have valid XML. The interactive illustration has linked form labels and unique element IDs. Its tests check whole-credit and cent arithmetic, invalid inputs, and independent plans in the Credits, US dollars, and Both views. All illustration assets are bundled for offline use. Local Markdown links and anchors were checked.
+## Verify the browser calculator
+
+You can open `assets/release-explorer.html` offline in a browser. To check the TypeScript sources, use Node.js 26 and Google Chrome. You can also set `CHROME_PATH` to a local Chromium executable. The Linux workflow runs these checks from the extracted starter.
+
+```bash
+cd release-explorer
+npm ci
+npm run typecheck
+npm test
+```
+
+The tests compare a fresh Vite build with the offline HTML and exercise both the local server and the standalone page. They check whole credits, cents, invalid inputs, keyboard navigation and the two independent plans in **Both**.
+
+After editing `index.html` or the TypeScript sources, run `npm run build` in `release-explorer` to update `../assets/release-explorer.html`. Run `npm test` again, then return to the starter folder with `cd ..` before rebuilding the ZIP.
 
 ## Verify the starter download
 

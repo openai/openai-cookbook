@@ -12,34 +12,30 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 1
+  - package-ecosystem: docker
+    directories:
+      - "/examples/**/*"
+    # Dockerfile discovery also matches Python helpers such as dockerfile_writer.py.
+    exclude-paths:
+      - "**/*.py"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
   - package-ecosystem: uv
     directories:
       - "/.github"
       - "/examples/**/*"
+    # Leave both requirements-dev.txt and training-requirements.txt to pip.
     exclude-paths:
-      - "**/requirements*.txt"
-      - "**/requirements*.in"
+      - "**/*requirements*.txt"
+      - "**/*requirements*.in"
     schedule:
       interval: weekly
     open-pull-requests-limit: 1
   - package-ecosystem: pip
     # Dependabot uses the pip ecosystem for standalone requirements files read by uv.
     directories:
-      - "/examples/agent_optimization"
-      - "/examples/agents_api/**/*"
-      - "/examples/agents_sdk/**/*"
-      - "/examples/audio/**/*"
-      - "/examples/codex/**/*"
-      - "/examples/completions_usage_api"
-      - "/examples/csv_insights_skill"
-      - "/examples/decisions/**/*"
-      - "/examples/evals/**/*"
-      - "/examples/gpt_live_guardrails"
-      - "/examples/harmony_response_format"
-      - "/examples/multimodal/**/*"
-      - "/examples/partners/**/*"
-      - "/examples/prompting/**/*"
-      - "/examples/responses/**/*"
+      - "/examples/**/*"
     # uv owns project metadata.
     exclude-paths:
       - "**/pyproject.toml"

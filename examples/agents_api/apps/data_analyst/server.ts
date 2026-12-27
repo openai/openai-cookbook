@@ -1,11 +1,6 @@
-import { lstatSync, readFileSync } from 'node:fs';
-import { createServer, type IncomingMessage } from 'node:http';
-import { join } from 'node:path';
+import type { IncomingMessage } from 'node:http';
+import type { Connect } from 'vite';
 import { QuestionError, type DataAnalyst } from './agent.ts';
-
-function regularFile(path: string) {
-  return lstatSync(path, { throwIfNoEntry: false })?.isFile();
-}
 
 async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -24,9 +19,9 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   throw new QuestionError('Expected a JSON object.');
 }
 
-export function createApp(analyst: DataAnalyst, dist = join(import.meta.dirname, 'dist')) {
+export function analystApi(analyst: DataAnalyst): Connect.NextHandleFunction {
   const { memory } = analyst.warehouse;
-  return createServer(async (request, response) => {
+  return async (request, response, next) => {
     function json(status: number, data: object) {
       response.writeHead(status, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(data));
@@ -43,21 +38,7 @@ export function createApp(analyst: DataAnalyst, dist = join(import.meta.dirname,
     }
 
     const path = request.url?.split('?')[0];
-    if (request.method === 'GET' && (path === '/' || path === '/app.js')) {
-      try {
-        const script = join(dist, 'app.js');
-        const page = join(dist, 'index.html');
-        if (!lstatSync(dist).isDirectory() || !regularFile(script) || !regularFile(page)) {
-          throw new Error('Incomplete UI build.');
-        }
-        const data = readFileSync(path === '/' ? page : script);
-        response.setHeader('Content-Type', path === '/' ? 'text/html; charset=utf-8' : 'text/javascript');
-        response.setHeader('Cache-Control', 'no-cache');
-        return response.end(data);
-      } catch {
-        return json(503, { detail: 'Web UI missing. Restart with npm start to rebuild it.' });
-      }
-    }
+    if (!path?.startsWith('/api/')) return next();
 
     try {
       if (request.method === 'GET' && path === '/api/warehouse') {
@@ -66,7 +47,7 @@ export function createApp(analyst: DataAnalyst, dist = join(import.meta.dirname,
       if (request.method === 'GET' && path === '/api/memories') {
         return json(200, { memories: memory.list() });
       }
-      if (request.method === 'DELETE' && path?.startsWith('/api/memories/')) {
+      if (request.method === 'DELETE' && path.startsWith('/api/memories/')) {
         const id = path.slice('/api/memories/'.length);
         if (!memory.delete(id)) return json(404, { detail: 'Memory not found.' });
         return json(200, { memories: memory.list() });
@@ -94,5 +75,5 @@ export function createApp(analyst: DataAnalyst, dist = join(import.meta.dirname,
       if (error instanceof QuestionError) return json(400, { detail: error.message });
       return json(502, { detail: 'The analyst could not complete this request.' });
     }
-  });
+  };
 }

@@ -17,7 +17,7 @@ npm test
 npm run build
 ```
 
-The tests use in-memory SQLite, simulated Agents API streams and a mock PostgreSQL client. They require no API key or warehouse account. The build checks the TypeScript and writes `dist/index.html` and `dist/app.js` with Vite.
+The tests use in-memory SQLite, simulated Agents API streams and a mock PostgreSQL client. They require no API key or warehouse account. The build type-checks the sample and uses Vite to write the production UI to `web/dist/`.
 
 The tests check the signup counts, read-only access, conversation ownership, overlapping requests, cross-origin requests, failed turns, session cleanup and who can save a correction.
 
@@ -36,16 +36,20 @@ npm start -- --demo --prompt \
 
 Look for **5 paid signups** and the SQL that produced the count. The table contains eight rows. Five have `paid = 1`.
 
-To test a follow-up, start the local web app. Node.js builds the browser UI with Vite and serves the page and API on the same port. If port 8000 is busy, append `--port 8001` to the command and open the address printed in the terminal.
+To try a follow-up, start the Vite dev server. It uses the synthetic signups by default. You can edit the UI in `web/` and see changes in the browser without running a build.
 
 ```bash
-npm start -- --demo
+npm run dev
 ```
+
+If port 8000 is busy, run `npm run dev -- --port 8001` and use the address Vite prints.
 
 1. Open [the local analyst](http://127.0.0.1:8000) and ask “How many signups were paid?”
 2. Ask “Only include enterprise signups. Run a new SQL count with a segment filter.” You should now see **3**. Check that the query includes both the paid and enterprise conditions.
 3. Enter `Remember: Count only paid signups when I ask for conversions.` Check that the personal correction appears in the memory panel.
 4. Stop the server with Ctrl+C. If the process terminates abruptly, check for any sessions that still need cleanup.
+
+To test the production UI locally, stop the dev server, then run `npm run build` followed by `npm run preview`. The preview uses the same server-side tools and demo data. Questions still incur API charges.
 
 ## Connect a warehouse
 
@@ -57,13 +61,13 @@ Set `WAREHOUSE_URL` to your PostgreSQL connection string. You can export the var
 
 Optionally set `DATA_AGENT_CONTEXT` to the path of a reviewed JSON file. Adapt [the sample context](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/context.example.json) to your schema. Use fully qualified table names, describe metric filters, and review historical queries before relying on them. A query that counts all signups needs a date filter to answer a weekly question.
 
-Start the application without `--demo` to connect to PostgreSQL. To query an existing SQLite file instead, set `WAREHOUSE_URL` to its absolute URL, such as `sqlite:///tmp/signups.db`. The app opens the file read-only.
+Start Vite in warehouse mode to connect to PostgreSQL. To query an existing SQLite file instead, set `WAREHOUSE_URL` to its absolute URL, such as `sqlite:///tmp/signups.db`. The app opens the file read-only.
 
 ```bash
-npm start
+npm run dev -- --mode warehouse
 ```
 
-You can also ask a single question with `--prompt`. Adapt this question to your own tables.
+For a single warehouse question from the CLI, omit `--demo`. Adapt this question to your own tables.
 
 ```bash
 npm start -- --prompt \
@@ -71,6 +75,8 @@ npm start -- --prompt \
 ```
 
 ## How the analyst works
+
+The [Vite configuration](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/vite.config.ts) serves the UI and attaches the [analyst API](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/server.ts) to the same origin in development and preview. The browser sends questions to `/api/ask`. The OpenAI key, warehouse connection and saved notes file stay on the server.
 
 [The application](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/main.ts) creates the OpenAI client and configures the warehouse. [The analyst](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/agent.ts) registers four tools.
 
@@ -108,6 +114,6 @@ A session carries conversation history. [The memory store](https://github.com/op
 
 ## Maintenance
 
-If the build fails, confirm that `node --version` reports Node.js 26, then rerun `npm ci --ignore-scripts` and `npm run build` in the sample directory. Restart the web app to rebuild missing assets.
+If the build fails, confirm that `node --version` reports Node.js 26, then rerun `npm ci --ignore-scripts` and `npm run build` in the sample directory. The dev server works without a build. If the preview reports missing assets, rebuild before restarting it.
 
 Check the offline tests and both live demo counts when the model or SDK changes. The [sample catalog](https://github.com/openai/openai-cookbook/blob/main/.github/sample-catalog.json) lists it as a candidate pending a confirmed maintainer and next review date.

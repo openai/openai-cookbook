@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,9 +11,10 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import OpenAI from 'openai';
 import { Client } from 'pg';
+import { build, createServer as createViteServer, preview } from 'vite';
 import { DataAnalyst } from './agent.ts';
 import { MemoryStore } from './memory.ts';
-import { createApp } from './server.ts';
+import { analystConfig } from './vite.config.ts';
 import { Warehouse } from './warehouse.ts';
 
 function folder(t: TestContext) {
@@ -251,26 +252,70 @@ async function listen(t: TestContext, server: ReturnType<typeof createServer>) {
   return 'http://127.0.0.1:' + address.port;
 }
 
-test('serve only UI assets and keep the API available when the build is missing', async t => {
+function webConfig(analyst: DataAnalyst) {
+  const config = analystConfig(() => ({ analyst, close: () => analyst.close() }));
+  return {
+    ...config, configFile: false, logLevel: 'silent',
+    server: { ...config.server, port: 0 },
+    preview: { ...config.preview, port: 0 },
+  } as const;
+}
+
+async function devServer(t: TestContext, analyst: DataAnalyst) {
+  const server = await createViteServer(webConfig(analyst));
+  t.after(() => server.close());
+  await server.listen();
+  return server.resolvedUrls!.local[0].slice(0, -1);
+}
+
+test('web startup requires a key and a loopback address', async t => {
+  await assert.rejects(promisify(execFile)(process.execPath, ['main.ts', '--demo'], {
+    cwd: import.meta.dirname, env: {}, timeout: 10_000,
+  }), /Set OPENAI_API_KEY/);
   const { analyst } = fixture(t);
-  const dist = folder(t);
-  const url = await listen(t, createApp(analyst, dist));
-  writeFileSync(join(dist, 'index.html'), '<script type="module" src="/app.js"></script>');
-  writeFileSync(join(dist, 'private.txt'), 'private');
-  assert.equal((await fetch(url)).status, 503);
-  assert.equal((await fetch(url + '/app.js')).status, 503);
+  const config = webConfig(analyst);
+  await assert.rejects(createViteServer({
+    ...config, server: { ...config.server, host: '0.0.0.0' },
+  }), /127\.0\.0\.1/);
+});
+
+test('Vite serves the UI and same-origin API without exposing server files', async t => {
+  const { analyst } = fixture(t);
+  const url = await devServer(t, analyst);
+  const html = await (await fetch(url)).text();
+  assert.match(html, /\/@vite\/client/);
+  assert.match(html, /browser\.ts/);
   assert.equal((await fetch(url + '/api/warehouse')).status, 200);
-  writeFileSync(join(dist, 'app.js'), 'export {};');
-  assert.match(await (await fetch(url)).text(), /app.js/);
-  assert.equal(await (await fetch(url + '/app.js')).text(), 'export {};');
-  for (const path of ['/private.txt', '/.env', '/memories.json', '/main.ts', '/browser.ts']) {
-    assert.equal((await fetch(url + path)).status, 404);
+  for (const path of ['/.env', '/memories.json', '/main.ts', '/agent.ts', '/vite.config.ts',
+    '/@fs/' + join(import.meta.dirname, 'server.ts') + '?raw']) {
+    assert.ok([403, 404].includes((await fetch(url + path)).status), path);
   }
+});
+
+test('Vite preview uses the built assets and same API and reports a missing build', async t => {
+  const { analyst } = fixture(t);
+  const config = { ...webConfig(analyst), build: { outDir: folder(t) } };
+  await assert.rejects(preview(config), /npm run build/);
+  await build(config);
+  const server = await preview(config);
+  t.after(() => server.close());
+  const url = server.resolvedUrls!.local[0];
+  const html = await (await fetch(url)).text();
+  assert.doesNotMatch(html, /@vite|browser\.ts/);
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)];
+  assert.equal(assets.length, 2);
+  for (const [, asset] of assets) {
+    const response = await fetch(new URL(asset, url));
+    assert.equal(response.status, 200);
+    assert.doesNotMatch(await response.text(), /OPENAI_API_KEY|WAREHOUSE_URL|node:sqlite/);
+  }
+  assert.equal((await fetch(url + 'api/warehouse')).status, 200);
+  assert.equal((await fetch(url + 'browser.ts')).status, 404);
 });
 
 test('reject foreign hosts, origins and invalid bodies without leaking provider errors', async t => {
   const { analyst, created } = fixture(t, { text: 'Five.' });
-  const url = await listen(t, createApp(analyst));
+  const url = await devServer(t, analyst);
   const ask = (origin: string, question: unknown = 'Count signups.') => fetch(url + '/api/ask', {
     method: 'POST', headers: { origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
   });
@@ -280,7 +325,7 @@ test('reject foreign hosts, origins and invalid bodies without leaking provider 
   const req = request(url, { headers: { Host: 'example.org' } });
   req.end();
   const [response] = await once(req, 'response');
-  assert.equal(response.statusCode, 400);
+  assert.equal(response.statusCode, 403);
   response.resume();
   assert.equal((await ask(url, '')).status, 400);
   assert.equal((await ask(url, 123)).status, 422);
@@ -293,7 +338,7 @@ test('reject foreign hosts, origins and invalid bodies without leaking provider 
 
 test('team notes round-trip through the server and the demo file', async t => {
   const { analyst, demoDirectory } = fixture(t);
-  const url = await listen(t, createApp(analyst)) + '/api/memories';
+  const url = await devServer(t, analyst) + '/api/memories';
   const response = await fetch(url, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ note: 'Check dates.', scope: 'team' }),

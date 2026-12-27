@@ -28,7 +28,3 @@ jobs:
       - run: npm test
       - run: npm start -- --help
       - run: npm run build
-      - name: Check the assets served by Node.js
-        run: |
-          grep -F 'src="/app.js"' dist/index.html
-          test -s dist/app.js

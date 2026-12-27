@@ -9,6 +9,8 @@
     "runtime": { "name": "node", "version": "26.x" }
   },
   "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
     "start": "node main.ts",
     "test": "node --test *.test.ts",
     "typecheck": "tsc --noEmit",

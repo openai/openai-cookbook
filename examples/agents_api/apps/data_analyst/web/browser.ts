@@ -1,6 +1,6 @@
-import type { DataAnalyst } from './agent.ts';
-import type { Memory } from './memory.ts';
-import type { Warehouse } from './warehouse.ts';
+import type { DataAnalyst } from '../agent.ts';
+import type { Memory } from '../memory.ts';
+import type { Warehouse } from '../warehouse.ts';
 
 type WarehouseSummary = Awaited<ReturnType<Warehouse['summary']>>;
 type Answer = Awaited<ReturnType<DataAnalyst['answer']>>;
@@ -90,7 +90,7 @@ requestJSON<Memories>('/api/memories').then((result) => showMemories(result.memo
 });
 
 ideas.forEach((button) => button.addEventListener('click', () => {
-  question.value = button.textContent;
+  question.value = button.textContent.trim();
   form.requestSubmit();
 }));
 

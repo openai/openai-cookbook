@@ -302,18 +302,41 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(failures, 0)
         self.assertEqual(self.results(), [[row, reply]])
 
-    async def test_rejects_limits_or_oversize_before_dispatch(self):
-        for option in [
-            {"max_requests_per_minute": float("inf")},
-            {"max_tokens_per_minute": 0},
-            {"max_requests_per_minute": 0.5},
-            {"max_tokens_per_minute": float("nan")},
-            {"max_attempts": 0},
-            {"concurrency": 0},
-            {"concurrency": 65},
+    async def test_rejects_invalid_limits_before_opening_input(self):
+        bad_rates = (0, -1, 0.5, float("nan"), float("inf"), float("-inf"))
+        for name, values in [
+            ("max_requests_per_minute", bad_rates),
+            ("max_tokens_per_minute", bad_rates),
+            ("max_attempts", (0, -1, 1.5, float("nan"), float("inf"), True)),
+            ("concurrency", (0, 65)),
         ]:
-            with self.subTest(option=option), self.assertRaises(ValueError):
-                await self.process(**option)
+            for value in values:
+                with (
+                    self.subTest(name=name, value=value),
+                    self.assertRaises(ValueError),
+                ):
+                    await self.process(
+                        requests_filepath=self.input.with_name("missing"),
+                        **{name: value},
+                    )
+        self.client.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    async def test_accepts_minimum_and_fractional_budgets(self):
+        self.input.write_text('{"model":"test","input":"x"}\n', encoding="utf-8")
+        for rate in (1, 1.5):
+            with self.subTest(rate=rate):
+                self.post.reset_mock()
+                failures = await self.process(
+                    save_filepath=self.output.with_name(f"output-{rate}"),
+                    max_requests_per_minute=rate,
+                    max_tokens_per_minute=rate,
+                    max_attempts=1,
+                )
+                self.assertEqual(failures, 0)
+                self.post.assert_called_once()
+
+    async def test_rejects_oversize_before_dispatch(self):
         with self.assertRaisesRegex(ValueError, "Line 1 needs 5 tokens"):
             await self.process(max_tokens_per_minute=4)
         self.post.assert_not_called()

@@ -84,12 +84,14 @@ class AnalystTests(unittest.IsolatedAsyncioTestCase):
             handlers = self.sessions.create.await_args.kwargs["tool_handlers"]
             result = handlers["query_warehouse"]({"sql": next(queries)})
             self.assertEqual(result["rows"], [{"n": 5}])
+            self.assertIs(result["truncated"], False)
             return SimpleNamespace(session_id="session", output_text="Five.")
 
         def run_follow_up():
             handlers = self.sessions.stream.call_args.kwargs["tool_handlers"]
             result = handlers["query_warehouse"]({"sql": next(queries)})
             self.assertEqual(result["rows"], [{"n": 3}])
+            self.assertIs(result["truncated"], False)
             return SimpleNamespace(session_id="session", output_text="Three.")
 
         initial = self.sessions.create.return_value
@@ -290,6 +292,72 @@ class BrowserTests(unittest.TestCase):
 
 def sqlite_url(path: Path) -> str:
     return "sqlite:" + quote(str(path))
+
+
+class WarehouseQueryTests(unittest.TestCase):
+    def setUp(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        path = folder / "items.db"
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE items (id INTEGER PRIMARY KEY)")
+            db.executemany("INSERT INTO items VALUES (?)", ((i,) for i in range(101)))
+            db.commit()
+        self.warehouse = self.enterContext(
+            closing(Warehouse(sqlite_url(path), context={}))
+        )
+
+    def test_only_rows_omitted_by_the_tool_count_as_truncated(self):
+        for sql, count, truncated in (
+            ("SELECT id FROM items ORDER BY id LIMIT 0", 0, False),
+            ("SELECT id FROM items ORDER BY id LIMIT 99", 99, False),
+            ("SELECT id FROM items ORDER BY id LIMIT 100", 100, False),
+            ("SELECT id FROM items ORDER BY id LIMIT 101", 100, True),
+            ("SELECT id FROM items ORDER BY id", 100, True),
+        ):
+            with self.subTest(sql=sql):
+                result = self.warehouse.query({"sql": sql})
+                self.assertEqual(result["sql"], sql)
+                self.assertEqual(result["rows"], [{"id": i} for i in range(count)])
+                self.assertEqual(result["row_count"], count)
+                self.assertIs(result["truncated"], truncated)
+
+    def test_invalid_sqlite_text_only_fails_for_returned_rows(self):
+        sql = (
+            "SELECT CASE WHEN id = 100 THEN CAST(x'80' AS TEXT) ELSE id END AS id "
+            "FROM items ORDER BY items.id"
+        )
+        result = self.warehouse.query({"sql": sql})
+        self.assertIs(result["truncated"], True)
+        self.assertEqual(result["rows"], [{"id": i} for i in range(100)])
+        with self.assertRaises(UnicodeDecodeError):
+            self.warehouse.query({"sql": sql + " DESC"})
+
+    def test_known_row_count_avoids_decoding_an_extra_row(self):
+        # A psycopg cursor knows the size of the result before loading any rows.
+        sql = "SELECT id FROM items ORDER BY id"
+        for count in (100, 101, 1_000_000):
+            with (
+                self.subTest(count=count),
+                patch.object(self.warehouse, "connection") as connection,
+            ):
+                cursor = connection.cursor.return_value
+                cursor.rowcount = count
+                cursor.fetchmany.return_value = [{"id": i} for i in range(100)]
+                result = self.warehouse.query({"sql": sql})
+                cursor.execute.assert_called_once_with(sql)
+                cursor.fetchmany.assert_called_once_with(100)
+                cursor.fetchone.assert_not_called()
+                self.assertEqual(result["row_count"], 100)
+                self.assertIs(result["truncated"], count > 100)
+
+    def test_checking_for_an_extra_row_preserves_database_errors(self):
+        with patch.object(self.warehouse, "connection") as connection:
+            cursor = connection.cursor.return_value
+            cursor.rowcount = -1
+            cursor.fetchmany.return_value = [{"id": i} for i in range(100)]
+            cursor.fetchone.side_effect = sqlite3.OperationalError("interrupted")
+            with self.assertRaisesRegex(sqlite3.OperationalError, "interrupted"):
+                self.warehouse.query({"sql": "SELECT id FROM items ORDER BY id"})
 
 
 class SQLiteURITests(unittest.TestCase):

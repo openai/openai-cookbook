@@ -25,6 +25,14 @@ def _sqlite_uri(path: PurePath) -> str:
     return f"file:{quote_from_bytes(os.fsencode(path))}?mode=ro"
 
 
+def _connect_sqlite(database: str, *, uri: bool = False) -> sqlite3.Connection:
+    connection = sqlite3.connect(database, uri=uri, check_same_thread=False)
+    connection.row_factory = sqlite3.Row
+    # Keep UTF-8 decoding failures distinct from SQL errors when checking for overflow.
+    connection.text_factory = bytes.decode
+    return connection
+
+
 class Warehouse:
     """Expose an existing warehouse through a read-only, application-owned connection."""
 
@@ -48,8 +56,7 @@ class Warehouse:
                 ]
             }
             self.memory = MemoryStore(demo_directory / "memories.json")
-            self.connection = sqlite3.connect(":memory:", check_same_thread=False)
-            self.connection.row_factory = sqlite3.Row
+            self.connection = _connect_sqlite(":memory:")
             self.connection.executescript("""
                 CREATE TABLE signups (segment TEXT, channel TEXT, paid INTEGER);
                 INSERT INTO signups VALUES
@@ -101,10 +108,7 @@ class Warehouse:
             self.engine = "SQLite"
             # Preserve filename bytes that would be lost during UTF-8 replacement.
             path = Path(os.fsdecode(unquote_to_bytes(parsed.path))).resolve()
-            self.connection = sqlite3.connect(
-                _sqlite_uri(path), uri=True, check_same_thread=False
-            )
-            self.connection.row_factory = sqlite3.Row
+            self.connection = _connect_sqlite(_sqlite_uri(path), uri=True)
         else:
             raise ValueError("WAREHOUSE_URL must use postgresql:// or sqlite:///.")
 
@@ -239,10 +243,25 @@ class Warehouse:
         cursor = self.connection.cursor()
         cursor.execute(sql)
         rows = [dict(row) for row in cursor.fetchmany(MAX_ROWS)]
+        # Psycopg knows the result size. SQLite reports -1 for SELECT queries.
+        result_size = cursor.rowcount
+        truncated = result_size > MAX_ROWS
+        if result_size < 0 and len(rows) == MAX_ROWS:
+            try:
+                truncated = cursor.fetchone() is not None
+            except UnicodeDecodeError:
+                # The extra row exists even if its text cannot be decoded.
+                truncated = True
+
         serialized = cast(
             list[dict[str, Any]], json.loads(json.dumps(rows, default=str))
         )
-        return {"sql": sql, "rows": serialized, "row_count": len(serialized)}
+        return {
+            "sql": sql,
+            "rows": serialized,
+            "row_count": len(serialized),
+            "truncated": truncated,
+        }
 
     def summary(self, *, user_id: str = "analyst") -> dict[str, Any]:
         return {

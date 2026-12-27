@@ -12,8 +12,6 @@ from pathlib import Path
 import time
 from uuid import uuid4
 
-import aiohttp
-
 from voice.audio import Recorder
 from voice.config import LIVE_MODEL, save
 from .meaning import read_proposal, request, start_event
@@ -476,6 +474,13 @@ class Controller:
         await asyncio.gather(*pending, return_exceptions=True)
 
 
+def require_aiohttp():
+    """Load the live transport only when starting a call."""
+    import aiohttp
+
+    return aiohttp
+
+
 async def run_interview(
     source,
     directory,
@@ -492,6 +497,7 @@ async def run_interview(
     """Run one interview. on_event receives timestamped events without raw audio."""
     if not api_key or not math.isfinite(duration) or duration <= 0:
         raise ValueError("An existing API key and a positive duration are required")
+    aiohttp = require_aiohttp()
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=False)
     directory.chmod(0o700)

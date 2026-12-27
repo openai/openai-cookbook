@@ -1,4 +1,4 @@
-"""Exercise the availability interview's offline command with SQLite fixtures."""
+"""Exercise the interview CLI without installed voice packages."""
 
 from contextlib import closing
 import json
@@ -14,17 +14,70 @@ from interview_app.script import CANCELLED, COMPLETED, QUESTIONS, pending_questi
 from interview_app.store import ATS
 
 
-def describe(database):
-    env = os.environ.copy()
-    env.pop("OPENAI_API_KEY", None)
+def run_cli(*args, api_key=None):
+    env = {
+        name: os.environ[name] for name in ("PATH", "SYSTEMROOT") if name in os.environ
+    }
+    if api_key is not None:
+        env["OPENAI_API_KEY"] = api_key
+    # Skip site-packages even when pytest runs in the full development environment.
     return subprocess.run(
-        [sys.executable, "-m", "interview_app", "--describe", "--database", str(database)],
+        [sys.executable, "-B", "-S", "-m", "interview_app", *args],
         cwd=Path(__file__).resolve().parents[1],
         env=env,
         capture_output=True,
         text=True,
         timeout=15,
     )
+
+
+def describe(database):
+    return run_cli("--describe", "--database", database)
+
+
+def test_help_without_voice_packages():
+    result = run_cli("--help")
+    assert result.returncode == 0, result.stderr
+    assert "--describe" in result.stdout
+
+
+def test_describe_without_voice_packages_or_key(tmp_path):
+    output = tmp_path / "run"
+    result = run_cli("--describe", "--output", output)
+
+    assert result.returncode == 0, result.stderr
+    assert not result.stderr
+    assert not output.exists()
+    payload = json.loads(result.stdout)
+    assert payload["type"] == "session.start"
+    session = payload["session"]
+    assert session["instructions"].endswith(QUESTIONS["day"])
+    questions = session["triggers"][0]["decisions"]["questions"]
+    assert [question["name"] for question in questions] == [
+        "needs_backend_v1",
+        "condition_v1",
+    ]
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_missing_aiohttp_leaves_database_and_output_untouched(tmp_path, existing):
+    database = tmp_path / "availability.sqlite"
+    if existing:
+        with closing(sqlite3.connect(database)) as connection:
+            connection.execute("CREATE TABLE other_data (value TEXT)")
+    before = database.read_bytes() if existing else None
+    output = tmp_path / "run"
+
+    result = run_cli(
+        "--mic", "--database", database, "--output", output, api_key="test"
+    )
+
+    assert not output.exists()
+    assert (database.read_bytes() if database.exists() else None) == before
+    assert result.returncode == 2
+    assert not result.stdout
+    assert "aiohttp" in result.stderr and "uv sync --locked" in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def assert_invalid_database(database):

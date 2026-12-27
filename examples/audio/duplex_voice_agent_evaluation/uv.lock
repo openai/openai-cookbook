@@ -446,22 +446,22 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aiohttp", specifier = ">=3.14.3" },
-    { name = "fastapi", marker = "extra == 'viewer'", specifier = ">=0.138.0,<1" },
-    { name = "openai", specifier = ">=3.76.1" },
-    { name = "pydantic", specifier = ">=2.10" },
-    { name = "python-dotenv", specifier = ">=1.0" },
-    { name = "sounddevice", marker = "extra == 'playback'", specifier = ">=0.5" },
-    { name = "uvicorn", marker = "extra == 'viewer'", specifier = ">=0.34,<1" },
+    { name = "aiohttp", specifier = ">=3.14.3,<4" },
+    { name = "fastapi", marker = "extra == 'viewer'", specifier = ">=0.138.0,<0.169" },
+    { name = "openai", specifier = ">=3.76.1,<4" },
+    { name = "pydantic", specifier = ">=2.10,<3" },
+    { name = "python-dotenv", specifier = ">=1.0,<2" },
+    { name = "sounddevice", marker = "extra == 'playback'", specifier = ">=0.5,<0.6" },
+    { name = "uvicorn", marker = "extra == 'viewer'", specifier = ">=0.34,<0.59" },
 ]
 provides-extras = ["playback", "viewer"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx2", specifier = ">=2.18.2,<3" },
-    { name = "pytest", specifier = ">=8.3" },
-    { name = "pytest-asyncio", specifier = ">=0.25" },
-    { name = "ruff", specifier = ">=0.9" },
+    { name = "pytest", specifier = ">=8.3,<10" },
+    { name = "pytest-asyncio", specifier = ">=0.25,<2" },
+    { name = "ruff", specifier = ">=0.9,<0.16" },
 ]
 
 [[package]]

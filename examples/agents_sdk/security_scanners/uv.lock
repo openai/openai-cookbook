@@ -315,11 +315,11 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bandit", specifier = "==1.9.4" },
-    { name = "openai", specifier = "==3.76.1" },
-    { name = "openai-agents", specifier = "==0.30.0" },
-    { name = "pydantic", specifier = "==2.14.4" },
-    { name = "ruff", specifier = "==0.17.8" },
+    { name = "bandit", specifier = ">=1.9.4,<2" },
+    { name = "openai", specifier = ">=3.76.1,<4" },
+    { name = "openai-agents", specifier = ">=0.30.0,<0.31" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
+    { name = "ruff", specifier = ">=0.17.8,<0.18" },
 ]
 
 [[package]]

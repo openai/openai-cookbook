@@ -501,11 +501,11 @@ research = [
 
 [package.metadata.requires-dev]
 research = [
-    { name = "litellm", specifier = "==1.114.1" },
-    { name = "openai-agents", specifier = "==0.30.0" },
-    { name = "oracleagentmemory", specifier = "==26.11.0" },
-    { name = "oracledb", specifier = "==26.2.0" },
-    { name = "tavily-python", specifier = "==0.8.5" },
+    { name = "litellm", specifier = ">=1.114.1,<2" },
+    { name = "openai-agents", specifier = ">=0.30.0,<0.31" },
+    { name = "oracleagentmemory", specifier = ">=26.11.0,<27" },
+    { name = "oracledb", specifier = ">=26.2.0,<27" },
+    { name = "tavily-python", specifier = ">=0.8.5,<0.9" },
 ]
 
 [[package]]

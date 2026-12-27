@@ -166,8 +166,48 @@ def load_simulation_index(path: Path) -> pd.DataFrame:
     return cases
 
 
-def load_simulation(path: Path, expected_id: str | None = None) -> Dict[str, Any]:
-    """Enforce the same identity and audio format for offline and paid runs."""
+def _prepare_graders(graders: object, path: Path, *, require_ids: bool) -> None:
+    """Resolve runner defaults and check the keys shared by all grades on a turn."""
+    if not isinstance(graders, dict):
+        raise ValueError(f"`graders` in {path} must be an object.")
+
+    # Trace grades share the last turn's score and rationale columns.
+    seen: dict[str, str] = {}
+    for level, judge_id in (
+        ("turn_level", "turn_grader"),
+        ("trace_level", "trace_grader"),
+    ):
+        entries = graders.get(level, [])
+        if not isinstance(entries, list):
+            raise ValueError(f"`graders.{level}` in {path} must be a list.")
+        for index, grader in enumerate(entries, start=1):
+            field = f"graders.{level}[{index}]"
+            if not isinstance(grader, dict):
+                raise ValueError(f"`{field}` in {path} must be an object.")
+            if "id" not in grader and not require_ids:
+                kind = grader_type(grader)
+                if kind == "llm_as_judge":
+                    grader["id"] = judge_id
+                elif level == "turn_level" and kind in ("tool_call", "tool_call_args"):
+                    grader["id"] = kind
+                else:
+                    continue  # The runner skips unsupported grader types.
+
+            grader_id = grader.get("id")
+            if not isinstance(grader_id, str) or not grader_id.strip():
+                raise ValueError(f"`{field}.id` in {path} must be a non-empty string.")
+            if grader_id in seen:
+                raise ValueError(
+                    f"Duplicate grader ID {grader_id!r} in {path}. "
+                    f"`{seen[grader_id]}` and `{field}` must use different IDs."
+                )
+            seen[grader_id] = field
+
+
+def load_simulation(
+    path: Path, expected_id: str | None = None, *, require_grader_ids: bool = False
+) -> Dict[str, Any]:
+    """Validate the scenario before offline checks or a paid simulation."""
     source = path.read_text(encoding="utf-8")
     simulation = json.loads(source)
     if not isinstance(simulation, dict):
@@ -196,6 +236,9 @@ def load_simulation(path: Path, expected_id: str | None = None) -> Dict[str, Any
         raise ValueError("chunk_ms must be a positive integer.")
     if not isinstance(audio.get("real_time", False), bool):
         raise ValueError("real_time must be a boolean.")
+    _prepare_graders(
+        simulation.get("graders", {}), path, require_ids=require_grader_ids
+    )
     # Only expectations need exact decimals. Keep ordinary floats in the
     # session settings and mock outputs sent to the SDK.
     if "expected_tool_call" in simulation:
@@ -616,12 +659,12 @@ async def run_simulation(
     turn_level_graders = graders.get("turn_level", [])
     trace_level_graders = graders.get("trace_level", [])
     tool_call_grader_ids = [
-        grader.get("id", "tool_call")
+        grader["id"]
         for grader in turn_level_graders
         if grader_type(grader) == "tool_call"
     ]
     tool_call_args_grader_ids = [
-        grader.get("id", "tool_call_args")
+        grader["id"]
         for grader in turn_level_graders
         if grader_type(grader) == "tool_call_args"
     ]
@@ -893,7 +936,7 @@ async def run_simulation(
                         {
                             "simulation_id": simulation_id,
                             "turn_index": turn_index,
-                            "grader_id": grader.get("id", "turn_grader"),
+                            "grader_id": grader["id"],
                             "criteria": grader.get("criteria", ""),
                             "model": grader.get("model", args.judge_model),
                             "context": turn_context,
@@ -928,7 +971,7 @@ async def run_simulation(
         trace_grade_requests.append(
             {
                 "simulation_id": simulation_id,
-                "grader_id": grader.get("id", "trace_grader"),
+                "grader_id": grader["id"],
                 "criteria": grader.get("criteria", ""),
                 "model": grader.get("model", args.judge_model),
                 "context": trace_context,

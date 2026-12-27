@@ -339,12 +339,12 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bedrock-agentcore", specifier = "==1.19.0" },
-    { name = "boto3", specifier = "==1.45.8" },
-    { name = "openai", extras = ["bedrock"], specifier = "==3.76.1" },
-    { name = "openai-agents", specifier = "==0.30.0" },
-    { name = "pydantic", specifier = "==2.14.4" },
-    { name = "pypdf", specifier = "==7.4.1" },
+    { name = "bedrock-agentcore", specifier = ">=1.19.0,<2" },
+    { name = "boto3", specifier = ">=1.45.8,<2" },
+    { name = "openai", extras = ["bedrock"], specifier = ">=3.76.1,<4" },
+    { name = "openai-agents", specifier = ">=0.30.0,<0.31" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
+    { name = "pypdf", specifier = ">=7.4.1,<8" },
 ]
 
 [[package]]

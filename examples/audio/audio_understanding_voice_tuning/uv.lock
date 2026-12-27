@@ -58,9 +58,9 @@ player = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastapi", marker = "extra == 'player'", specifier = ">=0.138.0,<1" },
-    { name = "uvicorn", marker = "extra == 'player'", specifier = ">=0.34,<1" },
-    { name = "websocket-client", specifier = "==1.9.2" },
+    { name = "fastapi", marker = "extra == 'player'", specifier = ">=0.168.3,<0.169" },
+    { name = "uvicorn", marker = "extra == 'player'", specifier = ">=0.58.0,<0.59" },
+    { name = "websocket-client", specifier = ">=1.9.2,<2" },
 ]
 provides-extras = ["player"]
 

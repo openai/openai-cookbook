@@ -80,7 +80,7 @@ def tool_schemas(enabled, sources):
 
 def check_dependencies(enabled):
     modules = {
-        "vad": ["numpy", "torch", "silero_vad"],
+        "vad": ["numpy", "torch", "silero_vad", "onnxruntime"],
         "speakers": ["numpy", "torch", "speechbrain"],
         "align": ["numpy", "torch", "torchaudio", "num2words"],
     }

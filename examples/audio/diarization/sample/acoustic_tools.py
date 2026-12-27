@@ -32,7 +32,7 @@ def pcm(audio):
 def vad_model():
     from silero_vad import load_silero_vad
 
-    return load_silero_vad()
+    return load_silero_vad(onnx=True)
 
 
 @lru_cache

@@ -352,17 +352,17 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aiohttp", specifier = "==3.14.5" },
-    { name = "aiortc", specifier = "==1.18.0" },
-    { name = "av", specifier = "==19.1.0" },
-    { name = "sounddevice", specifier = "==0.5.6" },
+    { name = "aiohttp", specifier = ">=3.14.5,<4" },
+    { name = "aiortc", specifier = ">=1.18.0,<2" },
+    { name = "av", specifier = ">=19.1.0,<20" },
+    { name = "sounddevice", specifier = ">=0.5.6,<0.6" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "jsonschema", specifier = "==4.26.0" },
-    { name = "pytest", specifier = "==9.2.0" },
-    { name = "ruff", specifier = "==0.17.8" },
+    { name = "jsonschema", specifier = ">=4.26.0,<5" },
+    { name = "pytest", specifier = ">=9.2.0,<10" },
+    { name = "ruff", specifier = ">=0.17.8,<0.18" },
 ]
 
 [[package]]

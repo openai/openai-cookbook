@@ -484,8 +484,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "daytona", extras = ["v0-sdk"], specifier = "==2.19.0" },
-    { name = "openai-agents", specifier = "==0.30.0" },
+    { name = "daytona", extras = ["v0-sdk"], specifier = ">=2.19.0,<3" },
+    { name = "openai-agents", specifier = ">=0.30.0,<0.31" },
 ]
 
 [[package]]

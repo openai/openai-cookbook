@@ -7,9 +7,9 @@
     "deploy": "vercel --prod"
   },
   "dependencies": {
-    "@vercel/sandbox": ">=5.4.1",
-    "@vercel/queue": ">=0.12.1",
-    "openai": ">=7.82.1"
+    "@vercel/sandbox": "^5.4.1",
+    "@vercel/queue": "^0.12.1",
+    "openai": "^7.82.1"
   },
   "devDependencies": {
     "@types/node": "^26",

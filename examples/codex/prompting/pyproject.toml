@@ -3,6 +3,6 @@ name = "cookbook-codex-prompting"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "openai==3.76.1",
-    "openai-agents==0.30.0",
+    "openai>=3.76.1,<4",
+    "openai-agents>=0.30.0,<0.31",
 ]

@@ -316,14 +316,14 @@ bedrock = [
 
 [package.metadata.requires-dev]
 aml = [
-    { name = "openai", extras = ["bedrock"], specifier = "==3.76.1" },
-    { name = "openai-agents", specifier = "==0.30.0" },
-    { name = "pydantic", specifier = "==2.14.4" },
+    { name = "openai", extras = ["bedrock"], specifier = ">=3.76.1,<4" },
+    { name = "openai-agents", specifier = ">=0.30.0,<0.31" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
 ]
 bedrock = [
-    { name = "openai", specifier = "==3.76.1" },
-    { name = "pandas", specifier = "==3.1.2" },
-    { name = "requests", specifier = "==2.34.2" },
+    { name = "openai", specifier = ">=3.76.1,<4" },
+    { name = "pandas", specifier = ">=3.1.2,<4" },
+    { name = "requests", specifier = ">=2.34.2,<3" },
 ]
 
 [[package]]

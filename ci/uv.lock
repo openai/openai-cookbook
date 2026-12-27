@@ -27,13 +27,13 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "jsonschema", specifier = "==4.26.0" },
-    { name = "nbformat", specifier = "==5.11.1" },
-    { name = "packaging", specifier = "==26.4" },
-    { name = "pyyaml", specifier = "==6.0.5" },
-    { name = "rfc3986-validator", specifier = "==0.1.1" },
-    { name = "ruff", specifier = "==0.17.8" },
-    { name = "ty", specifier = "==1.5.0" },
+    { name = "jsonschema", specifier = ">=4.26.0,<5" },
+    { name = "nbformat", specifier = ">=5.11.1,<6" },
+    { name = "packaging", specifier = ">=26.4,<27" },
+    { name = "pyyaml", specifier = ">=6.0.5,<7" },
+    { name = "rfc3986-validator", specifier = ">=0.1.1,<0.2" },
+    { name = "ruff", specifier = ">=0.17.8,<0.18" },
+    { name = "ty", specifier = ">=1.5.0,<2" },
 ]
 
 [[package]]

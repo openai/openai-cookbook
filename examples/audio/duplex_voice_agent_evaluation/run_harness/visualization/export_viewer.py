@@ -170,7 +170,7 @@ def _overlap_segments(ticks: list[dict[str, Any]]) -> list[dict[str, int]]:
                 start_ms, end_ms = max(int(left_start), int(right_start)), min(int(left_end), int(right_end))
                 if start_ms >= end_ms:
                     continue
-                if overlaps and start_ms <= overlaps[-1]["endMs"] + SPEECH_GAP_MS:
+                if overlaps and start_ms <= overlaps[-1]["endMs"]:
                     overlaps[-1]["endMs"] = max(overlaps[-1]["endMs"], end_ms)
                 else:
                     overlaps.append({"startMs": start_ms, "endMs": end_ms})
@@ -291,7 +291,10 @@ def _turn_rows(turns: list[dict[str, Any]], tracks: dict[str, list[dict[str, Any
 
 
 def _transcript_rows(
-    transcript: object, turns: list[dict[str, Any]], tracks: dict[str, list[dict[str, Any]]]
+    transcript: object,
+    turns: list[dict[str, Any]],
+    tracks: dict[str, list[dict[str, Any]]],
+    overlaps: list[dict[str, int]],
 ) -> list[dict[str, Any]]:
     """Keep timestamped speech separate from caller-centered scoring windows."""
     legacy_rows = _turn_rows(turns, tracks)
@@ -342,13 +345,9 @@ def _transcript_rows(
             latencies = [item["responseLatencyMs"] for item in annotations if "responseLatencyMs" in item]
             if len(latencies) == 1:
                 row["responseLatencyMs"] = latencies[0]
-        # Measure overlap using acoustic intervals rather than an entire turn window.
-        opposite = tracks["assistant" if row["role"] == "caller" else "caller"]
-        own = tracks[row["role"]]
+        # Display tracks bridge brief pauses; only measured overlap counts as simultaneous speech.
         row["overlapMs"] = sum(
-            max(0, min(row["endMs"], a["endMs"], b["endMs"]) - max(row["startMs"], a["startMs"], b["startMs"]))
-            for a in own
-            for b in opposite
+            max(0, min(row["endMs"], span["endMs"]) - max(row["startMs"], span["startMs"])) for span in overlaps
         )
     return rows
 
@@ -396,6 +395,7 @@ def _scenario_view(run_directory: Path, row: dict[str, Any]) -> dict[str, Any]:
         },
     }
     tracks = {"caller": _speech_segments(ticks, "user"), "assistant": _speech_segments(ticks, "assistant")}
+    overlaps = _overlap_segments(ticks)
     event_path = _run_artifact(
         run_directory,
         artifacts.get("events") or "__missing_events__.jsonl",
@@ -446,8 +446,8 @@ def _scenario_view(run_directory: Path, row: dict[str, Any]) -> dict[str, Any]:
         "audioData": "data:audio/wav;base64," + base64.b64encode(audio_path.read_bytes()).decode("ascii"),
         "waveform": waveform,
         "tracks": tracks,
-        "overlaps": _overlap_segments(ticks),
-        "turns": _transcript_rows(details.get("transcript"), turns, tracks),
+        "overlaps": overlaps,
+        "turns": _transcript_rows(details.get("transcript"), turns, tracks, overlaps),
         "toolEvents": tool_events,
         "toolCalls": tool_calls,
         "delegationEvents": delegation_events,

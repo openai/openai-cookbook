@@ -12,6 +12,7 @@ from unittest.mock import Mock, call, patch
 
 from app import runner
 from app.models import Deployment, Project
+from app.project_inspector import inspect_project
 from app.store import Store
 
 CID = "a" * 64
@@ -92,6 +93,25 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(result.status, "running")
         self.assertEqual(self.health.call_count, 3)
         self.port.assert_called_once_with(self.dep.port)
+
+    def test_docker_forwards_reads_and_skips_comments_and_writes(self):
+        (self.root / "main.py").write_text(
+            "import os\n"
+            '# old = os.environ["OLD_TOKEN"]\n'
+            'os.environ["LOCAL"], other = pair\n'
+            'token = os.environ["SERVICE_TOKEN"]\n'
+        )
+        project = inspect_project(str(self.root))
+        docker = self.docker()
+        self.health.return_value = True
+        values = {"OLD_TOKEN": "old", "LOCAL": "host", "SERVICE_TOKEN": "demo"}
+        with patch.dict(os.environ, values, clear=True):
+            runner.start_local_docker(self.root, project, self.dep)
+        args = docker.call_args.args[0]
+        self.assertEqual(args[0], "run")
+        self.assertIn("SERVICE_TOKEN=demo", args)
+        self.assertNotIn("OLD_TOKEN=old", args)
+        self.assertNotIn("LOCAL=host", args)
 
     def test_docker_healthy_on_final_probe_keeps_new_container(self):
         docker = self.docker()

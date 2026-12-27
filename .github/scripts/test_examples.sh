@@ -261,19 +261,19 @@ run_script examples/test_skills_in_api.py
 (
   cd examples/agents_sdk/deployment_manager
   suites=(
-    test_dockerfile_writer test_local_deploy test_ports test_request_validation
-    test_run_errors test_runner test_start_manager test_timeline
-    test_trace_capture test_trace_store
+    test_dockerfile_writer test_local_deploy test_ports test_project_inspector
+    test_request_validation test_run_errors test_runner test_start_manager
+    test_timeline test_trace_capture test_trace_store
   )
   for suite in "${suites[@]}"; do
     test -f "tests/$suite.py"
   done
   run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -v
   files=(
-    app/main.py app/models.py app/project_inspector.py app/runner.py app/store.py
-    scripts/start_manager.py scripts/local_deploy.py
+    app/environment.py app/main.py app/models.py app/project_inspector.py
+    app/runner.py app/store.py scripts/start_manager.py scripts/local_deploy.py
     tests/test_request_validation.py tests/test_ports.py tests/test_local_deploy.py
-    tests/test_runner.py
+    tests/test_project_inspector.py tests/test_runner.py
   )
   run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
   run_uv --isolated --locked ruff format --check "${files[@]}"

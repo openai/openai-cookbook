@@ -7,11 +7,12 @@ import json
 import tempfile
 import unittest
 import wave
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from audio_tools import AudioTools
+from audio_tools import AudioTools, check_dependencies
 from common import (
     SAMPLE_RATE,
     clip_audio,
@@ -122,6 +123,19 @@ class HarnessTests(unittest.TestCase):
         reference = AMI_CLIP.with_suffix(".reference.json")
         self.assertEqual(digest(reference.read_bytes()), entry["reference_sha256"])
         self.assertEqual(duration(normalize_audio(AMI_CLIP)), 16)
+
+    @unittest.skipUnless(find_spec("silero_vad"), "requires the optional tools group")
+    def test_detect_speech_on_bundled_clip(self):
+        check_dependencies(["vad"])
+        audio = AMI_CLIP.read_bytes()
+        with tempfile.TemporaryDirectory() as folder:
+            tools = AudioTools(audio, {}, ["vad"], folder)
+            result, _ = tools.execute("detect_speech", {"start": 0, "end": 16})
+        intervals = result["speech_intervals"]
+        self.assertTrue(intervals)
+        for interval in intervals:
+            self.assertTrue(0 <= interval["start"] < interval["end"] <= 16)
+            self.assertTrue(0.5 <= interval["mean_probability"] <= 1)
 
     def test_reject_playlists(self):
         with self.assertRaises(ValueError):

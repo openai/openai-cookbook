@@ -65,3 +65,7 @@ export function runList<T extends SessionRef & Pick<SessionInfo, "error_count">>
     errorRunCount: withErrors.length,
   };
 }
+
+export function runId(session: SessionInfo) {
+  return session?.expense_id || session?.id || "-";
+}

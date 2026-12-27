@@ -14,7 +14,7 @@ eval = [
 ]
 tools = [
     "numpy==2.5.5",
-    "torch==2.15.0",
+    "torch==2.16.0",
     "torchaudio==2.11.1",
     "silero-vad==6.3",
     "speechbrain==1.1.2",

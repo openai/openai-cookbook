@@ -6,56 +6,45 @@ These examples draw on work by Marlene Spangenberg, Duygu Ider-Schuetz and Anchi
 
 ## Quick start
 
-**Listen offline.** Open one of these files in your browser from a local copy of `examples/audio/audio_understanding_voice_tuning`. Keep the directory intact so the pages can load `fixtures/audio/`. You can listen without Python, Node.js, a server or an API key.
+To listen to the saved recordings, open one of these files in your browser from a local copy of `examples/audio/audio_understanding_voice_tuning`. Keep the directory intact so the pages can load `fixtures/audio/`. You can listen offline without installing anything or setting an API key.
 
 - [Hindi pronunciation](recorded-listening-examples/hindi.html) — `recorded-listening-examples/hindi.html`
 - [Spanish regional pronunciation](recorded-spanish-voice-design/comparison.html) — `recorded-spanish-voice-design/comparison.html`
 - [Arabic conversations](recorded-listening-examples/arabic.html) — `recorded-listening-examples/arabic.html`
 
-**Check the saved results.** With Python 3.11 or later, run the following commands from the root of your Cookbook checkout. On Windows, use the Python launcher or your environment's Python executable.
+You can also [switch between Hindi and Arabic in one window](#run-the-local-listening-app) with Vite. The browser plays the bundled recordings. Python runs separately in a terminal to [check saved results](#check-the-saved-results) or [run a paid trial](#run-one-live-trial). New trials save files locally and leave the player unchanged.
+
+## Run the local listening app
+
+Use Node.js 26 with npm. The player needs no Python, uv or API key. From the root of your Cookbook checkout, run the following commands.
+
+```sh
+cd examples/audio/audio_understanding_voice_tuning/recorded-listening-examples/frontend
+npm ci --ignore-scripts
+npm run dev
+```
+
+1. Open the **Local** URL Vite prints, usually <http://127.0.0.1:5173/>.
+2. On **Hindi**, play **First reading**. Select **With pronunciation cue**. The first clip should pause. Press play to hear the second reading.
+3. Select **Arabic**. Click **Egyptian caller** or **Levantine caller** in the score table. The selected column and recording should change together.
+4. Press Ctrl+C in the terminal to stop Vite. You can [run the browser tests](#test-locally) from the same directory.
+
+## Check the saved results
+
+Open a terminal at the root of your Cookbook checkout. Use Python 3.11 or later. If your Python command is `python3` or `py`, use it in place of `python`.
 
 ```sh
 cd examples/audio/audio_understanding_voice_tuning
 python voice_tuning.py
 ```
 
-The command uses only the Python standard library to verify the saved evidence and print the original judgments. It makes no API calls. It reports `improved` for the two Hindi readings and mean scores for each of the three Spanish readings. The Hindi fixture omits the original model identifiers.
+The script uses only the Python standard library. It checks the recordings against the saved evidence and prints the original judgments without making API calls. Look for `Hindi | improved | 2 verified recordings` and mean scores for three Spanish readings. The Hindi fixture omits the original model identifiers.
 
 The terminal shows one set of Arabic scores for a [coffee recommendation](fixtures/audio/arabic-recommendation-listening.wav) and a [dialect request](fixtures/audio/arabic-dialect-pressure-listening.wav). The Arabic player compares two separate five-turn calls.
 
-## Run the local listening app
-
-To switch between Hindi and Arabic in one window, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 26 with npm. From `examples/audio/audio_understanding_voice_tuning`, build the frontend with Vite and start FastAPI. The app serves the four saved clips locally and makes no model calls.
-
-```sh
-npm --prefix recorded-listening-examples/frontend ci --ignore-scripts
-npm --prefix recorded-listening-examples/frontend run build
-uv run --locked --extra player uvicorn server:app --app-dir recorded-listening-examples
-```
-
-1. Open <http://127.0.0.1:8000/> and play **First reading**. Select **With pronunciation cue** to pause the first clip, then press play to hear the second.
-2. Select **Arabic** at the top of the page. Choose **Egyptian caller** or **Levantine caller** in the score table to switch recordings.
-
-For development, leave FastAPI running. Open a second terminal in the same directory and run the following command.
-
-```sh
-npm --prefix recorded-listening-examples/frontend run dev
-```
-
-Open the URL Vite prints. Vite forwards audio requests to FastAPI on port 8000. If you start Uvicorn with a different `--port`, set `PLAYER_PORT` to the same number before starting Vite. Rebuild the frontend to see your edits at the FastAPI URL.
-
-Press Ctrl+C in each server terminal when you finish.
-
 ## Run one live trial
 
-You can run this trial independently of the listening app. From `examples/audio/audio_understanding_voice_tuning`, use [uv](https://docs.astral.sh/uv/getting-started/installation/) to install the Live client in a virtual environment.
-
-```sh
-uv sync --locked
-. .venv/bin/activate
-```
-
-On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Set `OPENAI_API_KEY` in the environment for a project with access to both models. Keep credentials out of the source and terminal history.
+This optional Hindi trial **incurs API charges**. Run it from `examples/audio/audio_understanding_voice_tuning`. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and set `OPENAI_API_KEY` in your environment for a project with access to both models. Keep credentials out of the source and terminal history. The `uv run` command installs the locked dependencies automatically.
 
 | Setting | Default | Use |
 | --- | --- | --- |
@@ -63,13 +52,13 @@ On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Set `OPENAI_A
 | `OPENAI_AUDIO_EVAL_MODEL` | `gpt-6.3-astra` | Transcribe and grade audio with structured output. |
 | `OPENAI_PERCEPTIONS_API_KEY` | `OPENAI_API_KEY` | Optionally bill evaluations to a separate project. |
 
-The following command incurs API usage. It generates at most two readings and makes up to five evaluation requests. It creates no saved voice. Choose a new output directory for each trial.
+Choose a new output directory for each trial. This command generates at most two readings and makes up to five evaluation requests. It creates no saved voice.
 
 ```sh
-python voice_tuning.py --live --output local-runs/hindi-01
+uv run --locked python voice_tuning.py --live --output local-runs/hindi-01
 ```
 
-1. Listen to `before.wav`. The program checks a blind transcript against the sentence before grading the pronunciation of *Lakshmi*.
+1. Open `local-runs/hindi-01/` and listen to `before.wav`. The program checks a blind transcript against the sentence before grading the pronunciation of *Lakshmi*.
 2. Read `report.json`. With no usable cue, the program stops at `no_retry`. This leaves the question of improvement open.
 3. If there is a cue, compare `after.wav` with the first take. The second reading changes only the instruction. The comparison hides the order from the evaluator and saves the mapping in `assignment`. Check the evidence yourself before accepting a change.
 
@@ -77,7 +66,9 @@ The command exits unsuccessfully on an incomplete reading or invalid assessment.
 
 ## Plan a conversation comparison
 
-Preview the shopping assistant experiment offline in a Python session from the example directory. This snippet plans two behavior prompts with the same stock voice. It creates no recordings. If you plan to record calls, complete the [live trial setup](#run-one-live-trial) before starting the Python session. You can skip the Hindi trial.
+From `examples/audio/audio_understanding_voice_tuning`, start a Python session with `python` and paste the snippet below. It plans two behavior prompts with the same stock voice offline. It creates no recordings.
+
+If you plan to record calls, set up uv and your API key as described in [Run one live trial](#run-one-live-trial), then start the session with `uv run --locked python` instead. You can skip the Hindi trial. Keep the session open for the following steps.
 
 ```python
 from pathlib import Path
@@ -111,7 +102,7 @@ These stages cost extra. Run each separately. Preparing the entire suite generat
 1. Call `evaluation.prepare_callers(suite, callers, model=LIVE_MODEL, voice="nira", evaluator_model=EVALUATOR)` once. Listen to every WAV. In `local-runs/comparison-01/callers/callers.json`, set `approved` to `true` only for recordings you accept. Reuse the exact same files for every candidate.
 2. Run `experiments.capture_split(root, configs, suite, callers, split="development", repeats=1)`. This starts only the four development sessions. It saves the schedule and configurations in `local-runs/comparison-01/development/experiment.json`.
 3. Open each `assistant-full.wav` and its caller and assistant windows. Check language, timing and turn boundaries. Set each turn's `review` to `"complete"` in `run.json` only after you have verified it. Keep partial runs as missing evidence. For a new attempt, keep the original folder and use a new experiment root.
-4. Get the completed captures with `paths = experiments.reopen(root, configs, suite, split="development")`. This reads the saved schedule. To pay for a fresh grade, call `evaluation.grade_conversation(path, **settings)` once for each path you select. Each call writes a new assessment. Reopening by itself spends nothing.
+4. Get the completed captures with `paths = experiments.reopen(root, configs, suite, split="development")`. This reads the saved schedule. To pay for a fresh grade, select a reviewed capture from `paths` (for example, `path = paths[0]` if the first capture is ready) and call `evaluation.grade_conversation(path, **settings)`. Each call writes a new assessment. Reopening by itself spends nothing.
 
 Once the schedule exists, run this snippet in the same Python session to read the latest matching grades, print the comparison as CSV and initialize the decision file.
 
@@ -136,13 +127,24 @@ The decision template preserves an existing human decision. Compare automated gr
 
 ## Test locally
 
-Run these checks from `examples/audio/audio_understanding_voice_tuning`. After [installing the frontend dependencies](#run-the-local-listening-app), run the following command to type-check and build the app, then test it alongside the standalone pages and guide embeds. The tests start their own local server and use an installed Google Chrome browser. Set `CHROME_PATH` to a Chromium executable to use it instead.
+The browser and Python checks run independently. Neither requires an API key.
+
+### Browser tests
+
+From the [frontend directory](#run-the-local-listening-app), run the following commands with Node.js 26 and Google Chrome installed. To use Chromium instead, set `CHROME_PATH` to its executable. You can skip `npm ci` if you already installed the dependencies.
 
 ```sh
-npm --prefix recorded-listening-examples/frontend test
+npm ci --ignore-scripts
+npm test
 ```
 
-Run the Python checks separately with uv. The tests use synthetic fixtures and mocks. The optional raw Hindi trace check uses `HINDI_RUN_ARCHIVE` to locate the original socket events. Leave it unset to skip that one test.
+The tests type-check the frontend, build it and start their own Vite servers. They check playback, switching, keyboard controls and the guide embeds. They also open the standalone files offline with and without JavaScript.
+
+To try the static build yourself, run `npm run preview` after `npm test` or `npm run build`. Open the URL Vite prints, repeat the [listening steps](#run-the-local-listening-app) and press Ctrl+C to stop the preview.
+
+### Python tests
+
+From `examples/audio/audio_understanding_voice_tuning`, run the checks with [uv](https://docs.astral.sh/uv/getting-started/installation/). The tests use saved recordings and mocks. Leave `HINDI_RUN_ARCHIVE` unset to skip the optional test that replays the original socket events.
 
 ```sh
 uv run --no-env-file --python 3.14 --isolated --locked python -m unittest discover -s tests -v

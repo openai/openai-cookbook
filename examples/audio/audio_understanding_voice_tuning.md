@@ -2,7 +2,7 @@
 
 A transcript can spell *Lakshmi* correctly while the speaker pronounces the last syllable like “my.” To test a fix, keep the sentence and voice fixed, change one pronunciation instruction, and listen to the two readings in a random order.
 
-Listen to the Hindi, Spanish and Arabic recordings below without an API key. You can also [open the HTML files offline](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#quick-start) or [run the local listening app](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#run-the-local-listening-app) to switch between Hindi and Arabic in one window.
+Listen to the Hindi, Spanish and Arabic recordings below without an API key. You can also [open the HTML files offline](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#quick-start) or [run the local Vite player](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#run-the-local-listening-app) to switch between Hindi and Arabic in one window.
 
 ## Check the saved results
 
@@ -77,7 +77,7 @@ Keep local audio, transcripts and prompts private. Use only recordings you have 
 
 A shopping assistant might pronounce every word well but answer in the wrong language after a product lookup. Turn that failure into a test with an expected language, an expected fact and an explicit switch point. The bundled English and Arabic scripts use fixed product facts so a change in the backend cannot explain a difference between two replies.
 
-Preview a comparison offline from the example directory. The following plan holds the stock voice fixed and varies only the behavioral prompt.
+From `examples/audio/audio_understanding_voice_tuning`, start `python` and paste the following code to preview a comparison offline. The plan holds the stock voice fixed and varies only the behavioral prompt.
 
 ```python
 from experiments import conversation_suite, matrix

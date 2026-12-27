@@ -1,22 +1,8 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { createInterface } from "node:readline";
-import { test, type TestContext } from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { test } from "node:test";
 import { chromium, type Frame, type Page } from "playwright-core";
-
-async function startPlayer(t: TestContext) {
-  const args = ["-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", "0", "--no-use-colors"];
-  const server = spawn("python", args, { cwd: "..", stdio: ["ignore", "ignore", "pipe"] });
-  t.after(() => { server.kill(); });
-  const logs = [];
-  for await (const line of createInterface({ input: server.stderr })) {
-    const origin = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-    if (origin) return origin;
-    logs.push(line);
-  }
-  throw new Error(logs.join("\n"));
-}
+import { createServer, preview } from "vite";
 
 async function openGuide(page: Page, origin: string, language: string) {
   // Reproduce the publisher's asset list and the guide's sandbox and resize handler.
@@ -88,26 +74,19 @@ async function checkPlayer(frame: Frame, language: string) {
   }
 }
 
-test("recorded listening examples", { timeout: 60000 }, async t => {
-  const origin = await startPlayer(t);
+test("recorded listening examples", { timeout: 120000 }, async t => {
+  const dev = await createServer({ server: { port: 0 } });
+  t.after(() => dev.close());
+  await dev.listen();
+  const build = await preview({ preview: { port: 0 } });
+  t.after(() => build.close());
   const browser = await chromium.launch(process.env.CHROME_PATH
     ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" });
   t.after(() => browser.close());
 
-  await t.test("FastAPI supports seeking and limits file access", async () => {
-    const response = await fetch(origin + "/fixtures/audio/lakshmi-before.wav", {
-      headers: { Range: "bytes=0-3" }
-    });
-    assert.equal(response.status, 206);
-    assert.equal(await response.text(), "RIFF");
-    for (const path of [
-      "/fixtures/audio/spanish-baseline.wav",
-      "/fixtures/audio/..%2F..%2Frecorded-listening-examples%2Fserver.py",
-      "/fixtures/audio/..%5C..%5Crecorded-listening-examples%5Cserver.py",
-      "/server.py", "/.env", "/local-runs/"
-    ]) {
-      assert.equal((await fetch(origin + path)).status, 404);
-    }
+  await t.test("the static build includes just four audio files", () => {
+    const files = readdirSync("dist", { recursive: true, encoding: "utf8" });
+    assert.equal(files.filter(name => /\.(wav|mp3)$/.test(name)).length, 4);
   });
 
   for (const language of ["hindi", "arabic"]) {
@@ -120,11 +99,13 @@ test("recorded listening examples", { timeout: 60000 }, async t => {
       assert.equal(await page.locator("h5:visible").count(), 2);
       assert.equal(await page.getByRole("tablist").count(), 0);
     });
-    for (const mode of ["disk", "app", "guide"]) {
+    for (const mode of ["disk", "dev", "preview", "guide"]) {
       await t.test(`${language} on ${mode}`, async t => {
+        const server = mode === "dev" ? dev : build;
+        const origin = new URL(server.resolvedUrls!.local[0]).origin;
         const page = await browser.newPage({ offline: mode === "disk" });
         t.after(() => page.close());
-        page.setDefaultTimeout(5000);
+        page.setDefaultTimeout(10000);
         const errors: string[] = [];
         page.on("pageerror", error => errors.push(error.message));
         await page.route("**/*", route => {
@@ -135,13 +116,20 @@ test("recorded listening examples", { timeout: 60000 }, async t => {
         });
         if (mode === "guide") {
           await openGuide(page, origin, language);
-        } else if (mode === "app") {
+        } else if (mode === "disk") {
+          await page.goto(file);
+        } else {
           await page.goto(origin);
           if (language === "arabic") await page.getByRole("link", { name: "Arabic" }).click();
           await page.locator(`[data-listening-example="${language}"]`).waitFor();
           assert.equal(await page.locator("nav [aria-current]").getAttribute("href"), "?language=" + language);
-        } else {
-          await page.goto(file);
+          for (const clip of await page.locator("audio").all()) {
+            const url = await clip.evaluate((audio: HTMLAudioElement) => audio.src);
+            assert.equal(await clip.locator("a").evaluate((link: HTMLAnchorElement) => link.href), url);
+            const range = await fetch(url, { headers: { Range: "bytes=0-3" } });
+            assert.equal(range.status, 206);
+            assert.equal((await range.arrayBuffer()).byteLength, 4);
+          }
         }
         const frame = page.frames().at(-1)!;
         await checkPlayer(frame, language);

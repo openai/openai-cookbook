@@ -6,6 +6,3 @@ dependencies = [
     # Offline replay and tests use only the Python standard library.
     "websocket-client>=1.9.2,<2",
 ]
-
-[project.optional-dependencies]
-player = ["fastapi>=0.168.3,<0.169", "uvicorn>=0.58.0,<0.59"]

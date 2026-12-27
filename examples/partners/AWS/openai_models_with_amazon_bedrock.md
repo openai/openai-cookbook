@@ -20,7 +20,7 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, 
 
 ```bash
 cd examples/partners/AWS
-uv run --python 3.12 --with-requirements bedrock-requirements.txt bedrock_responses.py
+uv run --python 3.12 --locked --group bedrock bedrock_responses.py
 ```
 
 The offline run dispatches a local function call for order `ORDER-8831`. Look for status `delayed` and a nonzero PDF size. No bearer token is needed.
@@ -32,7 +32,7 @@ The live tour makes multiple billable calls, creates stored responses and starts
 Set `AWS_BEARER_TOKEN_BEDROCK` through your secret manager. The script builds the regional Bedrock Mantle endpoint from `AWS_REGION`. Pick a model available to your account in that region. For example, run the following from the same directory.
 
 ```bash
-AWS_REGION=us-west-2 BEDROCK_MODEL=openai.gpt-5.4 uv run --python 3.12 --with-requirements bedrock-requirements.txt bedrock_responses.py --live
+AWS_REGION=us-west-2 BEDROCK_MODEL=openai.gpt-5.4 uv run --python 3.12 --locked --group bedrock bedrock_responses.py --live
 ```
 
 The script prints each request shape and its result. It stops on a failed preflight. After cleanup, any warning in the summary makes the script exit with a nonzero status. A reported cache miss is a valid result. Set `BEDROCK_RESPONSIVENESS_CHECK=0` to skip the additional latency measurements.

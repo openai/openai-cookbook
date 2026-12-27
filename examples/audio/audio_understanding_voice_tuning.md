@@ -60,8 +60,7 @@ The offline command also prints a **separate short test** of two assistant recor
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to install the Live client in a Python virtual environment. Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-live-1.2` for speech and `gpt-6.3-astra` for audio evaluation. The live command incurs API usage. It uses the stock voice `nira` and a single mention of *Lakshmi* in a short Hindi sentence. It generates at most two recordings.
 
 ```sh
-uv pip install -r requirements.txt
-python voice_tuning.py --live --output local-runs/hindi-01
+uv run --locked python voice_tuning.py --live --output local-runs/hindi-01
 ```
 
 Open `local-runs/hindi-01/before.wav`. The example asks for a transcript without showing the expected sentence to the transcriber. It checks the surrounding words locally, then asks for pronunciation evidence against the reference.

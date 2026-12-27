@@ -13,8 +13,8 @@ Start in the repository root without an API key. For Python checks only, skip bo
 ```bash
 npm ci --prefix examples/agents_sdk/agent_improvement --ignore-scripts --include=dev --include=optional --no-audit --no-fund
 cd examples/partners/schemaflow_design_guide
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_schemaflow.py -v
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-demo
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_schemaflow.py -v
+uv run --no-env-file --python 3.14 --locked python schemaflow.py --out out-demo
 npm run check:fields -- out-demo/review.json
 bash check_postgres.sh out-demo/review.sql
 ```
@@ -34,7 +34,7 @@ To try a failure, save a copy of `out-demo/review.json` as `out-demo/drift.json`
 From this directory, set `OPENAI_API_KEY` in your shell. Choose a new directory under a trusted parent for each run. The live command makes three agent calls to `gpt-6-luna` and uses a temporary vector store for retrieval. API usage and storage can incur charges. It uploads only the packaged synthetic PDF, passes the synthetic request and retrieved text to the agents, disables SDK tracing, and sets `store=False` on model requests.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --live --out out-live
+uv run --no-env-file --python 3.14 --locked python schemaflow.py --live --out out-live
 npm run check:fields -- out-live/review.json
 bash check_postgres.sh out-live/review.sql
 ```

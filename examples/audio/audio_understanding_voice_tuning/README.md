@@ -22,9 +22,8 @@ To listen, open the [Hindi comparison](recorded-listening-examples/hindi.html), 
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create a virtual environment and install the live dependency from this directory.
 
 ```sh
-uv venv
+uv sync --locked
 . .venv/bin/activate
-uv pip install -r requirements.txt
 ```
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Set `OPENAI_API_KEY` in the environment for a project with access to both models. Keep credentials out of the source and terminal history.
@@ -110,6 +109,6 @@ The decision template preserves an existing human decision. Compare automated gr
 Run the same offline checks as CI. The tests use synthetic fixtures and mocks. The optional raw Hindi trace check uses `HINDI_RUN_ARCHIVE` to locate the original socket events. Leave it unset to skip that one test.
 
 ```sh
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s tests -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s tests -v
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,B --target-version py311 .
 ```

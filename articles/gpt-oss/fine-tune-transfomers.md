@@ -19,13 +19,14 @@ The plan prints the model, dataset and six expert parameters targeted by the ada
 
 ## Prepare a GPU environment
 
-Use an isolated CUDA environment with bfloat16 support and enough memory for dequantized model weights and optimizer state. The training command downloads model and dataset files, consumes GPU time and writes checkpoints. Check the model and dataset licenses first. Use a fresh output directory. Choose the [PyTorch build](https://pytorch.org/get-started/locally/) for your driver. For CUDA 12.8, run the following commands from the same directory.
+Use an isolated CUDA environment with bfloat16 support and enough memory for dequantized model weights and optimizer state. The training command downloads model and dataset files, consumes GPU time and writes checkpoints. Check the model and dataset licenses first. Use a fresh output directory. From the same directory, install the locked training group and check that PyTorch can access your GPU.
 
 ```bash
-uv venv --python 3.12
-uv pip install torch --index-url https://download.pytorch.org/whl/cu128
-uv pip install -r training-requirements.txt
+uv sync --locked --python 3.12 --group training
+.venv/bin/python -c "import torch; print(torch.version.cuda, torch.cuda.is_bf16_supported())"
 ```
+
+Check that the second value is `True` before you train. If your driver requires a different [PyTorch build](https://pytorch.org/get-started/locally/), install it in this environment after syncing. For example, for CUDA 12.8, use `uv pip install --reinstall torch --index-url https://download.pytorch.org/whl/cu128`. This local override changes the locked environment. Running `uv sync --locked --group training` restores the pinned packages.
 
 ## Prepare the dataset
 

@@ -29,6 +29,15 @@ run_ruff() {
   run_uv --isolated --locked --extra dev python -m pytest -q tests
 )
 
+# These offline tests run without the full project environment.
+for project in \
+  examples/agents_api/sandboxes/aws/webhook_managed \
+  examples/csv_insights_skill \
+  examples/gpt-oss \
+  examples/vector_databases/oracle_db; do
+  uv lock --check --project "$project" --python 3.14
+done
+
 # The policy and commerce examples use Python 3.12. Isolate their SDK versions.
 (
   unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
@@ -37,16 +46,16 @@ run_ruff() {
   run_example_312() {
     uv run --python 3.12 --isolated --no-env-file "$@"
   }
-  run_example_312 --with-requirements examples/partners/AWS/bedrock-requirements.txt \
+  run_example_312 --project examples/partners/AWS --locked --group bedrock \
     python -m unittest examples.partners.AWS.tests.test_bedrock_prompt_caching
   (cd examples/partners/AWS
     # Deployment uses a separate project with its own SDK pins.
     uv lock --dry-run --python 3.12 --project prior_authorization_agentcore/runtime_source
-    run_example_312 --with-requirements prior_authorization_agentcore/requirements.txt python test_prior_authorization.py
-    run_example_312 --with-requirements aml-requirements.txt python test_aml_review.py
-    run_example_312 --with-requirements aml-requirements.txt python aml_review.py
-    run_example_312 --with-requirements bedrock-requirements.txt python test_bedrock_responses.py
-    run_example_312 --with-requirements bedrock-requirements.txt python bedrock_responses.py
+    run_example_312 --project prior_authorization_agentcore --locked python test_prior_authorization.py
+    run_example_312 --locked --group aml python test_aml_review.py
+    run_example_312 --locked --group aml python aml_review.py
+    run_example_312 --locked --group bedrock python test_bedrock_responses.py
+    run_example_312 --locked --group bedrock python bedrock_responses.py
     cd controlled_agentic_commerce_with_agentcore_payments
     run_example_312 --group dev ruff check src tests purchase.py
     run_example_312 --group dev ruff format --check src tests purchase.py
@@ -54,8 +63,8 @@ run_ruff() {
     run_example_312 --group dev python -m pytest -q tests
   )
   (cd examples/agents_sdk/computer_use_with_daytona
-    run_example_312 --with-requirements requirements.txt python test_register.py
-    run_example_312 --with-requirements requirements.txt python register.py
+    run_example_312 --locked python test_register.py
+    run_example_312 --locked python register.py
   )
   run_example_312 python examples/vector_databases/oracle_db/test_research_memory.py
   run_example_312 python examples/vector_databases/oracle_db/research_memory.py
@@ -68,7 +77,7 @@ run_ruff() {
 (
   cd examples/partners/macro_evals_for_agentic_systems
   test -f test_macro.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_macro.py -v
+  run_uv --locked python -m unittest discover -s . -p test_macro.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -76,7 +85,7 @@ run_ruff() {
 (
   cd examples/agent_optimization
   test -f test_support.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_support.py -v
+  run_uv --locked python -m unittest discover -s . -p test_support.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -97,7 +106,7 @@ run_script() {
 (
   cd examples/prompting/personalities
   test -f test_compare.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_compare.py -v
+  run_uv --locked python -m unittest discover -s . -p test_compare.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -121,7 +130,7 @@ run_ruff format --check examples/csv_insights_skill examples/test_skills_in_api.
   test -f test_guardrail_runtime.py
   test -f test_recorded_demos.py
   run_uv --isolated --no-project python -I -S guardrails.py
-  run_uv --isolated --no-project --with-requirements requirements-mic.txt python -m unittest discover -v
+  run_uv --isolated --locked --group mic python -m unittest discover -v
   run_ruff check --select E4,E7,E9,F,B --target-version py311 .
   run_ruff check --select I,UP --target-version py311 guardrails.py policies.py recordings.py test_cli.py test_policies.py test_recorded_demos.py
   run_ruff format --check guardrails.py policies.py recordings.py test_cli.py test_policies.py test_recorded_demos.py
@@ -130,7 +139,7 @@ run_ruff format --check examples/csv_insights_skill examples/test_skills_in_api.
 (
   cd examples/multimodal/floorplan
   test -f test_evaluate.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_evaluate.py -v
+  run_uv --locked python -m unittest discover -s . -p test_evaluate.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -149,8 +158,8 @@ done
 (
   cd examples/agents_api/migrate-from-claude-managed-agents
   test -f test_orders.py
-  run_uv python orders.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_orders.py -v
+  run_uv --no-project python orders.py
+  run_uv --locked python -m unittest discover -s . -p test_orders.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 ./*.py
   run_ruff format --check ./*.py
 )
@@ -159,7 +168,7 @@ done
   cd examples/audio/diarization/sample
   test -f test_sample.py
   test -f test_evaluate.py
-  run_uv --with-requirements requirements.txt --with-requirements requirements-eval.txt python -m unittest discover -v
+  run_uv --locked --group eval python -m unittest discover -v
   run_ruff check --select E4,E7,E9,F,I --target-version py312 .
   run_ruff format --check .
 )
@@ -167,7 +176,7 @@ done
 (
   cd examples/audio/speaker_aware_meeting_intelligence/sample
   test -f test_brief.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_brief.py -v
+  run_uv --locked python -m unittest discover -s . -p test_brief.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -185,7 +194,7 @@ done
 (
   cd examples/agents_sdk/context_personalization
   test -f test_concierge.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_concierge.py -v
+  run_uv --locked python -m unittest discover -s . -p test_concierge.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -193,8 +202,8 @@ done
 (
   cd examples/agents_sdk/sandboxed-code-migration
   test -f tests/test_migration_fixture.py
-  run_uv --with-requirements requirements.txt ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
-  run_uv --with-requirements requirements.txt python -m pytest -q tests
+  run_uv --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
+  run_uv --locked python -m pytest -q tests
 )
 
 run_script examples/test_skills_in_api.py
@@ -202,7 +211,7 @@ run_script examples/test_skills_in_api.py
 (
   cd examples/agents_sdk/migrate-from-claude-agent-sdk
   test -f test_flight_migration.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_flight_migration.py -v
+  run_uv --locked python -m unittest discover -s . -p test_flight_migration.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -210,7 +219,7 @@ run_script examples/test_skills_in_api.py
 (
   cd examples/multimodal/transparent_assets
   test -f test_assets.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_assets.py -v
+  run_uv --locked python -m unittest discover -s . -p test_assets.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -219,7 +228,7 @@ run_script examples/test_skills_in_api.py
   cd examples/partners/harness_aware_plugin_evals
   test -f tests/test_grading.py
   test -f tests/test_provider.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s tests -t . -v
+  run_uv --locked python -m unittest discover -s tests -t . -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -227,7 +236,7 @@ run_script examples/test_skills_in_api.py
 (
   cd examples/partners/temporal_agents_with_knowledge_graphs
   test -f test_temporal_agents.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_temporal_agents.py -v
+  run_uv --locked python -m unittest discover -s . -p test_temporal_agents.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -236,7 +245,7 @@ run_script examples/test_skills_in_api.py
 (
   cd examples/agents_sdk/security_scanners
   test -f test_review.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_review.py -v
+  run_uv --locked python -m unittest discover -s . -p test_review.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -244,7 +253,7 @@ run_script examples/test_skills_in_api.py
 (
   cd examples/agents_sdk/session_memory
   test -f test_session_memory.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_session_memory.py -v
+  run_uv --locked python -m unittest discover -s . -p test_session_memory.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -285,7 +294,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 (
   cd examples/audio/transcription_migration
   test -f test_transcribe.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_transcribe.py -v
+  run_uv --locked python -m unittest discover -s . -p test_transcribe.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -294,8 +303,8 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   cd examples/audio/sop_voice_workflows
   export PYTHONPATH="$PWD"
   test -f tests/test_cli.py
-  run_uv --isolated --with-requirements requirements-dev.txt ruff check --select E4,E7,E9,F,UP --target-version py312 .
-  run_uv --isolated --with-requirements requirements-dev.txt python -m pytest -q
+  run_uv --isolated --locked --group dev ruff check --select E4,E7,E9,F,UP --target-version py312 .
+  run_uv --isolated --locked --group dev python -m pytest -q
 )
 
 (
@@ -304,7 +313,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   test -f tests/test_experiments.py
   run_ruff check --select E4,E7,E9,F,B --target-version py311 .
   run_uv --isolated --no-project python -I -S voice_tuning.py
-  run_uv --isolated --no-project --with-requirements requirements.txt python -m unittest discover -s tests -v
+  run_uv --isolated --locked python -m unittest discover -s tests -v
 )
 
 (
@@ -340,7 +349,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 (
   cd examples/evals/imagegen_evals
   test -f test_image_evals.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v
+  run_uv --locked python -m unittest discover -s . -p test_image_evals.py -v
   run_ruff check --select E4,E7,E9,F,I,B --target-version py314 .
   run_ruff format --check .
 )
@@ -389,7 +398,7 @@ run_if_present() {
 (
   cd examples/partners/schemaflow_design_guide
   test -f test_schemaflow.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_schemaflow.py -v
+  run_uv --locked python -m unittest discover -s . -p test_schemaflow.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -399,7 +408,7 @@ run_if_present examples/agents_sdk/test_agent_improvement_workspace.py
 (
   cd examples/agents_sdk/agent_improvement
   test -f test_loop.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_loop.py -v
+  run_uv --locked python -m unittest discover -s . -p test_loop.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 *.py ../test_agent_improvement_workspace.py
   run_ruff format --check *.py ../test_agent_improvement_workspace.py
 )
@@ -407,7 +416,7 @@ run_if_present examples/agents_sdk/test_agent_improvement_workspace.py
 (
   cd examples/agents_sdk/evidence_review
   test -f test_evidence_review.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_evidence_review.py -v
+  run_uv --locked python -m unittest discover -s . -p test_evidence_review.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -435,12 +444,12 @@ test_codex_example reporting_parity test_report.py
 )
 
 run_if_present examples/decisions/product_content_review/test_product_content_review.py \
-  --with-requirements examples/decisions/product_content_review/requirements.txt
+  --project examples/decisions/product_content_review --locked
 
 (
   cd examples/multimodal/document_understanding
   test -f test_documents.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_documents.py -v
+  run_uv --locked python -m unittest discover -s . -p test_documents.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -448,7 +457,7 @@ run_if_present examples/decisions/product_content_review/test_product_content_re
 (
   cd examples/codex/prompting
   test -f test_prompting.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_prompting.py -v
+  run_uv --locked python -m unittest discover -s . -p test_prompting.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -456,7 +465,7 @@ run_if_present examples/decisions/product_content_review/test_product_content_re
 (
   cd examples/completions_usage_api
   test -f tests/test_completions_usage_api.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s tests -p test_completions_usage_api.py -v
+  run_uv --locked python -m unittest discover -s tests -p test_completions_usage_api.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )
@@ -470,7 +479,7 @@ run_if_present examples/decisions/product_content_review/test_product_content_re
 (
   cd examples/responses/run_budget
   test -f test_controller.py
-  run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_controller.py -v
+  run_uv --locked python -m unittest discover -s . -p test_controller.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
 )

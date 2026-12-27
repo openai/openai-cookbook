@@ -1,0 +1,24 @@
+[project]
+name = "cookbook-audio-diarization-sample"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openai==3.76.1",
+]
+
+[dependency-groups]
+eval = [
+    "defusedxml==0.7.1",
+    "jiwer==4.0.0",
+    "pyannote.metrics==4.3.0",
+]
+tools = [
+    "numpy==2.5.5",
+    "torch==2.15.0",
+    "torchaudio==2.11.1",
+    "silero-vad==6.3",
+    "speechbrain==1.1.2",
+    "huggingface-hub==2.7.0",
+    "num2words==0.5.14",
+    "soundfile==0.14.0",
+]

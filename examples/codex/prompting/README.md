@@ -11,12 +11,12 @@ your application chooses the insertion point and the model supplies one JSX line
 Start in the root of an OpenAI Cookbook checkout with [uv](https://docs.astral.sh/uv/)
 and Python 3.14. The first run may download packages. The Python example uses
 `openai` for the API and `openai-agents` for its in-memory diff parser.
-[requirements.txt](requirements.txt) pins both versions. You don't need Node or a Codex installation.
+[pyproject.toml](pyproject.toml) pins both versions. You don't need Node or a Codex installation.
 
 ```bash
 cd examples/codex/prompting
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python prompting.py
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest -v
+uv run --no-env-file --python 3.14 --locked python prompting.py
+uv run --no-env-file --python 3.14 --locked python -m unittest -v
 ```
 
 The first command after `cd` prints the prompt, including the synthetic file.
@@ -32,7 +32,7 @@ and synthetic component, requests at most 2,048 output tokens, and sets
 patch to disk, or runs the generated JSX. There are no remote files to clean up.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python prompting.py --live
+uv run --no-env-file --python 3.14 --locked python prompting.py --live
 ```
 
 Expect both lines and exit code 0.

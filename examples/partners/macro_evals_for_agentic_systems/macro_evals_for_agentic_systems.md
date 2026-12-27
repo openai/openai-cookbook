@@ -12,7 +12,7 @@ Start at the root of an [OpenAI Cookbook checkout](https://github.com/openai/ope
 
 ```bash
 cd examples/partners/macro_evals_for_agentic_systems
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py
+uv run --no-env-file --python 3.14 --locked python evaluate.py
 ```
 
 The command prints a JSON report. Start with `runner_errors` and `population`. The distinction matters if you use these numbers in a scorecard.
@@ -65,7 +65,7 @@ For a follow-up, open the matching `trace_bundles/<run_id>.json` members in the 
 Set `OPENAI_API_KEY` in your shell to opt into a paid comparison. Run this from the same directory.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py --live
+uv run --no-env-file --python 3.14 --locked python evaluate.py --live
 ```
 
 This run sends 273 distinct descriptions of handoff counts from the bundled simulation to `text-embedding-3-small` in five batches. It sends no raw event payloads, run IDs, scenarios, or grades. The script restores all repeated orders before clustering. See [embeddings](https://developers.openai.com/api/docs/guides/embeddings) for how OpenAI represents text as vectors.

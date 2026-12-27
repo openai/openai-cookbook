@@ -80,12 +80,11 @@ Use [uv](https://docs.astral.sh/uv/getting-started/installation/) for Python ver
 
 ### Run an example
 
-Start in the example directory and check its README for the supported Python version, required services, and test commands. Each example manages its own environment.
+Start in the example directory and check its README for the supported Python version, required services, and test commands. Each example manages its own environment. For a new example with multiple scripts that share dependencies, commit a `pyproject.toml` and its `uv.lock`. Run `uv lock` in that directory after changing dependencies.
 
 | If the example has | How to run it |
 | --- | --- |
 | A script with inline dependencies | Run `uv run script.py` with the script's filename. |
-| A standalone `requirements.txt` | Run `uv run --with-requirements requirements.txt python script.py`. For a persistent environment, run `uv venv`, activate it with `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1` in PowerShell, then run `uv pip install -r requirements.txt`. |
 | A `pyproject.toml` and committed `uv.lock` | Run `uv sync --locked` and use `uv run --locked` for project commands. Include the example's documented development group or extra for checks. |
 | A `pyproject.toml` without a committed lockfile | Use `uv run` with the example's documented command. |
 | Only standard-library imports | Run the script with Python or use `uv run --no-project script.py`. |

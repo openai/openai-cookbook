@@ -7,7 +7,7 @@ Use the [Decisions guide](https://developers.openai.com/api/docs/guides/decision
 Start in `examples/decisions/product_content_review` with Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py
+uv run --no-env-file --python 3.14 --locked python review.py
 ```
 
 The command installs the pinned Python SDK and builds the requests locally. It uses fixed labels to exercise the routing code without a key. Expect `"source": "fixture"` and the following actions.
@@ -25,7 +25,7 @@ Review the [records](cases.json) and [image provenance](images/provenance.json).
 Set `OPENAI_API_KEY` in your environment for a project with access to the Decisions API and `gpt-6-luna`. A complete run makes nine paid requests, each with two questions, an approved reference and the proposed image. It creates no remote files or publications to clean up. If a call fails, earlier calls may still incur charges. Running again starts from case 01.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --live
+uv run --no-env-file --python 3.14 --locked python review.py --live
 ```
 
 Look for `"source": "model"`. Compare the answers with the offline labels. For example, case 02 changes the bag color, case 05 allows a different layout, and case 08 blurs the disclosure. Inspect disagreements against the images. A successful command means the requests completed. It doesn't guarantee the judgments were correct.
@@ -33,7 +33,7 @@ Look for `"source": "model"`. Compare the answers with the offline labels. For e
 ## Test and lint
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_product_content_review.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_product_content_review.py -v
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```

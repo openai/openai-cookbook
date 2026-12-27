@@ -156,7 +156,7 @@ jobs:
             -o "$TIKTOKEN_ENCODINGS_BASE/o200k_base.tiktoken"
           test -f test_weather.py
           run_harmony() {
-            uv run --no-env-file --python 3.14 --isolated --with-requirements requirements.txt python "$@"
+            uv run --no-env-file --python 3.14 --isolated --locked python "$@"
           }
           reply=$(run_harmony weather.py)
           test "$reply" = 'The temperature in Tokyo is 20 degrees Celsius.'
@@ -203,7 +203,7 @@ jobs:
         working-directory: examples/agents_sdk/agent_improvement
         run: |
           npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
-          uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --out outputs/ci > scores.json
+          uv run --no-env-file --python 3.14 --locked python improve.py --out outputs/ci > scores.json
           jq -e '. == {"security-baseline": false, "security-candidate": true}' scores.json
           grep -Fx -- '- Improved for security' outputs/ci/codex_handoff.md
       - name: Replay the saved evaluation with the same Promptfoo install
@@ -218,6 +218,6 @@ jobs:
       - name: Rehearse the SchemaFlow example in a disposable database
         run: |
           example=examples/partners/schemaflow_design_guide
-          (cd "$example" && uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-ci)
+          (cd "$example" && uv run --no-env-file --python 3.14 --locked python schemaflow.py --out out-ci)
           npm --prefix "$example" run check:fields -- "$example/out-ci/review.json"
           bash "$example/check_postgres.sh" "$example/out-ci/review.sql"

@@ -23,7 +23,7 @@ For the live comparison, set `OPENAI_API_KEY` in your shell with access to both 
 
 ```bash
 cd examples/audio/transcription_migration
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python transcribe.py --live
+uv run --no-env-file --python 3.14 --locked python transcribe.py --live
 ```
 
 Look for the same details in each result. The caller wants a table for **two**, under **Maya**, on **August 7** at **7 p.m.** The sample counts partial updates in `deltas`. The count can change between runs. Differences like “7” and “seven” preserve the booking details.

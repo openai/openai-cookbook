@@ -10,7 +10,7 @@ Start in a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv
 
 ```bash
 cd examples/completions_usage_api
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python report.py
+uv run --no-env-file --python 3.14 --locked python report.py
 ```
 
 The [synthetic fixture](https://github.com/openai/openai-cookbook/blob/main/examples/completions_usage_api/sample.json) contains two models and a credit. Its daily totals are easy to check by hand.
@@ -49,7 +49,7 @@ Use an organization Admin API key as described in the [Admin APIs guide](https:/
 This command makes four read-only requests using a fictitious model and cost line item. It makes no model calls and creates no remote resources. It checks for empty results on both days.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python report.py --live
+uv run --no-env-file --python 3.14 --locked python report.py --live
 ```
 
 Look for `"source": "synthetic filters"`. A total of zero confirms the filtered test completed. To inspect an actual project, follow the [project instructions](https://github.com/openai/openai-cookbook/blob/main/examples/completions_usage_api/README.md#read-one-authorized-project). That option prints private aggregates. Remove the credential from your shell when finished.

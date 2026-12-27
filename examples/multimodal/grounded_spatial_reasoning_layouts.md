@@ -22,7 +22,7 @@ From the root of a Cookbook checkout with Python 3.14 and [uv](https://docs.astr
 
 ```bash
 cd examples/multimodal/floorplan
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py
+uv run --no-env-file --python 3.14 --locked python evaluate.py
 ```
 
 The first desk starts at (3, 0) and ends at x = 7. The second starts at (7, 0) and ends at x = 11. They touch and both clear the door strip, so `violations` is empty.
@@ -45,7 +45,7 @@ The script uses [Structured Outputs](https://developers.openai.com/api/docs/guid
 Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-6.3-astra`. The next command sends the bundled drawing, prompt and schema in one paid Responses API request. It requires no file upload step or cleanup.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py --live
+uv run --no-env-file --python 3.14 --locked python evaluate.py --live
 ```
 
 Check that `source` is `model`. A valid response can use different coordinates from the fixture. If you get `dimensions` or `hall_door`, investigate how the model read the drawing. If you get a bounds, clearance, or overlap error, inspect the two rectangles. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/floorplan/README.md) explains the exit codes and offline checks.

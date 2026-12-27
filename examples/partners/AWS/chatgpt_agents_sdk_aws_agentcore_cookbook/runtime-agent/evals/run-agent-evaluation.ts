@@ -1,15 +1,21 @@
-const { spawnSync } = require("node:child_process");
-const { randomUUID } = require("node:crypto");
-const fs = require("node:fs");
-const path = require("node:path");
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 
-const {
+import {
   allowedChildEnvironment,
   tracingModeFromEnvironment,
-} = require("./agents-sdk-provider.cjs");
+} from "./agents-sdk-provider.ts";
+import {
+  DEFAULT_CONFIG_DIRECTORY,
+  PROMPTFOO_ENTRYPOINT,
+  RESULTS_DIRECTORY,
+  RUNTIME_DIRECTORY,
+  type SpawnPromptfoo,
+  buildPromptfooEnvironment,
+} from "./run-promptfoo-command.ts";
 
-const RUNTIME_DIRECTORY = path.resolve(__dirname, "..");
-const RESULTS_DIRECTORY = path.join(__dirname, "results");
 const RUNNER_ENV_NAMES = [
   "PROMPTFOO_AGENT_EVALUATION_CASE_IDS",
   "PROMPTFOO_AGENT_EVALUATION_TIMEOUT_MS",
@@ -24,7 +30,7 @@ function buildResultPath(now = new Date(), id = randomUUID()) {
   );
 }
 
-function buildRunnerEnvironment(env, configDirectory) {
+function buildRunnerEnvironment(env: NodeJS.ProcessEnv, configDirectory: string): NodeJS.ProcessEnv {
   const tracingMode = tracingModeFromEnvironment(env);
   const runnerEnv = allowedChildEnvironment(env);
   if (tracingMode === "aws") {
@@ -36,41 +42,25 @@ function buildRunnerEnvironment(env, configDirectory) {
       runnerEnv[name] = env[name];
     }
   }
-  return {
-    ...runnerEnv,
-    COOKBOOK_TRACING_MODE: tracingMode,
-    PROMPTFOO_CONFIG_DIR: configDirectory,
-    PROMPTFOO_DISABLE_REMOTE_GENERATION: "true",
-    PROMPTFOO_DISABLE_SHARING: "true",
-    PROMPTFOO_DISABLE_TELEMETRY: "true",
-    PROMPTFOO_DISABLE_UPDATE: "true",
-    PROMPTFOO_DISABLE_WAL_MODE: "true",
-  };
+  return buildPromptfooEnvironment(
+    { ...runnerEnv, COOKBOOK_TRACING_MODE: tracingMode },
+    configDirectory,
+  );
 }
 
-function main({ spawnImpl = spawnSync } = {}) {
+function main({ spawnImpl = spawnSync }: { spawnImpl?: SpawnPromptfoo } = {}) {
   process.umask(0o077);
-  fs.mkdirSync(RESULTS_DIRECTORY, { recursive: true, mode: 0o700 });
-  const configDirectory = path.join(RESULTS_DIRECTORY, ".promptfoo");
-  fs.mkdirSync(configDirectory, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(DEFAULT_CONFIG_DIRECTORY, { recursive: true, mode: 0o700 });
 
   const outputPath = buildResultPath();
-  const entrypoint = path.join(
-    RUNTIME_DIRECTORY,
-    "node_modules",
-    "promptfoo",
-    "dist",
-    "src",
-    "entrypoint.js",
-  );
-  const env = buildRunnerEnvironment(process.env, configDirectory);
+  const env = buildRunnerEnvironment(process.env, DEFAULT_CONFIG_DIRECTORY);
   const result = spawnImpl(
     process.execPath,
     [
-      entrypoint,
+      PROMPTFOO_ENTRYPOINT,
       "eval",
       "--config",
-      "promptfooconfig.agent.cjs",
+      "promptfooconfig.agent.ts",
       "--no-cache",
       "--no-share",
       "--no-write",
@@ -95,7 +85,7 @@ function main({ spawnImpl = spawnSync } = {}) {
   return result.status ?? 1;
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   try {
     process.exitCode = main();
   } catch (error) {
@@ -104,7 +94,7 @@ if (require.main === module) {
   }
 }
 
-module.exports = {
+export {
   RESULTS_DIRECTORY,
   buildRunnerEnvironment,
   buildResultPath,

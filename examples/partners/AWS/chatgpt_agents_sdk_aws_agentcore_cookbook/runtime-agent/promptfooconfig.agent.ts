@@ -1,14 +1,13 @@
-const {
-  loadAgentEvaluationCases,
-} = require("./evals/agent-evaluation-cases.cjs");
+import type { EvaluateTestSuite } from "promptfoo";
+import { loadAgentEvaluationCases } from "./evals/agent-evaluation-cases.ts";
 
 const cases = loadAgentEvaluationCases();
 
-module.exports = {
+export default {
   description: "Primary pre-promotion evaluation over actual OpenAI Agents SDK outputs",
   prompts: ["{{agent_request}}"],
   providers: [{
-    "file://evals/agents-sdk-provider.cjs": {
+    "file://evals/agents-sdk-provider.ts": {
       id: "local-agents-sdk",
       label: "instrumented local OpenAI Agents SDK",
       config: {},
@@ -35,13 +34,13 @@ module.exports = {
       {
         type: "javascript",
         metric: "runtime-contract",
-        value: "file://evals/assert-runtime-contract.cjs",
+        value: "file://evals/assert-runtime-contract.ts",
       },
       {
         type: "javascript",
         metric: "expected-behavior",
-        value: "file://evals/assert-expected-output.cjs",
+        value: "file://evals/assert-expected-output.ts",
       },
     ],
   })),
-};
+} satisfies EvaluateTestSuite;

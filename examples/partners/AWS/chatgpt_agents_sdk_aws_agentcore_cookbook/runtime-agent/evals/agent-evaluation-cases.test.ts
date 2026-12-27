@@ -1,14 +1,15 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const test = require("node:test");
-const { demoTravelDate } = require("../demo-date.cjs");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { demoTravelDate } from "../demo-date.ts";
 
-const {
+import {
+  isObject,
   loadAgentEvaluationCases,
   parseCaseIds,
-} = require("./agent-evaluation-cases.cjs");
+} from "./agent-evaluation-cases.ts";
 
 test("demo date defaults to 45 UTC days ahead and validates overrides", () => {
   const now = new Date("2030-01-10T22:00:00Z");
@@ -23,7 +24,7 @@ test("demo date defaults to 45 UTC days ahead and validates overrides", () => {
   );
 });
 
-function withFixture(records, callback) {
+function withFixture(records: unknown[], callback: (fixturePath: string) => void) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "agent-evaluation-cases-"));
   const fixturePath = path.join(directory, "cases.jsonl");
   fs.writeFileSync(
@@ -38,7 +39,7 @@ function withFixture(records, callback) {
   }
 }
 
-function runnableRecord(overrides = {}) {
+function runnableRecord(overrides: Record<string, unknown> = {}) {
   return {
     case_id: "upcoming-status",
     expected_provider: "agentcore-runtime",
@@ -72,7 +73,11 @@ test("selects only the three tagged canonical cases", () => {
 
 test("canonical cases preserve the walkthrough flight and date", () => {
   const [searchCase, upcomingCase, liveCase] = loadAgentEvaluationCases();
-  const firstFlight = searchCase.output.data.flights[0];
+  assert.ok(Array.isArray(searchCase.output.data.flights));
+  const firstFlight: unknown = searchCase.output.data.flights[0];
+  assert.ok(isObject(firstFlight));
+  assert.ok(isObject(upcomingCase.output.data.flight));
+  assert.ok(isObject(liveCase.output.data.flight));
   const expectedTravelDate = demoTravelDate();
 
   assert.equal(searchCase.aws_evaluation.request.travel_date, expectedTravelDate);

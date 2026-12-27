@@ -2,11 +2,14 @@ const DEMO_TRAVEL_DATE_ENV = "COOKBOOK_DEMO_TRAVEL_DATE";
 const DEMO_TRAVEL_DATE_TOKEN = "{{COOKBOOK_DEMO_TRAVEL_DATE}}";
 const DEFAULT_LEAD_DAYS = 45;
 
-function isoDate(date) {
+function isoDate(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function demoTravelDate({ env = process.env, now = new Date() } = {}) {
+function demoTravelDate({
+  env = process.env,
+  now = new Date(),
+}: { env?: NodeJS.ProcessEnv; now?: Date } = {}) {
   const today = new Date(Date.UTC(
     now.getUTCFullYear(),
     now.getUTCMonth(),
@@ -30,7 +33,7 @@ function demoTravelDate({ env = process.env, now = new Date() } = {}) {
   return configured;
 }
 
-function materializeDemoDate(value, travelDate) {
+function materializeDemoDate(value: unknown, travelDate: string): unknown {
   if (typeof value === "string") {
     return value.replaceAll(DEMO_TRAVEL_DATE_TOKEN, travelDate);
   }
@@ -45,7 +48,7 @@ function materializeDemoDate(value, travelDate) {
   return value;
 }
 
-module.exports = {
+export {
   DEFAULT_LEAD_DAYS,
   DEMO_TRAVEL_DATE_ENV,
   DEMO_TRAVEL_DATE_TOKEN,

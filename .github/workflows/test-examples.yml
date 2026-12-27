@@ -130,6 +130,28 @@ jobs:
       - run: npm run build
       - run: npm run test:browser
 
+  agentcore-evals:
+    name: Validate AgentCore evaluations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run eval:validate
+      - run: npm run eval:agent:validate
+      - run: npm run eval:run
+
   offline-tests:
     name: Offline example tests
     runs-on: ubuntu-latest

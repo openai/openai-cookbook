@@ -1,11 +1,11 @@
-const { spawnSync } = require("node:child_process");
-const fs = require("node:fs");
-const path = require("node:path");
+import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
-const RUNTIME_DIRECTORY = path.resolve(__dirname, "..");
-const RESULTS_DIRECTORY = path.join(__dirname, "results");
+export const RUNTIME_DIRECTORY = path.resolve(import.meta.dirname, "..");
+const RESULTS_DIRECTORY = path.join(import.meta.dirname, "results");
 const DEFAULT_CONFIG_DIRECTORY = path.join(RESULTS_DIRECTORY, ".promptfoo");
-const PROMPTFOO_ENTRYPOINT = path.join(
+export const PROMPTFOO_ENTRYPOINT = path.join(
   RUNTIME_DIRECTORY,
   "node_modules",
   "promptfoo",
@@ -13,35 +13,35 @@ const PROMPTFOO_ENTRYPOINT = path.join(
   "src",
   "entrypoint.js",
 );
-const COMMAND_ARGUMENTS = {
+const COMMAND_ARGUMENTS: Record<string, string[]> = {
   "agent-validate": [
     "validate",
     "config",
     "--config",
-    "promptfooconfig.agent.cjs",
+    "promptfooconfig.agent.ts",
   ],
   "offline-run": [
     "eval",
     "--config",
-    "promptfooconfig.cjs",
+    "promptfooconfig.ts",
     "--no-cache",
     "--no-share",
   ],
   "offline-validate": [
     "validate",
     "-c",
-    "promptfooconfig.cjs",
+    "promptfooconfig.ts",
   ],
 };
 
-function configDirectoryFromEnvironment(env) {
+function configDirectoryFromEnvironment(env: NodeJS.ProcessEnv) {
   const configured = env.PROMPTFOO_CONFIG_DIR?.trim();
   return configured
     ? path.resolve(RUNTIME_DIRECTORY, configured)
     : DEFAULT_CONFIG_DIRECTORY;
 }
 
-function secureTree(target) {
+function secureTree(target: string) {
   const metadata = fs.lstatSync(target);
   if (metadata.isSymbolicLink()) {
     throw new Error(`Refusing to use a symbolic link for Promptfoo state: ${target}`);
@@ -60,7 +60,7 @@ function secureTree(target) {
   throw new Error(`Unsupported Promptfoo state entry: ${target}`);
 }
 
-function isWithin(target, parent) {
+function isWithin(target: string, parent: string) {
   const resolvedTarget = path.resolve(target);
   const resolvedParent = path.resolve(parent);
   return (
@@ -69,7 +69,7 @@ function isWithin(target, parent) {
   );
 }
 
-function assertSafeStateDirectories(resultsDirectory, configDirectory) {
+function assertSafeStateDirectories(resultsDirectory: string, configDirectory: string) {
   const resolvedResults = path.resolve(resultsDirectory);
   const resolvedConfig = path.resolve(configDirectory);
   if (resolvedResults === path.parse(resolvedResults).root) {
@@ -99,7 +99,7 @@ function securePromptfooState({
   }
 }
 
-function buildPromptfooEnvironment(env, configDirectory) {
+function buildPromptfooEnvironment(env: NodeJS.ProcessEnv, configDirectory: string) {
   return {
     ...env,
     PROMPTFOO_CONFIG_DIR: configDirectory,
@@ -111,14 +111,25 @@ function buildPromptfooEnvironment(env, configDirectory) {
   };
 }
 
+export type SpawnPromptfoo = (
+  command: string,
+  args: string[],
+  options: SpawnSyncOptions & { env: NodeJS.ProcessEnv },
+) => Pick<SpawnSyncReturns<Buffer>, "status" | "error">;
+
 function main({
   commandName = process.argv[2],
   env = process.env,
   resultsDirectory = RESULTS_DIRECTORY,
   spawnImpl = spawnSync,
+}: {
+  commandName?: string;
+  env?: NodeJS.ProcessEnv;
+  resultsDirectory?: string;
+  spawnImpl?: SpawnPromptfoo;
 } = {}) {
   const commandArguments = COMMAND_ARGUMENTS[commandName];
-  if (!commandArguments) {
+  if (!Object.hasOwn(COMMAND_ARGUMENTS, commandName)) {
     throw new Error(
       `Unknown Promptfoo command ${JSON.stringify(commandName)}; expected `
       + Object.keys(COMMAND_ARGUMENTS).join(", "),
@@ -153,7 +164,7 @@ function main({
   return result.status ?? 1;
 }
 
-if (require.main === module) {
+if (import.meta.main) {
   try {
     process.exitCode = main();
   } catch (error) {
@@ -162,7 +173,7 @@ if (require.main === module) {
   }
 }
 
-module.exports = {
+export {
   COMMAND_ARGUMENTS,
   DEFAULT_CONFIG_DIRECTORY,
   RESULTS_DIRECTORY,

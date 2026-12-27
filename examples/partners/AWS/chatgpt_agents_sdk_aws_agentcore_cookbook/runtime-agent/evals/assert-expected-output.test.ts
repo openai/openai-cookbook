@@ -1,7 +1,7 @@
-const assert = require("node:assert/strict");
-const test = require("node:test");
+import assert from "node:assert/strict";
+import test from "node:test";
 
-const checkExpectedOutput = require("./assert-expected-output.cjs");
+import checkExpectedOutput from "./assert-expected-output.ts";
 
 const expected = {
   provider: "agentcore-runtime",
@@ -36,7 +36,7 @@ test("rejects a wrong fact in an otherwise valid contract", () => {
 
 test("rejects an additional mutation claim", () => {
   const actual = structuredClone(expected);
-  actual.data.bookingCreated = true;
+  Object.assign(actual.data, { bookingCreated: true });
 
   assert.equal(checkExpectedOutput(actual, context).pass, false);
 });
@@ -49,7 +49,7 @@ test("rejects missing, extra, reordered, and type-drifted flight facts", () => {
   const reordered = structuredClone(expected);
   reordered.data.flights.reverse();
   const typeDrift = structuredClone(expected);
-  typeDrift.data.flights[0].fareUsd = "149";
+  Object.assign(typeDrift.data.flights[0], { fareUsd: "149" });
 
   for (const actual of [missing, extra, reordered, typeDrift]) {
     assert.equal(checkExpectedOutput(actual, context).pass, false);

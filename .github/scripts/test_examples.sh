@@ -86,6 +86,13 @@ run_script() {
 }
 
 (
+  tests=examples/utils/test_embeddings_utils.py
+  run_script "$tests"
+  run_ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py312 "$tests"
+  run_ruff format --check "$tests"
+)
+
+(
   cd examples/prompting/personalities
   test -f test_compare.py
   run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_compare.py -v

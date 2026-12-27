@@ -1,21 +1,25 @@
-import textwrap as tr
-from typing import List, Optional
+"""Embedding and visualization helpers. Set OPENAI_API_KEY before importing."""
 
-import matplotlib.pyplot as plt
+import textwrap as tr
+from contextlib import nullcontext
+from typing import List, Optional, Union
+
+import numpy as np
+import pandas as pd
 import plotly.express as px
+from openai import AsyncOpenAI, OpenAI
 from scipy import spatial
 from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE
 from sklearn.metrics import average_precision_score, precision_recall_curve
 
-from openai import OpenAI
-import numpy as np
-import pandas as pd
+_MAX_RETRIES = 5
+# The SDK decodes vectors unless the caller explicitly requests base64.
+_Embedding = Union[List[float], str]
+client = OpenAI(max_retries=_MAX_RETRIES)
 
-client = OpenAI(max_retries=5)
 
-
-def get_embedding(text: str, model="text-embedding-3-small", **kwargs) -> List[float]:
+def get_embedding(text: str, model="text-embedding-3-small", **kwargs) -> _Embedding:
     # replace newlines, which can negatively affect performance.
     text = text.replace("\n", " ")
 
@@ -25,19 +29,22 @@ def get_embedding(text: str, model="text-embedding-3-small", **kwargs) -> List[f
 
 
 async def aget_embedding(
-    text: str, model="text-embedding-3-small", **kwargs
-) -> List[float]:
-    # replace newlines, which can negatively affect performance.
-    text = text.replace("\n", " ")
-
-    return (await client.embeddings.create(input=[text], model=model, **kwargs))[
-        "data"
-    ][0]["embedding"]
+    text: str,
+    model="text-embedding-3-small",
+    *,
+    async_client: Optional[AsyncOpenAI] = None,
+    **kwargs,
+) -> _Embedding:
+    """Embed one string. Pass an async_client to reuse it within one event loop."""
+    embeddings = await aget_embeddings(
+        [text], model, async_client=async_client, **kwargs
+    )
+    return embeddings[0]
 
 
 def get_embeddings(
     list_of_text: List[str], model="text-embedding-3-small", **kwargs
-) -> List[List[float]]:
+) -> List[_Embedding]:
     assert len(list_of_text) <= 2048, "The batch size should not be larger than 2048."
 
     # replace newlines, which can negatively affect performance.
@@ -48,17 +55,29 @@ def get_embeddings(
 
 
 async def aget_embeddings(
-    list_of_text: List[str], model="text-embedding-3-small", **kwargs
-) -> List[List[float]]:
+    list_of_text: List[str],
+    model="text-embedding-3-small",
+    *,
+    async_client: Optional[AsyncOpenAI] = None,
+    **kwargs,
+) -> List[_Embedding]:
+    """Embed a batch. Callers own any client they pass and close it on its loop."""
     assert len(list_of_text) <= 2048, "The batch size should not be larger than 2048."
 
     # replace newlines, which can negatively affect performance.
     list_of_text = [text.replace("\n", " ") for text in list_of_text]
 
-    data = (
-        await client.embeddings.create(input=list_of_text, model=model, **kwargs)
-    ).data
-    return [d.embedding for d in data]
+    # A pooled connection cannot outlive the event loop that opened it.
+    context = (
+        AsyncOpenAI(max_retries=_MAX_RETRIES)
+        if async_client is None
+        else nullcontext(async_client)
+    )
+    async with context as session:
+        response = await session.embeddings.create(
+            input=list_of_text, model=model, **kwargs
+        )
+    return [item.embedding for item in response.data]
 
 
 def cosine_similarity(a, b):
@@ -73,6 +92,8 @@ def plot_multiclass_precision_recall(
 
     Code slightly modified, but heavily based on https://scikit-learn.org/stable/auto_examples/model_selection/plot_precision_recall.html
     """
+    import matplotlib.pyplot as plt
+
     n_classes = len(class_list)
     y_true = pd.concat(
         [(y_true_untransformed == class_list[i]) for i in range(n_classes)], axis=1

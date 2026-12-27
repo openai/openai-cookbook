@@ -141,6 +141,16 @@ def run(live: bool) -> dict[str, bool]:
             if not os.getenv("OPENAI_API_KEY", "").strip():
                 raise SystemExit("Set OPENAI_API_KEY to run the paid comparison.")
             env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
+            # The live provider uses HTTPS. Keep the replay and provider overrides isolated.
+            for key in (
+                "HTTPS_PROXY",
+                "https_proxy",
+                "NO_PROXY",
+                "no_proxy",
+                "NODE_EXTRA_CA_CERTS",
+            ):
+                if key in os.environ:
+                    env[key] = os.environ[key]
         (path / "suite.json").write_text(json.dumps(config(live)), encoding="utf-8")
         # No user-supplied flags, shell, inherited provider settings or raw logs.
         process = subprocess.run(  # nosec B603

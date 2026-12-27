@@ -21,8 +21,8 @@ from pathlib import Path
 from databricks.sdk import WorkspaceClient
 from openai import AsyncOpenAI
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import (  # noqa: E402  (local import after sys.path setup)
     GREETING,
     PROMPT,
@@ -37,6 +37,8 @@ from common import (  # noqa: E402  (local import after sys.path setup)
     stop_executor,
     verify_output,
 )
+
+from examples.agents_api.executor_connection import wait_for_executor
 
 
 async def main(args):
@@ -76,6 +78,7 @@ async def main(args):
             )
             confirm_executor(workspace_client, name, pid)
 
+            await wait_for_executor(client, session.id)
             await run_turn(client, session.id, PROMPT)
             verify_output(workspace_client, name, GREETING)
             print("\nVerified the agent's file write.", flush=True)

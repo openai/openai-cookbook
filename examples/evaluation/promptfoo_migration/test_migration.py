@@ -209,6 +209,37 @@ class MigrationTests(unittest.TestCase):
         self.assertIn("a regressed", output.getvalue())
         self.assertIn("b improved", output.getvalue())
 
+    def test_only_live_runner_receives_https_settings(self):
+        network = {
+            "HTTPS_PROXY": "http://proxy.example:8080",
+            "NO_PROXY": "internal.example",
+            "NODE_EXTRA_CA_CERTS": "/path/to/ca.pem",
+        }
+        blocked = {
+            "NODE_OPTIONS": "--require=untrusted.js",
+            "NODE_TLS_REJECT_UNAUTHORIZED": "0",
+            "OPENAI_BASE_URL": "https://other.example",
+            "OPENAI_ADMIN_KEY": "unused",
+        }
+        lowercase = {k.lower(): v for k, v in network.items() if "PROXY" in k}
+        for live in (False, True):
+            for settings in (network, lowercase):
+                parent = {**settings, **blocked, "OPENAI_API_KEY": "test"}
+                with (
+                    self.subTest(live=live, settings=settings),
+                    patch.dict(os.environ, parent, clear=True),
+                    patch("verify.shutil.which", return_value="node"),
+                    patch.object(Path, "is_file", return_value=True),
+                    patch("verify.subprocess.run") as run,
+                ):
+                    run.return_value.returncode = 1
+                    with self.assertRaisesRegex(ValueError, "runner failed"):
+                        verify.run(live)
+                    env = run.call_args.kwargs["env"]
+                    self.assertFalse(blocked.keys() & env.keys())
+                    forwarded = {k: env[k] for k in settings if k in env}
+                    self.assertEqual(forwarded, settings if live else {})
+
     def test_runner_isolates_credentials_and_checks_exit_status(self):
         def replay(args, *, cwd, env, **kwargs):
             self.assertEqual(args[2], "eval")

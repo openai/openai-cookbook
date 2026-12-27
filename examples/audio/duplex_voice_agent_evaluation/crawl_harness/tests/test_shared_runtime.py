@@ -1151,11 +1151,13 @@ def test_final_response_opportunity_matures_independently_of_tick_phase(
     timeline.add_audio("assistant", 300 + offset_ms, 500 + offset_ms, True)
     timeline.add_audio("user", 800 + offset_ms, 1_000 + offset_ms, True)
     timeline.add_user_utterance(800 + offset_ms, 1_000 + offset_ms, "Another question", action="SPEAK")
+    timeline.add_audio("assistant", 850 + offset_ms, 950 + offset_ms, True)
     ticks = build_ticks(timeline, tick_ms, 24_000, duration_ms=duration_ms + offset_ms)
 
     metrics = compute_interaction_metrics(ticks, tick_ms=tick_ms, timeline=timeline)
     turns = compute_turn_interaction_metrics(ticks, timeline)
 
+    assert metrics["interruption_rate"] == 0.5
     assert metrics["response_rate"] == expected_rate
     assert metrics["counts"]["response_count"] == 1
     assert metrics["counts"]["no_response_count"] == expected_missed
@@ -1254,6 +1256,25 @@ def test_response_opportunity_exclusions_have_explicit_reasons() -> None:
     assert metrics["counts"].get("response_excluded_count") == 2
     assert metrics.get("response_exclusion_reasons") == {"backchannel": 1, "caller_closing": 1}
     assert [turn["audio"].get("response_status") for turn in turns] == ["answered", "excluded", "excluded"]
+
+
+def test_interruption_on_excluded_turn_is_recorded_but_does_not_inflate_rate() -> None:
+    timeline = Timeline()
+    timeline.add_audio("user", 0, 200, True)
+    timeline.add_user_utterance(0, 200, "First question", action="OPENING")
+    timeline.add_audio("assistant", 300, 500, True)
+    timeline.add_audio("user", 600, 800, True)
+    timeline.add_user_utterance(600, 800, "Another question", action="SPEAK")
+    timeline.add_audio("assistant", 700, 900, True)
+    ticks = build_ticks(timeline, 20, 24_000, duration_ms=900)
+
+    metrics = compute_interaction_metrics(ticks, tick_ms=20, timeline=timeline)
+    turns = compute_turn_interaction_metrics(ticks, timeline)
+
+    assert metrics["response_exclusion_reasons"] == {"assistant_active_at_request_end": 1}
+    assert metrics["counts"]["agent_interrupts_count"] == 1
+    assert turns[-1]["audio"]["agent_interruption_starts_ms"] == [700]
+    assert metrics["interruption_rate"] == 0.0
 
 
 def test_a_new_eligible_request_closes_an_unanswered_opportunity() -> None:

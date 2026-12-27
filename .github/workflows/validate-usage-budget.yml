@@ -46,8 +46,12 @@ jobs:
       - name: Extract starter download
         shell: bash
         run: |
-          mkdir -p .private/download-check
-          unzip -q assets/chatgpt-usage-budget-starter.zip -d .private/download-check
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z x -o.private/download-check assets/chatgpt-usage-budget-starter.zip
+          else
+            mkdir -p .private/download-check
+            unzip -q assets/chatgpt-usage-budget-starter.zip -d .private/download-check
+          fi
       - name: Check the downloaded release explorer in Chrome
         if: runner.os == 'Linux'
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter/release-explorer
@@ -80,4 +84,9 @@ jobs:
       - name: Verify AWS archive
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
         shell: bash
-        run: unzip -tq aws/dist/controller.zip
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z t aws/dist/controller.zip
+          else
+            unzip -tq aws/dist/controller.zip
+          fi

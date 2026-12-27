@@ -36,6 +36,9 @@ def expected_arguments_match(expected: Mapping[str, Any], actual: Mapping[str, A
             return wanted is observed
         if isinstance(wanted, int | float) and isinstance(observed, int | float):
             return wanted == observed
+        if isinstance(wanted, int | float) or isinstance(observed, int | float):
+            # Allow a number's text representation without stripping signs or decimal points.
+            return str(wanted).strip().casefold() == str(observed).strip().casefold()
         return normalize_argument_text(wanted) == normalize_argument_text(observed)
 
     return all(key in actual and matches(value, actual[key]) for key, value in expected.items())

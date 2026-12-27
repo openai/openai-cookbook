@@ -187,11 +187,60 @@ def test_execution_arguments_override_generated_arguments(arguments: dict, order
         timeline,
         caller_mode="offline_fixture",
         termination_reason="response_completed",
+        turn_metrics=_turns(),
     )
 
+    assert result.task_metrics["matched_tool_call_count"] == 0
+    assert result.task_metrics["requirements_satisfied"] is False
+    assert result.turn_metrics[-1]["task"]["requirements_satisfied"] is False
+    assert result.efficiency_metrics["seconds_to_requirements"] is None
     assert result.efficiency_metrics["unique_tool_invocation_count"] == 1
     assert result.efficiency_metrics["matched_tool_call_count"] == 0
     assert result.efficiency_metrics["unexpected_completed_tool_invocation_count"] == 1
+
+
+def test_correct_retry_earns_credit_only_after_conflicting_execution() -> None:
+    execution = {"type": "tool.completed", "name": "record_action", "call_id": "action-0"}
+    result = _score_events(
+        [{"name": "record_action", "arguments": {"value": 2}}],
+        [
+            _generated_action(50),
+            {**execution, "offset_ms": 150, "arguments": {"value": "wrong"}},
+            {**execution, "offset_ms": 250, "call_id": "retry", "arguments": {"value": 2}},
+        ],
+    )
+
+    assert [turn["task"]["requirements_satisfied"] for turn in result.turn_metrics] == [True, False, True]
+    assert result.turn_metrics[-1]["task"]["new_matched_tool_calls"] == ["record_action"]
+    assert result.efficiency_metrics["seconds_to_requirements"] == 0.3
+    assert result.efficiency_metrics["post_requirement_caller_turns"] == 0
+
+
+@pytest.mark.parametrize(("value", "prohibited"), [(None, True), ("None", False)])
+def test_prohibited_call_affects_turn_and_completion_time(value: str | None, prohibited: bool) -> None:
+    scenario = Scenario(
+        id="keep-preference",
+        title="Keep preference",
+        interaction="single_turn",
+        input={"text": "Keep my preference."},
+        expected={
+            "answer": "Unchanged.",
+            "tools": {"prohibited": [{"name": "set_preference", "arguments": {"value": None}}]},
+        },
+    )
+    timeline = _timeline_from_events(
+        [{"type": "tool.completed", "offset_ms": 150, "name": "set_preference", "arguments": {"value": value}}]
+    )
+    result = build_result(
+        scenario,
+        timeline,
+        caller_mode="offline_fixture",
+        termination_reason="response_completed",
+        turn_metrics=_turns(),
+    )
+    assert result.task_metrics["prohibited_tool_call_count"] == int(prohibited)
+    assert result.turn_metrics[-1]["task"]["task_completed"] is not prohibited
+    assert result.efficiency_metrics["seconds_to_requirements"] == (None if prohibited else 0.1)
 
 
 def test_failure_keeps_its_error_and_cannot_borrow_completed_arguments() -> None:
@@ -209,6 +258,21 @@ def test_failure_keeps_its_error_and_cannot_borrow_completed_arguments() -> None
     assert failure.arguments == {"value": 3}
     assert failure.error == "Timed out"
     assert failure.timestamp_ms == 150
+
+    result = build_result(
+        _scenario(required_count=1),
+        timeline,
+        caller_mode="offline_fixture",
+        termination_reason="response_completed",
+        turn_metrics=_turns(),
+    )
+    assert result.task_metrics["matched_tool_call_count"] == 0
+    assert result.turn_metrics[-1]["task"]["requirements_satisfied"] is False
+    assert result.efficiency_metrics["seconds_to_requirements"] is None
+    assert result.efficiency_metrics["matched_tool_call_count"] == 0
+    assert result.efficiency_metrics["unique_completed_tool_invocation_count"] == 0
+    assert result.efficiency_metrics["unique_failed_tool_invocation_count"] == 1
+    assert result.efficiency_metrics["tool_event_count"] == 3
 
 
 def test_tool_progress_does_not_use_arguments_from_a_later_projection() -> None:
@@ -257,6 +321,30 @@ def test_single_turn_grade_does_not_report_early_completion_for_a_missing_repeat
     assert result.turn_metrics[-1]["task"]["tool_call_coverage"] == 0.5
     assert result.turn_metrics[-1]["task"]["requirements_satisfied"] is False
     assert result.efficiency_metrics["seconds_to_requirements"] is None
+
+
+def test_single_turn_execution_log_can_revoke_generated_completion() -> None:
+    execution = {"name": "record_action", "call_id": "action-0", "arguments": {}, "status": "completed"}
+    result = grade_single_turn_example(
+        _scenario(required_count=1),
+        [execution],
+        _timeline_from_events([_generated_action(50)]),
+        interaction_metrics={},
+        turn_metrics=[{"start_ms": 0, "window_end_ms": 100, "action": "STOP"}],
+        user_audio_ms=0,
+        run_name="conflicting-execution",
+        tts_model="offline",
+        offline=True,
+        tool_executions=[execution],
+    ).source_result
+
+    assert result.task_metrics["requirements_satisfied"] is False
+    assert result.turn_metrics[-1]["task"]["requirements_satisfied"] is False
+    assert result.turn_metrics[-1]["task"]["task_completed"] is False
+    assert result.efficiency_metrics["turns_to_requirements"] is None
+    assert result.efficiency_metrics["seconds_to_requirements"] is None
+    assert result.efficiency_metrics["post_requirement_caller_turns"] is None
+    assert result.efficiency_metrics["post_requirement_substantive_caller_turns"] is None
 
 
 def test_no_required_tools_preserves_full_coverage() -> None:

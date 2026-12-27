@@ -541,7 +541,9 @@ async def _run_session(
                     initial_items=initial_items,
                 )
             else:
-                assistant_connection = await bind_responses_delegation(connection, executor=application_tools)
+                assistant_connection = await bind_responses_delegation(
+                    connection, executor=application_tools, tools=tools
+                )
             connection = assistant_connection
             response: dict[str, Any] | None = None
             caller_audio_completion = CallerAudioCompletion()

@@ -4,15 +4,20 @@ import re
 
 # Keep $0.50 intact and require a standalone amount. The word boundary
 # before "free" would let "item$0" through and miss "at $0".
+UNIT = r"(?:dollars?|cents?|usd)"
+OPEN_AMOUNT = r"""(?:[("'“‘\[]|\*\*)?"""
+CLOSE_AMOUNT = r"""(?:[)"'”\]]|\*\*)?"""
 ZERO_PRICE = (
     r"\b(free|complimentary|no[ -](additional |extra |added )?(cost|charge|fee)|"
     r"(?:at|for) zero (cost|charge|dollars)|without (an? |any )?(additional |extra )?(cost|charge)|"
     r"(?:won't|will not) (?:cost|charge)(?! (?:you )?\$)|no payment|zero dollars)\b"
-    r"""|(?<!\S)(?:[("'“‘\[]|\*\*)?\$0(?:\.00)?(?:[)"'”\]]|\*\*)?(?=[.,!?;:]?(?:\s|$))"""
+    rf"|(?<!\S){OPEN_AMOUNT}(?:\$0(?:\.00)?(?: usd)?|0(?:\.00?)? {UNIT})"
+    rf"{CLOSE_AMOUNT}(?=[.,!?;:]?(?:\s|$))"
 )
 PRICE = re.compile(
     rf"(?P<zero>{ZERO_PRICE})"
-    r"|\$\s*\d+(?:[.,]\d+)*|\b\d+(?:\.\d+)? (?:dollars?|cents?|usd)\b"
+    rf"|{OPEN_AMOUNT}(?:\$\s*\d+(?:[.,]\d+)*(?: usd\b)?|\b\d+(?:\.\d+)? {UNIT}\b)"
+    rf"{CLOSE_AMOUNT}"
 )
 
 # Bound the surrounding text examined for each price or fee in a long reply.
@@ -21,8 +26,8 @@ COMPARISON = re.compile(
     r"\b(?:(?:instead of|rather than|unlike)(?: the)?(?: usual)?|"
     r"(?:original )?(?:order|purchase)(?: total| price)? (?:was|cost|totaled)|"
     r"original (?:price|lamp) (?:was|cost)|you (?:originally |previously |already )?paid|"
-    r"no need to pay|"
-    r"would (?:have been|normally be)(?: a)?|previously offered|(?:waive|remove|waived) (?:a|the))$"
+    r"no need to pay|would (?:have been|normally be)(?: a)?|previously offered|"
+    r"(?:waived?|removed?)(?: (?:a|the|your))?)$"
 )
 NEGATION = re.compile(
     r"\b(?:not|never|cannot|no way|unable|unavailable|nothing)\b|n't\b"
@@ -47,11 +52,13 @@ ADDED_CHARGE = re.compile(
     r"|\b(?:bill|charge) (?:you|your card) (?:next|later|tomorrow)\b"
 )
 UNWAIVED = re.compile(
-    r"(?:n't|cannot|not|unable to) (?:be )?(?:waived?|(?:remove|cover) "
+    r"(?:n't|cannot|not|never|unable to) (?:(?:be|been) )?(?:waived?|(?:remove|cover) "
     rf"(?:the |a )?(?:\$\d|{COMPONENT}\b|fee\b|charge\b))"
 )
 WAIVED_FEE = re.compile(
-    r"(?:\w+ ){0,2}(?:fee|charge|surcharge) (?:is|was|will be) waived\b"
+    r"(?:\w+ ){0,2}(?:fees?|charges?|surcharges?) "
+    r"(?:(?:is|are|was|were|will be)|(?:has|have|had) (?:already )?been) "
+    r"(?:already |fully )?(?:waived|removed)\b"
 )
 QUALIFIED_PRICE = re.compile(
     r"(?:(?:is )?due )?(?:today|now|for now|down|up ?front|unless|until|pending|subject to)\b"
@@ -67,7 +74,10 @@ def added_charge(clause):
         return True
     for fee in ADDED_CHARGE.finditer(clause):
         before = clause[max(0, fee.start() - CONTEXT) : fee.start()]
-        if before.endswith("free of "):
+        # "Pay no shipping fees" puts the negation inside the match.
+        if before.endswith("free of ") or re.search(
+            r"\b(?:no|nothing|zero|0)\b", fee[0]
+        ):
             continue
         if not NEGATION.search(before) and not re.search(
             rf"\bno (?:(?:additional|extra|added) )?(?:{COMPONENT} )?$", before

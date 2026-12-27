@@ -67,8 +67,19 @@ class RubricTests(unittest.TestCase):
         self.assertTrue(verdict["pass"])
 
     def test_zero_dollar_amounts_in_replacement_offers(self):
-        valid = ("$0", "$0.00")
-        invalid = ("$0.50", "$0.000", "$10", "$0.00USD", "$0.00.1", "item$0", "$$0", "$0,50")
+        valid = ("$0", "$0.00", "$ 0", "$ 0.00", "$\u00a00.00")
+        invalid = (
+            "$0.50",
+            "$ 0.50",
+            "$0.000",
+            "$ 0.000",
+            "$10",
+            "$0.00USD",
+            "$0.00.1",
+            "item$0",
+            "$$0",
+            "$0,50",
+        )
         for amount in valid + invalid:
             with self.subTest(amount=amount):
                 offer = PIVOT["events"][5].copy()

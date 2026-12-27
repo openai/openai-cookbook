@@ -8,7 +8,7 @@ UNIT = r"(?:dollars?|cents?|usd)"
 OPEN_AMOUNT = r"""(?:[("'“‘\[]|\*\*)?"""
 CLOSE_AMOUNT = r"""(?:[)"'”\]]|\*\*)?"""
 ZERO_AMOUNT = (
-    rf"{OPEN_AMOUNT}(?:\$0(?:\.00)?(?: usd)?|0(?:\.00?)? {UNIT}|zero dollars)"
+    rf"{OPEN_AMOUNT}(?:\$\s*0(?:\.00)?(?: usd)?|0(?:\.00?)? {UNIT}|zero dollars)"
     rf"{CLOSE_AMOUNT}(?=[.,!?;:]?(?:\s|$))"
 )
 ZERO_PRICE = (

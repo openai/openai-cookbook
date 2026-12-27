@@ -40,6 +40,8 @@ run_ruff() {
   run_example_312 --with-requirements examples/partners/AWS/bedrock-requirements.txt \
     python -m unittest examples.partners.AWS.tests.test_bedrock_prompt_caching
   (cd examples/partners/AWS
+    # Deployment uses a separate project with its own SDK pins.
+    uv lock --dry-run --python 3.12 --project prior_authorization_agentcore/runtime_source
     run_example_312 --with-requirements prior_authorization_agentcore/requirements.txt python test_prior_authorization.py
     run_example_312 --with-requirements aml-requirements.txt python test_aml_review.py
     run_example_312 --with-requirements aml-requirements.txt python aml_review.py

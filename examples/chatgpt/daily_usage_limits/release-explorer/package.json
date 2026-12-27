@@ -16,6 +16,6 @@
     "@types/node": "^26.6.12",
     "playwright-core": "1.66.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   }
 }

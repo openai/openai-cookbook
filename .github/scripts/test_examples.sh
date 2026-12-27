@@ -14,7 +14,7 @@ run_uv() {
 }
 
 # Use the repository's locked Ruff for examples without their own linter.
-checks_dir="$PWD/.github"
+checks_dir="$PWD/ci"
 run_ruff() {
   uv run --no-env-file --project "$checks_dir" --locked ruff "$@"
 }
@@ -27,6 +27,39 @@ run_ruff() {
   export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
   run_uv --isolated --locked --extra dev ty check
   run_uv --isolated --locked --extra dev python -m pytest -q tests
+)
+
+# The policy and commerce examples use Python 3.12. Isolate their SDK versions.
+(
+  unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+  unset AWS_REGION AWS_DEFAULT_REGION AGENTCORE_EXECUTION_ROLE_ARN BEDROCK_BASE_URL
+  export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
+  run_example_312() {
+    uv run --python 3.12 --isolated --no-env-file "$@"
+  }
+  run_example_312 --with-requirements examples/partners/AWS/bedrock-requirements.txt \
+    python -m unittest examples.partners.AWS.tests.test_bedrock_prompt_caching
+  (cd examples/partners/AWS
+    run_example_312 --with-requirements prior_authorization_agentcore/requirements.txt python test_prior_authorization.py
+    run_example_312 --with-requirements aml-requirements.txt python test_aml_review.py
+    run_example_312 --with-requirements aml-requirements.txt python aml_review.py
+    run_example_312 --with-requirements bedrock-requirements.txt python test_bedrock_responses.py
+    run_example_312 --with-requirements bedrock-requirements.txt python bedrock_responses.py
+    cd controlled_agentic_commerce_with_agentcore_payments
+    run_example_312 --group dev ruff check src tests purchase.py
+    run_example_312 --group dev ruff format --check src tests purchase.py
+    run_example_312 --group dev python purchase.py
+    run_example_312 --group dev python -m pytest -q tests
+  )
+  (cd examples/agents_sdk/computer_use_with_daytona
+    run_example_312 --with-requirements requirements.txt python test_register.py
+    run_example_312 --with-requirements requirements.txt python register.py
+  )
+  run_example_312 python examples/vector_databases/oracle_db/test_research_memory.py
+  run_example_312 python examples/vector_databases/oracle_db/research_memory.py
+  run_example_312 python examples/gpt-oss/test_examples.py
+  run_example_312 python examples/gpt-oss/fact_check.py
+  run_example_312 python examples/gpt-oss/finetune.py plan
 )
 
 # Exercise all 992 synthetic traces without calling the embeddings API.
@@ -51,6 +84,13 @@ run_script() {
   echo "Testing $1"
   run_uv --script "$1" -v
 }
+
+(
+  tests=examples/utils/test_embeddings_utils.py
+  run_script "$tests"
+  run_ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py312 "$tests"
+  run_ruff format --check "$tests"
+)
 
 (
   cd examples/prompting/personalities
@@ -203,16 +243,23 @@ run_script examples/test_skills_in_api.py
 
 (
   cd examples/agents_sdk/deployment_manager
-  test -f tests/test_request_validation.py
-  run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p test_request_validation.py -v
-  for suite in test_dockerfile_writer test_timeline test_run_errors test_trace_store; do
+  suites=(
+    test_dockerfile_writer test_local_deploy test_ports test_request_validation
+    test_run_errors test_runner test_start_manager test_timeline
+    test_trace_capture test_trace_store
+  )
+  for suite in "${suites[@]}"; do
     test -f "tests/$suite.py"
-    run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -p "$suite.py" -v
   done
-  files=(app/main.py scripts/start_manager.py tests/test_request_validation.py)
+  run_uv --isolated --locked --no-dev python -m unittest discover -s tests -t . -v
+  files=(
+    app/main.py app/models.py app/project_inspector.py app/runner.py app/store.py
+    scripts/start_manager.py scripts/local_deploy.py
+    tests/test_request_validation.py tests/test_ports.py tests/test_local_deploy.py
+    tests/test_runner.py
+  )
   run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
   run_uv --isolated --locked ruff format --check "${files[@]}"
-  run_uv --isolated --locked --no-dev python -m unittest tests.test_trace_capture -v
   node --test tests/runList.test.js
 )
 
@@ -262,9 +309,11 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     assistants/tests/test_security_hardening.py::test_audio_trace_resolves_redaction_once_per_stream \
     assistants/tests/test_security_hardening.py::test_audio_traces_reuse_environment_name_checks \
     assistants/tests/test_security_hardening.py::test_trace_redaction_tracks_environment_changes \
+    assistants/tests/test_client_delegation.py::test_delegation_preserves_nullable_arguments \
     assistants/tests/test_restaurant_baseline.py \
     crawl_harness/tests/test_audio_cache.py::test_cached_caller_recordings_are_ignored_and_excluded_from_distributions \
     crawl_harness/tests/test_harness_config.py \
+    crawl_harness/tests/test_argument_matching.py \
     crawl_harness/tests/test_required_tool_progress.py \
     walk_harness/tests/test_walk_harness.py::test_walk_dataset_reuses_crawl_restaurant_examples_and_explicit_recordings \
     run_harness/tests/test_result_schema.py \
@@ -306,6 +355,14 @@ run_if_present() {
     run_uv "$@" python "$file" -v
   fi
 }
+
+(
+  cd examples/evaluation/topk
+  test -f test_topk_eval.py
+  run_uv --no-project python -m unittest discover -s . -p test_topk_eval.py -v
+  run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_ruff format --check .
+)
 
 (
   cd examples/evaluation/promptfoo_migration

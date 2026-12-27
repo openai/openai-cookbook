@@ -37,7 +37,7 @@ SESSION_CREATE_TIMEOUT_SECONDS = 30.0
 SESSION_DELETE_TIMEOUT_SECONDS = 15.0
 CLEANUP_RESERVED_SECONDS = 25.0
 DOCKER_IMAGE_BUILD_TIMEOUT_SECONDS = 240.0
-DOCKER_EXECUTOR_START_TIMEOUT_SECONDS = 30.0
+DOCKER_EXECUTOR_START_TIMEOUT_SECONDS = 60.0
 DOCKER_PROVISION_TIMEOUT_SECONDS = (
     DOCKER_IMAGE_BUILD_TIMEOUT_SECONDS + DOCKER_EXECUTOR_START_TIMEOUT_SECONDS
 )
@@ -141,6 +141,7 @@ async def main() -> int:
                                 f"{DOCKER_PROVISION_TIMEOUT_SECONDS:g}-second timeout"
                             ) from error
 
+                        await wait_for_executor(client, session.id, container_name)
                         prompt = (
                             f"Create a short report from {REPORT_PATH}. Summarize the main ideas, "
                             "mention caveats, and include the sandbox path you inspected."
@@ -305,7 +306,9 @@ def start_docker_sandbox(api_key: str, environment_id: str, remote_url: str) -> 
             )
     except Exception as error:
         try:
-            remove_container(container_name)
+            # The daemon can still be creating the container after the CLI times out.
+            timed_out = isinstance(error.__cause__, subprocess.TimeoutExpired)
+            remove_container(container_name, wait_for_creation=timed_out)
         except Exception as cleanup_error:
             error.add_note(f"Partial Docker container cleanup failed: {cleanup_error}")
         raise
@@ -325,6 +328,30 @@ def build_docker_image() -> None:
     print("building Docker image:")
     print(f"  {shlex.join(command)}")
     run_command(command, echo=True, timeout=DOCKER_IMAGE_BUILD_TIMEOUT_SECONDS)
+
+
+async def wait_for_executor(
+    client: AsyncOpenAI, session_id: str, container_name: str
+) -> None:
+    """Docker can return before the executor connects. Only idle sessions accept input."""
+    try:
+        async with asyncio.timeout(STREAM_NO_PROGRESS_TIMEOUT_SECONDS):
+            while True:
+                session = await client.beta.agents.sessions.retrieve(session_id)
+                if session.status == "idle":
+                    return
+                if session.status != "requires_action" or {
+                    action.type for action in session.required_actions
+                } != {"environment_connection"}:
+                    raise RuntimeError(
+                        f"Cannot start a turn in session state {session.status}"
+                    )
+                await asyncio.to_thread(ensure_container_running, container_name)
+                await asyncio.sleep(1)
+    except TimeoutError as error:
+        raise RuntimeError(
+            "Timed out waiting for the Docker executor to connect"
+        ) from error
 
 
 async def stream_agent_output(
@@ -447,15 +474,26 @@ def ensure_container_running(container_name: str) -> None:
     raise RuntimeError(f"Docker sandbox {container_name} is not running:\n{logs}")
 
 
-def remove_container(container_name: str) -> None:
+def remove_container(container_name: str, *, wait_for_creation: bool = False) -> None:
+    deadline = time.monotonic() + DOCKER_CLEANUP_TIMEOUT_SECONDS
+    while (remaining := deadline - time.monotonic()) > 0:
+        if _remove_if_present(container_name, remaining) or not wait_for_creation:
+            return
+        time.sleep(min(0.5, max(0.0, deadline - time.monotonic())))
+    raise RuntimeError(
+        f"Could not confirm cleanup of Docker sandbox {container_name} after "
+        "startup timed out. Check Docker for a late container."
+    )
+
+
+def _remove_if_present(container_name: str, timeout: float) -> bool:
     try:
         result = subprocess.run(
             ["docker", "rm", "-f", container_name],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
             check=False,
-            timeout=DOCKER_CLEANUP_TIMEOUT_SECONDS,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired as error:
         raise RuntimeError(
@@ -463,9 +501,7 @@ def remove_container(container_name: str) -> None:
             f"{DOCKER_CLEANUP_TIMEOUT_SECONDS:g}-second timeout"
         ) from error
 
-    if result.returncode == 0:
-        return
-
+    # Some Docker versions exit successfully for a missing container with rm -f.
     detail = (result.stderr or result.stdout or "").strip()
     if re.fullmatch(
         r"(?:error response from daemon:\s*|error:\s*)?"
@@ -475,7 +511,9 @@ def remove_container(container_name: str) -> None:
         detail,
         flags=re.IGNORECASE,
     ):
-        return
+        return False
+    if result.returncode == 0:
+        return True
 
     reason = detail or "Docker returned no diagnostic output."
     raise RuntimeError(

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -102,6 +103,15 @@ def display_run_label(value: str | Path) -> str:
     raw_value = str(value)
     display_label = Path(raw_value).name
     return display_label or raw_value
+
+
+def run_display_labels(labels: list[str]) -> dict[str, str]:
+    """Keep short names unless multiple runs share the same directory name."""
+    names = {label: display_run_label(label) for label in labels}
+    counts = Counter(names.values())
+    return {
+        label: name if counts[name] == 1 else label for label, name in names.items()
+    }
 
 
 def path_state_key_fragment(path: Path) -> str:
@@ -261,7 +271,7 @@ def selected_result_directories(harness: str) -> list[Path]:
             options=available_labels,
             key=selection_key,
             placeholder="Choose saved runs",
-            format_func=display_run_label,
+            format_func=run_display_labels(available_labels).__getitem__,
             on_change=_sync_select_all_toggle,
             args=(selection_key, select_all_key, available_labels),
         )
@@ -293,7 +303,7 @@ def selected_run_directory(harness: str) -> Path | None:
         options=available_labels,
         index=default_index,
         key=f"selected_run_{harness}",
-        format_func=display_run_label,
+        format_func=run_display_labels(available_labels).__getitem__,
     )
     if not selected_label:
         return None
@@ -307,10 +317,11 @@ def load_selected_summaries(
     loaded_summaries: list[dict[str, object]] = []
     load_errors: list[str] = []
 
+    labels = run_display_labels(relative_directory_labels(selected_paths))
     for run_directory in selected_paths:
         summary_path = summary_path_for_run(run_directory)
         run_label = result_directory_label(run_directory)
-        run_display_label = display_run_label(run_label)
+        run_display_label = labels[run_label]
         if not summary_path.exists():
             load_errors.append(f"`{run_display_label}` is missing `summary.json`.")
             continue
@@ -329,11 +340,11 @@ def load_selected_summaries(
 
         loaded_summaries.append(
             {
+                **summary_payload,
                 "run_label": run_label,
                 "run_display_label": run_display_label,
                 "run_directory": str(run_directory),
                 "summary_path": str(summary_path),
-                **summary_payload,
             }
         )
 
@@ -552,6 +563,27 @@ def angled_chart_axis() -> dict[str, object]:
     }
 
 
+def run_color_encoding() -> dict[str, object]:
+    # Vega's default ellipsis can hide the only difference between two paths.
+    # Wrap long labels at directory boundaries, splitting long components as needed.
+    return {
+        "field": "run_label",
+        "type": "nominal",
+        "title": "Run",
+        "scale": {"range": CHART_RUN_PALETTE},
+        "legend": {
+            "orient": "bottom",
+            "columns": 1,
+            "rowPadding": 6,
+            "labelLimit": 0,
+            "labelExpr": (
+                r"split(replace(datum.label, regexp('(?=.{25})(.{1,23}/|.{24})', 'gu'), "
+                r"'$1\n'), '\n')"
+            ),
+        },
+    }
+
+
 def render_grouped_bar_chart(data: pd.DataFrame) -> None:
     if data.empty:
         st.info("No score metrics were found in the selected summaries.")
@@ -561,6 +593,7 @@ def render_grouped_bar_chart(data: pd.DataFrame) -> None:
         data,
         {
             "config": chart_theme_config(),
+            "autosize": {"type": "fit-x", "contains": "padding"},
             "height": CHART_CONTENT_HEIGHT,
             "layer": [
                 {
@@ -582,12 +615,7 @@ def render_grouped_bar_chart(data: pd.DataFrame) -> None:
                             "type": "quantitative",
                             "title": "Score",
                         },
-                        "color": {
-                            "field": "run_label",
-                            "type": "nominal",
-                            "title": "Run",
-                            "scale": {"range": CHART_RUN_PALETTE},
-                        },
+                        "color": run_color_encoding(),
                         "tooltip": [
                             {
                                 "field": "metric_label",
@@ -650,6 +678,7 @@ def render_percentile_ladder_chart(data: pd.DataFrame, y_title: str) -> None:
             series_data,
             {
                 "config": chart_theme_config(),
+                "autosize": {"type": "fit-x", "contains": "padding"},
                 "height": CHART_CONTENT_HEIGHT,
                 "layer": [
                     {
@@ -672,12 +701,7 @@ def render_percentile_ladder_chart(data: pd.DataFrame, y_title: str) -> None:
                                 "type": "quantitative",
                                 "title": y_title,
                             },
-                            "color": {
-                                "field": "run_label",
-                                "type": "nominal",
-                                "title": "Run",
-                                "scale": {"range": CHART_RUN_PALETTE},
-                            },
+                            "color": run_color_encoding(),
                             "tooltip": [
                                 {
                                     "field": "run_label",
@@ -1230,9 +1254,9 @@ def render_comparison_view() -> None:
         return
 
     st.subheader("Selected Result Directories")
+    labels = run_display_labels(relative_directory_labels(selected_paths))
     selected_runs_text = "\n".join(
-        f"{index}. {display_run_label(path)}"
-        for index, path in enumerate(selected_paths, start=1)
+        f"{index}. {label}" for index, label in enumerate(labels.values(), start=1)
     )
     st.code(selected_runs_text, language="text")
 
@@ -1290,7 +1314,7 @@ def render_run_viewer() -> None:
         st.info("This run does not contain any rows in `results.csv`.")
         return
 
-    st.caption(f"Viewing `{display_run_label(selected_path)}`")
+    st.caption(f"Viewing `{result_directory_label(selected_path)}`")
 
     active_row_key = run_viewer_active_row_key(harness, selected_path)
     table_selection_key = run_viewer_table_selection_key(harness, selected_path)

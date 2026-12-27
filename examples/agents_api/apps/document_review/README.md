@@ -41,7 +41,11 @@ uv run examples/agents_api/apps/document_review/main.py \
   --output ./review-output
 ```
 
-The input folder contains an invoice with a $900 overcharge and a contract with automatic renewal, unilateral price increases, unlimited liability, and unrestricted customer-data sharing. Specialist subagents apply the mounted policy to each document and write:
+The input folder contains an invoice with a $900 overcharge and a contract with automatic renewal, unilateral price increases, unlimited liability, and unrestricted customer-data sharing.
+
+Each specialist applies the mounted policy and writes a report. The coordinator
+writes `summary.json`. The host application reads the reports and summary as
+UTF-8 and exports retained commands to `review-activity.json`.
 
 ```text
 review-output/
@@ -104,11 +108,13 @@ session = await client.beta.agents.sessions.create(
 
 `start_executor` mounts the input folder and `skills/` read-only. Only the output
 folder is writable. The output directory stays on the host after cleanup.
+Wait for the executor to connect before sending the review task.
 
 ```python
 import asyncio
 from pathlib import Path
 from examples.agents_api.apps.document_review.sandbox import start_executor
+from examples.agents_api.executor_connection import wait_for_executor
 
 input_directory = Path("examples/agents_api/apps/document_review/sample_documents")
 output_directory = Path("review-output")
@@ -123,6 +129,7 @@ container = await asyncio.to_thread(
     environment.id,
     environment.remote_url,
 )
+await wait_for_executor(client, session.id)
 ```
 
 The helper runs `codex exec-server` with the returned connection values and
@@ -172,7 +179,7 @@ for document in sorted(input_directory.iterdir()):
     report = load_review(output_directory / f"{document.stem}.json", document.name)
     reviews.append({"report": report, "status": "awaiting_approval"})
 
-summary = json.loads((output_directory / "summary.json").read_text())
+summary = json.loads((output_directory / "summary.json").read_text(encoding="utf-8"))
 ```
 
 For invoices, the reviewer records the printed subtotal in

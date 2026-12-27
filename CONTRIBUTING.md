@@ -105,25 +105,31 @@ Run the documented offline tests and include a repeatable check for new utilitie
 
 ### Check the repository
 
-The [shared tools](.github/pyproject.toml) use Python 3.12 or later and a [separate lockfile](.github/uv.lock). Run these commands from the repository root. Deactivate any unrelated virtual environment first.
+The [shared tools](ci/pyproject.toml) use Python 3.12 or later and a [separate lockfile](ci/uv.lock). Run these commands from the repository root. Deactivate any unrelated virtual environment first.
+
+After editing publication metadata, moving a published file, or deleting one, validate `registry.yaml` and `authors.yaml`. The check reports schema errors, missing files, duplicate paths, and conflicting slugs or redirects.
+
+```bash
+uv run --project ci --locked python .github/scripts/check_registry.py
+```
 
 For changed notebooks, check the file structure against `origin/main`.
 
 ```bash
-uv run --project .github --locked python .github/scripts/check_notebooks.py
+uv run --project ci --locked python .github/scripts/check_notebooks.py
 ```
 
 For changes to repository scripts, run the same lint, formatting, type, and unit checks used by CI.
 
 ```bash
-uv run --project .github --locked ruff check .github/scripts
-uv run --project .github --locked ruff format --check .github/scripts
-uv run --project .github --locked ty check .github/scripts
-uv run --project .github --locked python -m unittest discover -s .github/scripts
-uv run --project .github --locked python -m unittest discover -s .github/scripts/tests
+uv run --project ci --locked ruff check .github/scripts
+uv run --project ci --locked ruff format --check .github/scripts
+uv run --project ci --locked ty check .github/scripts
+uv run --project ci --locked python -m unittest discover -s .github/scripts
+uv run --project ci --locked python -m unittest discover -s .github/scripts/tests
 ```
 
-Omit `--check` from `ruff format` to apply formatting. For examples with their own tools, use their documented commands. Otherwise, use the shared Ruff version and the example's flags from the [offline test script](.github/scripts/test_examples.sh). In an example README, make the path to `.github` relative to the stated working directory. The `--project` option selects the tools and leaves the working directory unchanged.
+Omit `--check` from `ruff format` to apply formatting. For examples with their own tools, use their documented commands. Otherwise, use the shared Ruff version and the example's flags from the [offline test script](.github/scripts/test_examples.sh). In an example README, make the path to `ci` relative to the stated working directory. The `--project` option selects the tools and leaves the working directory unchanged.
 
 Review changed prose, code, links, and output for accuracy. Check that paths in `registry.yaml` resolve if you added or moved published content.
 

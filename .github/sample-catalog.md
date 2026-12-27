@@ -25,8 +25,8 @@ Check the [schema](sample-catalog.schema.json) and local files from the
 repository root with `uv` and Python 3.12 or later.
 
 ```bash
-uv run --project .github --locked python .github/scripts/sample_catalog.py
-uv run --project .github --locked python -m unittest discover -s .github/scripts -p test_sample_catalog.py
+uv run --project ci --locked python .github/scripts/sample_catalog.py
+uv run --project ci --locked python -m unittest discover -s .github/scripts -p test_sample_catalog.py
 ```
 
 ## Review coverage
@@ -35,8 +35,8 @@ The workflow publishes an evidence summary on relevant changes and every
 Tuesday. Run these commands locally for the summary and individual records.
 
 ```bash
-uv run --project .github --locked python .github/scripts/sample_report.py
-uv run --project .github --locked python .github/scripts/sample_report.py --json
+uv run --project ci --locked python .github/scripts/sample_report.py
+uv run --project ci --locked python .github/scripts/sample_report.py --json
 ```
 
 A recorded source points the reviewer to the code to check for duplication.

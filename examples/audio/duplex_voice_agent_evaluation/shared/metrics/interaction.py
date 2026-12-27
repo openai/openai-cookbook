@@ -695,9 +695,17 @@ def compute_interaction_metrics(
     yield_count = len(yield_latencies_ms)
     yield_total = yield_count + no_yield_count
     caller_audio = tuple((segment.start_ms, segment.end_ms) for segment in _segments(ticks, "user"))
-    agent_interrupts_count = len(
-        {start_ms for user in users for start_ms in _agent_interruptions(user, assistants, caller_audio)}
-    )
+    # Interruptions are already observable when the reply deadline is still pending.
+    # Keep all events for diagnostics, but score only those on eligible turns.
+    response_eligible_count = len(opportunities) - excluded_count
+    all_interruptions: set[int] = set()
+    eligible_interruptions: set[int] = set()
+    for user, opportunity in zip(users, opportunities, strict=True):
+        starts = _agent_interruptions(user, assistants, caller_audio)
+        all_interruptions.update(starts)
+        if opportunity.status != "excluded":
+            eligible_interruptions.update(starts)
+
     backchannel_total = backchannel_correct + backchannel_error
 
     floor_hold_episodes_ms, delegation_timing_source = _floor_hold_intervals(ticks, timeline)
@@ -709,7 +717,7 @@ def compute_interaction_metrics(
         "response_latency_mean": _mean_seconds(response_latencies_ms),
         "yield_latency_mean": _mean_seconds(yield_latencies_ms),
         "yield_rate": _rate(yield_count, yield_total),
-        "interruption_rate": _rate(agent_interrupts_count, response_total),
+        "interruption_rate": _rate(len(eligible_interruptions), response_eligible_count),
         "speaking_duration_ms": _speaking_duration(assistants, timeline),
         "floor_hold_silence_ms": {
             "cumulative": sum(end_ms - start_ms for start_ms, end_ms in floor_hold_episodes_ms),
@@ -726,7 +734,7 @@ def compute_interaction_metrics(
         "yield_latencies_ms": yield_latencies_ms,
         "counts": {
             "caller_turn_count": len(opportunities),
-            "response_eligible_count": len(opportunities) - excluded_count,
+            "response_eligible_count": response_eligible_count,
             "response_censored_count": censored_count,
             "response_excluded_count": excluded_count,
             "response_late_count": len(late_response_latencies_ms),
@@ -739,7 +747,7 @@ def compute_interaction_metrics(
             "backchannel_total": backchannel_total,
             "backchannel_correct_count": backchannel_correct,
             "backchannel_error_count": backchannel_error,
-            "agent_interrupts_count": agent_interrupts_count,
+            "agent_interrupts_count": len(all_interruptions),
             "vocal_tic_total": 0,
             "non_directed_total": 0,
         },

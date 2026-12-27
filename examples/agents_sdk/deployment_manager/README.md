@@ -91,6 +91,24 @@ preserves an existing Dockerfile.
 Keep CLI-only smoke behavior behind explicit arguments or the no-`PORT` path so
 the generated Dockerfile can start the service reliably.
 
+### Startup and retries
+
+Both targets wait up to 30 seconds after launch for `GET /health` on the
+configured port to return an HTTP 2xx status. Return 503 while the app
+initializes. The manager checks once more at the deadline. It does not
+follow redirects. Docker builds have a separate 180-second timeout. The
+deployment CLI allows six minutes for the entire Start request.
+
+If startup fails, check the deployment error and logs. The manager stops
+the local process group or removes the container after verifying its ID
+and labels. Local processes have one second to exit after `SIGTERM` before
+the manager sends `SIGKILL` to any remaining group members.
+
+If cleanup fails, resolve the reported problem and use Stop before
+retrying Start. The manager keeps the deployment record until cleanup
+succeeds. Overlapping Start, Stop or Delete requests for the same port
+return HTTP 409. Wait for the current operation to finish before retrying.
+
 ## Tracing
 
 Tracing is captured locally through the manager's HTTP ingestion endpoint while
@@ -129,6 +147,16 @@ links via `?trace_id=...`, and JSON export.
 
 This means local tracing keeps working without bind-mounting trace files into app
 containers and without fetching spans from the OpenAI Platform dashboard API.
+
+### Link to a run or a specific turn
+
+Select a run in **Traces** and copy the URL to follow its most recently updated
+turn. The `session_id` identifies the run within its deployment. To save a
+specific turn, select an event in the captured trace and copy the URL. Its
+`trace_id` and `event_id` keep that event selected as new turns arrive.
+
+If the manager can't identify the requested run or trace, it leaves the
+selection empty and disables **Export JSON** until you select a run.
 
 ### Find runs with errors
 

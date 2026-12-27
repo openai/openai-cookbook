@@ -40,9 +40,14 @@ class ReviewTests(unittest.TestCase):
                     "backpack_campaign.png" if campaign else "backpack_reference.png"
                 )
                 parts = request["input"][0]["content"]
+                images = [part for part in parts if part["type"] == "input_image"]
+                self.assertEqual(len(images), 1 if campaign else 2)
                 self.assertEqual(
-                    parts[-1], review.image_part("images/" + reference, self.hashes)
+                    images[0], review.image_part("images/" + reference, self.hashes)
                 )
+                candidate = review.image_part(case["candidate_image"], self.hashes)
+                if not campaign:
+                    self.assertEqual(images[1], candidate)
                 self.assertEqual(
                     set(parts[1]["data"]),
                     {
@@ -58,9 +63,10 @@ class ReviewTests(unittest.TestCase):
                     if campaign
                     else ["listing_color", "listing_detail"],
                 )
-                candidate = review.image_part(case["candidate_image"], self.hashes)
                 for q in questions:
-                    self.assertEqual(q["instructions"][1], candidate)
+                    self.assertEqual(
+                        q["instructions"][1:], [candidate] if campaign else []
+                    )
                     self.assertEqual(q["type"], "choice")
                     self.assertNotIn(case["title"], q["instructions"][0]["text"])
 

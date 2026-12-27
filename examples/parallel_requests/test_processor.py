@@ -56,6 +56,32 @@ class InputTests(unittest.TestCase):
             )
         )
 
+    def test_cli_results_path(self):
+        for source, explicit, expected in [
+            ("requests.jsonl", None, "requests_results.jsonl"),
+            ("requests.ndjson", None, "requests_results.jsonl"),
+            ("requests", None, "requests_results.jsonl"),
+            ("dir.jsonl/batch.v2.jsonl", None, "dir.jsonl/batch.v2_results.jsonl"),
+            ("archive.jsonl.jsonl", None, "archive.jsonl_results.jsonl"),
+            ("requests.ndjson", "custom/out.txt", "custom/out.txt"),
+            ("requests.jsonl", "custom/out.jsonl", "custom/out.jsonl"),
+        ]:
+            argv = ["processor", "--requests_filepath", source]
+            if explicit is not None:
+                argv.extend(["--save_filepath", explicit])
+            with (
+                self.subTest(source=source, explicit=explicit),
+                patch.object(sys, "argv", argv),
+                patch.object(
+                    processor, "process_api_requests_from_file", return_value=0
+                ) as process,
+            ):
+                processor.main()
+                process.assert_awaited_once()
+                options = process.await_args_list[0].kwargs
+                self.assertEqual(options["requests_filepath"], Path(source))
+                self.assertEqual(options["save_filepath"], Path(expected))
+
     def test_embeddings_and_token_id_batches(self):
         for value, expected in [
             ("abc", 3),
@@ -240,9 +266,30 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.output.exists())
             await self.process(api_key=None)
             self.assertEqual(
-                self.client.call_args.kwargs["headers"],
+                self.post.call_args.kwargs["headers"],
                 {"Authorization": "Bearer other-project"},
             )
+
+    async def test_https_proxy_respects_no_proxy_and_keeps_api_key_on_post(self):
+        proxy = "http://proxy.example:3128"
+        url = "https://tenant.openai.azure.com/openai/deployments/demo/embeddings"
+        for bypass, expected in [("other.example", proxy), ("openai.azure.com", None)]:
+            with (
+                self.subTest(bypass=bypass),
+                patch.dict(
+                    os.environ, {"https_proxy": proxy, "no_proxy": bypass}, clear=True
+                ),
+            ):
+                await self.process(
+                    request_url=url, save_filepath=self.output.with_name(bypass)
+                )
+                options = self.client.call_args.kwargs
+                self.assertEqual(options.get("proxy"), expected)
+                self.assertFalse(options.get("trust_env"))
+                self.assertNotIn("headers", options)
+                self.assertEqual(
+                    self.post.call_args.kwargs["headers"], {"api-key": "test"}
+                )
 
     async def test_slow_chat_response_is_saved_without_replaying(self):
         row = {
@@ -276,18 +323,41 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(failures, 0)
         self.assertEqual(self.results(), [[row, reply]])
 
-    async def test_rejects_limits_or_oversize_before_dispatch(self):
-        for option in [
-            {"max_requests_per_minute": float("inf")},
-            {"max_tokens_per_minute": 0},
-            {"max_requests_per_minute": 0.5},
-            {"max_tokens_per_minute": float("nan")},
-            {"max_attempts": 0},
-            {"concurrency": 0},
-            {"concurrency": 65},
+    async def test_rejects_invalid_limits_before_opening_input(self):
+        bad_rates = (0, -1, 0.5, float("nan"), float("inf"), float("-inf"))
+        for name, values in [
+            ("max_requests_per_minute", bad_rates),
+            ("max_tokens_per_minute", bad_rates),
+            ("max_attempts", (0, -1, 1.5, float("nan"), float("inf"), True)),
+            ("concurrency", (0, 65)),
         ]:
-            with self.subTest(option=option), self.assertRaises(ValueError):
-                await self.process(**option)
+            for value in values:
+                with (
+                    self.subTest(name=name, value=value),
+                    self.assertRaises(ValueError),
+                ):
+                    await self.process(
+                        requests_filepath=self.input.with_name("missing"),
+                        **{name: value},
+                    )
+        self.client.assert_not_called()
+        self.assertFalse(self.output.exists())
+
+    async def test_accepts_minimum_and_fractional_budgets(self):
+        self.input.write_text('{"model":"test","input":"x"}\n', encoding="utf-8")
+        for rate in (1, 1.5):
+            with self.subTest(rate=rate):
+                self.post.reset_mock()
+                failures = await self.process(
+                    save_filepath=self.output.with_name(f"output-{rate}"),
+                    max_requests_per_minute=rate,
+                    max_tokens_per_minute=rate,
+                    max_attempts=1,
+                )
+                self.assertEqual(failures, 0)
+                self.post.assert_called_once()
+
+    async def test_rejects_oversize_before_dispatch(self):
         with self.assertRaisesRegex(ValueError, "Line 1 needs 5 tokens"):
             await self.process(max_tokens_per_minute=4)
         self.post.assert_not_called()
@@ -322,7 +392,11 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         for call in self.post.call_args_list:
             self.assertEqual(
                 call.kwargs,
-                {"json": {"model": "test", "input": "café"}, "allow_redirects": False},
+                {
+                    "json": {"model": "test", "input": "café"},
+                    "headers": {"Authorization": "Bearer test"},
+                    "allow_redirects": False,
+                },
             )
         if os.name == "posix":
             self.assertFalse(self.output.stat().st_mode & 0o077)

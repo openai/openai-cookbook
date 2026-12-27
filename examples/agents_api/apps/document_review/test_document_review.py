@@ -45,6 +45,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
         self.sessions.create = AsyncMock(return_value=self.session)
+        self.sessions.retrieve = AsyncMock(return_value=SimpleNamespace(status="idle"))
         self.sessions.delete = AsyncMock()
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
@@ -59,8 +60,17 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             patch.object(agent, "review_activity", AsyncMock(return_value=[]))
         )
 
+    async def test_failed_connection_cleans_up_before_review(self):
+        (self.inputs / "contract.txt").write_text("Example contract", encoding="utf-8")
+        self.sessions.retrieve.return_value = SimpleNamespace(status="failed")
+        with self.assertRaisesRegex(RuntimeError, "failed"):
+            await agent.review_documents(self.inputs, self.output)
+        self.sessions.stream.assert_not_called()
+        self.executor.return_value.remove.assert_called_once_with(force=True)
+        self.sessions.delete.assert_awaited_once_with("session")
+
     async def test_expiry_after_partial_output_fails_and_cleans_up(self):
-        (self.inputs / "contract.txt").write_text("Example contract")
+        (self.inputs / "contract.txt").write_text("Example contract", encoding="utf-8")
         self.events.__aiter__.return_value = [
             SimpleNamespace(
                 type="agent.session.turn.output_text.delta", delta="partial"
@@ -159,12 +169,14 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         raw = json.dumps(report).replace(
             '"stated_subtotal": 999', '"stated_subtotal": 100.000000000000001'
         )
-        path.write_text(raw)
+        path.write_text(raw, encoding="utf-8")
         loaded = agent.load_review(path, "invoice.txt")
         self.assertEqual(
             loaded["calculation"]["stated_subtotal"], "100.000000000000001"
         )
-        path.write_text(raw.replace('"escalated"', '"ready_for_approval"'))
+        path.write_text(
+            raw.replace('"escalated"', '"ready_for_approval"'), encoding="utf-8"
+        )
         with self.assertRaisesRegex(ValueError, "escalation"):
             agent.load_review(path, "invoice.txt")
 
@@ -208,9 +220,12 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_subtotal_discrepancy_preserves_batch_and_activity(self):
         (self.inputs / "invoice.txt").write_text(
-            "2 boxes at $50 each\nSubtotal: $999\nShipping: $10\nTotal amount due: $110"
+            "2 boxes at $50 each\nSubtotal: $999\nShipping: $10\nTotal amount due: $110",
+            encoding="utf-8",
         )
-        (self.inputs / "contract.txt").write_text("Contract with unlimited liability")
+        (self.inputs / "contract.txt").write_text(
+            "Contract with unlimited liability", encoding="utf-8"
+        )
         self.events.__aiter__.return_value = [
             SimpleNamespace(
                 type="agent.session.subagent.created", subagent=SimpleNamespace(id=name)
@@ -230,10 +245,13 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         container = MagicMock()
 
         def launch(inputs, output, environment_id, remote_url):
-            (output / "contract.json").write_text(json.dumps(contract))
-            (output / "invoice.json").write_text(json.dumps(invoice))
+            (output / "contract.json").write_text(
+                json.dumps(contract), encoding="utf-8"
+            )
+            (output / "invoice.json").write_text(json.dumps(invoice), encoding="utf-8")
             (output / "summary.json").write_text(
-                json.dumps({"document_count": 2, "reviews": [contract, invoice]})
+                json.dumps({"document_count": 2, "reviews": [contract, invoice]}),
+                encoding="utf-8",
             )
             return container
 
@@ -246,7 +264,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.sessions.delete.assert_awaited_once_with("session")
 
     async def test_contract_review_and_cleanup(self):
-        (self.inputs / "contract.txt").write_text("Example contract")
+        (self.inputs / "contract.txt").write_text("Example contract", encoding="utf-8")
 
         def launch(inputs, output, environment_id, remote_url):
             report = {
@@ -255,8 +273,10 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
                 "policy_id": "test-policy",
                 "decision": "needs_info",
             }
-            (output / "contract.json").write_text(json.dumps(report))
-            (output / "summary.json").write_text(json.dumps({"document_count": 1}))
+            (output / "contract.json").write_text(json.dumps(report), encoding="utf-8")
+            (output / "summary.json").write_text(
+                json.dumps({"document_count": 1}), encoding="utf-8"
+            )
             return container
 
         container = MagicMock()
@@ -265,10 +285,84 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "awaiting_approval")
         self.assertEqual(result["reviews"][0]["document"], "contract.txt")
         self.assertEqual(
-            json.loads((self.output / "review-activity.json").read_text()), []
+            json.loads(
+                (self.output / "review-activity.json").read_text(encoding="utf-8")
+            ),
+            [],
         )
         container.remove.assert_called_once_with(force=True)
         self.sessions.delete.assert_awaited_once_with("session")
+
+    async def test_utf8_reports_and_activity_use_explicit_utf8(self):
+        # Keep testing UTF-8 content even on filesystems that can't encode the name.
+        document_name = "caf\u00e9.txt"
+        try:
+            os.fsencode(document_name)
+        except UnicodeEncodeError:
+            document_name = "cafe.txt"
+        note = "Section \u2014 \u20ac100 \u201capproved\u201d"
+        (self.inputs / document_name).write_text(note, encoding="utf-8")
+
+        def launch(inputs, output, environment_id, remote_url):
+            report = {
+                "document": document_name,
+                "document_type": "contract",
+                "policy_id": "test-policy",
+                "decision": "needs_info",
+                "notes": note,
+            }
+            (output / Path(document_name).with_suffix(".json")).write_text(
+                json.dumps(report, ensure_ascii=False), encoding="utf-8"
+            )
+            (output / "summary.json").write_text(
+                json.dumps(
+                    {"document_count": 1, "recommendation": note},
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            return MagicMock()
+
+        self.executor.side_effect = launch
+        activity = [{"command": f"grep '{note}' {document_name}"}]
+        original_read_text = Path.read_text
+        original_write_text = Path.write_text
+        write_encodings: dict[str, str | None] = {}
+
+        def ascii_default_read_text(path, encoding=None, errors=None, newline=None):
+            return original_read_text(
+                path,
+                encoding="ascii" if encoding is None else encoding,
+                errors=errors,
+                newline=newline,
+            )
+
+        def record_write_text(path, data, encoding=None, errors=None, newline=None):
+            write_encodings[path.name] = encoding
+            return original_write_text(
+                path,
+                data,
+                encoding="ascii" if encoding is None else encoding,
+                errors=errors,
+                newline=newline,
+            )
+
+        with (
+            patch.object(agent, "review_activity", AsyncMock(return_value=activity)),
+            patch.object(Path, "read_text", ascii_default_read_text),
+            patch.object(Path, "write_text", record_write_text),
+        ):
+            result = await agent.review_documents(self.inputs, self.output)
+
+        self.assertEqual(result["reviews"][0]["report"]["notes"], note)
+        self.assertEqual(result["report"]["recommendation"], note)
+        self.assertEqual(write_encodings["review-activity.json"], "utf-8")
+        self.assertEqual(
+            json.loads(
+                (self.output / "review-activity.json").read_text(encoding="utf-8")
+            ),
+            activity,
+        )
 
     async def test_case_variants_cannot_overwrite_reserved_reports(self):
         for name in ("SUMMARY.txt", "Review-Activity.pdf"):
@@ -297,6 +391,11 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
                 TemporaryDirectory() as directory,
             ):
                 inputs = Path(directory)
+                try:
+                    os.fsencode(first)
+                    os.fsencode(second)
+                except UnicodeEncodeError:
+                    self.skipTest("Filename cannot be represented on this filesystem")
                 (inputs / first).touch()
                 (inputs / second).touch()
                 with self.assertRaisesRegex(ValueError, "unique stems"):

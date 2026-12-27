@@ -16,6 +16,7 @@ from docker.errors import NotFound as ContainerNotFound
 from docker.models.containers import Container
 from openai import AsyncOpenAI, NotFoundError
 
+from ...executor_connection import wait_for_executor
 from .sandbox import SKILLS_DIRECTORY, start_executor
 
 logger = logging.getLogger(__name__)
@@ -126,7 +127,7 @@ def load_review(path: Path, document: str) -> dict[str, Any]:
         except DecimalException as error:
             raise ValueError(f"{document}: invalid decimal number") from error
 
-    report = json.loads(path.read_text(), parse_float=parse_number)
+    report = json.loads(path.read_text(encoding="utf-8"), parse_float=parse_number)
     validate_review(report, document)
     return report
 
@@ -204,6 +205,7 @@ async def review_documents(
                 environment.remote_url,
             )
             logger.info("Sandbox started: %s", container.short_id)
+            await wait_for_executor(client, session.id)
             parts: list[str] = []
             subagents: set[str] = set()
             prompt = f"""\
@@ -287,7 +289,9 @@ and summarize the most important findings for the human approver.
 
             activity = await review_activity(client, session.id)
             activity_path = output_directory / "review-activity.json"
-            activity_path.write_text(json.dumps(activity, indent=2) + "\n")
+            activity_path.write_text(
+                json.dumps(activity, indent=2) + "\n", encoding="utf-8"
+            )
             logger.info(
                 "Command attribution saved: %s (%s commands)",
                 activity_path,
@@ -296,7 +300,7 @@ and summarize the most important findings for the human approver.
 
             return {
                 "summary": "".join(parts),
-                "report": json.loads(report_path.read_text()),
+                "report": json.loads(report_path.read_text(encoding="utf-8")),
                 "reviews": reviews,
                 "status": "awaiting_approval",
                 "session_id": session.id,

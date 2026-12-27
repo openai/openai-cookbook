@@ -7,9 +7,9 @@ import json
 import os
 import re
 import sqlite3
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, cast
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote_from_bytes, unquote_to_bytes, urlparse
 
 from .memory import MemoryStore, relevant
 
@@ -17,6 +17,12 @@ EXAMPLE_DIR = Path(__file__).resolve().parent
 MAX_ROWS = 100
 DEMO_MAX_VALUE_BYTES = 64 * 1024
 DEMO_MAX_STEPS = 100_000
+
+
+def _sqlite_uri(path: PurePath) -> str:
+    # Encode the native filename so Windows network shares stay in the path.
+    # Path.as_uri() would turn the server name into a URI host that SQLite rejects.
+    return f"file:{quote_from_bytes(os.fsencode(path))}?mode=ro"
 
 
 class Warehouse:
@@ -93,9 +99,10 @@ class Warehouse:
             )
         elif parsed.scheme == "sqlite":
             self.engine = "SQLite"
-            path = Path(unquote(parsed.path)).resolve()
+            # Preserve filename bytes that would be lost during UTF-8 replacement.
+            path = Path(os.fsdecode(unquote_to_bytes(parsed.path))).resolve()
             self.connection = sqlite3.connect(
-                f"file:{path}?mode=ro", uri=True, check_same_thread=False
+                _sqlite_uri(path), uri=True, check_same_thread=False
             )
             self.connection.row_factory = sqlite3.Row
         else:

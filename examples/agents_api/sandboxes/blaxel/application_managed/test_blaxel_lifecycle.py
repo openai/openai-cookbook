@@ -67,6 +67,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         self.sessions.delete = AsyncMock()
+        self.sessions.retrieve = AsyncMock(return_value=SimpleNamespace(status="idle"))
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
         box = AsyncMock()
@@ -108,6 +109,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             SimpleNamespace(type="agent.session.idle"),
         ]
         await self.example.main()
+        self.sessions.retrieve.assert_awaited_once_with("session")
         self.read.assert_awaited_once()
         self.cleanup.assert_awaited_once()
         self.sessions.delete.assert_awaited_once_with("session")

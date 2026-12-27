@@ -17,11 +17,18 @@ def expected_arguments_match(expected: Mapping[str, Any], actual: Mapping[str, A
     """Match required argument subsets recursively without confusing booleans and numbers."""
 
     def matches(wanted: Any, observed: Any) -> bool:
-        if isinstance(wanted, Mapping):
-            return isinstance(observed, Mapping) and expected_arguments_match(wanted, observed)
-        if isinstance(wanted, list):
+        if wanted is None or observed is None:
+            return wanted is observed
+        if isinstance(wanted, Mapping) or isinstance(observed, Mapping):
             return (
-                isinstance(observed, list)
+                isinstance(wanted, Mapping)
+                and isinstance(observed, Mapping)
+                and expected_arguments_match(wanted, observed)
+            )
+        if isinstance(wanted, list) or isinstance(observed, list):
+            return (
+                isinstance(wanted, list)
+                and isinstance(observed, list)
                 and len(wanted) <= len(observed)
                 and all(matches(left, right) for left, right in zip(wanted, observed, strict=False))
             )
@@ -29,6 +36,9 @@ def expected_arguments_match(expected: Mapping[str, Any], actual: Mapping[str, A
             return wanted is observed
         if isinstance(wanted, int | float) and isinstance(observed, int | float):
             return wanted == observed
+        if isinstance(wanted, int | float) or isinstance(observed, int | float):
+            # Allow a number's text representation without stripping signs or decimal points.
+            return str(wanted).strip().casefold() == str(observed).strip().casefold()
         return normalize_argument_text(wanted) == normalize_argument_text(observed)
 
     return all(key in actual and matches(value, actual[key]) for key, value in expected.items())

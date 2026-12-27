@@ -7,20 +7,16 @@ requires-python = ">=3.10"
 dependencies = [
   "aws-opentelemetry-distro==0.24.0",
   "bedrock-agentcore==1.21.0",
-  "boto3==1.43.70",
-  "botocore[crt]==1.43.70",
+  # Let uv resolve the matching SDK and CRT dependencies when AgentCore changes.
+  "boto3>=1.43.70,<2",
+  "botocore[crt]>=1.43.70,<2",
   "openai-agents==0.17.4",
   "opentelemetry-instrumentation-openai-agents-v2==0.1.0",
-  "pydantic==2.13.4",
+  "pydantic==2.14.4",
 ]
 
 [project.optional-dependencies]
 dev = [
-  # Patched Tornado and filelock releases require Python 3.11 or later.
-  "ipykernel==7.3.0; python_version >= '3.11'",
-  "jupyterlab==4.6.4; python_version >= '3.11'",
-  "nbconvert==7.18.0; python_version >= '3.11'",
-  "nbformat==5.10.4",
   "pytest==9.0.3",
   "ruff==0.15.14",
   "ty==1.5.0",

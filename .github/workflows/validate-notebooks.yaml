@@ -30,6 +30,8 @@ jobs:
   validate-notebooks:
     name: Validate Notebooks
     runs-on: ubuntu-latest
+    env:
+      SECURITY_RULES: S102,S301,S302,S307,S501,S506,S602,S604,S605
 
     steps:
       - name: Checkout code
@@ -44,9 +46,14 @@ jobs:
           python-version: '3.12'
           enable-cache: false
           activate-environment: true
-          venv-path: .github/.venv
+          venv-path: ci/.venv
 
-      - run: uv sync --project .github --locked --no-build --no-sources --no-install-project
+      - run: uv sync --project ci --locked --no-build --no-sources --no-install-project
+
+      - name: Check the Cookbook registry and author profiles
+        run: |
+          python -I -m unittest discover -s .github/scripts -p test_check_registry.py
+          python -I .github/scripts/check_registry.py
 
       - name: Check Python notebook cells for unsafe calls
         shell: bash
@@ -75,10 +82,15 @@ jobs:
                 notebook_json=$(jq -c 'del(.cells[].metadata.vscode)' <<< "$notebook_json")
               fi
               ruff check --isolated --no-cache --ignore-noqa --quiet \
-                --select S102,S301,S302,S307,S501,S506,S602,S604,S605 \
+                --select "$SECURITY_RULES" \
                 --output-format concise --stdin-filename notebook.ipynb - <<< "$notebook_json"
             fi
           done
+
+      - name: Check Python fences in Markdown and notebook text
+        run: |
+          python -I -m unittest discover -s .github/scripts -p test_check_markdown_security.py
+          python -I .github/scripts/check_markdown_security.py --select "$SECURITY_RULES"
 
       - name: Check repository scripts with Ruff and ty
         run: |

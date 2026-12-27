@@ -3,6 +3,7 @@
 import argparse
 import json
 import re
+import shlex
 import shutil
 import tempfile
 from datetime import datetime, timezone
@@ -452,12 +453,12 @@ def normalize_run_dataset(
 def build_run_commands(
     harness: str, eval_dir: Path, walk_info: dict[str, Any]
 ) -> dict[str, str]:
-    results_dir = repo_relative(eval_dir / "results")
-    prompt_path = repo_relative(eval_dir / "system_prompt.txt")
-    tools_path = repo_relative(eval_dir / "tools.json")
+    results_dir = shlex.quote(repo_relative(eval_dir / "results"))
+    prompt_path = shlex.quote(repo_relative(eval_dir / "system_prompt.txt"))
+    tools_path = shlex.quote(repo_relative(eval_dir / "tools.json"))
 
     if harness == "crawl":
-        data_path = repo_relative(eval_dir / "data" / "eval_dataset.csv")
+        data_path = shlex.quote(repo_relative(eval_dir / "data" / "eval_dataset.csv"))
         base_command = (
             "uv run --locked python examples/evals/realtime_evals/crawl_harness/run_realtime_evals.py --live "
             f"--data-csv {data_path} "
@@ -472,16 +473,16 @@ def build_run_commands(
         }
 
     if harness == "walk":
+        data_path = shlex.quote(walk_info["walk_csv_path"])
         if walk_info["audio_generation_required"]:
             prep_command = (
                 "uv run --locked python examples/evals/realtime_evals/walk_harness/generate_audio.py --live "
-                f"--source-csv {walk_info['source_csv_path']} "
-                f"--output-dir {walk_info['audio_dir']} "
-                f"--output-csv {walk_info['walk_csv_path']}"
+                f"--source-csv {shlex.quote(walk_info['source_csv_path'])} "
+                f"--output-dir {shlex.quote(walk_info['audio_dir'])} "
+                f"--output-csv {data_path}"
             )
         else:
             prep_command = ""
-        data_path = walk_info["walk_csv_path"]
         base_command = (
             "uv run --locked python examples/evals/realtime_evals/walk_harness/run_realtime_evals.py --live "
             f"--data-csv {data_path} "
@@ -495,7 +496,7 @@ def build_run_commands(
             "full": base_command + " --run-name full",
         }
 
-    data_path = repo_relative(eval_dir / "data" / "simulations.csv")
+    data_path = shlex.quote(repo_relative(eval_dir / "data" / "simulations.csv"))
     base_command = (
         "uv run --locked python examples/evals/realtime_evals/run_harness/run_realtime_evals.py --live "
         f"--data-csv {data_path} "

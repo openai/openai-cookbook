@@ -7,6 +7,7 @@ import runpy
 import shlex
 import sys
 from contextlib import nullcontext
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -139,6 +140,79 @@ def test_scaffold_profile_counts_blanks_without_losing_literal_ids(
     cases = pd.read_csv(path, dtype=str, keep_default_na=False)
     assert profile(cases)["missing_counts"] == {"user_text": 2}
     assert cases["example_id"].tolist() == ["01", "1", "002"]
+
+
+def run_audio_generator(
+    monkeypatch, output_dir: str, manifest: Path, *flags: str
+) -> None:
+    write_cases(Path("cases.csv"), "one")
+    monkeypatch.setattr(generate_audio.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "generate",
+            "--live",
+            "--source-csv",
+            "cases.csv",
+            "--output-dir",
+            output_dir,
+            "--output-csv",
+            str(manifest),
+            *flags,
+        ],
+    )
+    generate_audio.main()
+
+
+@pytest.mark.parametrize(
+    ("manifest_path", "expected"),
+    [
+        ("replay.csv", "audio/one.wav"),
+        ("manifests/replay.csv", "../audio/one.wav"),
+        ("audio/manifests/replay.csv", "../one.wav"),
+        ("audio/replay.csv", "one.wav"),
+    ],
+)
+@pytest.mark.parametrize("through_link", [False, True])
+def test_generated_audio_replays_relative_to_manifest(
+    tmp_path: Path, monkeypatch, manifest_path: str, expected: str, through_link: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    root = tmp_path / "runs"
+    if through_link:
+        # The parent of the link target differs from the parent of the link.
+        child = root / "session"
+        child.mkdir(parents=True)
+        link = tmp_path / "current"
+        try:
+            link.symlink_to(child, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            pytest.skip("Directory symlinks are unavailable")
+        if not (link / "..").samefile(root):
+            pytest.skip("This platform collapses '..' before following links")
+        root = link / ".."
+    manifest = root / manifest_path
+    recording = ROOT_DIR / "walk_harness/data/audio/cs_001.wav"
+
+    def encode(_pcm: bytes, output: Path, *_rates: int) -> None:
+        output.write_bytes(recording.read_bytes())
+
+    monkeypatch.setattr(generate_audio, "AsyncOpenAI", lambda: nullcontext(object()))
+    monkeypatch.setattr(
+        generate_audio, "synthesize_caller", AsyncMock(return_value=b"pcm")
+    )
+    monkeypatch.setattr(generate_audio, "encode_pcm_to_ulaw_wav", encode)
+    run_audio_generator(monkeypatch, "runs/audio", manifest)
+
+    monkeypatch.chdir(tmp_path.parent)
+    validate_input("walk", manifest)
+    with manifest.open(encoding="utf-8", newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert row["audio_path"] == expected
+    replay = walk.resolve_audio_path(row["audio_path"], manifest)
+    assert replay.samefile(tmp_path / "runs/audio/one.wav")
+    assert walk.read_ulaw_wav(replay, 8000) == walk.read_ulaw_wav(recording, 8000)
 
 
 @pytest.mark.parametrize("interrupt", [True, False])
@@ -306,6 +380,30 @@ def test_generation_will_not_reuse_old_recordings(
     assert target.read_bytes() == b"old"
 
 
+@pytest.mark.parametrize("target", ["audio/one.wav", "manifests/replay.csv"])
+def test_overwrite_rejects_symlink_targets(
+    tmp_path: Path, monkeypatch, target: str
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    original = tmp_path / "original"
+    original.write_bytes(b"keep")
+    link = Path(target)
+    link.parent.mkdir()
+    try:
+        link.symlink_to(original)
+    except (OSError, NotImplementedError):
+        pytest.skip("File symlinks are unavailable")
+    monkeypatch.setattr(
+        generate_audio, "AsyncOpenAI", lambda: pytest.fail("Unexpected API client")
+    )
+    with pytest.raises(ValueError, match="without links"):
+        run_audio_generator(
+            monkeypatch, "audio", Path("manifests/replay.csv"), "--overwrite"
+        )
+    assert link.is_symlink()
+    assert original.read_bytes() == b"keep"
+
+
 def test_summary_uses_effective_audio_settings_and_keeps_mixed_runs() -> None:
     base = {
         "assistant_model": "assistant",
@@ -325,7 +423,11 @@ def test_summary_uses_effective_audio_settings_and_keeps_mixed_runs() -> None:
 
 
 def mock_turns(
-    monkeypatch, *, count: int = 1, last_caller: str | None = None
+    monkeypatch,
+    *,
+    count: int = 1,
+    last_caller: str | None = None,
+    tool_calls: list[dict] | None = None,
 ) -> AsyncMock:
     realtime = MagicMock()
     connection = MagicMock()
@@ -337,7 +439,7 @@ def mock_turns(
         {
             "assistant_text": "In transit.",
             "output_audio_bytes": b"cd",
-            "tool_calls": [],
+            "tool_calls": tool_calls or [],
             "first_audio_time_ms": 140.0,
             "first_text_time_ms": 180.0,
             "response_done_time_ms": 300.0,
@@ -489,3 +591,54 @@ def test_reject_invalid_turn_overrides_before_running(
     )
     with pytest.raises(ValueError, match="max_turns_override"):
         run.load_simulation_index(path)
+
+
+@pytest.mark.parametrize(
+    "expected,actual,score",
+    [
+        ("9007199254740993.0", "9007199254740993.0", 1),
+        ("9007199254740993.0", "9007199254740992.0", 0),
+        ("9007199254740993.0", '"9007199254740993-0"', 0),
+        ("1e-400", "0", 0),
+        ("1e400", "1e400", 1),
+    ],
+)
+def test_scenario_preserves_numeric_tool_expectations(
+    tmp_path: Path, monkeypatch, expected, actual, score
+):
+    template = run.DEFAULT_DATA_CSV.with_name("sim_cs_order_status.json")
+    scenario = json.loads(template.read_text(encoding="utf-8"))
+    scenario["expected_tool_call"]["arguments"] = {"items": [{"id": "TOKEN"}]}
+    scenario["turns"]["max_turns"] = 1
+    scenario["tool_mocks"][0]["output"]["price"] = 2.5
+    scenario["graders"] = {"turn_level": [{"type": "tool_call_args"}]}
+    path = tmp_path / "scenario.json"
+    path.write_text(json.dumps(scenario).replace('"TOKEN"', expected), encoding="utf-8")
+    index = tmp_path / "cases.csv"
+    index.write_text(
+        "simulation_id,simulation_path\nsim_cs_order_status,scenario.json\n",
+        encoding="utf-8",
+    )
+    use_bundled_simulation(monkeypatch, tmp_path)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--data-csv", str(index)])
+    raw = '{"items":[{"id":' + actual + "}]}"
+    mock_turns(
+        monkeypatch,
+        tool_calls=[
+            {
+                "name": "get_order_status",
+                "call_id": "1",
+                "raw_arguments": raw,
+                "arguments": json.loads(raw),
+            }
+        ],
+    )
+    run.main()
+
+    with (tmp_path / "demo/results.csv").open(newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert row["status"] == "ok"
+    assert int(row["tool_call_arg_correctness"]) == score
+    assert json.loads(row["gt_tool_call_arg"], parse_float=Decimal) == {
+        "items": [{"id": Decimal(expected)}]
+    }

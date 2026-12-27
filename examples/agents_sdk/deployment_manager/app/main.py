@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
+import threading
 import uuid
+from collections.abc import Callable
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +29,7 @@ from .store import Store
 from .timeline import (
     docker_containers,
     list_sessions,
+    session_sort_key,
     timeline_for_session,
 )
 from .trace_store import TraceStore
@@ -42,6 +47,36 @@ DOC_FILES = {
 }
 
 app = Flask(__name__)
+# The manager serves concurrent requests. Two launches on the same port
+# could otherwise accept the same health response and lose a process ID.
+_port_locks: dict[int, threading.Lock] = {}
+
+
+def _exclusive_change(action: Callable):
+    @wraps(action)
+    def change(deployment_id: str):
+        deployment = STORE.get_deployment(deployment_id)
+        if deployment is None:
+            return _json_error("deployment not found", 404)
+        lock = _port_locks.setdefault(deployment.port, threading.Lock())
+        if not lock.acquire(blocking=False):
+            return _json_error("deployment change in progress on this port", 409)
+        try:
+            # Another request may have finished between lookup and acquisition.
+            deployment = STORE.get_deployment(deployment_id)
+            if deployment is None:
+                return _json_error("deployment not found", 404)
+            try:
+                return action(deployment)
+            except RuntimeError as exc:
+                deployment.status = "failed"
+                deployment.error = str(exc)
+                STORE.upsert_deployment(deployment)
+                return _json_error(str(exc), 409)
+        finally:
+            lock.release()
+
+    return change
 
 
 def _json_error(message: str, status: int) -> tuple[Response, int]:
@@ -191,8 +226,8 @@ def project_doc_file(project_id: str, name: str) -> Response | tuple[Response, i
 def deployments() -> Response:
     deployments = []
     for deployment in STORE.list_deployments():
-        deployment = refresh_status(deployment)
-        if STORE.update_deployment(deployment) is None:
+        deployment = STORE.refresh_deployment(deployment, refresh_status)
+        if deployment is None:
             continue
         deployments.append(deployment.model_dump())
     return jsonify({"deployments": deployments})
@@ -208,8 +243,12 @@ def create_deployment() -> Response | tuple[Response, int]:
     project = STORE.get_project(deployment_request.project_id)
     if project is None:
         return _json_error("project not found", 404)
+    port = deployment_request.port
+    if port is None:
+        if not project.has_valid_port:
+            return _json_error("Provide a valid port or reimport the project.", 400)
+        port = project.port
     deployment_id = f"dep-{uuid.uuid4().hex[:8]}"
-    port = deployment_request.port or project.port
     deployment = Deployment(
         id=deployment_id,
         project_id=project.id,
@@ -232,8 +271,8 @@ def deployment_detail(deployment_id: str) -> Response | tuple[Response, int]:
     deployment = STORE.get_deployment(deployment_id)
     if deployment is None:
         return _json_error("deployment not found", 404)
-    deployment = refresh_status(deployment)
-    if STORE.update_deployment(deployment) is None:
+    deployment = STORE.refresh_deployment(deployment, refresh_status)
+    if deployment is None:
         return _json_error("deployment not found", 404)
     project = STORE.get_project(deployment.project_id)
     return jsonify(
@@ -245,30 +284,38 @@ def deployment_detail(deployment_id: str) -> Response | tuple[Response, int]:
 
 
 @app.post("/api/deployments/<deployment_id>/start")
-def start_deployment(deployment_id: str) -> Response | tuple[Response, int]:
-    deployment = STORE.get_deployment(deployment_id)
-    if deployment is None:
-        return _json_error("deployment not found", 404)
+@_exclusive_change
+def start_deployment(deployment: Deployment) -> Response | tuple[Response, int]:
     project = STORE.get_project(deployment.project_id)
     if project is None:
         return _json_error("project not found", 404)
+    if not deployment.has_valid_port:
+        return _json_error("Recreate the deployment with a valid port.", 400)
     try:
         if deployment.target == "local-docker":
             deployment = start_local_docker(STATE_ROOT, project, deployment)
         else:
             deployment = start_local_process(STATE_ROOT, project, deployment)
-    except RuntimeError as exc:
+    except (
+        RuntimeError,
+        OSError,
+        subprocess.TimeoutExpired,
+        UnicodeDecodeError,
+    ) as exc:
         deployment.status = "failed"
-        deployment.error = str(exc)
+        # A Docker command may include credentials in its arguments.
+        deployment.error = (
+            str(exc)
+            if isinstance(exc, RuntimeError)
+            else f"Could not start {deployment.target} ({type(exc).__name__})"
+        )
     STORE.upsert_deployment(deployment)
     return jsonify({"deployment": deployment.model_dump()})
 
 
 @app.post("/api/deployments/<deployment_id>/stop")
-def stop_deployment(deployment_id: str) -> Response | tuple[Response, int]:
-    deployment = STORE.get_deployment(deployment_id)
-    if deployment is None:
-        return _json_error("deployment not found", 404)
+@_exclusive_change
+def stop_deployment(deployment: Deployment) -> Response | tuple[Response, int]:
     if deployment.target == "local-docker":
         deployment = stop_local_docker(deployment)
     else:
@@ -278,14 +325,13 @@ def stop_deployment(deployment_id: str) -> Response | tuple[Response, int]:
 
 
 @app.delete("/api/deployments/<deployment_id>")
-def remove_deployment(deployment_id: str) -> Response | tuple[Response, int]:
-    deployment = STORE.get_deployment(deployment_id)
-    if deployment is None:
-        return _json_error("deployment not found", 404)
+@_exclusive_change
+def remove_deployment(deployment: Deployment) -> Response | tuple[Response, int]:
     if deployment.target == "local-docker":
         deployment = stop_local_docker(deployment)
     else:
         deployment = stop_local_process(deployment)
+    deployment_id = deployment.id
     deleted_traces = TRACE_STORE.delete_deployment(deployment_id)
     STORE.delete_deployment(deployment_id)
     shutil.rmtree(STATE_ROOT / "deployments" / deployment_id, ignore_errors=True)
@@ -354,26 +400,19 @@ def deployment_sessions(deployment_id: str) -> Response | tuple[Response, int]:
 @app.get("/api/sessions")
 def sessions() -> Response:
     sessions = []
+    trace_id = request.args.get("trace_id")
     for deployment in STORE.list_deployments():
-        deployment = refresh_status(deployment)
-        if STORE.update_deployment(deployment) is None:
+        deployment = STORE.refresh_deployment(deployment, refresh_status)
+        if deployment is None:
             continue
         project = STORE.get_project(deployment.project_id)
         if project is None:
             continue
         sessions.extend(
-            session.model_dump()
-            for session in list_sessions(project, deployment, TRACE_STORE)
+            list_sessions(project, deployment, TRACE_STORE, preferred_trace_id=trace_id)
         )
-    return jsonify(
-        {
-            "sessions": sorted(
-                sessions,
-                key=lambda session: str(session.get("updated_at") or ""),
-                reverse=True,
-            )
-        }
-    )
+    sessions.sort(key=session_sort_key, reverse=True)
+    return jsonify({"sessions": [session.model_dump() for session in sessions]})
 
 
 @app.get("/api/sessions/<deployment_id>/<expense_id>/timeline")
@@ -391,7 +430,11 @@ def session_timeline(
             "events": [
                 event.model_dump()
                 for event in timeline_for_session(
-                    project, deployment, expense_id, TRACE_STORE
+                    project,
+                    deployment,
+                    expense_id,
+                    TRACE_STORE,
+                    expected_trace_id=request.args.get("trace_id"),
                 )
             ]
         }

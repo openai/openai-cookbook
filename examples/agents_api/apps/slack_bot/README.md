@@ -169,12 +169,14 @@ sessions[thread_id] = session.id
 ```
 
 Start `codex exec-server` using the returned connection URL and environment ID.
-Only the restricted executor key enters the container.
+Only the restricted executor key enters the container. Wait for the session to
+become idle before submitting the first turn.
 
 ```python
 import asyncio
 import os
 import docker
+from examples.agents_api.executor_connection import wait_for_executor
 
 environment = session.environment
 assert environment.type == "self_hosted"
@@ -191,6 +193,7 @@ container = await asyncio.to_thread(
     auto_remove=True,
     init=True,
 )
+await wait_for_executor(client, session.id)
 ```
 
 ### 4. Stream the investigation into Slack

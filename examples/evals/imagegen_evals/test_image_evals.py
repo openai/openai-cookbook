@@ -15,13 +15,15 @@ from unittest.mock import patch
 from editing_harness import run_imagegen_evals as editing
 from generation_harness import run_imagegen_evals as generation
 from shared.reporting import save_results
+from vision_harness.evaluate import evaluate
 from vision_harness.graders import LLMajRubricGrader, rubric_scores
 from vision_harness.io import image_to_data_url
-from vision_harness.runners import ImageEditRunner
+from vision_harness.runners import ImageEditRunner, ImageGenerationRunner
 from vision_harness.storage import OutputStore
 from vision_harness.types import Artifact, ImageInputs, ModelResponse, ModelRun, Score
 from vision_harness.types import TestCase as ImageCase
 
+IMAGE_MODEL = "gpt-image-2.6-sunburst"
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
@@ -41,6 +43,99 @@ class ImageEvalsTest(unittest.TestCase):
         self.client.images.generate.side_effect = self.images
         self.client.images.edit.side_effect = self.images
         self.client.responses.create.side_effect = self.answer
+
+    def image_runners(self, reference):
+        yield (
+            ImageCase("gen", "image_generation", "create", "check"),
+            ImageGenerationRunner(self.client),
+            self.client.images.generate,
+        )
+        yield (
+            ImageCase(
+                "edit", "image_editing", "edit", "check", ImageInputs([reference])
+            ),
+            ImageEditRunner(self.client),
+            self.client.images.edit,
+        )
+
+    def test_runners_reject_invalid_counts_before_io(self):
+        store = OutputStore(self.output / "artifacts")
+        invalid = (True, False, 1.0, 1.5, None, b"2", -1, 0, 11, "", "0", "1.5", "²")
+        for case, runner, api in self.image_runners(self.output / "missing.png"):
+            for value in invalid:
+                with self.subTest(task=case.task_type, n=value):
+                    run = ModelRun(
+                        "run", case.task_type, {"model": "unused", "n": value}
+                    )
+                    with self.assertRaisesRegex(ValueError, "n must be an integer"):
+                        runner.run(case, run, store)
+            for params in (
+                {"extra_body": {"n": 3}},
+                {"n": 1, "extra_body": {"n": 0}},
+                {"extra_body": []},
+            ):
+                with self.subTest(task=case.task_type, params=params):
+                    run = ModelRun("run", case.task_type, {"model": "unused", **params})
+                    with self.assertRaisesRegex(ValueError, "extra_body"):
+                        runner.run(case, run, store)
+            with self.subTest(task=case.task_type):
+                api.assert_not_called()
+                self.assertFalse(store.root.exists())
+
+    def test_runners_send_integer_counts_without_changing_run_params(self):
+        reference = self.output / "reference.png"
+        reference.write_bytes(PNG)
+        store = OutputStore(self.output / "artifacts")
+        for case, runner, api in self.image_runners(reference):
+            for params, expected in (
+                ({}, 1),
+                ({"n": 4}, 4),
+                ({"n": " 02 "}, 2),
+                ({"n": "+2"}, 2),
+                ({"n": "1_0"}, 10),
+            ):
+                with self.subTest(task=case.task_type, params=params):
+                    api.reset_mock()
+                    config = {
+                        "model": "gpt-image-2.6-sunburst",
+                        "extra_body": {"user": "test"},
+                        **params,
+                    }
+                    run = ModelRun("run", case.task_type, config.copy())
+                    result = runner.run(case, run, store)
+                    api.assert_called_once()
+                    sent = api.call_args.kwargs
+                    self.assertIs(type(sent["n"]), int)
+                    self.assertEqual(sent["n"], expected)
+                    self.assertEqual(sent["extra_body"], {"user": "test"})
+                    self.assertEqual(len(result.artifacts), expected)
+                    self.assertEqual(run.params, config)
+
+    def test_evaluate_checks_all_selected_counts_before_the_first_request(self):
+        case = ImageCase("gen", "image_generation", "create", "check")
+        valid = ModelRun("first", case.task_type, {"model": "gpt-image-2.6-sunburst"})
+        store = OutputStore(self.output / "artifacts")
+        for params in ({"n": 1.5}, {"extra_body": {"n": 3}}):
+            with self.subTest(params=params):
+                invalid = ModelRun(
+                    "last", case.task_type, {"model": "unused", **params}
+                )
+                with self.assertRaises(ValueError):
+                    evaluate(
+                        cases=[case],
+                        model_runs=[valid, invalid],
+                        graders=[],
+                        output_store=store,
+                    )
+                self.assertFalse(self.client.mock_calls)
+                self.assertFalse(store.root.exists())
+
+        unused = ModelRun("unused", "image_editing", {"model": "unused", "n": 0})
+        rows = evaluate(
+            cases=[case], model_runs=[valid, unused], graders=[], output_store=store
+        )
+        self.assertEqual(len(rows), 1)
+        self.client.images.generate.assert_called_once()
 
     def test_rejects_unsupported_edit_inputs_before_opening_files_or_paying(self):
         first = self.output / "missing.png"
@@ -63,7 +158,7 @@ class ImageEvalsTest(unittest.TestCase):
             path.write_bytes(b"fixture")
         inputs = ImageInputs(paths[:-1], mask_path=paths[-1])
         case = ImageCase("test", "image_editing", "edit", "check", inputs)
-        run = ModelRun("edit", "image_editing", {"model": "gpt-image-2.6-sunburst"})
+        run = ModelRun("edit", "image_editing", {"model": IMAGE_MODEL})
         ImageEditRunner(self.client).run(case, run, OutputStore(self.output))
         kwargs = self.client.images.edit.call_args.kwargs
         uploads = [*kwargs["image"], kwargs["mask"]]
@@ -73,7 +168,7 @@ class ImageEvalsTest(unittest.TestCase):
             self.assertTrue(image_to_data_url(path).startswith(f"data:{mime};base64,"))
 
     def images(self, *, n, model, **kwargs):
-        self.assertEqual(model, "gpt-image-2.6-sunburst")
+        self.assertEqual(model, IMAGE_MODEL)
         return SimpleNamespace(
             data=[
                 SimpleNamespace(b64_json=base64.b64encode(PNG + bytes([i])).decode())
@@ -161,6 +256,47 @@ class ImageEvalsTest(unittest.TestCase):
         self.assertEqual(len(set(images)), count)
         self.assertEqual(set(images), set((folder / "artifacts").glob("*.png")))
         return rows
+
+    def test_score_keys_must_be_unique_per_image(self):
+        first = Score("quality", False, "Missing logo")
+        second = Score("quality", True, "Logo present")
+        layout = Score("layout", 4, "Centered")
+        case = ImageCase("logo", "image_generation", "Draw a logo.", "Check the logo.")
+        run = ModelRun("logo", case.task_type, {"model": IMAGE_MODEL, "n": 2})
+
+        def grader(key, scores):
+            return SimpleNamespace(key=key, grade=lambda response, case: scores)
+
+        def grade_images(graders):
+            return evaluate(
+                cases=[case],
+                model_runs=[run],
+                graders=graders,
+                output_store=OutputStore(self.output),
+            )
+
+        collisions = {
+            "within a list": [grader("logo", [first, layout, second])],
+            "two single scores": [grader("logo", first), grader("design", second)],
+            "single score and list": [
+                grader("logo", first),
+                grader("design", [layout, second]),
+            ],
+        }
+        for scenario, graders in collisions.items():
+            with (
+                self.subTest(scenario=scenario),
+                self.assertRaisesRegex(ValueError, "Duplicate score key: quality"),
+            ):
+                grade_images(graders)
+
+        rows = grade_images([grader("logo", first), grader("design", [layout])])
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertEqual(row["scores"], {"quality": False, "layout": 4})
+            self.assertEqual(
+                row["reasons"], {"quality": "Missing logo", "layout": "Centered"}
+            )
 
     def test_grades_each_generation_and_transcribes_each_flyer(self):
         self.run_example(generation, "--live", "--num-images", "2", "--run-ocr")

@@ -8,17 +8,31 @@ import stat
 import sys
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import docker
+from docker.errors import NotFound as ContainerNotFound
 from docker.models.containers import Container
 from openai import AsyncOpenAI, NotFoundError
 
+WORKSPACE = "/workspace"
+EXECUTOR_START_TIMEOUT = 60
 INSTRUCTIONS = """\
 Investigate GitHub issues by inspecting the repository and reproducing problems when practical.
 Identify the likely cause and recommend the smallest fix.
-Write your findings to /workspace/investigation.md.
+Write your findings to {report_path}.
 Do not edit source files or contact external services.
 """
+
+
+def new_report_path(workspace: Path) -> Path:
+    """Choose an unused filename without following links in the checkout."""
+    while True:
+        report = workspace / f"investigation-{uuid4().hex}.md"
+        try:
+            report.lstat()
+        except FileNotFoundError:
+            return report
 
 
 def start_executor(workspace: Path, environment_id: str, remote_url: str) -> Container:
@@ -33,15 +47,36 @@ def start_executor(workspace: Path, environment_id: str, remote_url: str) -> Con
             environment_id,
         ],
         environment={"CODEX_API_KEY": os.environ["OPENAI_EXECUTOR_API_KEY"]},
-        volumes={str(workspace.resolve()): {"bind": "/workspace", "mode": "rw"}},
+        volumes={str(workspace.resolve()): {"bind": WORKSPACE, "mode": "rw"}},
         detach=True,
         auto_remove=True,
     )
 
 
-def read_report(workspace: Path) -> str:
+async def wait_for_executor(client: AsyncOpenAI, session_id: str) -> None:
+    """Wait for a new session to be idle before submitting its first input."""
+    try:
+        async with asyncio.timeout(EXECUTOR_START_TIMEOUT):
+            while True:
+                session = await client.beta.agents.sessions.retrieve(session_id)
+                if session.status == "idle":
+                    return
+                # Docker can return before the executor connects to the session.
+                if session.status == "requires_action":
+                    actions = {action.type for action in session.required_actions}
+                    if actions == {"environment_connection"}:
+                        await asyncio.sleep(1)
+                        continue
+                raise RuntimeError(
+                    f"Cannot start investigation in session state {session.status}."
+                )
+    except TimeoutError as error:
+        raise TimeoutError("Timed out waiting for the executor to connect.") from error
+
+
+def read_report(report: Path) -> str:
     """Read a regular report file after the executor has stopped."""
-    report = workspace / "investigation.md"
+    report_path = f"{WORKSPACE}/{report.name}"
 
     def open_report(path: str, flags: int) -> int:
         # Where supported, refuse links and avoid blocking on a named pipe.
@@ -50,35 +85,40 @@ def read_report(workspace: Path) -> str:
 
     try:
         expected = report.lstat()
-        if not stat.S_ISREG(expected.st_mode):
+        if not stat.S_ISREG(expected.st_mode) or expected.st_nlink != 1:
             raise RuntimeError(
-                "Expected /workspace/investigation.md to be a regular file."
+                f"Expected {report_path} to be a regular file with one link."
             )
         with open(report, encoding="utf-8", opener=open_report) as stream:
             opened = os.fstat(stream.fileno())
-            if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(
-                expected, opened
+            if (
+                not stat.S_ISREG(opened.st_mode)
+                or opened.st_nlink != 1
+                or not os.path.samestat(expected, opened)
             ):
-                raise RuntimeError("/workspace/investigation.md changed during open.")
-            return stream.read()
+                raise RuntimeError(f"{report_path} changed during open.")
+            findings = stream.read()
+            if not findings.strip():
+                raise RuntimeError(f"The agent left {report_path} empty.")
+            return findings
     except FileNotFoundError as error:
-        raise RuntimeError(
-            "The agent did not create /workspace/investigation.md."
-        ) from error
+        raise RuntimeError(f"The agent did not create {report_path}.") from error
     except OSError as error:
-        raise RuntimeError("Could not read /workspace/investigation.md.") from error
+        raise RuntimeError(f"Could not read {report_path}.") from error
 
 
 async def investigate_issue(issue: dict[str, Any], workspace: Path) -> dict[str, Any]:
+    report = new_report_path(workspace)
+    report_path = f"{WORKSPACE}/{report.name}"
     container: Container | None = None
     async with AsyncOpenAI() as client:
         session = await client.beta.agents.sessions.create(
             agent={
                 "model": os.environ.get("OPENAI_MODEL", "gpt-6.2-sol"),
-                "instructions": INSTRUCTIONS,
+                "instructions": INSTRUCTIONS.format(report_path=report_path),
                 "reasoning": {"effort": "high"},
             },
-            environment={"type": "self_hosted", "workspace_directory": "/workspace"},
+            environment={"type": "self_hosted", "workspace_directory": WORKSPACE},
         )
 
         try:
@@ -88,13 +128,14 @@ async def investigate_issue(issue: dict[str, Any], workspace: Path) -> dict[str,
             container = await asyncio.to_thread(
                 start_executor, workspace, environment.id, environment.remote_url
             )
+            await wait_for_executor(client, session.id)
             prompt = f"""\
 Investigate GitHub issue #{issue.get("number", "?")}: {issue["title"]}
 
 {issue.get("body", "")}
 
-Inspect /workspace, run relevant tests, identify the root cause, and write
-/workspace/investigation.md with your findings and a proposed fix.
+Inspect {WORKSPACE}, run relevant tests, identify the root cause, and write
+{report_path} with your findings and a proposed fix.
 """
             parts: list[str] = []
             async with client.beta.agents.sessions.stream(
@@ -115,6 +156,7 @@ Inspect /workspace, run relevant tests, identify the root cause, and write
                         raise RuntimeError(f"Agent session expired: {event.type}")
                     if event.type in {
                         "agent.session.failed",
+                        "agent.session.environment.failed",
                         "agent.session.turn.failed",
                         "error",
                     }:
@@ -129,7 +171,7 @@ Inspect /workspace, run relevant tests, identify the root cause, and write
             try:
                 if container is not None:
                     await asyncio.to_thread(container.remove, force=True)
-            except docker.errors.NotFound:
+            except ContainerNotFound:
                 pass
             except Exception as error:
                 cleanup_errors.append(error)
@@ -154,5 +196,5 @@ Inspect /workspace, run relevant tests, identify the root cause, and write
         "issue_number": issue.get("number"),
         "session_id": session.id,
         "summary": "".join(parts),
-        "findings": read_report(workspace),
+        "findings": read_report(report),
     }

@@ -9,6 +9,7 @@ import json
 import time
 from dataclasses import dataclass
 from typing import Any
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
@@ -27,6 +28,7 @@ from assistants.client.tools.restaurant import RestaurantTools as ClientRestaura
 from assistants.config import LiveAgentSettings, build_assistant_session
 from assistants.frontend.assistant import LiveFrontend
 from assistants.resources import assistant_resources
+from assistants.responses.delegation import ResponsesDelegationController
 from assistants.responses.tools.restaurant import RestaurantOfflineBehavior as ResponsesOfflineBehavior
 from assistants.responses.tools.restaurant import RestaurantTools
 from assistants.runtime import RemoteToolObserver
@@ -291,6 +293,66 @@ def test_streamed_activity_never_exposes_encrypted_reasoning_or_backend_instruct
     assert "sensitive-ciphertext" not in rendered
     assert "Private instructions" not in rendered
     assert "private" not in rendered
+
+
+@pytest.mark.parametrize("mode", ["responses", "client"])
+@pytest.mark.parametrize(
+    "expected",
+    [{"preference": None, "notes": None}, {"preference": "None"}, {"details": {"value": None}}, {}],
+)
+async def test_delegation_preserves_nullable_arguments(mode: str, expected: dict[str, Any]) -> None:
+    parameters = {
+        "type": "object",
+        "properties": {
+            "preference": {"type": ["string", "null"]},
+            "notes": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "seating": {"type": "string"},
+            "details": {"type": "object"},
+        },
+        "required": ["preference"],
+    }
+    tools = [{"type": "function", "name": "check_availability", "parameters": parameters}]
+    response = function_response("r", {**expected, "seating": None})
+    events: list[dict[str, Any]] = []
+    execute = AsyncMock(return_value={"ok": True})
+    emit = _append_async(events)
+    if mode == "responses":
+        controller = ResponsesDelegationController(
+            executor=Mock(execute=execute, snapshot=Mock(return_value={})),
+            send_live=AsyncMock(),
+            emit=emit,
+            tools=tools,
+        )
+        try:
+            await controller.observe({"type": "response.created", "response": {"id": "r"}})
+            await controller.observe(
+                {"type": "response.output_item.done", "response_id": "r", "item": response["output"][0]}
+            )
+            await controller.runtime.wait()
+        finally:
+            await controller.close()
+    else:
+        client = FakeOpenAI(
+            [[{"type": "response.completed", "response": item}] for item in [response, message_response("r2", "Done")]]
+        )
+        backend = ResponsesBackend(
+            api_key="unused",
+            model="test",
+            instructions="Check availability.",
+            tools=tools,
+            reasoning_effort="none",
+            max_output_tokens=500,
+            execute_tool=execute,
+            client=client,
+        )
+        await backend.run(DelegationHandoff("Check availability", "USER: Check availability"), emit)
+
+    execute.assert_awaited_once()
+    assert execute.await_args.args[1] == expected
+    assert [(event["type"], event["arguments"]) for event in events if event["type"].startswith("tool.")] == [
+        ("tool.called", expected),
+        ("tool.completed", expected),
+    ]
 
 
 @pytest.mark.asyncio

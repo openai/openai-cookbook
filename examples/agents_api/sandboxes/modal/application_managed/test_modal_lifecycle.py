@@ -88,7 +88,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.enter_stream.return_value = stream(turn("completed", "child"))
         with self.assertRaisesRegex(RuntimeError, "without a completed turn"):
             await self.example.main()
-        self.sessions.retrieve.assert_not_called()
+        self.sessions.retrieve.assert_awaited_once_with("session")
         self.check_cleanup()
 
     async def test_parent_cancellation_after_child_completion(self):

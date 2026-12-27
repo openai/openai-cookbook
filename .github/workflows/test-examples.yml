@@ -7,6 +7,12 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - 'examples/utils/**'
+      - 'articles/gpt-oss/**'
+      - 'examples/gpt-oss/**'
+      - 'examples/vector_databases/oracle_db/**'
+      - 'examples/agents_sdk/computer_use_with_daytona/**'
+      - 'examples/partners/AWS/**'
       - 'examples/agents_sdk/security_scanners/**'
       - 'examples/agents_sdk/security_scanners_with_agents_sdk.md'
       - 'examples/partners/harness_aware_plugin_evals/**'
@@ -15,8 +21,8 @@ on:
       - 'examples/harmony_response_format/**'
       - '.github/workflows/test-examples.yml'
       - '.github/scripts/test_examples.sh'
-      - '.github/pyproject.toml'
-      - '.github/uv.lock'
+      - 'ci/pyproject.toml'
+      - 'ci/uv.lock'
       - 'examples/audio/speaker_aware_meeting_intelligence/**'
       - 'examples/audio/diarization/**'
       - 'examples/agents_api/**'
@@ -44,7 +50,6 @@ on:
       - 'examples/evaluation/**'
       - 'examples/chatgpt/workspace_agents/**'
       - 'examples/chatgpt/sharepoint_site_access/**'
-      - 'examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/**'
       - 'examples/codex/Build_iterative_repair_loops_with_Codex.md'
       - 'examples/codex/iterative_repair/**'
       - 'images/codex_iterative_repair_loop.png'
@@ -135,8 +140,8 @@ jobs:
           reply=$(run_harmony weather.py)
           test "$reply" = 'The temperature in Tokyo is 20 degrees Celsius.'
           run_harmony -m unittest discover -v
-          uv run --no-env-file --project "$GITHUB_WORKSPACE/.github" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 .
-          uv run --no-env-file --project "$GITHUB_WORKSPACE/.github" --locked ruff format --check .
+          uv run --no-env-file --project "$GITHUB_WORKSPACE/ci" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 .
+          uv run --no-env-file --project "$GITHUB_WORKSPACE/ci" --locked ruff format --check .
       - name: Check for FFmpeg
         run: |
           if ! command -v ffmpeg >/dev/null; then
@@ -158,7 +163,7 @@ jobs:
         working-directory: examples/chatgpt/daily_usage_limits
         run: |
           uv run --no-project --no-env-file python scripts/package_starter.py --check
-          uv run --no-env-file --project "$GITHUB_WORKSPACE/.github" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
+          uv run --no-env-file --project "$GITHUB_WORKSPACE/ci" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
           for script in src/*.mjs; do node --check "$script"; done
           node --test test/*.test.mjs
       - name: Grade the agent improvement demo locally

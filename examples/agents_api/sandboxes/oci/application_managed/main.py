@@ -11,11 +11,15 @@ import asyncio
 import io
 import os
 import shlex
+import sys
 import time
 from pathlib import Path
 from typing import Any
 
 from openai import AsyncOpenAI
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+from examples.agents_api.executor_connection import wait_for_executor
 
 WORKSPACE = "/workspace"
 CODEX = f"{WORKSPACE}/.local/bin/codex"
@@ -231,6 +235,7 @@ async def main() -> None:
                 environment.remote_url,
             )
             print(f"Executor command: {command_id}", flush=True)
+            await wait_for_executor(client, session.id)
 
             async with (
                 asyncio.timeout(360),

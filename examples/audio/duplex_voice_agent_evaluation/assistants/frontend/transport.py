@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
+from urllib.request import getproxies, proxy_bypass
 from uuid import uuid4
 
 import aiohttp
@@ -87,6 +88,15 @@ def build_live_websocket_url(endpoint: str, model: str) -> str:
     if parts.path.rstrip("/") == "/v1/live":
         raise ValueError("GPT Live v3 requires /v1/live/sessions; update OPENAI_LIVE_ENDPOINT or --endpoint")
     return urlunsplit((scheme, parts.netloc, parts.path, "", ""))
+
+
+def live_websocket_proxy(endpoint: str) -> str | None:
+    """Respect proxy settings for TLS connections and keep plaintext loopback local."""
+    parts = urlsplit(endpoint)
+    if parts.scheme not in {"https", "wss"} or proxy_bypass(parts.netloc):
+        return None
+    proxies = getproxies()
+    return proxies.get("wss") or proxies.get("https")
 
 
 def build_live_headers(api_key: str) -> dict[str, str]:
@@ -187,6 +197,7 @@ async def open_live_websocket(
         session.ws_connect(
             build_live_websocket_url(endpoint, model),
             headers=build_live_headers(api_key),
+            proxy=live_websocket_proxy(endpoint),
             heartbeat=20,
             max_msg_size=MAX_LIVE_MESSAGE_BYTES,
         ) as connection,

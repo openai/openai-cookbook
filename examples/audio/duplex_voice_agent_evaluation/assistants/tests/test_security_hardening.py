@@ -22,7 +22,7 @@ from assistants.config import LiveAgentSettings
 from assistants.frontend.assistant import LiveFrontend
 from assistants.frontend.events import MAX_TERMINAL_BYTES, EventQueue, LimitedQueue
 from assistants.frontend.security import MAX_LIVE_MESSAGE_BYTES, validate_live_endpoint
-from assistants.frontend.transport import build_live_websocket_url, open_live_websocket
+from assistants.frontend.transport import build_live_websocket_url, live_websocket_proxy, open_live_websocket
 from run_harness.simulation.gpt_live_runner import DualGptLiveRunner
 from shared.artifacts import create_run_directory
 from shared.audio.conversation import ConversationRecorder
@@ -74,6 +74,41 @@ def test_live_url_omits_model_query() -> None:
 @pytest.mark.parametrize("field", ["X-API-Key", "OPENAI_API_KEY", "OPENAI_RESPONSES_API_KEY", "session_token"])
 def test_common_credential_header_and_setting_names_are_redacted(field: str) -> None:
     assert sanitize_trace_value({field: "opaque-value"}) == {field: REDACTED}
+
+
+def test_live_websocket_proxy_prefers_wss_over_https() -> None:
+    with patch.dict(os.environ, {"HTTPS_PROXY": "http://gateway.example"}, clear=True):
+        assert live_websocket_proxy("wss://voice.example/live") == "http://gateway.example"
+        os.environ["WSS_PROXY"] = "http://socket.example"
+        assert live_websocket_proxy("wss://voice.example/live") == "http://socket.example"
+
+
+@pytest.mark.parametrize("frontend", [False, True])
+@pytest.mark.parametrize(
+    "endpoint, bypass, expected",
+    [
+        ("https://voice.example/live", "", "http://proxy.example:3128"),
+        ("wss://voice.example/live", "", "http://proxy.example:3128"),
+        ("wss://voice.example/live", "voice.example", None),
+        ("ws://127.0.0.1/live", "", None),
+    ],
+)
+async def test_live_proxy_selection(frontend: bool, endpoint: str, bypass: str, expected: str | None) -> None:
+    env = {"WSS_PROXY": "http://proxy.example:3128", "NO_PROXY": bypass, "OPENAI_LIVE_ALLOW_INSECURE_LOOPBACK": "1"}
+    with (
+        patch.dict(os.environ, env, clear=True),
+        patch.object(aiohttp.ClientSession, "ws_connect", side_effect=RuntimeError("stop at handshake")) as connect,
+        pytest.raises(RuntimeError, match="stop at handshake"),
+    ):
+        if frontend:
+            agent = LiveFrontend(
+                scenario=object(), settings=None, api_key="test-only", config=LiveAgentSettings(endpoint=endpoint)
+            )
+            await agent.start()
+        else:
+            async with open_live_websocket(endpoint=endpoint, api_key="test-only", timeout_seconds=1):
+                pytest.fail("Unexpected connection")
+    assert connect.call_args.kwargs.get("proxy") == expected
 
 
 @pytest.mark.parametrize("frontend", [False, True])

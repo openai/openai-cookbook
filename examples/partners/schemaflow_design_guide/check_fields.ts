@@ -59,7 +59,7 @@ function validResults(report: unknown): boolean {
 
 const [, , command, path] = process.argv;
 if (!path || (command !== "config" && command !== "verify")) {
-  throw new Error("Usage: node check_fields.mts <config|verify> <report>");
+  throw new Error("Usage: node check_fields.ts <config|verify> <report>");
 }
 const report: unknown = JSON.parse(readFileSync(path, "utf8"));
 if (command === "config") {

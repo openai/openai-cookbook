@@ -16,7 +16,7 @@ fi
 umask 077
 work="$(mktemp -d /tmp/schemaflow-evals.XXXXXXXX)"
 trap 'rm -rf -- "$work"' EXIT
-helper="$PWD/check_fields.mts"
+helper="$PWD/check_fields.ts"
 node "$helper" config "$report" > "$work/checks.json"
 cd "$work"
 env -i PATH="$PATH" HOME="$work" CI=1 PROMPTFOO_CONFIG_DIR="$work" \

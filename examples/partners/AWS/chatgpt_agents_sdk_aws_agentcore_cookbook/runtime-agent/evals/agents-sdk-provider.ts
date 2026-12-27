@@ -1,6 +1,44 @@
-const { spawn } = require("node:child_process");
-const { randomUUID } = require("node:crypto");
-const path = require("node:path");
+import {
+  spawn,
+  type ChildProcessWithoutNullStreams,
+  type SpawnOptionsWithoutStdio,
+} from "node:child_process";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+
+import type {
+  ApiProvider,
+  CallApiContextParams,
+  CallApiOptionsParams,
+  ProviderOptions,
+  ProviderResponse,
+} from "promptfoo";
+import { isObject } from "./agent-evaluation-cases.ts";
+
+export interface AgentProcessInput {
+  request: Record<string, unknown>;
+  runtimeSessionId: string;
+  invocationId: string;
+  abortSignal?: AbortSignal;
+  env?: NodeJS.ProcessEnv;
+}
+
+type AgentProcess = Pick<ChildProcessWithoutNullStreams, "stdin" | "stdout" | "stderr" | "kill"> & {
+  on(event: "error", listener: (error: Error) => void): void;
+  once(event: "close", listener: (code: number | null) => void): void;
+};
+
+interface ProcessOptions {
+  spawnImpl?: (command: string, args: string[], options: SpawnOptionsWithoutStdio) => AgentProcess;
+  timeoutMsOverride?: number;
+  terminationGraceMs?: number;
+}
+
+interface ProviderDependencies {
+  runProcess?: typeof runAgentProcess;
+  idFactory?: () => string;
+  env?: NodeJS.ProcessEnv;
+}
 
 const RESULT_PREFIX = "COOKBOOK_LOCAL_AGENT_RESULT=";
 const DEFAULT_TIMEOUT_MS = 180_000;
@@ -46,7 +84,7 @@ const CHILD_ENV_NAMES = new Set([
 ]);
 const SENSITIVE_ENV_NAME = /key|token|secret|password|credential/i;
 
-function validatedBedrockEnvironment(env) {
+function validatedBedrockEnvironment(env: NodeJS.ProcessEnv) {
   const awsRegion = env.AWS_REGION?.trim();
   const awsDefaultRegion = env.AWS_DEFAULT_REGION?.trim();
   if (awsRegion && awsDefaultRegion && awsRegion !== awsDefaultRegion) {
@@ -86,7 +124,7 @@ function validatedBedrockEnvironment(env) {
   return { endpoint, region };
 }
 
-function requiredEnvironment(env) {
+function requiredEnvironment(env: NodeJS.ProcessEnv) {
   if (env.RUN_PROMPTFOO_AGENT_EVALUATION !== "1") {
     throw new Error(
       "RUN_PROMPTFOO_AGENT_EVALUATION=1 is required for actual-agent evaluation",
@@ -106,7 +144,7 @@ function requiredEnvironment(env) {
   }
   if (
     tracingMode === "dual"
-    && env.OPENAI_API_KEY.trim() === env.OPENAI_TRACE_API_KEY.trim()
+    && env.OPENAI_API_KEY?.trim() === env.OPENAI_TRACE_API_KEY?.trim()
   ) {
     throw new Error(
       "OPENAI_API_KEY and OPENAI_TRACE_API_KEY must use separate credentials",
@@ -115,7 +153,7 @@ function requiredEnvironment(env) {
   validatedBedrockEnvironment(env);
 }
 
-function tracingModeFromEnvironment(env) {
+function tracingModeFromEnvironment(env: NodeJS.ProcessEnv) {
   const tracingMode = env.COOKBOOK_TRACING_MODE?.trim() || "aws";
   if (tracingMode !== "aws" && tracingMode !== "dual") {
     throw new Error("COOKBOOK_TRACING_MODE must be aws or dual");
@@ -123,7 +161,7 @@ function tracingModeFromEnvironment(env) {
   return tracingMode;
 }
 
-function timeoutFromEnvironment(env) {
+function timeoutFromEnvironment(env: NodeJS.ProcessEnv) {
   const raw = env.PROMPTFOO_AGENT_EVALUATION_TIMEOUT_MS || String(DEFAULT_TIMEOUT_MS);
   const timeoutMs = Number(raw);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 600_000) {
@@ -134,11 +172,11 @@ function timeoutFromEnvironment(env) {
   return timeoutMs;
 }
 
-function safeOtelValue(value) {
+function safeOtelValue(value: string) {
   return String(value).replace(/[\n\r,=]/g, "_");
 }
 
-function allowedChildEnvironment(env) {
+function allowedChildEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.entries(env).filter(([name]) => (
       CHILD_ENV_NAMES.has(name)
@@ -154,9 +192,9 @@ function buildAgentProcessSpec({
   invocationId,
   abortSignal,
   env = process.env,
-}) {
+}: AgentProcessInput) {
   const tracingMode = tracingModeFromEnvironment(env);
-  const region = env.AWS_REGION?.trim() || env.AWS_DEFAULT_REGION.trim();
+  const { region } = validatedBedrockEnvironment(env);
   const serviceName = env.LOCAL_AGENT_SERVICE_NAME?.trim()
     || "chatgpt-agentcore-cookbook-local";
   const logGroupName = env.LOCAL_AGENT_LOG_GROUP?.trim()
@@ -166,7 +204,7 @@ function buildAgentProcessSpec({
     delete allowedEnvironment.OPENAI_TRACE_API_KEY;
     delete allowedEnvironment.OPENAI_PROJECT_ID;
   }
-  const childEnv = {
+  const childEnv: NodeJS.ProcessEnv = {
     ...allowedEnvironment,
     AGENT_OBSERVABILITY_ENABLED: "true",
     AWS_REGION: region,
@@ -200,7 +238,7 @@ function buildAgentProcessSpec({
   return {
     command: env.UV_BIN?.trim() || "uv",
     args: ["run", "--locked", "opentelemetry-instrument", "python", "local_invoke.py"],
-    cwd: path.resolve(__dirname, ".."),
+    cwd: path.resolve(import.meta.dirname, ".."),
     env: childEnv,
     abortSignal,
     timeoutMs: timeoutFromEnvironment(env),
@@ -213,7 +251,7 @@ function buildAgentProcessSpec({
   };
 }
 
-function sanitizeDiagnostic(value, env = process.env) {
+function sanitizeDiagnostic(value: unknown, env = process.env) {
   let diagnostic = String(value);
   for (const [name, secret] of Object.entries(env)) {
     if (SENSITIVE_ENV_NAME.test(name) && secret && secret.length >= 4) {
@@ -232,19 +270,19 @@ function sanitizeDiagnostic(value, env = process.env) {
 }
 
 function runAgentProcess(
-  input,
+  input: AgentProcessInput,
   {
     spawnImpl = spawn,
     timeoutMsOverride,
     terminationGraceMs = TERMINATION_GRACE_MS,
-  } = {},
-) {
+  }: ProcessOptions = {},
+): Promise<string> {
   const spec = buildAgentProcessSpec(input);
   if (timeoutMsOverride !== undefined) {
     spec.timeoutMs = timeoutMsOverride;
   }
   return new Promise((resolve, reject) => {
-    let child;
+    let child: AgentProcess;
     try {
       child = spawnImpl(spec.command, spec.args, {
         cwd: spec.cwd,
@@ -260,14 +298,14 @@ function runAgentProcess(
     let stdout = "";
     let stderr = "";
     let settled = false;
-    let terminationError;
-    let terminationDeadlineTimer;
-    let forceKillTimer;
-    let timer;
+    let terminationError: Error | undefined;
+    let terminationDeadlineTimer: NodeJS.Timeout | undefined;
+    let forceKillTimer: NodeJS.Timeout | undefined;
+    let timer: NodeJS.Timeout | undefined;
     const abortHandler = () => {
       requestTermination(new Error("Actual-agent evaluation was aborted"));
     };
-    const finish = (error, output) => {
+    const finish = (error: Error | undefined, output = "") => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -277,7 +315,7 @@ function runAgentProcess(
       if (error) reject(error);
       else resolve(output);
     };
-    const requestTermination = (error) => {
+    const requestTermination = (error: Error) => {
       if (terminationError || settled) return;
       terminationError = error;
       child.kill("SIGTERM");
@@ -301,7 +339,7 @@ function runAgentProcess(
 
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => {
+    child.stdout.on("data", (chunk: string) => {
       const nextSize = Buffer.byteLength(stdout, "utf8")
         + Buffer.byteLength(chunk, "utf8");
       if (nextSize > MAX_OUTPUT_BYTES) {
@@ -310,7 +348,7 @@ function runAgentProcess(
       }
       stdout += chunk;
     });
-    child.stderr.on("data", (chunk) => {
+    child.stderr.on("data", (chunk: string) => {
       stderr = `${stderr}${chunk}`.slice(-8_000);
     });
     child.stdin.once("error", (error) => requestTermination(error));
@@ -339,7 +377,7 @@ function runAgentProcess(
   });
 }
 
-function parseStructuredResult(stdout, runtimeSessionId, invocationId) {
+function parseStructuredResult(stdout: string, runtimeSessionId: string, invocationId: string) {
   const resultLines = stdout.split(/\r?\n/)
     .filter((line) => line.startsWith(RESULT_PREFIX));
   if (resultLines.length !== 1) {
@@ -349,15 +387,17 @@ function parseStructuredResult(stdout, runtimeSessionId, invocationId) {
         : "Actual-agent process returned no structured result",
     );
   }
-  let parsed;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(resultLines[0].slice(RESULT_PREFIX.length));
   } catch {
     throw new Error("Actual-agent process returned invalid structured JSON");
   }
   if (
-    parsed.trace?.runtimeSessionId !== runtimeSessionId
-    || parsed.trace?.invocationId !== invocationId
+    !isObject(parsed)
+    || !isObject(parsed.trace)
+    || parsed.trace.runtimeSessionId !== runtimeSessionId
+    || parsed.trace.invocationId !== invocationId
   ) {
     throw new Error("Actual-agent process returned mismatched correlation IDs");
   }
@@ -365,8 +405,14 @@ function parseStructuredResult(stdout, runtimeSessionId, invocationId) {
   return { output, trace };
 }
 
-class AgentsSdkProvider {
-  constructor(options = {}, dependencies = {}) {
+export default class AgentsSdkProvider implements ApiProvider {
+  private readonly providerId: string;
+  private readonly runProcess: typeof runAgentProcess;
+  private readonly idFactory: () => string;
+  private readonly env: NodeJS.ProcessEnv;
+  private readonly runtimeSessionId: string;
+
+  constructor(options: ProviderOptions = {}, dependencies: ProviderDependencies = {}) {
     this.providerId = options.id || "local-agents-sdk";
     this.runProcess = dependencies.runProcess || runAgentProcess;
     this.idFactory = dependencies.idFactory || randomUUID;
@@ -378,20 +424,24 @@ class AgentsSdkProvider {
     return this.providerId;
   }
 
-  async callApi(prompt, context = {}, options = {}) {
+  async callApi(
+    prompt: string,
+    context: Partial<CallApiContextParams> = {},
+    options: CallApiOptionsParams = {},
+  ): Promise<ProviderResponse> {
     try {
       requiredEnvironment(this.env);
       const caseId = String(context.vars?.case_id || "");
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(caseId)) {
         throw new Error("Actual-agent evaluation requires a valid case_id");
       }
-      let request;
+      let request: unknown;
       try {
         request = JSON.parse(prompt);
       } catch {
         throw new Error("Actual-agent evaluation request is not valid JSON");
       }
-      if (!request || typeof request !== "object" || Array.isArray(request)) {
+      if (!isObject(request)) {
         throw new Error("Actual-agent evaluation request must be a JSON object");
       }
       if (request.action !== context.vars?.expected_action) {
@@ -430,12 +480,13 @@ class AgentsSdkProvider {
   }
 }
 
-module.exports = AgentsSdkProvider;
-module.exports.allowedChildEnvironment = allowedChildEnvironment;
-module.exports.buildAgentProcessSpec = buildAgentProcessSpec;
-module.exports.parseStructuredResult = parseStructuredResult;
-module.exports.requiredEnvironment = requiredEnvironment;
-module.exports.runAgentProcess = runAgentProcess;
-module.exports.sanitizeDiagnostic = sanitizeDiagnostic;
-module.exports.validatedBedrockEnvironment = validatedBedrockEnvironment;
-module.exports.tracingModeFromEnvironment = tracingModeFromEnvironment;
+export {
+  allowedChildEnvironment,
+  buildAgentProcessSpec,
+  parseStructuredResult,
+  requiredEnvironment,
+  runAgentProcess,
+  sanitizeDiagnostic,
+  validatedBedrockEnvironment,
+  tracingModeFromEnvironment,
+};

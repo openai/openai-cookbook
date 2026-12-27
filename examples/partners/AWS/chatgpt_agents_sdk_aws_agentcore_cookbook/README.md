@@ -137,7 +137,7 @@ Install:
 - [Git](https://git-scm.com/install/)
 - Python 3.12 for the walkthrough.
   The agent itself also supports Python 3.10.
-- Node.js 26.x with npm for the MCP adapter
+- Node.js 26.x with npm for the MCP adapter and the Promptfoo evaluations
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 - AWS CLI v2
 - `curl`
@@ -847,14 +847,19 @@ Run the [flight walkthrough](notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook
 uv run --project runtime-agent --locked --extra dev python runtime-agent/flight_demo.py
 ```
 
-Run all credential-free checks:
+Node.js 26 runs the TypeScript evaluation scripts directly. From the project
+directory, run these credential-free checks after installing the dependencies
+in step 3. The offline Promptfoo run should pass all 15 fixtures, including
+the cases that expect the contract to reject an invalid response.
 
 ```bash
 cd runtime-agent
+npm run typecheck
 npm test
 npm run eval:validate
 npm run eval:run
 npm run eval:agent:validate
+npm run eval:aws:validate
 uv run --locked --extra dev pytest
 uv run --locked --extra dev ruff check .
 uv run --locked --extra dev ruff format --check .

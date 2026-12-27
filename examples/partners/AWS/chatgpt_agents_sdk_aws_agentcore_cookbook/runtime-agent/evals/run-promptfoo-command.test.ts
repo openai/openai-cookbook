@@ -1,25 +1,27 @@
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const test = require("node:test");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import packageJson from "../package.json" with { type: "json" };
 
-const {
+import {
   COMMAND_ARGUMENTS,
+  type SpawnPromptfoo,
   buildPromptfooEnvironment,
   configDirectoryFromEnvironment,
   main,
   securePromptfooState,
-} = require("./run-promptfoo-command.cjs");
+} from "./run-promptfoo-command.ts";
 
-function mode(target) {
+function mode(target: string) {
   return fs.statSync(target).mode & 0o777;
 }
 
 test("defaults Promptfoo state to the ignored private results directory", () => {
   assert.equal(
     configDirectoryFromEnvironment({}),
-    path.resolve(__dirname, "results", ".promptfoo"),
+    path.resolve(import.meta.dirname, "results", ".promptfoo"),
   );
 });
 
@@ -55,7 +57,7 @@ test("runs validation with private state flags and hardens files created by Prom
   context.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const resultsDirectory = path.join(root, "results");
   const configDirectory = path.join(root, "external-promptfoo");
-  let invocation;
+  const invocations: Parameters<SpawnPromptfoo>[] = [];
 
   const status = main({
     commandName: "agent-validate",
@@ -65,7 +67,7 @@ test("runs validation with private state flags and hardens files created by Prom
     },
     resultsDirectory,
     spawnImpl(command, args, options) {
-      invocation = { command, args, options };
+      invocations.push([command, args, options]);
       const logsDirectory = path.join(configDirectory, "logs");
       fs.mkdirSync(logsDirectory, { recursive: true, mode: 0o777 });
       fs.writeFileSync(path.join(configDirectory, "promptfoo.db"), "database", {
@@ -79,12 +81,14 @@ test("runs validation with private state flags and hardens files created by Prom
   });
 
   assert.equal(status, 0);
-  assert.equal(invocation.command, process.execPath);
-  assert.deepEqual(invocation.args.slice(1), COMMAND_ARGUMENTS["agent-validate"]);
-  assert.equal(invocation.options.cwd, path.resolve(__dirname, ".."));
-  assert.equal(invocation.options.env.PROMPTFOO_CONFIG_DIR, configDirectory);
-  assert.equal(invocation.options.env.PROMPTFOO_DISABLE_SHARING, "true");
-  assert.equal(invocation.options.env.PROMPTFOO_DISABLE_TELEMETRY, "true");
+  assert.equal(invocations.length, 1);
+  const [[command, args, options]] = invocations;
+  assert.equal(command, process.execPath);
+  assert.deepEqual(args.slice(1), COMMAND_ARGUMENTS["agent-validate"]);
+  assert.equal(options.cwd, path.resolve(import.meta.dirname, ".."));
+  assert.equal(options.env.PROMPTFOO_CONFIG_DIR, configDirectory);
+  assert.equal(options.env.PROMPTFOO_DISABLE_SHARING, "true");
+  assert.equal(options.env.PROMPTFOO_DISABLE_TELEMETRY, "true");
   assert.equal(mode(resultsDirectory), 0o700);
   assert.equal(mode(configDirectory), 0o700);
   assert.equal(mode(path.join(configDirectory, "logs")), 0o700);
@@ -107,10 +111,6 @@ test("builds the same privacy controls for every credential-free command", () =>
 });
 
 test("package scripts never invoke Promptfoo outside a guarded runner", () => {
-  const packageJson = JSON.parse(
-    fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf8"),
-  );
-
   for (const [name, command] of Object.entries(packageJson.scripts)) {
     if (name.startsWith("eval:")) {
       assert.doesNotMatch(command, /(?:^|\s)promptfoo(?:\s|$)/);
@@ -119,10 +119,9 @@ test("package scripts never invoke Promptfoo outside a guarded runner", () => {
 });
 
 test("rejects unknown commands before spawning Promptfoo", () => {
-  assert.throws(
-    () => main({ commandName: "unknown" }),
-    /Unknown Promptfoo command/,
-  );
+  for (const commandName of ["unknown", "constructor", "__proto__"]) {
+    assert.throws(() => main({ commandName }), /Unknown Promptfoo command/);
+  }
 });
 
 test("refuses to recursively harden a broad custom config directory", (context) => {
@@ -136,4 +135,22 @@ test("refuses to recursively harden a broad custom config directory", (context) 
     }),
     /dedicated Promptfoo directory/,
   );
+});
+
+test("refuses symlinks in Promptfoo state without changing the target", (context) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "promptfoo-symlink-"));
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const resultsDirectory = path.join(root, "results");
+  const configDirectory = path.join(resultsDirectory, ".promptfoo");
+  const target = path.join(root, "unrelated.txt");
+  fs.mkdirSync(resultsDirectory);
+  fs.writeFileSync(target, "unrelated");
+  fs.chmodSync(target, 0o644);
+  fs.symlinkSync(target, path.join(resultsDirectory, "link"));
+
+  assert.throws(
+    () => securePromptfooState({ resultsDirectory, configDirectory }),
+    /symbolic link/,
+  );
+  assert.equal(mode(target), 0o644);
 });

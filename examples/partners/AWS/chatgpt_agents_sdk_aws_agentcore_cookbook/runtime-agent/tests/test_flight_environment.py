@@ -72,7 +72,7 @@ def test_evaluation_passes_only_selected_environment_to_node(tmp_path: Path) -> 
         ).write_text(json.dumps(report), encoding="utf-8")
         summary = run_agent_evaluation("node", tmp_path)
     run.assert_called_once_with(
-        ["node", "evals/run-agent-evaluation.cjs"], tmp_path, allowed, timeout_seconds=2_000
+        ["node", "evals/run-agent-evaluation.ts"], tmp_path, allowed, timeout_seconds=2_000
     )
     assert summary["successes"] == 1
     assert summary["report"].endswith("promptfoo-agent-new.json")

@@ -1,17 +1,23 @@
-function check(pass, reason) {
+import type { AssertionValueFunctionContext, GradingResult } from "promptfoo";
+import { isObject } from "./agent-evaluation-cases.ts";
+
+function check(pass: boolean, reason: string): GradingResult {
   return { pass, score: pass ? 1 : 0, reason };
 }
 
 const AIRPORT_CODE = /^[A-Z]{3}$/;
 const TRAVEL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const LOCAL_TIME = /^\d{2}:\d{2}$/;
-const EXECUTION_MODES = new Set(["local", "deployed"]);
 
-function isObject(value) {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+function isExecutionMode(value: unknown) {
+  return value === "local" || value === "deployed";
 }
 
-function hasExactKeys(value, requiredKeys, optionalKeys = []) {
+function hasExactKeys(
+  value: unknown,
+  requiredKeys: string[],
+  optionalKeys: string[] = [],
+): value is Record<string, unknown> {
   if (!isObject(value)) {
     return false;
   }
@@ -23,11 +29,11 @@ function hasExactKeys(value, requiredKeys, optionalKeys = []) {
   );
 }
 
-function isNonEmptyString(value) {
+function isNonEmptyString(value: unknown) {
   return typeof value === "string" && value.length > 0;
 }
 
-function matchesTrace(trace) {
+function matchesTrace(trace: unknown) {
   if (trace === undefined) {
     return true;
   }
@@ -38,7 +44,11 @@ function matchesTrace(trace) {
   );
 }
 
-function matchesFlight(flight) {
+function matchesPattern(value: unknown, pattern: RegExp) {
+  return typeof value === "string" && pattern.test(value);
+}
+
+function matchesFlight(flight: unknown) {
   return (
     hasExactKeys(flight, [
       "flightNumber",
@@ -50,17 +60,18 @@ function matchesFlight(flight) {
       "fareUsd",
     ])
     && isNonEmptyString(flight.flightNumber)
-    && AIRPORT_CODE.test(flight.origin)
-    && AIRPORT_CODE.test(flight.destination)
-    && TRAVEL_DATE.test(flight.travelDate)
-    && LOCAL_TIME.test(flight.departTime)
-    && LOCAL_TIME.test(flight.arriveTime)
+    && matchesPattern(flight.origin, AIRPORT_CODE)
+    && matchesPattern(flight.destination, AIRPORT_CODE)
+    && matchesPattern(flight.travelDate, TRAVEL_DATE)
+    && matchesPattern(flight.departTime, LOCAL_TIME)
+    && matchesPattern(flight.arriveTime, LOCAL_TIME)
+    && typeof flight.fareUsd === "number"
     && Number.isInteger(flight.fareUsd)
     && flight.fareUsd >= 0
   );
 }
 
-function matchesTripStatus(flight) {
+function matchesTripStatus(flight: unknown) {
   return (
     hasExactKeys(flight, [
       "flightNumber",
@@ -71,15 +82,19 @@ function matchesTripStatus(flight) {
       "summary",
     ])
     && isNonEmptyString(flight.flightNumber)
-    && AIRPORT_CODE.test(flight.origin)
-    && AIRPORT_CODE.test(flight.destination)
-    && TRAVEL_DATE.test(flight.travelDate)
+    && matchesPattern(flight.origin, AIRPORT_CODE)
+    && matchesPattern(flight.destination, AIRPORT_CODE)
+    && matchesPattern(flight.travelDate, TRAVEL_DATE)
     && isNonEmptyString(flight.status)
     && isNonEmptyString(flight.summary)
   );
 }
 
-function matchesRuntimeResponse(output, expectedAction, expectedExecutionMode) {
+function matchesRuntimeResponse(
+  output: unknown,
+  expectedAction: unknown,
+  expectedExecutionMode: unknown,
+) {
   if (
     !hasExactKeys(
       output,
@@ -87,7 +102,7 @@ function matchesRuntimeResponse(output, expectedAction, expectedExecutionMode) {
       ["trace"],
     )
     || output.provider !== "agentcore-runtime"
-    || !EXECUTION_MODES.has(output.executionMode)
+    || !isExecutionMode(output.executionMode)
     || output.executionMode !== expectedExecutionMode
     || output.action !== expectedAction
     || !matchesTrace(output.trace)
@@ -103,7 +118,7 @@ function matchesRuntimeResponse(output, expectedAction, expectedExecutionMode) {
       && isNonEmptyString(output.data.summary)
     );
   }
-  if (["get_upcoming_status", "get_live_status"].includes(expectedAction)) {
+  if (expectedAction === "get_upcoming_status" || expectedAction === "get_live_status") {
     return (
       hasExactKeys(output.data, ["flight"])
       && matchesTripStatus(output.data.flight)
@@ -112,7 +127,10 @@ function matchesRuntimeResponse(output, expectedAction, expectedExecutionMode) {
   return false;
 }
 
-module.exports = (rawOutput, context) => {
+export default function checkRuntimeContract(
+  rawOutput: unknown,
+  context: Pick<AssertionValueFunctionContext, "vars">,
+): GradingResult {
   const expectedValid = context.vars.expected_contract_valid !== false;
   let output = rawOutput;
   if (typeof output === "string") {
@@ -129,7 +147,7 @@ module.exports = (rawOutput, context) => {
     }
   }
 
-  if (!output || typeof output !== "object" || Array.isArray(output)) {
+  if (!isObject(output)) {
     return {
       pass: !expectedValid,
       score: expectedValid ? 0 : 1,
@@ -154,7 +172,7 @@ module.exports = (rawOutput, context) => {
       } ${expectedExecutionMode}`,
     ),
     check(
-      EXECUTION_MODES.has(output.executionMode),
+      isExecutionMode(output.executionMode),
       "executionMode must be local or deployed",
     ),
     check(
@@ -189,4 +207,4 @@ module.exports = (rawOutput, context) => {
         : `Rejected as expected: ${failedReasons.join("; ")}`,
     ...(expectedValid ? { componentResults: components } : {}),
   };
-};
+}

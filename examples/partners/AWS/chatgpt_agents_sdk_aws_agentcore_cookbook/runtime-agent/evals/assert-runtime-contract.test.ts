@@ -1,7 +1,7 @@
-const assert = require("node:assert/strict");
-const test = require("node:test");
+import assert from "node:assert/strict";
+import test from "node:test";
 
-const checkRuntimeContract = require("./assert-runtime-contract.cjs");
+import checkRuntimeContract from "./assert-runtime-contract.ts";
 
 const context = {
   vars: {

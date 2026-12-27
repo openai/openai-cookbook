@@ -116,6 +116,30 @@ async function assertCaptureBlocked(s, extra) {
   assert.equal(s.store.archives.length, 0);
 }
 
+for (const [remaining, code] of [[29_999, 'TOO_CLOSE_TO_PERIOD_END'], [0, 'SNAPSHOT_OUTSIDE_PERIOD']]) {
+  test(`restore read ending ${remaining} ms before reset leaves state settled for renewal`, async () => {
+    const s = await fixture({ selectors: { mode: 'selected', userIds: ['synthetic-user-a'] } });
+    const { config, enrollment, api, store } = s;
+    const writes = api.writes.length;
+    const key = s.key(s.ids[0]);
+    const previous = await store.getState(key);
+    s.setTime('2030-01-31T23:59:29.000Z');
+    const read = api.readSnapshot;
+    api.readSnapshot = async id => {
+      const snapshot = await read(id);
+      s.setTime(new Date(Date.parse(NEXT_NOW) - remaining).toISOString());
+      return snapshot;
+    };
+    const result = await execute({ config, enrollment, api, store, clock: () => s.now, restore: true, apply: true });
+    assert.equal(result.results[0].code, code);
+    assert.equal(api.writes.length, writes);
+    assert.deepEqual(await store.getState(key), previous);
+    api.readSnapshot = read;
+    s.enterNextPeriod();
+    await s.capture();
+  });
+}
+
 test('two reviewed adjacent periods retain the policy, cohort and original restoration settings', async () => {
   const s = await fixture();
   const oldConfig = clone(s.config), oldEnrollment = clone(s.enrollment);

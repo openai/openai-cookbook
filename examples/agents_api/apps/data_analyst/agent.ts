@@ -95,6 +95,13 @@ export class DataAnalyst {
             environment: { type: 'none' },
             stream: true,
           });
+      // A new session can outlive a connection that drops before the final result.
+      if (!previous) {
+        for await (const event of stream.withResultCollection()) {
+          if (event.type === 'agent.session.created') this.cleanup.add(event.session.id);
+          if (event.type === 'agent.session.idle') break;
+        }
+      }
       const result = await stream.finalResult();
       this.cleanup.add(result.session_id);
       if (!result.output_text.trim()) throw new Error('The analyst returned no final answer.');

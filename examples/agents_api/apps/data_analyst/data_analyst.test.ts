@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:
 import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -24,7 +25,7 @@ function folder(t: TestContext) {
 }
 
 type Call = { name: string; args: object };
-type Turn = { text: string; calls?: Call[]; failed?: boolean };
+type Turn = { text: string; calls?: Call[]; failed?: boolean; disconnect?: boolean };
 
 // Exercise the SDK's actual stream collection, function dispatch and tool-result submission.
 function events({ text, calls = [], failed }: Turn) {
@@ -81,7 +82,14 @@ function fixture(t: TestContext, ...turns: Turn[]) {
       else assert.equal(path, '/agents/sessions/session/events');
       const next = turns.shift();
       if (!next) return Response.json({ error: { message: 'private provider detail' } }, { status: 400 });
-      return new Response(events(next), { headers: { 'Content-Type': 'text/event-stream' } });
+      const stream = next.disconnect ? new ReadableStream({
+        start(controller) {
+          const [created] = events(next).split('\n\n');
+          controller.enqueue(Buffer.from(created + '\n\n'));
+        },
+        pull(controller) { controller.error(new Error('Connection lost')); },
+      }) : events(next);
+      return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
     },
   });
   const analyst = new DataAnalyst(client, warehouse);
@@ -142,6 +150,13 @@ for (const turn of [{ text: 'partial', failed: true }, { text: '   ' }]) {
   });
 }
 
+test('a disconnect immediately after session creation still allows cleanup', async t => {
+  const { analyst, deleted } = fixture(t, { text: '', disconnect: true });
+  await assert.rejects(analyst.answer('Count signups.'), /Connection lost/);
+  await analyst.close();
+  assert.deepEqual(deleted, ['/agents/sessions/session']);
+});
+
 test('failed follow-ups release the conversation and cleanup does not leak provider errors', async t => {
   const { analyst, mock } = fixture(t, { text: 'First' }, { text: 'Partial', failed: true }, { text: 'Recovered' });
   const first = await analyst.answer('Count signups.');
@@ -189,6 +204,19 @@ test('SQLite opens only the requested file, read-only, without creating missing 
     await assert.rejects(new Warehouse({ url: url + '.missing', context: {} }).tableNames());
     assert.ok(!existsSync(path + '.missing'));
   }
+});
+
+test('SQLite sends large integers losslessly and keeps safe integers numeric', async t => {
+  const path = join(folder(t), 'orders.db');
+  const db = new DatabaseSync(path);
+  db.exec(`CREATE TABLE orders(id INTEGER, quantity INTEGER);
+           INSERT INTO orders VALUES (9007199254740993, 5), (-9223372036854775808, 9007199254740991);`);
+  db.close();
+  const warehouse = new Warehouse({ url: pathToFileURL(path).href.replace(/^file:/, 'sqlite:'), context: {} });
+  assert.deepEqual((await warehouse.query('SELECT * FROM orders ORDER BY id DESC')).rows, [
+    { id: '9007199254740993', quantity: 5 },
+    { id: '-9223372036854775808', quantity: Number.MAX_SAFE_INTEGER },
+  ]);
 });
 
 test('SQLite preserves non-UTF-8 filenames', { skip: process.platform !== 'linux' }, async t => {
@@ -253,7 +281,7 @@ async function listen(t: TestContext, server: ReturnType<typeof createServer>) {
 }
 
 function webConfig(analyst: DataAnalyst) {
-  const config = analystConfig(() => ({ analyst, close: () => analyst.close() }));
+  const config = analystConfig(() => ({ analyst, warehouse: analyst.warehouse, close: () => analyst.close() }));
   return {
     ...config, configFile: false, logLevel: 'silent',
     server: { ...config.server, port: 0 },
@@ -268,8 +296,46 @@ async function devServer(t: TestContext, analyst: DataAnalyst) {
   return server.resolvedUrls!.local[0].slice(0, -1);
 }
 
-test('web startup requires a key and a loopback address', async t => {
-  await assert.rejects(promisify(execFile)(process.execPath, ['main.ts', '--demo'], {
+test('default startup serves all three examples without a key or warehouse', { timeout: 20_000 }, async t => {
+  const portProbe = createServer();
+  const url = await listen(t, portProbe);
+  await new Promise<void>(resolve => portProbe.close(() => resolve()));
+  const child = execFile(process.execPath, ['main.ts', '--port', new URL(url).port], {
+    cwd: import.meta.dirname, env: { TMPDIR: folder(t), WAREHOUSE_URL: 'invalid://ignore' },
+  });
+  const exited = once(child, 'exit');
+  t.after(async () => {
+    child.kill('SIGINT');
+    await exited;
+  });
+  const lines = createInterface({ input: child.stdout! });
+  for await (const line of lines) {
+    if (line.includes(url)) break;
+  }
+  assert.equal(child.exitCode, null);
+  assert.equal((await (await fetch(url + '/api/warehouse')).json()).offline, true);
+  const html = await (await fetch(url)).text();
+  const questions = [...html.matchAll(/<button class="idea"[^>]*>([^<]+)<\/button>/g)];
+  const ask = async (question: string) => {
+    const response = await fetch(url + '/api/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const answers = [];
+  for (const [, question] of questions) {
+    const result = await ask(question.trim());
+    assert.match(result.queries[0], /^SELECT /);
+    answers.push(result.answer);
+  }
+  assert.deepEqual(answers, ['Paid signups: 5', 'mobile: 2\nweb: 3', 'Paid signups: 3']);
+  assert.deepEqual((await ask('SELECT * FROM signups')).queries, []);
+  assert.equal((await ask('Remember: Count paid signups.')).memories[0].scope, 'personal');
+});
+
+test('CLI questions require a key and web startup requires a loopback address', async t => {
+  await assert.rejects(promisify(execFile)(process.execPath, ['main.ts', '--demo', '--prompt', 'Count.'], {
     cwd: import.meta.dirname, env: {}, timeout: 10_000,
   }), /Set OPENAI_API_KEY/);
   const { analyst } = fixture(t);

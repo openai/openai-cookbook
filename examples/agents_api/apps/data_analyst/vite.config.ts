@@ -15,7 +15,7 @@ export function analystConfig(open: () => ReturnType<typeof openAnalyst>): UserC
       throw new Error('The local analyst must run on 127.0.0.1.');
     }
     const app = open();
-    server.middlewares.use(analystApi(app.analyst));
+    server.middlewares.use(analystApi(app.warehouse, app.analyst));
     // Ctrl+C must also close API sessions and remove temporary notes.
     const stop = () => void server.close();
     process.on('SIGINT', stop);

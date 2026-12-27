@@ -6,26 +6,27 @@ The example draws on [OpenAI’s in-house data agent](https://openai.com/index/i
 
 ![How the analyst discovers tables, checks business definitions, runs SQL and saves corrections.](assets/workflow.svg)
 
-## Check the example offline
+## Start the app
 
-Install Node.js 26 with npm. From the repository root, switch to the sample directory and install its locked dependencies. Run all remaining commands in that directory.
+Install Node.js 26 with npm. From the repository root, switch to the sample directory and install its locked dependencies. Run the remaining commands in that directory.
 
 ```bash
 cd examples/agents_api/apps/data_analyst
 npm ci --ignore-scripts
-npm test
-npm run build
+npm start
 ```
 
-The tests use in-memory SQLite, simulated Agents API streams and a mock PostgreSQL client. They require no API key or warehouse account. The build type-checks the sample and uses Vite to write the production UI to `web/dist/`.
+Open the local URL Vite prints in your terminal. If port 8000 is busy, run `npm start -- --port 8001`. You can edit the UI in `web/` without running a build.
 
-The tests check the signup counts, read-only access, conversation ownership, overlapping requests, cross-origin requests, failed turns, session cleanup and who can save a correction.
+**Without an API key**, the app runs three fixed SQLite queries on synthetic data. Click the example buttons to check the results. Of eight signups, five were paid. Two paid signups came from mobile and three from the web. Three paid signups were enterprise customers. You can also save and remove temporary notes.
+
+**If you have exported `OPENAI_API_KEY`**, questions go to the live Agents API and incur charges. To stay offline, unset the key before starting the app. Press Ctrl+C to stop the server.
 
 ## Try the live demo
 
 Use an application key with `api.agents.read`, `api.agents.write` and `api.responses.write`. Export it as `OPENAI_API_KEY` in your terminal. See the [Agents API quickstart](https://developers.openai.com/api/docs/guides/agents-api/quickstart) for setup. The default model is `gpt-6.3-astra`. Set `OPENAI_MODEL` to choose another [supported model](https://developers.openai.com/api/docs/guides/agents-api/configuration#choose-a-model) with access to the same tools.
 
-**Each question incurs API charges.** The application sends the question and tool results to OpenAI. Demo mode ignores your warehouse URL, context file and saved corrections. It keeps synthetic signups in memory and stores demo corrections in a temporary directory. Each demo query runs in a separate Node.js process with a three-second timeout and a 64 KiB limit on SQLite values. The CLI deletes its API session when the question finishes. The web application deletes its sessions and removes the demo directory on normal shutdown.
+With a key, the application sends the question and tool results to OpenAI. Demo mode ignores your warehouse URL, context file and saved corrections. It keeps synthetic signups in memory and stores demo corrections in a temporary directory. Each demo query runs in a separate Node.js process with a three-second timeout and a 64 KiB limit on SQLite values. The CLI deletes its API session when the question finishes. The web application deletes its sessions and removes the demo directory on normal shutdown.
 
 Ask for a count from the terminal.
 
@@ -36,20 +37,14 @@ npm start -- --demo --prompt \
 
 Look for **5 paid signups** and the SQL that produced the count. The table contains eight rows. Five have `paid = 1`.
 
-To try a follow-up, start the Vite dev server. It uses the synthetic signups by default. You can edit the UI in `web/` and see changes in the browser without running a build.
+Restart the app with `npm start` after exporting the key. Try a follow-up in the browser.
 
-```bash
-npm run dev
-```
-
-If port 8000 is busy, run `npm run dev -- --port 8001` and use the address Vite prints.
-
-1. Open [the local analyst](http://127.0.0.1:8000) and ask “How many signups were paid?”
+1. Open the URL Vite prints and ask “How many signups were paid?”
 2. Ask “Only include enterprise signups. Run a new SQL count with a segment filter.” You should now see **3**. Check that the query includes both the paid and enterprise conditions.
 3. Enter `Remember: Count only paid signups when I ask for conversions.` Check that the personal correction appears in the memory panel.
 4. Stop the server with Ctrl+C. If the process terminates abruptly, check for any sessions that still need cleanup.
 
-To test the production UI locally, stop the dev server, then run `npm run build` followed by `npm run preview`. The preview uses the same server-side tools and demo data. Questions still incur API charges.
+To test the production UI locally, stop the dev server, then run `npm run build` followed by `npm run preview`. The preview follows the same rules for offline and live questions.
 
 ## Connect a warehouse
 
@@ -61,10 +56,10 @@ Set `WAREHOUSE_URL` to your PostgreSQL connection string. You can export the var
 
 Optionally set `DATA_AGENT_CONTEXT` to the path of a reviewed JSON file. Adapt [the sample context](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/context.example.json) to your schema. Use fully qualified table names, describe metric filters, and review historical queries before relying on them. A query that counts all signups needs a date filter to answer a weekly question.
 
-Start Vite in warehouse mode to connect to PostgreSQL. To query an existing SQLite file instead, set `WAREHOUSE_URL` to its absolute URL, such as `sqlite:///tmp/signups.db`. The app opens the file read-only.
+Start Vite in warehouse mode to connect to PostgreSQL. To query an existing SQLite file instead, set `WAREHOUSE_URL` to its absolute URL, such as `sqlite:///tmp/signups.db`. The app opens the file read-only. SQLite integers outside JavaScript's safe range are returned as decimal strings to preserve all digits.
 
 ```bash
-npm run dev -- --mode warehouse
+npm start -- --warehouse
 ```
 
 For a single warehouse question from the CLI, omit `--demo`. Adapt this question to your own tables.
@@ -105,14 +100,23 @@ const stream = previous
       environment: { type: 'none' },
       stream: true,
     });
+// A new session can outlive a connection that drops before the final result.
+if (!previous) {
+  for await (const event of stream.withResultCollection()) {
+    if (event.type === 'agent.session.created') this.cleanup.add(event.session.id);
+    if (event.type === 'agent.session.idle') break;
+  }
+}
 const result = await stream.finalResult();
 ```
 
-The app records `result.session_id` for cleanup and displays `result.output_text` with the SQL executed during this turn. Check that SQL against [the warehouse implementation](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/warehouse.ts) and your data.
+The app records the session ID as soon as the creation event arrives so it can clean up even after a disconnect. It displays `result.output_text` with the SQL executed during this turn. Check that SQL against [the warehouse implementation](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/warehouse.ts) and your data.
 
 A session carries conversation history. [The memory store](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/memory.ts) keeps corrections across conversations. Use **Save for the team** to write a shared note directly from the local form. In warehouse mode, notes persist in `examples/agents_api/apps/data_analyst/memories.json`. Remove a correction from the panel when it no longer applies. Removing a note does not erase information already included in an API session.
 
 ## Maintenance
+
+Run `npm test` for offline checks using SQLite, simulated Agents API streams and a mock PostgreSQL client. Run `npm run build` to type-check the sample and write the production UI to `web/dist/`. Neither command needs an API key or a warehouse account.
 
 If the build fails, confirm that `node --version` reports Node.js 26, then rerun `npm ci --ignore-scripts` and `npm run build` in the sample directory. The dev server works without a build. If the preview reports missing assets, rebuild before restarting it.
 

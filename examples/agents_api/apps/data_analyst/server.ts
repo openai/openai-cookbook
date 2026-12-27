@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import type { Connect } from 'vite';
 import { QuestionError, type DataAnalyst } from './agent.ts';
+import type { Warehouse } from './warehouse.ts';
 
 async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -19,8 +20,34 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
   throw new QuestionError('Expected a JSON object.');
 }
 
-export function analystApi(analyst: DataAnalyst): Connect.NextHandleFunction {
-  const { memory } = analyst.warehouse;
+// Without a key, the demo only runs these fixed queries on synthetic data.
+const paid = 'SELECT COUNT(*) AS signups FROM signups WHERE paid = 1';
+const examples = new Map([
+  ['How many signups were paid?', paid],
+  ['Compare paid signups by channel.',
+    'SELECT channel, COUNT(*) AS signups FROM signups WHERE paid = 1 GROUP BY channel ORDER BY channel'],
+  ['Only include enterprise signups. Run a new SQL count with a segment filter.',
+    paid + " AND segment = 'enterprise'"],
+]);
+
+async function offlineAnswer(warehouse: Warehouse, question: string) {
+  const prefix = 'Remember:';
+  const sql = examples.get(question.trim());
+  const queries = [];
+  let answer = 'Choose one of the three example questions, or restart with OPENAI_API_KEY to ask your own.';
+  if (sql) {
+    const result = await warehouse.query(sql);
+    queries.push(result.sql);
+    answer = result.rows.map(row => `${row.channel ?? 'Paid signups'}: ${row.signups}`).join('\n');
+  } else if (question.startsWith(prefix) && question.slice(prefix.length).trim()) {
+    warehouse.memory.save(question.slice(prefix.length), 'personal');
+    answer = 'Saved the personal correction.';
+  }
+  return { answer, queries, memories: warehouse.memory.list() };
+}
+
+export function analystApi(warehouse: Warehouse, analyst?: DataAnalyst): Connect.NextHandleFunction {
+  const { memory } = warehouse;
   return async (request, response, next) => {
     function json(status: number, data: object) {
       response.writeHead(status, { 'Content-Type': 'application/json' });
@@ -42,7 +69,7 @@ export function analystApi(analyst: DataAnalyst): Connect.NextHandleFunction {
 
     try {
       if (request.method === 'GET' && path === '/api/warehouse') {
-        return json(200, await analyst.warehouse.summary());
+        return json(200, { ...await warehouse.summary(), offline: !analyst });
       }
       if (request.method === 'GET' && path === '/api/memories') {
         return json(200, { memories: memory.list() });
@@ -68,6 +95,7 @@ export function analystApi(analyst: DataAnalyst): Connect.NextHandleFunction {
         if (typeof question !== 'string' || (conversation_id != null && typeof conversation_id !== 'string')) {
           return json(422, { detail: 'Invalid question or conversation ID.' });
         }
+        if (!analyst) return json(200, await offlineAnswer(warehouse, question));
         return json(200, await analyst.answer(question, conversation_id ?? undefined));
       }
       return json(404, { detail: 'Not found.' });

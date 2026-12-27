@@ -2,8 +2,10 @@ import type { DataAnalyst } from '../agent.ts';
 import type { Memory } from '../memory.ts';
 import type { Warehouse } from '../warehouse.ts';
 
-type WarehouseSummary = Awaited<ReturnType<Warehouse['summary']>>;
-type Answer = Awaited<ReturnType<DataAnalyst['answer']>>;
+type WarehouseSummary = Awaited<ReturnType<Warehouse['summary']>> & { offline: boolean };
+type Answer = Pick<Awaited<ReturnType<DataAnalyst['answer']>>, 'answer' | 'queries' | 'memories'> & {
+  conversation_id?: string;
+};
 type Memories = Pick<Answer, 'memories'>;
 
 function element<T extends HTMLElement = HTMLElement>(selector: string): T {
@@ -77,6 +79,9 @@ function showMemories(memories: Memory[]) {
 }
 
 requestJSON<WarehouseSummary>('/api/warehouse').then((warehouse) => {
+  if (warehouse.offline) {
+    element('.intro').textContent = 'Offline demo. Try the three example questions to run SQLite queries on eight synthetic signups. No API calls are made.';
+  }
   element('#engine').textContent = warehouse.engine;
   element('#tables').textContent = warehouse.tables.toLocaleString();
   element('#metrics').textContent = warehouse.metrics.toLocaleString();

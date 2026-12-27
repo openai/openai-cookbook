@@ -36,7 +36,15 @@ function execute({ url, sql, params = [], limit }: Query) {
     }
     db.exec('PRAGMA query_only = ON');
     const rows = [];
-    for (const row of db.prepare(sql).iterate(...params)) {
+    const statement = db.prepare(sql);
+    statement.setReadBigInts(true);
+    for (const row of statement.iterate(...params)) {
+      // JSON and child-process messages cannot represent bigint values directly.
+      for (const [key, value] of Object.entries(row)) {
+        if (typeof value === 'bigint') {
+          row[key] = Number.isSafeInteger(Number(value)) ? Number(value) : value.toString();
+        }
+      }
       rows.push(row);
       if (rows.length === limit) break;
     }

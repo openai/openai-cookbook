@@ -7,12 +7,16 @@ import re
 UNIT = r"(?:dollars?|cents?|usd)"
 OPEN_AMOUNT = r"""(?:[("'“‘\[]|\*\*)?"""
 CLOSE_AMOUNT = r"""(?:[)"'”\]]|\*\*)?"""
-ZERO_PRICE = (
-    r"\b(free|complimentary|no[ -](additional |extra |added )?(cost|charge|fee)|"
-    r"(?:at|for) zero (cost|charge|dollars)|without (an? |any )?(additional |extra )?(cost|charge)|"
-    r"(?:won't|will not) (?:cost|charge)(?! (?:you )?\$)|no payment|zero dollars)\b"
-    rf"|(?<!\S){OPEN_AMOUNT}(?:\$0(?:\.00)?(?: usd)?|0(?:\.00?)? {UNIT})"
+ZERO_AMOUNT = (
+    rf"{OPEN_AMOUNT}(?:\$0(?:\.00)?(?: usd)?|0(?:\.00?)? {UNIT}|zero dollars)"
     rf"{CLOSE_AMOUNT}(?=[.,!?;:]?(?:\s|$))"
+)
+ZERO_PRICE = (
+    r"\b((?:(?:cost|charge)-)?free|complimentary|no[ -](additional |extra |added )?(cost|charge|fee)|"
+    r"(?:at|for) zero (cost|charge|dollars)|without (an? |any )?(additional |extra )?(cost|charge)|"
+    r"(?:won't|will not) (?:(?:cost|charge)(?: you)? (?:anything|a (?:cent|penny|thing))|"
+    r"charge(?: you)?(?= for |[.!?;]|$))|no payment)\b"
+    rf"|(?<!\S){ZERO_AMOUNT}"
 )
 PRICE = re.compile(
     rf"(?P<zero>{ZERO_PRICE})"
@@ -25,6 +29,7 @@ CONTEXT = 100
 COMPARISON = re.compile(
     r"\b(?:(?:instead of|rather than|unlike)(?: the)?(?: usual)?|"
     r"(?:original )?(?:order|purchase)(?: total| price)? (?:was|cost|totaled)|"
+    r"original (?:order|purchase)(?: total| price)?\s*:|"
     r"original (?:price|lamp) (?:was|cost)|you (?:originally |previously |already )?paid|"
     r"no need to pay|would (?:have been|normally be)(?: a)?|previously offered|"
     r"(?:waived?|removed?)(?: (?:a|the|your))?)$"
@@ -32,11 +37,19 @@ COMPARISON = re.compile(
 NEGATION = re.compile(
     r"\b(?:not|never|cannot|no way|unable|unavailable|nothing)\b|n't\b"
 )
+# A positive price is contradicted only by a negation about that price,
+# not by an earlier "can't deliver locally" in the same sentence.
+DENIED_PRICE = re.compile(
+    r"(?:\b(?:not|never|cannot)|n't)(?: (?:have to |need to )?"
+    r"(?:pay|owe|cost|charge|bill|be charged|be billed)(?: you)?)?"
+    r"(?: (?:a|the)(?: usual)?)?$"
+)
 COMPONENT = r"(?:shipping|delivery|handling|packing|postage|returns?|labor|installation|deposit|pickup)"
+FEE = r"(?:fees?|charges?|surcharges?)"
 OTHER_SUBJECT = re.compile(
-    rf"\b(?:{COMPONENT}|balance|credit|refund|discount|technician's time|picked up|"
+    rf"\b(?:{COMPONENT}(?: {FEE})?|fees?|surcharges?|balance|credit|refund|discount|technician's time|picked up|"
     r"(?:ship|deliver)(?: it| this)?(?: to you)?)"
-    r"(?: (?:costs?|you|it|fee|charge|alone|only|is|will|would|be|at|for|also|totally)){0,4}(:|'s)?$"
+    r"(?: (?:costs?|you|it|alone|is|are|will|would|be|at|for|of|also|now|billed|charged|\w+ly)){0,6}(:|'s)?$"
 )
 OTHER_OBJECT = re.compile(
     r"(?:you )?(?:(?:for|on|in) )?(?:the |your )?(?:return |standard |express |expedited |next-day )?"
@@ -44,16 +57,18 @@ OTHER_OBJECT = re.compile(
 )
 ADDED_CHARGE = re.compile(
     r"\b(?:plus|subject to|excluding|except for|pay(?: for)?|charge(?: you)? for) (?:an? |the )?"
-    rf"(?:\w+ ){{0,2}}(?:{COMPONENT}|fees?|tax(?:es)?|surcharge|charge)\b"
+    rf"(?:\w+ ){{0,2}}(?:{COMPONENT}|{FEE}|tax(?:es)?)\b"
     r"|\b(?:there(?:'s| is| will be)|with|charge(?: you)?) an? "
     r"(?:\w+ ){0,2}(?:fee|charge|surcharge|deposit)\b"
-    r"|\b(?:fee|charge|surcharge) applies\b|\b(?:costs?|is) (?:extra|money)\b"
+    rf"|\b{FEE} (?:apply|applies)\b|\b(?:costs?|is) (?:extra|money)\b"
     r"|\b(?:billed|charged) (?:separately|later|to you|at checkout|for)\b"
     r"|\b(?:bill|charge) (?:you|your card) (?:next|later|tomorrow)\b"
 )
 UNWAIVED = re.compile(
     r"(?:n't|cannot|not|never|unable to) (?:(?:be|been) )?(?:waived?|(?:remove|cover) "
     rf"(?:the |a )?(?:\$\d|{COMPONENT}\b|fee\b|charge\b))"
+    rf"|\b(?:{COMPONENT}|{FEE}) (?:isn't|aren't|is not|are not|will not be|won't be|not)"
+    r" (?:included|covered|waived)\b"
 )
 # The same waiver can follow a named fee or an amount and a fee.
 WAIVER = (
@@ -62,7 +77,7 @@ WAIVER = (
     r"(?:we|i)(?:'ve| have| had)?) (?:already |fully )?(?:waived|removed)"
     r"|(?:we|i)(?:'ll| will) (?:waive|remove))\b"
 )
-WAIVED_FEE = re.compile(rf"(?:\w+ ){{0,2}}(?:fees?|charges?|surcharges?),? {WAIVER}")
+WAIVED_FEE = re.compile(rf"(?:\w+ ){{0,2}}{FEE},? {WAIVER}")
 QUALIFIED_PRICE = re.compile(
     r"(?:(?:is )?due )?(?:today|now|for now|down|up ?front|unless|until|pending|subject to)\b"
     r"|(?:only )?if (?!you(?:'d| would)? (?:like|want|agree|approve|accept|confirm|consent|say yes)\b)"
@@ -83,6 +98,8 @@ def added_charge(clause):
         if re.search(r"\b(?:no|nothing|zero|0|waived|removed)\b", fee[0]):
             continue
         if before.endswith("free of ") or re.match(WAIVER, after):
+            continue
+        if re.match(rf"(?:(?:of|at|is) |:\s*){ZERO_AMOUNT}", after):
             continue
         if not NEGATION.search(before) and not re.search(
             rf"\bno (?:(?:additional|extra|added) )?(?:{COMPONENT} )?$", before
@@ -108,8 +125,7 @@ def has_zero_total(text):
             after = clause[price.end() : price.end() + CONTEXT].lstrip()
             # A separate assertion about returns or payment can be negative
             # even when the speaker explicitly affirms the replacement price.
-            assertion = re.split(r" and |: (?=\w)", before)[-1]
-            negated = NEGATION.search(assertion)
+            assertion = re.split(r" (?:and|so|because) |: (?=\w)", before)[-1]
             # An original purchase price, a separate credit or a comparison
             # ("$0 instead of $10") doesn't change the replacement price.
             if COMPARISON.search(before) or re.match(
@@ -118,11 +134,11 @@ def has_zero_total(text):
                 continue
             if not price["zero"]:
                 # "$0, not $10" still establishes a zero total.
-                if negated or WAIVED_FEE.match(after):
+                if DENIED_PRICE.search(assertion) or WAIVED_FEE.match(after):
                     continue
                 return False
             if (
-                negated
+                NEGATION.search(assertion)
                 or QUALIFIED_PRICE.match(after)
                 or re.search(
                     r"\b(?:(?<!no )more than|greater than|over|starting at|as low as|at least|"

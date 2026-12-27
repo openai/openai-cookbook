@@ -26,7 +26,20 @@ const SUPPORTED_LANGUAGES = new Set(
 )
 const LANGUAGE_PATTERN = /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2}$/
 
-export function normalizeTranslationLanguage(language) {
+type AudioInputOptions = {
+  inputTranscriptionEnabled: boolean
+  noiseReductionEnabled: boolean
+}
+
+type TranslationOptions = AudioInputOptions & {
+  language: string
+}
+
+type SessionOptions = TranslationOptions & {
+  model?: string
+}
+
+export function normalizeTranslationLanguage(language: unknown) {
   if (typeof language !== "string" || !language.trim()) {
     throw new Error("A translation language is required")
   }
@@ -47,7 +60,7 @@ export function buildTranslationSessionConfig({
   inputTranscriptionEnabled,
   noiseReductionEnabled,
   model = DEFAULT_TRANSLATION_MODEL,
-}) {
+}: SessionOptions) {
   return {
     model,
     audio: {
@@ -62,31 +75,19 @@ export function buildTranslationSessionConfig({
   }
 }
 
-export function buildSessionUpdate({
-  language,
-  inputTranscriptionEnabled,
-  noiseReductionEnabled,
-}) {
-  const session = buildTranslationSessionConfig({
-    language,
-    inputTranscriptionEnabled,
-    noiseReductionEnabled,
-  })
-  delete session.model
+export function buildSessionUpdate(options: TranslationOptions) {
+  const { audio } = buildTranslationSessionConfig(options)
 
   return {
     type: "session.update",
-    session,
+    session: { audio },
   }
 }
 
 export function buildTranslationClientSecretRequest({
   apiKey,
-  language,
-  inputTranscriptionEnabled,
-  noiseReductionEnabled,
-  model = DEFAULT_TRANSLATION_MODEL,
-}) {
+  ...options
+}: SessionOptions & { apiKey: string }) {
   if (!apiKey) {
     throw new Error("OPENAI_API_KEY is required")
   }
@@ -100,12 +101,7 @@ export function buildTranslationClientSecretRequest({
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        session: buildTranslationSessionConfig({
-          language,
-          inputTranscriptionEnabled,
-          noiseReductionEnabled,
-          model,
-        }),
+        session: buildTranslationSessionConfig(options),
       }),
     },
   }
@@ -114,7 +110,7 @@ export function buildTranslationClientSecretRequest({
 function buildAudioInputConfig({
   inputTranscriptionEnabled,
   noiseReductionEnabled,
-}) {
+}: AudioInputOptions) {
   return {
     ...(inputTranscriptionEnabled
       ? {

@@ -1,4 +1,8 @@
-import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempDisposableSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { isDeepStrictEqual as same } from "node:util";
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -57,13 +61,55 @@ function validResults(report: unknown): boolean {
   );
 }
 
-const [, , command, path] = process.argv;
-if (!path || (command !== "config" && command !== "verify")) {
-  throw new Error("Usage: node check_fields.ts <config|verify> <report>");
+async function main() {
+  const [, , path] = process.argv;
+  if (path === undefined || process.argv.length !== 3) {
+    console.error("Usage: npm run check:fields -- <review.json>");
+    return 2;
+  }
+  const runner = resolve(
+    import.meta.dirname,
+    "../../agents_sdk/agent_improvement/node_modules/promptfoo/dist/src/entrypoint.js",
+  );
+  if (!statSync(runner, { throwIfNoEntry: false })?.isFile()) {
+    console.error("Install the locked Promptfoo dependency as described in the README.");
+    return 1;
+  }
+
+  // npm runs scripts in the package directory, even when invoked with --prefix.
+  const input = resolve(process.env.INIT_CWD ?? process.cwd(), path);
+  const config = buildConfig(JSON.parse(readFileSync(input, "utf8")));
+  process.umask(0o077);
+  using work = mkdtempDisposableSync(join(tmpdir(), "schemaflow-evals."));
+  writeFileSync(join(work.path, "checks.json"), JSON.stringify(config));
+
+  const child = spawn(process.execPath, [
+    runner, "eval", "-c", "checks.json", "-o", "report.json",
+    "--no-cache", "--no-write", "--no-table", "--no-share", "--no-progress-bar",
+  ], {
+    cwd: work.path,
+    stdio: "inherit",
+    env: {
+      PATH: process.env.PATH,
+      HOME: work.path,
+      CI: "1",
+      PROMPTFOO_CONFIG_DIR: work.path,
+      PROMPTFOO_DISABLE_TELEMETRY: "true",
+      PROMPTFOO_DISABLE_UPDATE: "true",
+      PROMPTFOO_DISABLE_SHARING: "true",
+      PROMPTFOO_DISABLE_TEMPLATE_ENV_VARS: "true",
+    },
+  });
+  // Let the child stop before disposing of its working directory.
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => child.kill(signal));
+  }
+  await once(child, "close");
+  if (child.exitCode !== 0) return child.exitCode ?? 1;
+
+  const results: unknown = JSON.parse(readFileSync(join(work.path, "report.json"), "utf8"));
+  if (!validResults(results)) throw new Error("Expected five passing local checks.");
+  return 0;
 }
-const report: unknown = JSON.parse(readFileSync(path, "utf8"));
-if (command === "config") {
-  console.log(JSON.stringify(buildConfig(report)));
-} else if (!validResults(report)) {
-  throw new Error("Expected five passing local checks.");
-}
+
+process.exitCode = await main();

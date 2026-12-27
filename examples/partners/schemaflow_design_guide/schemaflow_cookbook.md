@@ -70,7 +70,13 @@ The live JSON includes token counts for the three agent calls. The default and p
 
 ## Evaluate the report
 
-The [README](https://github.com/openai/openai-cookbook/blob/main/examples/partners/schemaflow_design_guide/README.md) explains how to run five offline Promptfoo checks on the saved JSON. Try changing `only_current` to `false` in a copy of the report. The backfill check should fail without another model call. The database rehearsal and the field checks catch different mistakes. Run both after a prompt or model change.
+With Node.js 26, follow the [Promptfoo setup instructions](https://github.com/openai/openai-cookbook/blob/main/examples/partners/schemaflow_design_guide/README.md#run-the-offline-checks). From the SchemaFlow directory, run the five offline checks on the saved report.
+
+```bash
+npm run check:fields -- out-demo/review.json
+```
+
+For the paid run, use `out-live/review.json` instead. Try changing `only_current` to `false` in a copy of the report. The backfill check should fail without another model call. The database rehearsal and the field checks catch different mistakes. Run both after a prompt or model change.
 
 The [original notebook](https://github.com/openai/openai-cookbook/blob/5c77c7f651af51a26ed07eb867a2a7f0e3490140/examples/partners/schemaflow_design_guide/schemaflow_cookbook.ipynb) preserves the broader SQL drafting, hosted tool, and optional Neo4j dashboard examples.
 

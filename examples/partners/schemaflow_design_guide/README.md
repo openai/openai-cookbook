@@ -4,24 +4,30 @@ Use the [OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents
 
 ## Run the offline checks
 
-Use Python 3.14 and [uv](https://docs.astral.sh/uv/). The PostgreSQL test needs Bash, macOS or Linux, and a local server installation with `pg_config`, `initdb`, `pg_ctl`, and `psql`. Run as a regular user. For the Promptfoo checks, use Node.js 26 and the [shared lockfile](../../agents_sdk/agent_improvement/package-lock.json). Node.js runs the [TypeScript helper](check_fields.ts) directly.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). For the field checks, use Node.js 26 and npm. The `check:fields` script runs [check_fields.ts](check_fields.ts) directly. Install Promptfoo once in `agent_improvement` using the [shared lockfile](../../agents_sdk/agent_improvement/package-lock.json).
 
-Start in the repository root without an API key. If you only want the Python checks, skip npm and both Bash commands.
+The PostgreSQL test needs Bash, macOS or Linux, and a local server installation with `pg_config`, `initdb`, `pg_ctl`, and `psql`. Run it as a regular user.
+
+Start in the repository root without an API key. For Python checks only, skip both npm commands and the PostgreSQL test.
 
 ```bash
 npm ci --prefix examples/agents_sdk/agent_improvement --ignore-scripts --include=dev --include=optional --no-audit --no-fund
 cd examples/partners/schemaflow_design_guide
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_schemaflow.py -v
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-demo
-bash check_fields.sh out-demo/review.json
+npm run check:fields -- out-demo/review.json
 bash check_postgres.sh out-demo/review.sql
 ```
 
-Both Bash scripts accept absolute paths and paths relative to your current directory. For example, from the repository root, run `bash examples/partners/schemaflow_design_guide/check_fields.sh examples/partners/schemaflow_design_guide/out-demo/review.json`.
+Both checks accept absolute paths and paths relative to your current directory. Quote paths that contain spaces. To run the field checks from the repository root, use `--prefix`.
+
+```bash
+npm --prefix examples/partners/schemaflow_design_guide run check:fields -- examples/partners/schemaflow_design_guide/out-demo/review.json
+```
 
 Expect five passing field checks. The SQL test checks four target rows, three null tiers, a non-unique index in the requested column order, and rollback. It rejects duplicate current rows and an oversized tier. The test creates and removes a temporary cluster on a private socket. It ignores PostgreSQL connection settings. It never executes the file you pass in.
 
-To try a failure, change `change.only_current` to `false` in a copy of `review.json`. Point `check_fields.sh` at the copy. The backfill check should fail. The script generates a fixed Promptfoo suite from local comparisons and sends only `match` or `drift` to its echo provider.
+To try a failure, save a copy of `out-demo/review.json` as `out-demo/drift.json` and change `change.only_current` to `false` in the copy. From the SchemaFlow directory, run `npm run check:fields -- out-demo/drift.json`. Only the backfill check should fail. The script generates a fixed Promptfoo suite from local comparisons and sends only `match` or `drift` to its echo provider.
 
 ## Run the paid comparison
 
@@ -29,7 +35,7 @@ From this directory, set `OPENAI_API_KEY` in your shell. Choose a new directory 
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --live --out out-live
-bash check_fields.sh out-live/review.json
+npm run check:fields -- out-live/review.json
 bash check_postgres.sh out-live/review.sql
 ```
 
@@ -46,7 +52,7 @@ uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-To type-check the helper after the shared npm install, run this command from the same directory with TypeScript 7 on your `PATH`.
+To type-check `check_fields.ts` after the shared npm install, run this command from the same directory with TypeScript 7 on your `PATH`.
 
 ```bash
 tsc --noEmit --strict --module nodenext --erasableSyntaxOnly --types node --typeRoots ../../agents_sdk/agent_improvement/node_modules/@types check_fields.ts

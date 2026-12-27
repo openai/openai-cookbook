@@ -1,3 +1,6 @@
 {
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "check:fields": "node check_fields.ts"
+  }
 }

@@ -186,5 +186,5 @@ jobs:
         run: |
           example=examples/partners/schemaflow_design_guide
           (cd "$example" && uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-ci)
-          bash "$example/check_fields.sh" "$example/out-ci/review.json"
+          npm --prefix "$example" run check:fields -- "$example/out-ci/review.json"
           bash "$example/check_postgres.sh" "$example/out-ci/review.sql"

@@ -18,9 +18,12 @@ from common import (  # noqa: E402
     clip_audio,
     digest,
     duration,
+    frame_info,
     log_event,
     next_anchors,
     normalize_audio,
+    number,
+    offset_segment,
     parse_transcript,
     save_json,
     text_item,
@@ -71,7 +74,8 @@ def run_window(client, target, examples, known_ids, out, options):
         ]
     content += [
         text_item(
-            f"TARGET follows: {length:.3f} seconds. Start its timestamps at zero."
+            # Seven decimal places preserve even one frame at 16 kHz.
+            f"TARGET follows: {length:.7f} seconds. Start its timestamps at zero."
         ),
         audio_item(target),
     ]
@@ -217,14 +221,23 @@ def run_window(client, target, examples, known_ids, out, options):
 
 
 def run_recording(client, audio, out, options):
+    total_frames, sample_rate = frame_info(audio)
+    window_seconds = options.window_seconds
+    if not number(window_seconds) or window_seconds < 1 / sample_rate:
+        raise ValueError(
+            "Each window must be finite and span at least one audio frame."
+        )
+
+    length = total_frames / sample_rate
+    frames_per_window = min(window_seconds, length) * sample_rate
+
     out = Path(out)
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    length = duration(audio)
     metadata = {
         "requested_model": options.model,
         "audio_sha256": digest(audio),
         "duration_seconds": length,
-        "window_seconds": options.window_seconds,
+        "window_seconds": window_seconds,
         "enabled_tools": options.tools,
         "limits_per_window": {
             k: getattr(options, k)
@@ -239,9 +252,12 @@ def run_recording(client, audio, out, options):
     }
     save_json(out / "run.json", metadata)
     anchors, known_ids, segments, windows = {}, set(), [], []
-    start, index = 0, 0
-    while start < length:
-        end = min(start + options.window_seconds, length)
+    start_frame, index = 0, 0
+    while start_frame < total_frames:
+        # Round each absolute boundary once so fractional windows don't drift.
+        end_frame = min(round((index + 1) * frames_per_window), total_frames)
+        start = start_frame / sample_rate
+        end = end_frame / sample_rate
         folder = out / f"window-{index:03d}"
         folder.mkdir()
         target = clip_audio(audio, start, end)
@@ -250,7 +266,7 @@ def run_recording(client, audio, out, options):
             folder / "input.json",
             {
                 "start_in_recording": start,
-                "duration_seconds": end - start,
+                "duration_seconds": (end_frame - start_frame) / sample_rate,
                 "target_sha256": digest(target),
                 "speaker_examples_in_recording": anchors,
             },
@@ -264,10 +280,7 @@ def run_recording(client, audio, out, options):
                 if last.exists()
                 else []
             )
-            segments.extend(
-                {**s, "start": s["start"] + start, "end": s["end"] + start}
-                for s in partial
-            )
+            segments.extend(offset_segment(s, start, end) for s in partial)
             status = "partial" if windows or last.exists() else "failed"
             error = {
                 "type": type(exc).__name__,
@@ -293,9 +306,7 @@ def run_recording(client, audio, out, options):
             }
             save_json(out / "transcript.json", result)
             return result
-        segments.extend(
-            {**s, "start": s["start"] + start, "end": s["end"] + start} for s in rows
-        )
+        segments.extend(offset_segment(s, start, end) for s in rows)
         known_ids.update(s["speaker"] for s in rows)
         anchors = next_anchors(anchors, rows, start)
         windows.append(
@@ -305,7 +316,7 @@ def run_recording(client, audio, out, options):
             out / "transcript.json",
             {**metadata, "status": "running", "windows": windows, "segments": segments},
         )
-        start, index = end, index + 1
+        start_frame, index = end_frame, index + 1
     result = {
         **metadata,
         "status": "complete",

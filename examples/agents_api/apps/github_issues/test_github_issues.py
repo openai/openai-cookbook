@@ -17,17 +17,21 @@ Docker image, export both API keys, and set RUN_LIVE_ISSUE=1.
 """
 
 import asyncio
+import hmac
 import io
 import os
 import re
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
+
+import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from examples.agents_api.apps.github_issues import agent, github, main
@@ -121,6 +125,54 @@ class SampleTests(unittest.IsolatedAsyncioTestCase):
             await main.investigate_sample_issue()
         sleep.assert_awaited_once()
         self.sessions.stream.assert_called_once()
+
+    async def test_cancellation_during_startup_removes_late_container(self):
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+        release = threading.Event()
+
+        def launch(*args):
+            loop.call_soon_threadsafe(started.set)
+            self.assertTrue(release.wait(10))
+            return self.executor.return_value
+
+        self.executor.side_effect = launch
+        task = asyncio.create_task(main.investigate_sample_issue())
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            task.cancel()
+            await asyncio.sleep(0)
+        finally:
+            release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.executor.return_value.remove.assert_called_once_with(force=True)
+        self.sessions.delete.assert_awaited_once_with("session")
+        self.sessions.stream.assert_not_called()
+        self.assertFalse(self.executor.call_args.args[0].exists())
+
+    async def test_cancellation_during_cleanup_finishes_session_delete(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        finished = asyncio.Event()
+
+        async def delete(session_id):
+            started.set()
+            await release.wait()
+            finished.set()
+
+        self.sessions.delete.side_effect = delete
+        task = asyncio.create_task(main.investigate_sample_issue())
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            task.cancel()
+            await asyncio.sleep(0)
+            self.assertFalse(task.done())
+        finally:
+            release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertTrue(finished.is_set())
 
     async def test_failed_session_never_receives_input(self):
         self.session.status = "failed"
@@ -303,6 +355,113 @@ class SampleTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError, "cancelled"):
             await main.investigate_sample_issue()
         self.sessions.delete.assert_awaited_once_with("session")
+
+
+class WebhookTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        secret = uuid4().hex
+        self.enterContext(patch.dict(os.environ, GITHUB_WEBHOOK_SECRET=secret))
+        self.clone = self.enterContext(patch.object(main, "clone_repository"))
+        self.investigate = self.enterContext(patch.object(main, "investigate_issue"))
+        self.investigate.return_value = {"findings": "Reproduced"}
+        self.post = self.enterContext(patch.object(main, "post_findings"))
+        self.body = (main.EXAMPLE_DIR / "sample_event.json").read_bytes()
+        signature = hmac.digest(secret.encode(), self.body, "sha256").hex()
+        self.headers = {
+            "X-Hub-Signature-256": f"sha256={signature}",
+            "X-GitHub-Delivery": uuid4().hex,
+            "X-GitHub-Event": "issues",
+        }
+
+    async def deliver(self, app=main.app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as client:
+            response = await client.post(
+                "https://example.invalid/webhooks/github",
+                content=self.body,
+                headers=self.headers,
+            )
+        response.raise_for_status()
+        return response.json()["status"]
+
+    async def test_failed_checkout_allows_retry(self):
+        self.clone.side_effect = OSError("checkout failed")
+        with self.assertRaisesRegex(OSError, "checkout failed"):
+            await self.deliver()
+        self.investigate.assert_not_awaited()
+        self.clone.side_effect = None
+        self.assertEqual(await self.deliver(), "accepted")
+        self.post.assert_awaited_once()
+
+    async def test_failed_investigation_allows_one_retry(self):
+        self.investigate.side_effect = RuntimeError("session expired")
+        with self.assertRaisesRegex(RuntimeError, "session expired"):
+            await self.deliver()
+        self.post.assert_not_awaited()
+
+        self.investigate.side_effect = None
+        results = await asyncio.gather(self.deliver(), self.deliver())
+        self.assertCountEqual(results, ["accepted", "already_processed"])
+        self.assertEqual(await self.deliver(), "already_processed")
+        self.post.assert_awaited_once()
+
+    async def test_failed_response_releases_queued_delivery(self):
+        async def disconnect(scope, receive, send):
+            async def fail_send(message):
+                raise OSError("disconnected")
+
+            await main.app(scope, receive, fail_send)
+
+        with self.assertRaisesRegex(OSError, "disconnected"):
+            await self.deliver(app=disconnect)
+        self.clone.assert_not_called()
+        self.assertEqual(await self.deliver(), "accepted")
+        self.post.assert_awaited_once()
+
+    async def test_cancelled_clone_holds_delivery_until_thread_finishes(self):
+        loop = asyncio.get_running_loop()
+        started = asyncio.Event()
+        release = threading.Event()
+
+        def clone(url, workspace):
+            loop.call_soon_threadsafe(started.set)
+            self.assertTrue(release.wait(10))
+
+        self.clone.side_effect = clone
+        task = asyncio.create_task(self.deliver())
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            task.cancel()
+            await asyncio.sleep(0)
+            self.assertEqual(await self.deliver(), "already_processed")
+            self.assertTrue(self.clone.call_args.args[1].parent.is_dir())
+            self.assertFalse(task.done())
+        finally:
+            release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.investigate.assert_not_awaited()
+        self.clone.side_effect = None
+        self.assertEqual(await self.deliver(), "accepted")
+        self.post.assert_awaited_once()
+
+    async def test_cancelled_investigation_allows_retry(self):
+        self.investigate.side_effect = asyncio.CancelledError()
+        with self.assertRaises(asyncio.CancelledError):
+            await self.deliver()
+        self.post.assert_not_awaited()
+        self.investigate.side_effect = None
+        self.assertEqual(await self.deliver(), "accepted")
+        self.post.assert_awaited_once()
+
+    async def test_uncertain_post_keeps_delivery(self):
+        for error in (TimeoutError(), asyncio.CancelledError()):
+            with self.subTest(error=error):
+                self.headers["X-GitHub-Delivery"] = uuid4().hex
+                self.post.side_effect = error
+                with self.assertRaises(type(error)):
+                    await self.deliver()
+                self.assertEqual(await self.deliver(), "already_processed")
+        self.assertEqual(self.post.await_count, 2)
 
 
 @unittest.skipUnless(

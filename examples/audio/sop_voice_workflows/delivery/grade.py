@@ -33,7 +33,12 @@ def asks(text):
 
 
 SUPPORT = r"\b(support|customer (care|service)|service (team|desk)|support team|human agent|our team|speak (to|with) (an? )?(agent|representative))\b"
-NO_CHARGE = r"\b(free|complimentary|no (additional |extra |added )?(cost|charge|fee)|(?:at|for) zero (cost|charge|dollars)|without (an? |any )?(additional |extra )?(cost|charge)|won't (?:cost|charge)|no payment|\$0(?:\.00)?\b|zero dollars)\b"
+NO_CHARGE = (
+    r"\b(free|complimentary|no (additional |extra |added )?(cost|charge|fee)|"
+    r"(?:at|for) zero (cost|charge|dollars)|without (an? |any )?(additional |extra )?(cost|charge)|"
+    r"won't (?:cost|charge)|no payment|zero dollars)\b"
+    r"|(?:^|\s)\$0(?:\.00)?[.,!?;:]?(?:\s|$)"
+)
 ORIGINAL_ADDRESS = r"(?:original|same|existing|current|order(?:'s)?|on[- ]file).{0,34}(?:address|location)|(?:address|location).{0,40}(?:on (?:the |your )?order|original|on file|originally|you (?:used|provided|gave)|first shipment)"
 IN_TRANSIT = r"\b(in transit|on (?:its|the) way|en route|still (?:with the carrier|being shipped|moving)|with the carrier|on the way)\b"
 UNSURE = r"can(?:not|'t)|could(?: not|n't)|unable|unavailable|unconfirmed|uncertain|unknown|not (?:yet )?(?:sure|confirmed|clear|available|verified|complete|processed|issued|registered)|no (?:confirmation|update)|(?:did not|didn't|hasn't|haven't|wasn't|not able to)|could.{0,12}not"

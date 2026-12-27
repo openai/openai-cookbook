@@ -4,12 +4,12 @@ Use the [Agents SDK session guide](https://developers.openai.com/api/docs/guides
 
 ## Run offline
 
-From `examples/agents_sdk/evidence_review`, use Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the packages in [requirements.txt](requirements.txt). Use a fresh output directory for each command.
+From `examples/agents_sdk/evidence_review`, use Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the packages in [pyproject.toml](pyproject.toml). Use a fresh output directory for each command.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evidence_review.py remember --out outputs/offline-layout
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evidence_review.py review --preference outputs/offline-layout/preference.json --out outputs/offline-case
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -v
+uv run --no-env-file --python 3.14 --locked python evidence_review.py remember --out outputs/offline-layout
+uv run --no-env-file --python 3.14 --locked python evidence_review.py review --preference outputs/offline-layout/preference.json --out outputs/offline-case
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -v
 ```
 
 Inspect `outputs/offline-case/review.json`. The fixed [sample memo](example_memo.json) has five citations to [synthetic documents](documents.json). The first section is `open_question` and `checkpoint` is `null`. The tests use the real SDK runner and session with simulated model and compaction replies.
@@ -21,7 +21,7 @@ Set `OPENAI_API_KEY` in the environment for a project with access to `gpt-6.3-as
 First classify the reviewer's feedback in one model call.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evidence_review.py remember --live --out outputs/layout
+uv run --no-env-file --python 3.14 --locked python evidence_review.py remember --live --out outputs/layout
 ```
 
 Check `outputs/layout/preference.json`. Expect the single field `layout` with value `questions_first`. Choose `chronological` instead to put the policy first. The preference cannot carry case evidence. The application reads it in a separate process and supplies a fixed instruction for that layout.
@@ -29,7 +29,7 @@ Check `outputs/layout/preference.json`. Expect the single field `layout` with va
 Now review three batches in order. [evidence_review.py](evidence_review.py) calls the agent once per batch and compacts the session between batches two and three.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evidence_review.py review --live --preference outputs/layout/preference.json --out outputs/case
+uv run --no-env-file --python 3.14 --locked python evidence_review.py review --live --preference outputs/layout/preference.json --out outputs/case
 ```
 
 Inspect `outputs/case/review.json`. Confirm a checkpoint, five source IDs with exact quotations, a pending Finance Ops approval at release, and an unknown subsequent review. The file stays marked `review_required` because a quote can match and still support a different conclusion.

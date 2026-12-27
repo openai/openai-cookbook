@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Image from "next/image"
 import {
   Room,
   RoomEvent,
@@ -16,6 +15,7 @@ import {
   ChevronDownIcon,
   CopyIcon,
   LanguagesIcon,
+  MicOffIcon,
   PhoneOffIcon,
   VideoOffIcon,
 } from "lucide-react"
@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input"
 import {
   Popover,
   PopoverContent,
+  PopoverClose,
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
@@ -73,7 +74,7 @@ type ParticipantPresence = {
 type ParticipantsResponse = {
   participants: ParticipantPresence[]
 }
-type DeviceMenuKind = "audio" | "video"
+type MeetingMenu = "audio" | "video" | "language" | "translation"
 type DeviceMenuOption = {
   id: string
   label: string
@@ -91,6 +92,15 @@ type ParticipantTranslationSnapshot = UseRemoteTranslationResult & {
   participantName: string
   hasSourceTrack: boolean
 }
+
+const mediaOn = "bg-white text-zinc-900 transition-none hover:bg-zinc-200"
+const mediaOff = "bg-red-700 text-white transition-none hover:bg-red-800"
+const callButton =
+  "bg-muted text-foreground hover:bg-accent aria-expanded:bg-accent"
+const selectedCallButton =
+  "bg-primary text-primary-foreground hover:brightness-95"
+
+const menuPadding = { top: 72, left: 12, right: 12, bottom: 12 }
 
 const DEFAULT_ROOM_NAME = "test-demo"
 const DEFAULT_PARTICIPANT_NAME = "Blossom"
@@ -154,6 +164,7 @@ export function LiveKitVideoConference({
   >([])
   const hasMounted = useMounted()
 
+  const pendingJoin = React.useRef<AbortController | null>(null)
   const previewVideoRef = React.useRef<HTMLVideoElement | null>(null)
 
   React.useEffect(() => {
@@ -316,12 +327,16 @@ export function LiveKitVideoConference({
     }
   }, [applyDevices])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies(permissionRevision): Restart the preview when permissions change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies(previewRequestKey): Retry even when the selected devices stay the same.
   React.useEffect(() => {
     if (joinState !== "setup") {
       return
     }
 
     if (!cameraEnabled && !micEnabled) {
+      setPreviewStream(null)
+      setPreviewErrorMessage(null)
       return
     }
 
@@ -343,11 +358,12 @@ export function LiveKitVideoConference({
           cameraPermission?.state === "denied" ||
           microphonePermission?.state === "denied"
         ) {
-          setPreviewStream((current) => {
-            stopMediaStream(current)
-            return null
-          })
-          setPreviewErrorMessage("Camera blocked")
+          setPreviewStream(null)
+          setPreviewErrorMessage(
+            cameraPermission?.state === "denied"
+              ? "Camera blocked"
+              : "Microphone blocked"
+          )
           return
         }
 
@@ -368,19 +384,20 @@ export function LiveKitVideoConference({
           return
         }
 
-        setPreviewStream((current) => {
-          stopMediaStream(current)
-          return stream
-        })
-
-        await refreshDevices()
+        setPreviewStream(stream)
         setPreviewErrorMessage(null)
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Unable to open the selected camera or microphone."
-        setPreviewErrorMessage(message)
+        void refreshDevices().catch(() => {})
+      } catch {
+        if (!cancelled) {
+          setPreviewStream(null)
+          setPreviewErrorMessage(
+            cameraEnabled && micEnabled
+              ? "Camera or microphone unavailable"
+              : cameraEnabled
+                ? "Camera unavailable"
+                : "Microphone unavailable"
+          )
+        }
       }
     }
 
@@ -415,12 +432,23 @@ export function LiveKitVideoConference({
     }
   }, [previewStream])
 
+  React.useEffect(() => () => pendingJoin.current?.abort(), [])
+
   React.useEffect(() => {
-    return () => {
-      room?.disconnect()
-      stopMediaStream(previewStream)
+    if (!room) return
+
+    function onDisconnected() {
+      setRoom(null)
+      setJoinState("setup")
+      setErrorMessage("Disconnected from the room. Join again to reconnect.")
     }
-  }, [previewStream, room])
+
+    room.on(RoomEvent.Disconnected, onDisconnected)
+    return () => {
+      room.off(RoomEvent.Disconnected, onDisconnected)
+      void room.disconnect()
+    }
+  }, [room])
 
   const roomUrl = React.useMemo(() => {
     if (typeof window === "undefined") {
@@ -441,9 +469,7 @@ export function LiveKitVideoConference({
 
   React.useEffect(() => {
     document.body.dataset.meetingState = isConnected ? "connected" : "lobby"
-    window.dispatchEvent(
-      new CustomEvent("realtime-translation:meeting-state")
-    )
+    window.dispatchEvent(new CustomEvent("realtime-translation:meeting-state"))
 
     return () => {
       document.body.dataset.meetingState = "lobby"
@@ -455,6 +481,9 @@ export function LiveKitVideoConference({
 
   async function joinRoom(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pendingJoin.current) return
+    const controller = new AbortController()
+    pendingJoin.current = controller
 
     const normalizedRoomName = roomName.trim() || DEFAULT_ROOM_NAME
     const normalizedParticipantName =
@@ -474,12 +503,13 @@ export function LiveKitVideoConference({
       tokenUrl.searchParams.set("roomName", normalizedRoomName)
       tokenUrl.searchParams.set("participantName", normalizedParticipantName)
 
-      const response = await fetch(tokenUrl.toString())
+      const response = await fetch(tokenUrl, { signal: controller.signal })
       if (!response.ok) {
         throw new Error(await response.text())
       }
 
       const details = (await response.json()) as ConnectionDetails
+      controller.signal.throwIfAborted()
       nextRoom = new Room({
         adaptiveStream: true,
         dynacast: true,
@@ -512,13 +542,12 @@ export function LiveKitVideoConference({
         .on(RoomEvent.TrackUnmuted, bumpRevision)
         .on(RoomEvent.LocalTrackPublished, bumpRevision)
         .on(RoomEvent.LocalTrackUnpublished, bumpRevision)
-        .on(RoomEvent.Disconnected, bumpRevision)
 
-      setPreviewStream((current) => {
-        stopMediaStream(current)
-        return null
-      })
-      setRoom(nextRoom)
+      setPreviewStream(null)
+      controller.signal.addEventListener(
+        "abort",
+        () => void nextRoom?.disconnect()
+      )
 
       await nextRoom.connect(
         details.serverUrl,
@@ -540,98 +569,83 @@ export function LiveKitVideoConference({
         })
       }
 
+      controller.signal.throwIfAborted()
+      setRoom(nextRoom)
       setJoinState("connected")
-      bumpRevision()
     } catch (error) {
-      nextRoom?.disconnect()
-      room?.disconnect()
+      void nextRoom?.disconnect()
+      if (controller.signal.aborted) return
       const message =
         error instanceof Error ? error.message : "Unable to join the room."
       setErrorMessage(message)
       setJoinState("setup")
       setRoom(null)
+    } finally {
+      pendingJoin.current = null
     }
   }
 
-  async function leaveRoom() {
-    room?.disconnect()
+  function leaveRoom() {
     setRoom(null)
     setJoinState("setup")
-    setRevision((current) => current + 1)
-    await refreshDevices()
+    setErrorMessage(null)
+    void refreshDevices().catch(() => {})
   }
 
   async function copyRoomUrl() {
-    await copyTextToClipboard(roomUrl)
+    return copyTextToClipboard(roomUrl)
   }
 
   async function toggleMicrophone() {
     const nextEnabled = !micEnabled
-    setMicEnabled(nextEnabled)
-    if (!nextEnabled && !cameraEnabled) {
-      setPreviewStream((current) => {
-        stopMediaStream(current)
-        return null
-      })
-    }
-
-    if (room) {
-      await room.localParticipant.setMicrophoneEnabled(nextEnabled, {
+    try {
+      await room?.localParticipant.setMicrophoneEnabled(nextEnabled, {
         deviceId: audioDeviceId || undefined,
       })
+      setMicEnabled(nextEnabled)
+      if (room) setErrorMessage(null)
+    } catch {
+      setErrorMessage(
+        "Could not change the microphone. Check its permissions or select another input."
+      )
     }
   }
 
   async function toggleCamera() {
     const nextEnabled = !cameraEnabled
-    setCameraEnabled(nextEnabled)
-    if (!nextEnabled && !micEnabled) {
-      setPreviewStream((current) => {
-        stopMediaStream(current)
-        return null
-      })
-    }
-
-    if (room) {
-      await room.localParticipant.setCameraEnabled(nextEnabled, {
+    try {
+      await room?.localParticipant.setCameraEnabled(nextEnabled, {
         deviceId: videoDeviceId || undefined,
         frameRate: 30,
         resolution: LANDSCAPE_VIDEO,
       })
+      setCameraEnabled(nextEnabled)
+      if (room) setErrorMessage(null)
+    } catch {
+      setErrorMessage(
+        "Could not change the camera. Check its permissions or select another input."
+      )
     }
   }
 
-  async function selectAudioDevice(deviceId: string) {
-    setAudioDeviceId(deviceId)
+  async function selectDevice(kind: MediaDeviceKind, deviceId: string) {
+    if (!room) return
+    try {
+      const changed = await room.switchActiveDevice(kind, deviceId)
+      if (!changed) throw new Error("Device unavailable")
 
-    if (room && micEnabled) {
-      await room.localParticipant.setMicrophoneEnabled(true, {
-        deviceId,
-      })
-      setRevision((current) => current + 1)
-    }
-  }
-
-  function selectAudioOutputDevice(deviceId: string) {
-    setAudioOutputDeviceId(deviceId)
-  }
-
-  async function selectVideoDevice(deviceId: string) {
-    setVideoDeviceId(deviceId)
-
-    if (room && cameraEnabled) {
-      await room.localParticipant.setCameraEnabled(true, {
-        deviceId,
-        frameRate: 30,
-        resolution: LANDSCAPE_VIDEO,
-      })
-      setRevision((current) => current + 1)
+      if (kind === "audioinput") setAudioDeviceId(deviceId)
+      if (kind === "audiooutput") setAudioOutputDeviceId(deviceId)
+      if (kind === "videoinput") setVideoDeviceId(deviceId)
+      setErrorMessage(null)
+    } catch {
+      setErrorMessage(
+        "Could not switch devices. Check your browser permissions or try another device."
+      )
     }
   }
 
   function retryPreview() {
-    setMicEnabled(true)
-    setCameraEnabled(true)
     setPreviewErrorMessage(null)
     setPreviewRequestKey((current) => current + 1)
   }
@@ -643,15 +657,21 @@ export function LiveKitVideoConference({
           className={cn(
             "flex w-full flex-1 flex-col",
             isConnected
-              ? "gap-0 px-0 pb-0"
-              : "mx-auto max-w-6xl gap-6 px-6 pb-12"
+              ? "h-[calc(100dvh-4rem)]"
+              : "mx-auto max-w-6xl gap-3 px-4 pb-4 sm:px-6 md:gap-6 md:pb-12"
           )}
         >
           {errorMessage ? (
             <Alert variant="destructive" className="mx-auto w-full max-w-3xl">
               <AlertCircleIcon />
-              <AlertTitle>Connection needs attention</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
+              <AlertTitle>
+                {isConnected
+                  ? "Device needs attention"
+                  : "Connection needs attention"}
+              </AlertTitle>
+              <AlertDescription className="wrap-anywhere">
+                {errorMessage}
+              </AlertDescription>
             </Alert>
           ) : null}
 
@@ -672,72 +692,73 @@ export function LiveKitVideoConference({
               onCopyRoomUrl={copyRoomUrl}
               onLeaveRoom={leaveRoom}
               onTranslationLanguageChange={setTranslationLanguage}
-              onAudioDeviceChange={(deviceId) => {
-                void selectAudioDevice(deviceId)
-              }}
-              onAudioOutputDeviceChange={selectAudioOutputDevice}
-              onToggleCamera={() => {
-                void toggleCamera()
-              }}
-              onToggleMicrophone={() => {
-                void toggleMicrophone()
-              }}
-              onVideoDeviceChange={(deviceId) => {
-                void selectVideoDevice(deviceId)
-              }}
+              onAudioDeviceChange={(id) => selectDevice("audioinput", id)}
+              onAudioOutputDeviceChange={(id) =>
+                selectDevice("audiooutput", id)
+              }
+              onToggleCamera={toggleCamera}
+              onToggleMicrophone={toggleMicrophone}
+              onVideoDeviceChange={(id) => selectDevice("videoinput", id)}
             />
           ) : (
             <form
               onSubmit={joinRoom}
-              className="grid flex-1 content-center items-start gap-12 py-8 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,44rem)_22rem]"
+              inert={joinState === "connecting"}
+              className="grid flex-1 grid-cols-1 content-center items-start gap-6 py-4 md:grid-cols-[minmax(0,1fr)_18rem] md:gap-12 md:py-8 lg:grid-cols-[minmax(0,44rem)_22rem]"
             >
               <section className="flex flex-col items-center gap-4">
-                <div className="relative grid aspect-video w-full max-w-[43rem] place-items-center overflow-hidden rounded-xl bg-foreground text-background shadow-lg">
-                  <Badge
-                    variant="secondary"
-                    className="absolute end-4 top-4 z-10"
-                  >
-                    HD
-                  </Badge>
-
+                <div className="relative grid aspect-video min-h-52 w-full max-w-[43rem] place-items-center overflow-hidden rounded-xl bg-zinc-900 text-white shadow-lg">
                   {previewStream && cameraEnabled ? (
                     <video
                       ref={previewVideoRef}
                       autoPlay
                       muted
                       playsInline
-                      className="size-full scale-x-[-1] object-contain"
+                      className="absolute inset-0 size-full scale-x-[-1] object-contain"
                     />
                   ) : previewErrorMessage ? (
-                    <div className="flex flex-col items-center gap-5 px-6 text-center text-background">
-                      <p className="text-xl font-medium">Camera blocked</p>
-                      <Button type="button" onClick={retryPreview}>
+                    <div
+                      role="status"
+                      className="flex flex-col items-center gap-3 px-5 pb-12 text-center"
+                    >
+                      <p className="text-lg font-medium">
+                        {previewErrorMessage}
+                      </p>
+                      <Button
+                        type="button"
+                        className={mediaOn}
+                        onClick={retryPreview}
+                      >
                         Retry
                       </Button>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center gap-3 text-center text-background/70">
-                      <VideoOffIcon className="size-10" />
-                    </div>
+                    <VideoOffIcon
+                      className="size-10 text-white/75"
+                      aria-label="Camera off"
+                    />
                   )}
 
-                  <div className="absolute inset-x-0 bottom-5 flex items-center justify-center gap-3">
-                    <Button
-                      type="button"
+                  {cameraEnabled &&
+                  (previewStream?.getVideoTracks()[0]?.getSettings().height ??
+                    0) >= 720 ? (
+                    <Badge
                       variant="secondary"
-                      size="icon"
-                      className="rounded-full"
+                      className="absolute end-4 top-4 bg-black/70 text-white"
                     >
-                      <BrandIcon src="/icons/ellipsis.svg" alt="" />
-                    </Button>
+                      HD
+                    </Badge>
+                  ) : null}
+
+                  <div className="absolute inset-x-0 bottom-4 flex items-center justify-center gap-3">
                     <Button
                       type="button"
-                      variant={micEnabled ? "secondary" : "destructive"}
-                      size="icon"
-                      className="rounded-full"
-                      onClick={() => {
-                        void toggleMicrophone()
-                      }}
+                      aria-label={
+                        micEnabled ? "Mute microphone" : "Unmute microphone"
+                      }
+                      size="icon-lg"
+                      className={micEnabled ? mediaOn : mediaOff}
+                      onClick={toggleMicrophone}
                     >
                       <BrandIcon
                         src={
@@ -745,17 +766,16 @@ export function LiveKitVideoConference({
                             ? "/icons/microphone.svg"
                             : "/icons/microphone-slash.svg"
                         }
-                        alt=""
                       />
                     </Button>
                     <Button
                       type="button"
-                      variant={cameraEnabled ? "secondary" : "destructive"}
-                      size="icon"
-                      className="rounded-full"
-                      onClick={() => {
-                        void toggleCamera()
-                      }}
+                      aria-label={
+                        cameraEnabled ? "Turn camera off" : "Turn camera on"
+                      }
+                      size="icon-lg"
+                      className={cameraEnabled ? mediaOn : mediaOff}
+                      onClick={toggleCamera}
                     >
                       <BrandIcon
                         src={
@@ -763,16 +783,7 @@ export function LiveKitVideoConference({
                             ? "/icons/camera.svg"
                             : "/icons/video-slash.svg"
                         }
-                        alt=""
                       />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="icon"
-                      className="rounded-full"
-                    >
-                      <BrandIcon src="/icons/settings.svg" alt="" />
                     </Button>
                   </div>
                 </div>
@@ -782,6 +793,7 @@ export function LiveKitVideoConference({
                     <>
                       <DeviceSelect
                         value={audioDeviceId}
+                        disabled={!audioInputs.length}
                         onValueChange={setAudioDeviceId}
                         placeholder="Microphone"
                         iconSrc="/icons/microphone.svg"
@@ -797,6 +809,7 @@ export function LiveKitVideoConference({
                       </DeviceSelect>
                       <DeviceSelect
                         value={videoDeviceId}
+                        disabled={!videoInputs.length}
                         onValueChange={setVideoDeviceId}
                         placeholder="Camera"
                         iconSrc="/icons/camera.svg"
@@ -834,7 +847,7 @@ export function LiveKitVideoConference({
                       aria-label="Meeting code"
                       autoComplete="off"
                       className="h-12 w-full rounded-full border border-foreground/25 bg-background px-4 font-sans text-base tracking-normal text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-foreground/20 md:text-base"
-                      maxLength={120}
+                      maxLength={80}
                       placeholder="room-123"
                       value={roomName}
                       onChange={(event) => setRoomName(event.target.value)}
@@ -892,30 +905,24 @@ function LobbyPresence({
   return (
     <div className="mt-5 flex flex-wrap gap-2">
       {participants.map((participant) => (
-        <Badge key={participant.identity} variant="secondary">
-          {participant.name}
+        <Badge
+          key={participant.identity}
+          variant="secondary"
+          className="max-w-full"
+        >
+          <span className="truncate">{participant.name}</span>
         </Badge>
       ))}
     </div>
   )
 }
 
-function BrandIcon({
-  src,
-  alt,
-  className,
-}: {
-  src: string
-  alt: string
-  className?: string
-}) {
+function BrandIcon({ src }: { src: string }) {
   return (
-    <Image
-      src={src}
-      alt={alt}
-      width={20}
-      height={20}
-      className={cn("size-5 dark:invert", className)}
+    <span
+      aria-hidden="true"
+      className="size-5 shrink-0 bg-current"
+      style={{ mask: `url(${src}) center / contain no-repeat` }}
     />
   )
 }
@@ -937,8 +944,11 @@ function DeviceSelect({
 }) {
   return (
     <Select value={value} onValueChange={onValueChange} disabled={disabled}>
-      <SelectTrigger className="h-9 w-72 max-w-[calc(100vw-3rem)] rounded-full border bg-background">
-        <BrandIcon src={iconSrc} alt="" />
+      <SelectTrigger
+        aria-label={placeholder}
+        className="w-72 max-w-full disabled:opacity-100"
+      >
+        <BrandIcon src={iconSrc} />
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -959,11 +969,12 @@ function DeviceSelectShell({
     <button
       type="button"
       tabIndex={-1}
-      className="flex h-9 max-w-52 items-center justify-between gap-1.5 rounded-full border bg-background px-3 py-2 text-sm text-muted-foreground"
+      className="flex h-9 w-72 max-w-full items-center justify-between gap-1.5 rounded-full border border-foreground/25 bg-background px-3 py-2 text-sm text-muted-foreground"
       aria-hidden="true"
     >
-      <BrandIcon src={iconSrc} alt="" />
+      <BrandIcon src={iconSrc} />
       <span>{placeholder}</span>
+      <ChevronDownIcon className="size-4" />
     </button>
   )
 }
@@ -1002,7 +1013,7 @@ function ConnectedMeeting({
   audioDeviceId: string
   audioOutputDeviceId: string
   videoDeviceId: string
-  onCopyRoomUrl: () => void
+  onCopyRoomUrl: () => Promise<boolean>
   onLeaveRoom: () => void
   onTranslationLanguageChange: (language: string) => void
   onAudioDeviceChange: (deviceId: string) => void
@@ -1037,14 +1048,16 @@ function ConnectedMeeting({
       visualIndex: index,
     })),
   ]
-  const [openDeviceMenu, setOpenDeviceMenu] =
-    React.useState<DeviceMenuKind | null>(null)
-  const [quickTranslationMenuOpen, setQuickTranslationMenuOpen] =
-    React.useState(false)
-  const [translationSettingsOpen, setTranslationSettingsOpen] =
-    React.useState(false)
-  const translationPanelRef = React.useRef<HTMLDivElement | null>(null)
-  const translationTriggerRef = React.useRef<HTMLDivElement | null>(null)
+  const [copied, setCopied] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  const [openMenu, setOpenMenu] = React.useState<MeetingMenu | null>(null)
+  const translationSettingsOpen = openMenu === "translation"
   const [translationEnabled, setTranslationEnabled] = React.useState(false)
   const [captionsEnabled, setCaptionsEnabled] = React.useState(true)
   const [sourceTranscriptionEnabled, setSourceTranscriptionEnabled] =
@@ -1104,81 +1117,22 @@ function ConnectedMeeting({
     []
   )
 
-  function setDeviceMenuOpen(menu: DeviceMenuKind, open: boolean) {
-    if (open) {
-      setQuickTranslationMenuOpen(false)
-      setTranslationSettingsOpen(false)
-    }
-
-    setOpenDeviceMenu((current) =>
-      open ? menu : current === menu ? null : current
-    )
+  function setMenuOpen(menu: MeetingMenu, open: boolean) {
+    setOpenMenu((current) => (open ? menu : current === menu ? null : current))
   }
 
-  React.useEffect(() => {
-    if (!translationSettingsOpen) {
-      return
-    }
-
-    function targetIsWithinTranslationControls(target: EventTarget | null) {
-      if (!(target instanceof Node)) {
-        return false
-      }
-
-      if (
-        translationPanelRef.current?.contains(target) ||
-        translationTriggerRef.current?.contains(target)
-      ) {
-        return true
-      }
-
-      return (
-        target instanceof Element &&
-        target.closest('[data-slot="select-content"]') !== null
-      )
-    }
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!targetIsWithinTranslationControls(event.target)) {
-        setTranslationSettingsOpen(false)
-      }
-    }
-
-    function handleFocusIn(event: FocusEvent) {
-      if (!targetIsWithinTranslationControls(event.target)) {
-        setTranslationSettingsOpen(false)
-      }
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setTranslationSettingsOpen(false)
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown, true)
-    document.addEventListener("focusin", handleFocusIn, true)
-    document.addEventListener("keydown", handleKeyDown)
-
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown, true)
-      document.removeEventListener("focusin", handleFocusIn, true)
-      document.removeEventListener("keydown", handleKeyDown)
-    }
-  }, [translationSettingsOpen])
-
   return (
-    <section className="relative mx-[calc(50%-50vw)] flex h-[calc(100svh-4rem)] min-h-0 w-screen overflow-hidden bg-background text-foreground dark:bg-black dark:text-white">
+    <section className="flex min-h-0 flex-1 bg-background text-foreground">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           className={cn(
-            "grid min-h-0 flex-1 auto-rows-fr gap-3 p-4",
+            "grid min-h-0 flex-1 auto-rows-fr gap-3 overflow-auto p-3 md:p-4",
             getMeetingGridClassName(meetingParticipants.length)
           )}
         >
           {meetingParticipants.map((tile) => {
             const tileClassName = cn(
-              "bg-zinc-900 dark:bg-black",
+              "bg-zinc-900 text-white",
               getMeetingTileOrderClassName(tile.visualIndex),
               getMeetingTileClassName(
                 tile.visualIndex,
@@ -1220,49 +1174,65 @@ function ConnectedMeeting({
           })}
         </div>
 
-        <div className="shrink-0 px-6 pb-5">
-          <div className="grid items-center gap-4 md:grid-cols-[1fr_auto_1fr]">
-            <div className="flex justify-center md:col-start-1 md:justify-start">
+        <div className="shrink-0 px-3 pb-3 md:px-6 md:pb-5">
+          <div className="grid grid-cols-[1fr_auto] items-center gap-2 md:grid-cols-[1fr_auto_1fr]">
+            <div className="flex justify-start md:col-start-1 md:row-start-1">
               <QuickTranslationPicker
-                open={quickTranslationMenuOpen}
+                open={openMenu === "language"}
                 enabled={translationEnabled}
                 language={translationLanguage}
-                onOpenChange={(open) => {
-                  setQuickTranslationMenuOpen(open)
-                  if (open) {
-                    setOpenDeviceMenu(null)
-                    setTranslationSettingsOpen(false)
-                  }
-                }}
+                onOpenChange={(open) => setMenuOpen("language", open)}
                 onSelectLanguage={(language) => {
                   onTranslationLanguageChange(language)
                   setTranslationEnabled(true)
-                  setQuickTranslationMenuOpen(false)
                 }}
                 onSelectOff={() => {
                   setTranslationEnabled(false)
-                  setQuickTranslationMenuOpen(false)
                 }}
               />
             </div>
 
-            <div className="flex items-center justify-center gap-2 md:col-start-2">
-              <div ref={translationTriggerRef}>
-                <InCallIconButton
-                  ariaLabel={
-                    translationSettingsOpen
-                      ? "Close translation"
-                      : "Open translation"
+            <div className="col-span-2 row-start-1 flex items-center justify-center gap-2 md:col-span-1 md:col-start-2">
+              <Popover
+                open={translationSettingsOpen}
+                onOpenChange={(open) => setMenuOpen("translation", open)}
+              >
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={
+                      translationSettingsOpen
+                        ? "Close translation"
+                        : "Open translation"
+                    }
+                    className={cn(
+                      "grid size-11 place-items-center rounded-full",
+                      translationSettingsOpen || translationEnabled
+                        ? selectedCallButton
+                        : callButton
+                    )}
+                  >
+                    <BrandIcon src="/icons/ellipsis.svg" />
+                  </button>
+                </PopoverTrigger>
+                <TranslationPanel
+                  enabled={translationEnabled}
+                  language={translationLanguage}
+                  captionsEnabled={captionsEnabled}
+                  sourceTranscriptionEnabled={sourceTranscriptionEnabled}
+                  mix={translationMix}
+                  status={translationStatus}
+                  error={translationError}
+                  hasRemoteAudioTrack={hasRemoteAudioTrack}
+                  onCaptionsEnabledChange={setCaptionsEnabled}
+                  onEnabledChange={setTranslationEnabled}
+                  onLanguageChange={onTranslationLanguageChange}
+                  onMixChange={setTranslationMix}
+                  onSourceTranscriptionEnabledChange={
+                    setSourceTranscriptionEnabled
                   }
-                  selected={translationSettingsOpen || translationEnabled}
-                  onClick={() => {
-                    setOpenDeviceMenu(null)
-                    setTranslationSettingsOpen((current) => !current)
-                  }}
-                >
-                  <BrandIcon src="/icons/ellipsis.svg" alt="" />
-                </InCallIconButton>
-              </div>
+                />
+              </Popover>
               <InCallDeviceControl
                 active={micEnabled}
                 icon={
@@ -1272,19 +1242,17 @@ function ConnectedMeeting({
                         ? "/icons/microphone.svg"
                         : "/icons/microphone-slash.svg"
                     }
-                    alt=""
-                    className={cn(!micEnabled && "invert")}
                   />
                 }
                 audioLevel={localAudioLevel}
-                menuOpen={openDeviceMenu === "audio"}
+                menuOpen={openMenu === "audio"}
                 menuLabel="Audio devices"
                 toggleLabel={
                   micEnabled ? "Mute microphone" : "Unmute microphone"
                 }
-                onMenuOpenChange={(open) => setDeviceMenuOpen("audio", open)}
+                onMenuOpenChange={(open) => setMenuOpen("audio", open)}
                 onToggle={() => {
-                  setOpenDeviceMenu(null)
+                  setOpenMenu(null)
                   onToggleMicrophone()
                 }}
                 menu={
@@ -1335,18 +1303,16 @@ function ConnectedMeeting({
                         ? "/icons/camera.svg"
                         : "/icons/video-slash.svg"
                     }
-                    alt=""
-                    className={cn(!cameraEnabled && "invert")}
                   />
                 }
-                menuOpen={openDeviceMenu === "video"}
+                menuOpen={openMenu === "video"}
                 menuLabel="Camera devices"
                 toggleLabel={
                   cameraEnabled ? "Turn camera off" : "Turn camera on"
                 }
-                onMenuOpenChange={(open) => setDeviceMenuOpen("video", open)}
+                onMenuOpenChange={(open) => setMenuOpen("video", open)}
                 onToggle={() => {
-                  setOpenDeviceMenu(null)
+                  setOpenMenu(null)
                   onToggleCamera()
                 }}
                 menu={
@@ -1369,44 +1335,36 @@ function ConnectedMeeting({
               <button
                 type="button"
                 aria-label="Leave"
-                className="grid h-11 w-16 cursor-pointer place-items-center rounded-full bg-[#d84a38] text-white transition hover:bg-[#c23b2b]"
+                className={cn(
+                  "grid h-11 w-16 place-items-center rounded-full",
+                  mediaOff
+                )}
                 onClick={onLeaveRoom}
               >
                 <PhoneOffIcon className="size-5" />
               </button>
             </div>
 
-            <div className="flex justify-center gap-2 md:col-start-3 md:justify-end">
-              <InCallIconButton
-                ariaLabel="Copy room link"
-                onClick={onCopyRoomUrl}
+            <div className="flex justify-end md:col-start-3 md:row-start-1">
+              <button
+                type="button"
+                aria-label={copied ? "Room link copied" : "Copy room link"}
+                className={cn(
+                  "grid size-11 place-items-center rounded-full",
+                  callButton
+                )}
+                onClick={async () => setCopied(await onCopyRoomUrl())}
               >
-                <CopyIcon className="size-5" />
-              </InCallIconButton>
+                {copied ? (
+                  <CheckIcon className="size-5" />
+                ) : (
+                  <CopyIcon className="size-5" />
+                )}
+              </button>
             </div>
           </div>
-
-          {translationSettingsOpen ? (
-            <TranslationPanel
-              rootRef={translationPanelRef}
-              enabled={translationEnabled}
-              language={translationLanguage}
-              captionsEnabled={captionsEnabled}
-              sourceTranscriptionEnabled={sourceTranscriptionEnabled}
-              mix={translationMix}
-              status={translationStatus}
-              error={translationError}
-              disabled={!hasRemoteAudioTrack}
-              onCaptionsEnabledChange={setCaptionsEnabled}
-              onEnabledChange={setTranslationEnabled}
-              onLanguageChange={onTranslationLanguageChange}
-              onMixChange={setTranslationMix}
-              onSourceTranscriptionEnabledChange={setSourceTranscriptionEnabled}
-            />
-          ) : null}
         </div>
       </div>
-
     </section>
   )
 }
@@ -1539,6 +1497,7 @@ function TranslatedMeetingTile({
     language,
     sourceTranscriptionEnabled,
     noiseReductionEnabled: false,
+    audioOutputDeviceId,
     translatedVolume,
   })
   const participantId = tile.participant.identity
@@ -1589,12 +1548,12 @@ function TranslatedMeetingTile({
           : 1
       }
       sourceSubtitle={
-        captionsEnabled && sourceTranscriptionVisible
+        sourceTrack && captionsEnabled && sourceTranscriptionVisible
           ? translation.sourceSubtitle
           : ""
       }
       translatedSubtitle={
-        translationEnabled && captionsEnabled
+        sourceTrack && translationEnabled && captionsEnabled
           ? translation.translatedSubtitle
           : ""
       }
@@ -1631,7 +1590,9 @@ function MeetingTile({
   const audioPublication = participant.getTrackPublication(
     Track.Source.Microphone
   )
-  const videoTrack = videoPublication?.videoTrack
+  const videoTrack = videoPublication?.isMuted
+    ? null
+    : videoPublication?.videoTrack
   const audioTrack = audioPublication?.audioTrack
 
   React.useEffect(() => {
@@ -1654,12 +1615,11 @@ function MeetingTile({
     }
 
     audioTrack.attach(element)
-    element.volume = sourceVolume
 
     return () => {
       audioTrack.detach(element)
     }
-  }, [audioTrack, isLocal, sourceVolume])
+  }, [audioTrack, isLocal])
 
   React.useEffect(() => {
     if (audioRef.current) {
@@ -1668,9 +1628,7 @@ function MeetingTile({
   }, [sourceVolume])
 
   React.useEffect(() => {
-    const element = audioRef.current as
-      | (HTMLAudioElement & { setSinkId?: (sinkId: string) => Promise<void> })
-      | null
+    const element = audioRef.current
 
     if (!element?.setSinkId) {
       return
@@ -1682,9 +1640,8 @@ function MeetingTile({
   return (
     <div
       className={cn(
-        "relative grid min-h-0 overflow-hidden rounded-2xl ring-1 ring-border",
-        "shadow-[0_1px_0_rgba(255,255,255,0.5)_inset] dark:shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] dark:ring-white/10",
-        highlighted && "ring-2 ring-[#8ab4f8]",
+        "relative grid min-h-24 min-w-0 overflow-hidden rounded-2xl ring-1 ring-border",
+        highlighted && "ring-2 ring-primary",
         tileClassName
       )}
     >
@@ -1703,31 +1660,36 @@ function MeetingTile({
           </div>
         </div>
       )}
+      {/* biome-ignore lint/a11y/useMediaCaption: Live captions are rendered below from Realtime transcript events. */}
       {!isLocal ? <audio ref={audioRef} autoPlay /> : null}
       {translatedSubtitle || sourceSubtitle ? (
-        <div className="pointer-events-none absolute inset-x-5 bottom-14 flex flex-col items-center gap-1 text-center">
+        <div className="pointer-events-none absolute inset-x-5 bottom-14 flex flex-col items-center gap-1 text-center wrap-anywhere">
           {translatedSubtitle ? (
             <p className="max-w-3xl rounded-xl bg-black/70 px-3 py-2 text-base leading-snug font-medium text-white shadow-lg">
               {translatedSubtitle}
             </p>
           ) : null}
           {sourceSubtitle ? (
-            <p className="max-w-2xl rounded-lg bg-black/45 px-2.5 py-1.5 text-xs leading-snug font-medium text-white/85">
+            <p className="max-w-2xl rounded-lg bg-black/70 px-2.5 py-1.5 text-xs leading-snug font-medium text-white">
               {sourceSubtitle}
             </p>
           ) : null}
         </div>
       ) : null}
-      <div className="absolute start-4 bottom-4 flex items-center gap-2 text-sm font-medium text-white">
-        {audioPublication?.isMuted ? <VideoOffIcon className="size-4" /> : null}
-        <span className="drop-shadow">{label}</span>
+      <div className="absolute start-3 bottom-3 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg bg-black/65 px-2 py-1 text-sm font-medium text-white">
+        {!audioTrack || audioPublication?.isMuted ? (
+          <MicOffIcon
+            className="size-4 shrink-0"
+            aria-label="Microphone muted"
+          />
+        ) : null}
+        <span className="truncate">{label}</span>
       </div>
     </div>
   )
 }
 
 function TranslationPanel({
-  rootRef,
   enabled,
   language,
   captionsEnabled,
@@ -1735,14 +1697,13 @@ function TranslationPanel({
   mix,
   status,
   error,
-  disabled,
+  hasRemoteAudioTrack,
   onCaptionsEnabledChange,
   onEnabledChange,
   onLanguageChange,
   onMixChange,
   onSourceTranscriptionEnabledChange,
 }: {
-  rootRef?: React.Ref<HTMLDivElement>
   enabled: boolean
   language: string
   captionsEnabled: boolean
@@ -1750,7 +1711,7 @@ function TranslationPanel({
   mix: number
   status: "idle" | "connecting" | "connected" | "error"
   error: string | null
-  disabled: boolean
+  hasRemoteAudioTrack: boolean
   onCaptionsEnabledChange: (enabled: boolean) => void
   onEnabledChange: (enabled: boolean) => void
   onLanguageChange: (language: string) => void
@@ -1758,15 +1719,17 @@ function TranslationPanel({
   onSourceTranscriptionEnabledChange: (enabled: boolean) => void
 }) {
   return (
-    <div
-      ref={rootRef}
-      className="absolute bottom-20 left-1/2 z-20 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-4 rounded-2xl border border-border bg-background p-4 shadow-xl dark:border-white/15 dark:bg-black"
+    <PopoverContent
+      aria-label="Translation settings"
+      side="top"
+      sideOffset={10}
+      collisionPadding={menuPadding}
+      className="max-h-(--radix-popover-content-available-height) w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl"
     >
       <div className="flex items-center justify-between gap-4">
         <span className="text-sm font-medium">Translation</span>
         <Switch
           checked={enabled}
-          disabled={disabled}
           aria-label="Translation"
           onCheckedChange={onEnabledChange}
         />
@@ -1777,7 +1740,7 @@ function TranslationPanel({
         <OutputLanguageSelect
           value={language}
           disabled={enabled && status === "connecting"}
-          triggerClassName="h-9 w-44 rounded-full border bg-background"
+          triggerClassName="w-36 shrink-0 sm:w-44"
           onValueChange={onLanguageChange}
         />
       </label>
@@ -1785,9 +1748,7 @@ function TranslationPanel({
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-sm font-medium">
           <span>Audio mix</span>
-          <span className="text-muted-foreground dark:text-white/60">
-            {mix}%
-          </span>
+          <span className="text-muted-foreground">{mix}%</span>
         </div>
         <Slider
           value={[mix]}
@@ -1797,7 +1758,7 @@ function TranslationPanel({
           aria-label="Translated audio mix"
           onValueChange={(value) => onMixChange(value[0] ?? mix)}
         />
-        <div className="flex items-center justify-between text-xs font-medium text-muted-foreground dark:text-white/60">
+        <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
           <span>Original {100 - mix}%</span>
           <span>Translated {mix}%</span>
         </div>
@@ -1816,17 +1777,25 @@ function TranslationPanel({
         />
       </div>
 
+      {!hasRemoteAudioTrack && (enabled || sourceTranscriptionEnabled) ? (
+        <p role="status" className="text-muted-foreground">
+          Waiting for remote audio
+        </p>
+      ) : null}
+
       {status === "connecting" ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground dark:text-white/70">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner data-icon="inline-start" />
           <span>Connecting</span>
         </div>
       ) : null}
 
       {error ? (
-        <p className="text-sm font-medium text-destructive">{error}</p>
+        <p role="alert" className="font-medium wrap-anywhere text-destructive">
+          {error}
+        </p>
       ) : null}
-    </div>
+    </PopoverContent>
   )
 }
 
@@ -1893,7 +1862,7 @@ async function copyTextToClipboard(text: string) {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)
-      return
+      return true
     }
   } catch {
     // Fall back below for browser surfaces that block Clipboard API writes.
@@ -1909,9 +1878,9 @@ async function copyTextToClipboard(text: string) {
   textarea.select()
 
   try {
-    document.execCommand("copy")
+    return document.execCommand("copy")
   } catch {
-    return
+    return false
   } finally {
     textarea.remove()
   }
@@ -1927,7 +1896,7 @@ function TranslationSwitch({
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
-    <label className="flex items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-medium dark:bg-white/10">
+    <label className="flex items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-sm font-medium">
       <span>{label}</span>
       <Switch
         size="sm"
@@ -1961,13 +1930,11 @@ function QuickTranslationPicker({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Translation language"
+          aria-label={`Translation language, ${selectedLabel}`}
           aria-expanded={open}
           className={cn(
-            "flex h-11 max-w-[13rem] cursor-pointer items-center gap-2 rounded-full px-3 text-sm font-medium transition",
-            enabled
-              ? "bg-[#d2e3fc] text-[#174ea6] hover:bg-[#c2d7f8] dark:bg-[#8ab4f8] dark:text-[#111213] dark:hover:bg-[#a8c7fa]"
-              : "bg-muted text-foreground hover:bg-muted/80 dark:bg-black dark:text-white dark:ring-1 dark:ring-white/15 dark:hover:bg-black"
+            "flex h-11 max-w-[13rem] items-center gap-2 rounded-full px-3 text-sm font-medium",
+            enabled ? selectedCallButton : callButton
           )}
         >
           <LanguagesIcon className="size-4 shrink-0" />
@@ -1981,10 +1948,12 @@ function QuickTranslationPicker({
         </button>
       </PopoverTrigger>
       <PopoverContent
+        aria-label="Translation language"
         side="top"
         align="start"
         sideOffset={10}
-        className="max-h-[min(28rem,calc(100svh-7rem))] w-56 overflow-y-auto rounded-2xl bg-[#151515] p-1.5 text-white shadow-2xl ring-1 ring-white/10"
+        collisionPadding={menuPadding}
+        className="max-h-[min(28rem,var(--radix-popover-content-available-height))] w-56 overflow-y-auto rounded-2xl p-1.5"
       >
         <DeviceMenu
           sections={[
@@ -1992,18 +1961,18 @@ function QuickTranslationPicker({
               label: "Translation",
               emptyLabel: "No languages",
               options: [
-                ...TRANSLATION_LANGUAGES.map((option) => ({
-                  id: option.value,
-                  label: option.label,
-                  selected: enabled && option.value === language,
-                  onSelect: () => onSelectLanguage(option.value),
-                })),
                 {
                   id: "off",
                   label: "Off",
                   selected: !enabled,
                   onSelect: onSelectOff,
                 },
+                ...TRANSLATION_LANGUAGES.map((option) => ({
+                  id: option.value,
+                  label: option.label,
+                  selected: enabled && option.value === language,
+                  onSelect: () => onSelectLanguage(option.value),
+                })),
               ],
             },
           ]}
@@ -2038,10 +2007,8 @@ function InCallDeviceControl({
     <Popover open={menuOpen} onOpenChange={onMenuOpenChange}>
       <div
         className={cn(
-          "flex h-11 overflow-hidden rounded-full transition",
-          active
-            ? "bg-muted text-foreground dark:bg-black dark:text-white dark:ring-1 dark:ring-white/15"
-            : "bg-[#d84a38] text-white"
+          "flex h-11 overflow-hidden rounded-full",
+          active ? "bg-muted text-foreground" : "bg-red-700 text-white"
         )}
       >
         <button
@@ -2049,17 +2016,15 @@ function InCallDeviceControl({
           aria-label={toggleLabel}
           data-audio-active={audioLevel > 0}
           className={cn(
-            "relative grid size-11 cursor-pointer place-items-center overflow-hidden transition",
-            active
-              ? "hover:bg-muted/80 dark:hover:bg-white/10"
-              : "hover:bg-[#c23b2b]"
+            "relative grid size-11 place-items-center overflow-hidden rounded-s-full focus-visible:-outline-offset-2 focus-visible:outline-current",
+            active ? "hover:bg-accent" : "hover:bg-red-800"
           )}
           onClick={onToggle}
         >
           {active ? (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 bottom-0 bg-[#8ab4f8]/35 transition-transform duration-75 ease-out dark:bg-[#8ab4f8]/45"
+              className="pointer-events-none absolute inset-x-0 bottom-0 bg-primary/30 transition-transform duration-75 ease-out"
               style={{
                 height: "100%",
                 transform: `scaleY(${audioLevel})`,
@@ -2075,10 +2040,10 @@ function InCallDeviceControl({
             aria-label={menuLabel}
             aria-expanded={menuOpen}
             className={cn(
-              "grid h-11 w-9 cursor-pointer place-items-center border-s transition",
+              "grid h-11 w-9 place-items-center rounded-e-full border-s border-current/20 focus-visible:-outline-offset-2 focus-visible:outline-current",
               active
-                ? "border-foreground/10 hover:bg-muted/80 dark:border-white/10 dark:hover:bg-white/10"
-                : "border-white/15 hover:bg-[#c23b2b]"
+                ? "hover:bg-accent aria-expanded:bg-accent"
+                : "hover:bg-red-800 aria-expanded:bg-red-800"
             )}
           >
             <ChevronDownIcon
@@ -2091,10 +2056,12 @@ function InCallDeviceControl({
         </PopoverTrigger>
       </div>
       <PopoverContent
+        aria-label={menuLabel}
         side="top"
         align="center"
         sideOffset={10}
-        className="max-h-[min(24rem,calc(100svh-7rem))] w-64 overflow-y-auto rounded-2xl bg-[#151515] p-1.5 text-white shadow-2xl ring-1 ring-white/10"
+        collisionPadding={menuPadding}
+        className="max-h-[min(24rem,var(--radix-popover-content-available-height))] w-64 overflow-y-auto rounded-2xl p-1.5"
       >
         {menu}
       </PopoverContent>
@@ -2104,88 +2071,59 @@ function InCallDeviceControl({
 
 function DeviceMenu({ sections }: { sections: DeviceMenuSection[] }) {
   return (
-    <div role="menu" className="flex flex-col gap-1">
+    <div
+      role="menu"
+      className="flex flex-col gap-1"
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
+        event.preventDefault()
+        const items = Array.from(
+          event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            "button:enabled"
+          )
+        )
+        if (!(event.target instanceof HTMLButtonElement)) return
+        const index = items.indexOf(event.target)
+        const step = event.key === "ArrowDown" ? 1 : -1
+        items[(index + step + items.length) % items.length]?.focus()
+      }}
+    >
       {sections.map((section, sectionIndex) => (
         <React.Fragment key={section.label}>
           <div className="flex flex-col gap-1">
-            <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold text-white/45 uppercase">
+            <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold text-muted-foreground uppercase">
               {section.label}
             </div>
             {section.options.length > 0 ? (
               section.options.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={option.selected}
-                  disabled={option.disabled}
-                  className={cn(
-                    "flex h-10 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 text-left text-sm font-medium text-white/90 transition disabled:cursor-default disabled:opacity-50",
-                    option.selected
-                      ? "bg-white/10 text-white"
-                      : "hover:bg-white/10"
-                  )}
-                  onClick={option.onSelect}
-                >
-                  <span className="truncate">{option.label}</span>
-                  {option.selected ? (
-                    <CheckIcon className="size-4 shrink-0 text-white/60" />
-                  ) : null}
-                </button>
+                <PopoverClose asChild key={option.id}>
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={option.selected}
+                    disabled={option.disabled}
+                    className="flex h-10 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-accent focus-visible:-outline-offset-2 disabled:opacity-50 aria-checked:bg-muted aria-checked:hover:bg-accent"
+                    onClick={option.onSelect}
+                  >
+                    <span className="truncate">{option.label}</span>
+                    {option.selected ? (
+                      <CheckIcon className="size-4 shrink-0 text-primary" />
+                    ) : null}
+                  </button>
+                </PopoverClose>
               ))
             ) : (
-              <div className="flex h-10 items-center rounded-xl px-3 text-sm font-medium text-white/45">
+              <div className="flex h-10 items-center rounded-xl px-3 text-sm font-medium text-muted-foreground">
                 {section.emptyLabel}
               </div>
             )}
           </div>
           {sectionIndex < sections.length - 1 ? (
-            <Separator className="my-1 bg-white/10" />
+            <Separator className="my-1" />
           ) : null}
         </React.Fragment>
       ))}
     </div>
-  )
-}
-
-function InCallIconButton({
-  ariaLabel,
-  active = true,
-  selected = false,
-  unreadCount = 0,
-  onClick,
-  children,
-}: {
-  ariaLabel: string
-  active?: boolean
-  selected?: boolean
-  unreadCount?: number
-  onClick?: () => void
-  children: React.ReactNode
-}) {
-  const unreadLabel = unreadCount > 99 ? "99+" : `${unreadCount}`
-
-  return (
-    <button
-      type="button"
-      aria-label={ariaLabel}
-      className={cn(
-        "relative grid size-11 cursor-pointer place-items-center rounded-full transition",
-        selected
-          ? "bg-[#d2e3fc] text-[#174ea6] hover:bg-[#c2d7f8] dark:bg-[#8ab4f8] dark:text-[#111213] dark:hover:bg-[#a8c7fa]"
-          : active
-            ? "bg-muted text-foreground hover:bg-muted/80 dark:bg-black dark:text-white dark:ring-1 dark:ring-white/15 dark:hover:bg-black"
-            : "bg-[#d84a38] text-white hover:bg-[#c23b2b]"
-      )}
-      onClick={onClick}
-    >
-      {children}
-      {unreadCount > 0 ? (
-        <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-[#d84a38] px-1.5 text-[11px] leading-5 font-semibold text-white ring-2 ring-background dark:ring-black">
-          {unreadLabel}
-        </span>
-      ) : null}
-    </button>
   )
 }
 
@@ -2194,10 +2132,10 @@ function getInitial(label: string) {
 }
 
 function getParticipantAudioMediaStreamTrack(participant: Participant) {
-  const audioTrack =
-    participant.getTrackPublication(Track.Source.Microphone)?.audioTrack ?? null
-
-  return getAudioMediaStreamTrack(audioTrack)
+  return (
+    participant.getTrackPublication(Track.Source.Microphone)?.audioTrack
+      ?.mediaStreamTrack ?? null
+  )
 }
 
 function getAggregateTranslationStatus(
@@ -2249,17 +2187,6 @@ function areParticipantTranslationsEqual(
   )
 }
 
-function getAudioMediaStreamTrack(audioTrack: unknown) {
-  if (!audioTrack || typeof audioTrack !== "object") {
-    return null
-  }
-
-  const mediaStreamTrack = (audioTrack as { mediaStreamTrack?: unknown })
-    .mediaStreamTrack
-
-  return mediaStreamTrack instanceof MediaStreamTrack ? mediaStreamTrack : null
-}
-
 async function queryMediaPermission(name: MediaPermissionName) {
   if (!navigator.permissions?.query) {
     return null
@@ -2275,5 +2202,7 @@ async function queryMediaPermission(name: MediaPermissionName) {
 }
 
 function stopMediaStream(stream: MediaStream | null) {
-  stream?.getTracks().forEach((track) => track.stop())
+  for (const track of stream?.getTracks() ?? []) {
+    track.stop()
+  }
 }

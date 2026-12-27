@@ -123,6 +123,10 @@ def deploy(args):
     package = args.state.parent / "package"
     if package.exists():
         shutil.rmtree(package)
+    # Export the full dependency graph and select wheels for the Lambda runtime.
+    locked = subprocess.check_output(
+        ["uv", "export", "--project", str(ROOT), "--locked", "--no-emit-project"]
+    )
     subprocess.run(
         [
             "uv",
@@ -136,9 +140,12 @@ def deploy(args):
             "x86_64-manylinux2014",
             "--only-binary",
             ":all:",
+            "--no-deps",
+            "--require-hashes",
             "-r",
-            str(ROOT / "requirements.txt"),
+            "-",
         ],
+        input=locked,
         check=True,
     )
     archive = args.state.parent / "function.zip"

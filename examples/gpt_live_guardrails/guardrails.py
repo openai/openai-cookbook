@@ -161,12 +161,8 @@ def main(argv=None):
     except TrialError as exc:
         parser.exit(1, f"{exc}\n")
     except (ModuleNotFoundError, ImportError):
-        requirements = (
-            "requirements-mic.txt"
-            if args.devices or args.microphone
-            else "requirements.txt"
-        )
-        parser.exit(1, f"Check dependencies with uv pip install -r {requirements}\n")
+        group = " --group mic" if args.devices or args.microphone else ""
+        parser.exit(1, f"Sync dependencies with uv sync --locked{group}\n")
     except KeyboardInterrupt:
         parser.exit(130, "Stopped early. No result.\n")
     except Exception as exc:

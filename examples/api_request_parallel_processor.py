@@ -24,6 +24,7 @@ import time
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 import aiohttp
 import tiktoken
@@ -98,6 +99,13 @@ def positive_int(value: int) -> int:
     return value
 
 
+def as_input_batch(value) -> list:
+    """Treat a string or a flat list of token IDs as one input."""
+    if isinstance(value, list) and value and isinstance(value[0], (str, list)):
+        return value
+    return [value]
+
+
 def num_tokens_consumed_from_request(
     request_json: dict, api_endpoint: str, token_encoding_name: str
 ) -> int:
@@ -155,15 +163,12 @@ def num_tokens_consumed_from_request(
 
     if api_endpoint not in {"embeddings", "completions"}:
         raise ValueError("Unsupported API endpoint.")
-    value = request_json["input" if api_endpoint == "embeddings" else "prompt"]
-    if isinstance(value, list) and value and isinstance(value[0], (str, list)):
-        if not all(isinstance(v, type(value[0])) for v in value):
-            raise ValueError("Expected a homogeneous batch.")
-        size = len(value)
-        count = sum(tokens(item) for item in value)
-    else:
-        size = 1
-        count = tokens(value)
+    field = "input" if api_endpoint == "embeddings" else "prompt"
+    batch = as_input_batch(request_json[field])
+    if not all(isinstance(item, type(batch[0])) for item in batch):
+        raise ValueError("Expected a homogeneous batch.")
+    size = len(batch)
+    count = sum(tokens(item) for item in batch)
     if api_endpoint == "embeddings":
         return count
 
@@ -252,14 +257,27 @@ def retry_delay(headers, attempt: int) -> float:
     return random.uniform(0.5, 1) * 2 ** min(attempt, 5)  # noqa: S311 - retry jitter
 
 
-async def send(session, url, body, cost, budget, attempts):
+def is_expected_response(endpoint: str, body: dict, data: object) -> bool:
+    if not isinstance(data, dict) or "error" in data:
+        return False
+    items = data.get("data" if endpoint == "embeddings" else "choices")
+    if not isinstance(items, list) or not items:
+        return False
+    if endpoint == "embeddings" and len(items) != len(as_input_batch(body["input"])):
+        return False
+    return all(isinstance(item, dict) for item in items)
+
+
+async def send(session, url, body, cost, budget, attempts, api_headers):
     """Return a response object or sanitized errors in the original JSONL format."""
     errors = []
     for attempt in range(attempts):
         await budget.acquire(cost)
         status = data = None
         try:
-            async with session.post(url, json=body, allow_redirects=False) as response:
+            async with session.post(
+                url, json=body, headers=api_headers, allow_redirects=False
+            ) as response:
                 status = response.status
                 headers = response.headers
                 if status == 401:
@@ -283,14 +301,7 @@ async def send(session, url, body, cost, budget, attempts):
                 continue
 
         if 200 <= status < 300:
-            field = "data" if api_endpoint_from_url(url) == "embeddings" else "choices"
-            items = data.get(field) if isinstance(data, dict) else None
-            if (
-                isinstance(items, list)
-                and items
-                and all(isinstance(item, dict) for item in items)
-                and "error" not in data
-            ):
+            if is_expected_response(api_endpoint_from_url(url), body, data):
                 return data
             return [*errors, "Unexpected response."]
 
@@ -364,7 +375,7 @@ async def process_api_requests_from_file(
         try:
             for line, body, metadata, cost in jobs:
                 result = await send(
-                    session, request_url, body, cost, budget, max_attempts
+                    session, request_url, body, cost, budget, max_attempts, headers
                 )
                 if budget.stop_reason:
                     return
@@ -399,7 +410,12 @@ async def process_api_requests_from_file(
             return 0
 
         headers = request_headers(request_url, api_key)
-        async with aiohttp.ClientSession(headers=headers) as session:
+        # Honor HTTPS proxies without letting aiohttp load API credentials from .netrc.
+        proxy = getproxies().get("https")
+        if proxy and proxy_bypass(urlsplit(request_url).netloc):
+            proxy = None
+        # Session defaults can also reach CONNECT. Only attach keys to the API POST.
+        async with aiohttp.ClientSession(proxy=proxy) as session:
             # Exclusive creation protects the input, aliases and previous runs.
             with open(
                 save_filepath,

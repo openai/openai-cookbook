@@ -13,8 +13,9 @@ import wave
 from array import array
 from base64 import b64decode, b64encode
 from contextlib import closing
-from http.client import HTTPSConnection
 from io import BytesIO
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from helpers import ptv_request, validate_reading_transcript
 from recorded_audio import inspect_pcm
@@ -34,16 +35,24 @@ def _key(for_evaluation=False):
     return os.environ["OPENAI_API_KEY"]
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    """Never forward an authenticated API request to another URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _post(path, body, key, *, timeout=90):
-    with closing(HTTPSConnection("api.openai.com", timeout=timeout)) as connection:
-        connection.request("POST", path, json.dumps(body).encode(), {
-            "Authorization": f"Bearer {key}", "Content-Type": "application/json",
-        })
-        response = connection.getresponse()
-        if not 200 <= response.status < 300:
-            request_id = response.getheader("x-request-id") or "unavailable"
-            raise RuntimeError(f"{path} returned HTTP {response.status} (request ID {request_id}).")
-        return json.load(response)
+    request = Request("https://api.openai.com" + path, data=json.dumps(body).encode(), headers={
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+    })
+    try:
+        with build_opener(_NoRedirect).open(request, timeout=timeout) as response:
+            return json.load(response)
+    except HTTPError as error:
+        error.close()
+        request_id = error.headers.get("x-request-id") or "unavailable"
+        raise RuntimeError(f"{path} returned HTTP {error.code} (request ID {request_id}).") from None
 
 
 def create_voice(description: str, *, name: str, script_hint: str | None = None) -> str:
@@ -135,7 +144,7 @@ def live_websocket_client():
         import websocket
     except ImportError as error:
         raise RuntimeError(
-            "Install websocket-client with uv pip install -r requirements.txt "
+            "Install websocket-client with uv sync --locked "
             "in the voice tuning directory before a live run."
         ) from error
     if not callable(getattr(websocket, "create_connection", None)) or not hasattr(

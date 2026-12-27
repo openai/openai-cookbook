@@ -8,8 +8,8 @@ From the repository root, use [uv](https://docs.astral.sh/uv/) with Python 3.14.
 
 ```bash
 cd examples/partners/macro_evals_for_agentic_systems
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_macro.py -v
+uv run --no-env-file --python 3.14 --locked python evaluate.py
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_macro.py -v
 ```
 
 The first command prints JSON. Expect 8 runner errors, 992 graded traces, 539 orders with at least one failed check, and 273 distinct handoff signatures. Add `--ungraded` to ignore the saved labels. The report then ranks groups by volume and marks failure counts as `null`. Neither mode needs an API key.
@@ -26,7 +26,7 @@ uv run --no-env-file --project ../../../ci --locked ruff format --check .
 Set `OPENAI_API_KEY` in your shell and run the following command from this directory. It makes five billable requests for the packaged data. The client disables automatic retries. If a batch fails, the script stops. A new run repeats all batches and may incur additional charges.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py --live
+uv run --no-env-file --python 3.14 --locked python evaluate.py --live
 ```
 
 Only the counts and directed agent names from the verified synthetic archive become embedding inputs. The archive stays local. The [analysis](helpers/macro_eval_pipeline.py) restores duplicate signatures before clustering. Compare `population` and `unclustered` in both reports. All groups plus unassigned traces should account for every order with a trace. Use `embedding_tokens` to check reported usage. Cluster numbers and boundaries may differ.

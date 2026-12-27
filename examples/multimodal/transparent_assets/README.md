@@ -8,10 +8,10 @@ Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a browser. Keep this folde
 
 ```bash
 cd examples/multimodal/transparent_assets
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python assets.py
+uv run --no-env-file --python 3.14 --locked python assets.py
 ```
 
-The first run installs [the dependencies](requirements.txt). After setup, the default command uses only the bundled files. It ignores `RUN_IMAGE_GENERATION` and needs no API key. Open the printed `index.html` path in your browser.
+The first run installs [the dependencies](pyproject.toml). After setup, the default command uses only the bundled files. It ignores `RUN_IMAGE_GENERATION` and needs no API key. Open the printed `index.html` path in your browser.
 
 Look for two garments with the same print and twelve pairs of images on cream and navy. Each pair uses one PNG. The percentage counts pixels with an alpha value of zero. [assets.py](assets.py) uses PyPNG to check the PNG structure, RGBA channels, dimensions and pixel opacity. [preview.html](preview.html) supplies the backgrounds and positions the print with CSS.
 
@@ -26,7 +26,7 @@ If a request, image check or save fails, inspect the output directory before ret
 The command below makes **four paid image requests** at high quality, one per name. For one request, keep only `merchandise-design` after `--generate`. See [prompts.py](prompts.py) or use `--help` for the full set of names.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python assets.py --generate botanical-oil quarterly-revenue-growth design-sticker merchandise-design
+uv run --no-env-file --python 3.14 --locked python assets.py --generate botanical-oil quarterly-revenue-growth design-sticker merchandise-design
 ```
 
 Open the new path. Check that exactly the chosen cards show the model name. The remaining cards say **Bundled**. Both shirts should use the print from the new folder. Check chart text against the fictional values in the prompt before sharing.
@@ -36,7 +36,7 @@ Open the new path. Check that exactly the chosen cards show the model name. The 
 Run these commands in this directory. Tests cover the bundled CLI, corrupt and opaque images, mock responses, credentials, interrupted writes and failures between requests. They make no paid calls.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_assets.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_assets.py -v
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```

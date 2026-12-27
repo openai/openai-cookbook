@@ -1,0 +1,20 @@
+[project]
+name = "cookbook-gpt-live-guardrails"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    # Python 3.11+. The offline walkthrough needs only the standard library.
+    "aiortc>=1.18.0,<2",
+    # PyAV 19 has no Python 3.11 wheels.
+    "av>=18.1.1,<19; python_version == \"3.11\"",
+    "av>=19.1.0,<20; python_version >= \"3.12\"",
+    "httpx>=0.29.0,<0.30",
+    "pyahocorasick>=2.3.1,<3",
+    "regex>=2026.12.23,<2027",
+    "websockets>=17.4,<18",
+]
+
+[dependency-groups]
+mic = [
+    "sounddevice>=0.5.6,<0.6",
+]

@@ -6,7 +6,9 @@
       "dom.iterable",
       "es2022"
     ],
-    "allowJs": true,
+    "allowJs": false,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,

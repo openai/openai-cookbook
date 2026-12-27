@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Voice Evals · RUN conversation</title>
+  <link rel="stylesheet" href="/src/viewer.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#timeline" aria-label="Voice Evals conversation viewer">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span>VOICE EVALS</span>
+      </a>
+      <div class="topbar-context"><span class="context-label">EVALUATION</span><span>RUN</span></div>
+      <span class="run-state" id="run-state">READY</span>
+    </header>
+
+    <main>
+      <section class="overview" aria-labelledby="scenario-heading">
+        <div class="overview-copy">
+          <h1 id="scenario-heading">Conversation timeline</h1>
+          <p class="scenario-id" id="scenario-id"></p>
+        </div>
+        <div class="overview-controls">
+          <label class="scenario-picker">SCENARIO
+            <select id="scenario-select" aria-label="Select scenario"></select>
+          </label>
+          <span class="result-pill" id="scenario-status"></span>
+        </div>
+      </section>
+
+      <section class="timeline-panel" id="timeline" data-timeline aria-label="Conversation audio timeline">
+        <div class="timeline-toolbar">
+          <div class="transport">
+            <button class="play-button" id="play-button" type="button" aria-label="Play conversation">
+              <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg>
+              <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+            </button>
+            <span class="time-readout">
+              <span id="current-time">0:00</span><span>/</span><span id="duration">0:00</span>
+            </span>
+          </div>
+          <div class="timeline-legend">
+            <span><i class="legend-dot caller"></i>Caller</span>
+            <span><i class="legend-dot assistant"></i>Agent</span>
+            <span><i class="legend-dot overlap"></i>Overlap</span>
+          </div>
+          <button class="speed-button" id="speed-button" type="button" aria-label="Playback speed">1×</button>
+        </div>
+
+        <div class="timeline-stage" id="timeline-stage" tabindex="0" aria-label="Seek conversation timeline">
+          <div class="time-ruler" id="time-ruler"></div>
+          <div class="track" data-track="caller">
+            <div class="track-label"><span>CALLER</span><small>Left channel</small></div>
+            <div class="track-canvas" id="caller-track"></div>
+          </div>
+          <div class="track events-track" data-track="events">
+            <div class="track-label"><span>EVENTS</span><small>Delegations · tools</small></div>
+            <div class="track-canvas" id="events-track"></div>
+          </div>
+          <div class="track" data-track="assistant">
+            <div class="track-label"><span>AGENT</span><small>Right channel</small></div>
+            <div class="track-canvas" id="assistant-track"></div>
+          </div>
+          <div class="playhead" id="playhead" aria-hidden="true"><span></span></div>
+        </div>
+
+        <details class="overlap-details" id="overlap-details" hidden>
+          <summary id="overlap-summary"></summary>
+          <ol id="overlap-list"></ol>
+        </details>
+        <div class="timeline-footer"><span id="timeline-caption"></span><span id="tick-caption"></span></div>
+      </section>
+
+      <section class="analysis-layout">
+        <section class="transcript-panel" aria-labelledby="transcript-heading">
+          <div class="section-heading">
+            <div><h2 id="transcript-heading">Conversation</h2></div>
+            <span id="turn-count"></span>
+          </div>
+          <p class="activity-note">Backend activity grouped by speech timing; event timestamps are unchanged.</p>
+          <ol class="transcript-list" id="transcript-list"></ol>
+        </section>
+
+        <aside class="evidence-panel" aria-labelledby="evidence-heading">
+          <div class="section-heading">
+            <div><h2 id="evidence-heading">Signals</h2></div>
+          </div>
+          <div class="architecture-block"><span id="interaction-mode"></span><p id="interaction-explanation"></p></div>
+          <div id="metric-list"></div>
+          <div class="tool-block"><h3>Tool activity</h3><div id="tool-list"></div></div>
+          <div class="outcome-block"><h3>Outcome</h3><p id="outcome-message"></p></div>
+        </aside>
+      </section>
+    </main>
+  </div>
+  <audio id="conversation-audio" preload="metadata"></audio>
+  <script id="viewer-data" type="application/json"></script>
+  <script type="module" src="/src/viewer.ts"></script>
+</body>
+</html>

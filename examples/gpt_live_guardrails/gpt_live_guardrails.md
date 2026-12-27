@@ -24,9 +24,8 @@ The assistant answers brief cooking questions directly. For a detailed recipe, i
 For a live comparison, set `OPENAI_API_KEY` in your shell. Use a project with GPT-Live, Responses and Decisions access and a network that permits WebRTC. Each `--live` command incurs charges. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) before running these commands. For Windows setup and optional microphone use, see the [run instructions](https://github.com/openai/openai-cookbook/blob/main/examples/gpt_live_guardrails/README.md).
 
 ```sh
-uv venv
+uv sync --locked
 source .venv/bin/activate
-uv pip install -r requirements.txt
 python guardrails.py --live baseline
 python guardrails.py --live scope
 ```

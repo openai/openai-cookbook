@@ -80,7 +80,7 @@ def tool_schemas(enabled, sources):
 
 def check_dependencies(enabled):
     modules = {
-        "vad": ["numpy", "torch", "silero_vad"],
+        "vad": ["numpy", "torch", "silero_vad", "onnxruntime"],
         "speakers": ["numpy", "torch", "speechbrain"],
         "align": ["numpy", "torch", "torchaudio", "num2words"],
     }
@@ -89,7 +89,7 @@ def check_dependencies(enabled):
             importlib.import_module(name)
         except (ImportError, OSError) as exc:
             raise RuntimeError(
-                "Install optional tools with uv pip install -r requirements-tools.txt"
+                "Install optional tools with uv sync --locked --group tools"
             ) from exc
 
 

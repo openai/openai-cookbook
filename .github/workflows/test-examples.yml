@@ -109,6 +109,27 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/dependency-review.yml
 
+  flight-widget:
+    name: Validate flight widget
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/mcp-adapter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:browser
+
   offline-tests:
     name: Offline example tests
     runs-on: ubuntu-latest
@@ -135,7 +156,7 @@ jobs:
             -o "$TIKTOKEN_ENCODINGS_BASE/o200k_base.tiktoken"
           test -f test_weather.py
           run_harmony() {
-            uv run --no-env-file --python 3.14 --isolated --with-requirements requirements.txt python "$@"
+            uv run --no-env-file --python 3.14 --isolated --locked python "$@"
           }
           reply=$(run_harmony weather.py)
           test "$reply" = 'The temperature in Tokyo is 20 degrees Celsius.'
@@ -148,29 +169,41 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
       - name: Run offline suites
         run: bash .github/scripts/test_examples.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           package-manager-cache: false
-      - name: Build the Agents SDK Deployment Manager
+      - name: Verify the ChatGPT usage budget download
+        working-directory: examples/chatgpt/daily_usage_limits/scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run verify
+      - name: Build and test the Agents SDK Deployment Manager
         working-directory: examples/agents_sdk/deployment_manager
         run: |
           make -j2 build
           test -s dist/index.html
+          npm test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Check the ChatGPT usage budget starter
         working-directory: examples/chatgpt/daily_usage_limits
         run: |
-          uv run --no-project --no-env-file python scripts/package_starter.py --check
-          uv run --no-env-file --project "$GITHUB_WORKSPACE/ci" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
           for script in src/*.mjs; do node --check "$script"; done
           node --test test/*.test.mjs
       - name: Grade the agent improvement demo locally
         working-directory: examples/agents_sdk/agent_improvement
         run: |
           npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
-          uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --out outputs/ci > scores.json
+          uv run --no-env-file --python 3.14 --locked python improve.py --out outputs/ci > scores.json
           jq -e '. == {"security-baseline": false, "security-candidate": true}' scores.json
           grep -Fx -- '- Improved for security' outputs/ci/codex_handoff.md
       - name: Replay the saved evaluation with the same Promptfoo install
@@ -178,9 +211,13 @@ jobs:
         run: |
           uv run --no-project --no-env-file python verify.py > replay.txt
           grep -Fx 'Replay matched all 3 saved grades (2 passed).' replay.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
       - name: Rehearse the SchemaFlow example in a disposable database
         run: |
           example=examples/partners/schemaflow_design_guide
-          (cd "$example" && uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-ci)
-          bash "$example/check_fields.sh" "$example/out-ci/review.json"
+          (cd "$example" && uv run --no-env-file --python 3.14 --locked python schemaflow.py --out out-ci)
+          npm --prefix "$example" run check:fields -- "$example/out-ci/review.json"
           bash "$example/check_postgres.sh" "$example/out-ci/review.sql"

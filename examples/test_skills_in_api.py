@@ -15,6 +15,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 from zipfile import ZipFile
 
+import pandas as pd
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from csv_insights_skill import demo, run  # noqa: E402
 
@@ -28,6 +30,11 @@ class CsvSkillTests(unittest.TestCase):
         path = self.root / "input.csv"
         path.write_bytes(data)
         run.main(["--input", str(path), "--outdir", str(self.output)])
+
+    def read_summary(self):
+        report = (self.output / "report.md").read_text(encoding="utf-8")
+        table = report.split("```text\n")[1].split("```")[0]
+        return pd.read_csv(io.StringIO(table), sep=r"\s+", index_col=0)
 
     def test_bundled_input(self):
         self.run_skill((demo.ROOT / "assets/example.csv").read_bytes())
@@ -57,12 +64,75 @@ class CsvSkillTests(unittest.TestCase):
         self.run_skill(b"quantity,price\n,12\n,15\n")
         self.assertTrue((self.output / "histogram.txt").is_file())
 
+    def test_histogram_skips_infinite_values_and_columns(self):
+        self.run_skill(b"quantity,price\ninf,12\n-inf,inf\n,18\n")
+        report = (self.output / "report.md").read_text(encoding="utf-8")
+        self.assertIn("Infinite values are excluded", report)
+        self.assertIn("- `quantity`: 1", report)
+        self.assertNotIn("- `price`:", report)
+        summary = self.read_summary()
+        self.assertEqual(summary.loc["count", "quantity"], 0)
+        self.assertEqual(summary.loc["count", "price"], 2)
+        self.assertEqual(summary.loc["mean", "price"], 15)
+        self.assertEqual(
+            (self.output / "histogram.txt").read_text().splitlines(),
+            ["price", "12 | # (1)", "18 | # (1)"],
+        )
+
+    def test_histogram_keeps_first_column_with_finite_values(self):
+        self.run_skill(b"quantity,price\n0,12\n-inf,inf\n4,18\n")
+        self.assertEqual(
+            (self.output / "histogram.txt").read_text().splitlines(),
+            ["quantity", "0 | # (1)", "4 | # (1)"],
+        )
+
+    def test_no_histogram_without_finite_values(self):
+        self.run_skill(b"quantity,category\ninf,books\n-inf,games\n")
+        self.assertTrue((self.output / "report.md").is_file())
+        self.assertFalse((self.output / "histogram.txt").exists())
+
     def test_groups_more_than_ten_values(self):
-        self.run_skill(b"quantity\n" + b"".join(f"{i}\n".encode() for i in range(11)))
+        rows = b"".join(f"{i}\n".encode() for i in range(11))
+        self.run_skill(b"quantity\ninf\n-inf\n" + rows)
         lines = (self.output / "histogram.txt").read_text().splitlines()
         self.assertEqual(len(lines), 11)
         self.assertEqual(
             sum(int(line.rsplit("(", 1)[1][:-1]) for line in lines[1:]), 11
+        )
+
+    def test_bins_adjacent_timestamps_after_infinite_column(self):
+        start = 10**18
+        rows = "".join(f"inf,{start + i}\n" for i in range(11))
+        self.run_skill(f"quantity,ts_ns\n{rows}".encode())
+        lines = (self.output / "histogram.txt").read_text().splitlines()
+        self.assertEqual(lines[0], "ts_ns")
+        self.assertEqual(lines[1], f"[{start}, {start + 1}] | ## (2)")
+        self.assertEqual(
+            lines[2:],
+            [f"[{n}, {n}] | # (1)" for n in range(start + 2, start + 11)],
+        )
+        self.assertAlmostEqual(
+            self.read_summary().loc["std", "ts_ns"], 11**0.5, places=6
+        )
+
+    def test_bins_across_signed_integer_limits(self):
+        minimum = -(2**63)
+        maximum = 2**63 - 1
+        values = [minimum, *range(-4, 5), maximum]
+        self.run_skill(("x\n" + "".join(f"{n}\n" for n in values)).encode())
+        lines = (self.output / "histogram.txt").read_text().splitlines()
+        self.assertEqual(
+            [int(line.rsplit("(", 1)[1][:-1]) for line in lines[1:]],
+            [1, 0, 0, 0, 4, 5, 0, 0, 0, 1],
+        )
+        self.assertAlmostEqual(self.read_summary().loc["mean", "x"], -1 / 11, places=6)
+
+    def test_keeps_ten_large_integers_exact(self):
+        values = range(2**64 - 10, 2**64)
+        self.run_skill(("id\n" + "".join(f"{n}\n" for n in values)).encode())
+        self.assertEqual(
+            (self.output / "histogram.txt").read_text().splitlines(),
+            ["id", *(f"{n} | # (1)" for n in values)],
         )
 
     def test_exact_bundle(self):

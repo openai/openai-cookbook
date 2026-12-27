@@ -1,3 +1,4 @@
+import csv
 import json
 import sys
 from pathlib import Path
@@ -9,14 +10,13 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from run_harness.run_realtime_evals import compute_summary, load_simulation
 from shared.result_types import (
     EvalErrorInfo,
     ExpectedToolCall,
-    NumericMetricSummary,
     OutputTokenUsage,
     ResultLatencies,
     RunEvalRunConfig,
-    RunEvalRunSummary,
     RunTurnArtifactPaths,
     RunTurnResult,
     ToolCallGrade,
@@ -75,6 +75,73 @@ def run_index(tmp_path: Path) -> Path:
 
 def test_validate_input_accepts_valid_run_bundle(run_index: Path) -> None:
     validate_input("run", run_index)
+
+
+def test_grader_ids_can_repeat_across_simulations(run_index: Path) -> None:
+    path = run_index.with_name("sim_demo.json")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    case["simulation_id"] = "other"
+    case["graders"] = {"trace_level": case["graders"]["turn_level"]}
+    path.with_name("other.json").write_text(json.dumps(case), encoding="utf-8")
+    with run_index.open("a", encoding="utf-8") as index:
+        index.write("other,other.json\n")
+
+    validate_input("run", run_index)
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ("turn_level", "turn_level"),
+        ("trace_level", "trace_level"),
+        ("turn_level", "trace_level"),
+    ],
+)
+def test_reject_duplicate_grader_ids(run_index: Path, first: str, second: str) -> None:
+    path = run_index.with_name("sim_demo.json")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    graders = case["graders"]
+    grader_id = graders[first][0]["id"]
+    graders[second].append({"id": grader_id, "criteria": "Check accuracy."})
+    path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Duplicate grader ID") as error:
+        validate_input("run", run_index)
+    message = str(error.value)
+    assert str(path) in message and grader_id in message
+    assert f"graders.{first}[1]" in message
+    assert f"graders.{second}[2]" in message
+
+
+@pytest.mark.parametrize(
+    "level,grader,default_id",
+    [
+        ("turn_level", {}, "turn_grader"),
+        ("trace_level", {"type": "  "}, "trace_grader"),
+        ("turn_level", {"type": " tool_call "}, "tool_call"),
+        ("turn_level", {"type": "tool_call_args"}, "tool_call_args"),
+    ],
+)
+def test_runner_checks_default_grader_ids(
+    tmp_path: Path, level: str, grader: dict, default_id: str
+) -> None:
+    path = tmp_path / "case.json"
+    graders = {"turn_level": [{"id": default_id}], "trace_level": []}
+    graders[level].append(grader)
+    path.write_text(json.dumps({"graders": graders}), encoding="utf-8")
+    with pytest.raises(ValueError, match=f"Duplicate grader ID.*{default_id}"):
+        load_simulation(path)
+
+
+def test_only_the_runner_supplies_missing_grader_ids(run_index: Path) -> None:
+    path = run_index.with_name("sim_demo.json")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    del case["graders"]["turn_level"][0]["id"]
+    path.write_text(json.dumps(case), encoding="utf-8")
+    simulation = load_simulation(path)
+    assert simulation["graders"]["turn_level"][0]["id"] == "turn_grader"
+    with pytest.raises(ValueError, match="id.*non-empty string"):
+        validate_input("run", run_index)
 
 
 @pytest.mark.parametrize("harness", ["crawl", "walk", "run"])
@@ -211,7 +278,8 @@ def test_validate_input_rejects_walk_audio_with_wrong_format(tmp_path: Path) -> 
         validate_input("walk", dataset_path)
 
 
-def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
+@pytest.fixture
+def run_report(tmp_path: Path) -> Path:
     run_dir = tmp_path / "run_harness" / "results" / "demo_run"
     user_audio_path = run_dir / "audio" / "sim_1" / "turn_01_user.wav"
     assistant_audio_path = run_dir / "audio" / "sim_1" / "turn_01_assistant.wav"
@@ -249,13 +317,15 @@ def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
     )
     row.set_grader_result("instruction_following", 1, "ok")
 
-    pd.DataFrame([row.to_csv_row()]).to_csv(run_dir / "results.csv", index=False)
+    first = row.to_csv_row()
+    results = pd.DataFrame([first, {**first, "turn_index": 2}])
+    results["trace_grade"] = [None, 0]
+    results["unscored_grade"] = None
+    results.to_csv(run_dir / "results.csv", index=False)
 
-    summary = RunEvalRunSummary(
-        total_rows=1,
-        failed_simulations=0,
-        grade_means={"instruction_following_grade_mean": 1.0},
-        config=RunEvalRunConfig(
+    summary = compute_summary(
+        results,
+        RunEvalRunConfig(
             run_name="demo_run",
             assistant_model_default="assistant-model",
             simulator_model_default="simulator-model",
@@ -266,15 +336,77 @@ def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
             real_time=False,
             data_csv=tmp_path / "run_harness" / "data" / "simulations.csv",
         ),
-        latency_response_done_ms=NumericMetricSummary(avg=250.0),
     )
-    summary_dict = summary.to_flat_summary()
+    assert summary.grade_means == {
+        "instruction_following_grade_mean": 1.0,
+        "trace_grade_mean": 0.0,
+    }
     (run_dir / "summary.json").write_text(
-        json.dumps(summary_dict, indent=2),
-        encoding="utf-8",
+        json.dumps(summary.to_flat_summary()), encoding="utf-8"
     )
+    return run_dir
 
-    validate_output("run", run_dir)
+
+def test_validate_output_accepts_unscored_grader(run_report: Path) -> None:
+    validate_output("run", run_report)
+
+
+@pytest.mark.parametrize(
+    "replacement", [{}, {"trace_grade_mean": None}, {"trace_grade_mean": ""}]
+)
+def test_validate_output_requires_mean_for_zero(
+    run_report: Path, replacement: dict
+) -> None:
+    path = run_report / "summary.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    del summary["trace_grade_mean"]
+    path.write_text(json.dumps({**summary, **replacement}), encoding="utf-8")
+    with pytest.raises(ValueError, match="trace_grade_mean"):
+        validate_output("run", run_report)
+
+
+@pytest.mark.parametrize(
+    ("columns", "fields", "error"),
+    [
+        (["x_grade", "x_grade"], ["", "0"], "Duplicate column `x_grade`"),
+        (["x_grade"], [], "fields"),
+        (["x_grade"], ["", "0"], "fields"),
+        (["x_grade"], [" "], "x_grade_mean"),
+        (["x_grade"], ["NaN"], "x_grade_mean"),
+        (["x_grade"], ["\x000"], "x_grade_mean"),
+    ],
+)
+def test_validate_output_rejects_malformed_grades(
+    run_report: Path, columns: list[str], fields: list[str], error: str
+) -> None:
+    path = run_report / "results.csv"
+    with path.open(encoding="utf-8", newline="") as stream:
+        header, first, last = csv.reader(stream)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(header + columns)
+        writer.writerow(first + [""] * len(columns))
+        writer.writerow(last + fields)
+    with pytest.raises(ValueError, match=error):
+        validate_output("run", run_report)
+
+
+def test_validate_output_rejects_truncated_report(run_report: Path) -> None:
+    path = run_report / "results.csv"
+    header = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(header + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="total_rows"):
+        validate_output("run", run_report)
+
+
+def test_validate_output_accepts_long_multiline_text(run_report: Path) -> None:
+    path = run_report / "results.csv"
+    results = pd.read_csv(path, keep_default_na=False)
+    results["assistant_text"] = "hello,\n" * 20_000
+    results.to_csv(path, index=False)
+    limit = csv.field_size_limit()
+    validate_output("run", run_report)
+    assert csv.field_size_limit() == limit
 
 
 def test_validate_output_rejects_missing_run_grade_mean(tmp_path: Path) -> None:

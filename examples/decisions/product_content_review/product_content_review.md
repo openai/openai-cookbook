@@ -8,7 +8,9 @@ Use the [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
 
 ![Approved navy backpack with a single front pocket](images/backpack_reference.png)
 
-The [catalog and cases](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/cases.json) specify the product color, front pocket configuration, approved images, and allowed campaign changes. In [review.py](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/review.py), each request puts the reference image and the relevant record in the shared `input`. Each question includes the submitted image and one criterion in `instructions`.
+The [catalog and cases](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/cases.json) specify the product color, front pocket configuration, approved images, and allowed campaign changes. In [review.py](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/review.py), the shared `input` contains the relevant record and the approved reference image.
+
+For listings, the submitted photo follows the reference in `input`. Both questions judge the second image without attaching another copy to each question. For campaigns, each question includes the submitted creative in its `instructions` alongside the criterion to check.
 
 The model sees the approved reference separately from the submission. It never receives the case title or expected answers. For a listing, the two checks are `listing_color` and `listing_detail`. Each accepts three choices.
 
@@ -42,7 +44,7 @@ From a Cookbook checkout with [uv](https://docs.astral.sh/uv/) and Python 3.14, 
 
 ```bash
 cd examples/decisions/product_content_review
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py
+uv run --no-env-file --python 3.14 --locked python review.py
 ```
 
 Check the `source` field to confirm you're reading fixture results. Use these cases to assess both false alarms and missed issues.
@@ -66,7 +68,7 @@ The script recommends inspection if either answer indicates a mismatch. Otherwis
 Set `OPENAI_API_KEY` in your environment for a project with access to the Decisions API. The live command sends nine paid requests to `gpt-6-luna` using the bundled fictional records and [verified images](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/images/provenance.json). It creates no remote files to remove. Repeating the command makes another set of requests.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --live
+uv run --no-env-file --python 3.14 --locked python review.py --live
 ```
 
 Here's how the live branch sends a case. The `request` function builds the shared evidence and two named questions from the records and verified PNGs.

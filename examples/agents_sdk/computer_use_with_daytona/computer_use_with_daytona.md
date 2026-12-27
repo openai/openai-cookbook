@@ -18,7 +18,7 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, 
 
 ```bash
 cd examples/agents_sdk/computer_use_with_daytona
-uv run --python 3.12 --with-requirements requirements.txt register.py
+uv run --python 3.12 --locked register.py
 ```
 
 The preview reads the bundled HTML and fictional applicant and prints the shortcut translation. It never creates a desktop.
@@ -46,7 +46,7 @@ We also pin the sandbox snapshot and the server port here. The snapshot `daytona
 Set `DAYTONA_API_KEY` and `OPENAI_API_KEY` in your environment. The live run creates a billed sandbox, shares screenshots with the model and saves a video locally. Use only the supplied fictional data. Never put credentials or personal information into the form. Review the snapshot and network policy before running the example.
 
 ```bash
-uv run --python 3.12 --with-requirements requirements.txt register.py --live
+uv run --python 3.12 --locked register.py --live
 ```
 
 ## Serve the form inside the sandbox

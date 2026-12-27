@@ -39,6 +39,7 @@ class ThreadTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
         self.sessions.create = AsyncMock(return_value=self.session)
+        self.sessions.retrieve = AsyncMock(return_value=self.session)
         self.sessions.delete = AsyncMock()
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
@@ -53,7 +54,6 @@ class ThreadTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_reply_and_follow_up_reuse_one_session(self):
-        self.sessions.retrieve = AsyncMock(return_value=self.session)
         self.events.__aiter__.return_value = [
             SimpleNamespace(type="agent.session.turn.output_text.delta", delta="Hello"),
             SimpleNamespace(type="agent.session.turn.output_text.delta", delta="!"),
@@ -62,7 +62,8 @@ class ThreadTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.ask(), "Hello!")
         self.assertEqual(await self.ask(), "Hello!")
         self.sessions.create.assert_awaited_once()
-        self.sessions.retrieve.assert_awaited_once_with("session")
+        self.assertEqual(self.sessions.retrieve.await_count, 2)
+        self.sessions.retrieve.assert_awaited_with("session")
         self.executor.assert_called_once()
         handlers = self.sessions.stream.call_args.kwargs["tool_handlers"]
         self.bot.slack.conversations_history.return_value = {
@@ -80,7 +81,7 @@ class ThreadTests(unittest.IsolatedAsyncioTestCase):
         missing = agent.NotFoundError(
             "gone", response=MagicMock(status_code=404), body=None
         )
-        self.sessions.retrieve = AsyncMock(side_effect=missing)
+        self.sessions.retrieve.side_effect = [missing, self.session]
         self.events.__aiter__.return_value = [
             SimpleNamespace(type="agent.session.turn.output_text.done", text="new"),
             SimpleNamespace(type="agent.session.idle"),
@@ -119,6 +120,17 @@ class ThreadTests(unittest.IsolatedAsyncioTestCase):
         self.sessions.delete.assert_awaited_once_with("session")
         self.sessions.stream.assert_not_called()
         self.assertFalse(self.bot.sessions)
+
+    async def test_connection_timeout_removes_new_sandbox_and_session(self):
+        self.sessions.retrieve.side_effect = TimeoutError
+        with self.assertRaisesRegex(TimeoutError, "executor"):
+            await self.ask()
+        self.sessions.stream.assert_not_called()
+        self.sessions.delete.assert_awaited_once_with("session")
+        self.executor.return_value.remove.assert_called_once_with(force=True)
+        self.assertFalse(self.bot.sessions)
+        self.assertFalse(self.bot.sandboxes)
+        self.assertFalse(self.bot.expired_threads)
 
     async def test_expired_session_drops_partial_reply(self):
         self.events.__aiter__.return_value = [

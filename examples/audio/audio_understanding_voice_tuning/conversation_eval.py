@@ -7,8 +7,10 @@ review before a capture can enter the benchmark denominator.
 from __future__ import annotations
 
 import json
+import math
 import random
 import time
+import warnings
 import wave
 from base64 import b64decode, b64encode
 from contextlib import closing
@@ -424,13 +426,13 @@ def _object(properties):
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
 
-def assessment_schema():
+def _turn_schema():
     verdict = {"type": "string", "enum": list(CHECK_VERDICTS)}
     quality = {"type": "string", "enum": list(QUALITY_VERDICTS)}
     evidence = _object({"criterion": {"type": "string", "enum": list(CHECKS + QUALITY)}, "heard_phrase": {"type": ["string", "null"]},
                         "start_s": {"type": ["number", "null"], "minimum": 0},
                         "end_s": {"type": ["number", "null"], "minimum": 0}, "rationale": {"type": "string"}})
-    return _object({"turns": {"type": "array", "items": _object({
+    return _object({
         "turn_id": {"type": "string"},
         "input_valid": {"type": "string", "enum": ["yes", "no", "uncertain"]},
         "response_coverage": {"type": "string", "enum": ["complete", "incomplete", "uncertain"]},
@@ -438,7 +440,11 @@ def assessment_schema():
         "checks": _object({name: verdict for name in CHECKS}),
         "quality": _object({name: quality for name in QUALITY}),
         "evidence": {"type": "array", "items": evidence},
-    })}})
+    })
+
+
+def assessment_schema():
+    return _object({"turns": {"type": "array", "items": _turn_schema()}})
 
 
 def grade_conversation(folder, *, instructions, rubric, model, request_timeout=600):
@@ -501,14 +507,32 @@ Context (not proof of what was said):
     return result
 
 
+def _is_finite_number(value):
+    # JSON booleans are not numbers, even though bool subclasses int.
+    return type(value) is int or (isinstance(value, float) and math.isfinite(value))
+
+
 def validate_assessment(record, result):
+    if not isinstance(result, dict) or result.keys() != {"turns"} or not isinstance(result["turns"], list):
+        raise ValueError("Expected an assessment with a list of turns.")
     expected = record["case"]["turns"]
-    if [x["turn_id"] for x in result["turns"]] != [x["id"] for x in expected]:
-        raise ValueError("Evaluator omitted, duplicated or reordered turns.")
+    if len(result["turns"]) != len(expected):
+        raise ValueError("Evaluator returned the wrong number of turns.")
+    fields = _turn_schema()["properties"]
+    evidence_fields = fields["evidence"]["items"]["properties"]
     for spec, row in zip(expected, result["turns"], strict=True):
+        if not isinstance(row, dict) or row.keys() != fields.keys():
+            raise ValueError("Missing or unexpected assessment fields.")
+        if not isinstance(row["turn_id"], str) or row["turn_id"] != spec["id"]:
+            raise ValueError("Evaluator omitted, duplicated or reordered turns.")
+        for key in ("input_valid", "response_coverage"):
+            if row[key] not in fields[key]["enum"]:
+                raise ValueError(f"Invalid {key} verdict.")
+        if not isinstance(row["observed_language"], str) or not row["observed_language"].strip():
+            raise ValueError("Expected an observed language.")
         for group, names, allowed in (("checks", CHECKS, CHECK_VERDICTS),
                                       ("quality", QUALITY, QUALITY_VERDICTS)):
-            if set(row.get(group, {})) != set(names):
+            if not isinstance(row[group], dict) or set(row[group]) != set(names):
                 raise ValueError("Evaluator must return every selected rubric criterion.")
             if any(row[group][name] not in allowed for name in names):
                 raise ValueError("Unsupported verdict. Regrade under the categorical rubric, not a numeric conversion.")
@@ -520,24 +544,37 @@ def validate_assessment(record, result):
             raise ValueError("Required factual fidelity cannot be scored as non-applicable.")
         if row["checks"]["interaction"] == "not_applicable":
             raise ValueError("Interaction is required on every planned response.")
-        evidence_by_criterion = {}
-        for evidence in row["evidence"]:
-            criterion = evidence["criterion"]
-            if criterion not in CHECKS + QUALITY or not evidence["rationale"].strip():
-                raise ValueError("Evidence needs a selected criterion and a nonempty rationale.")
-            a, b = evidence["start_s"], evidence["end_s"]
-            if (a is None) != (b is None) or a is not None and (a < 0 or b < a):
-                raise ValueError("Invalid evidence span.")
-            evidence_by_criterion.setdefault(criterion, []).append(evidence)
-        for criterion in CHECKS + QUALITY:
-            items = evidence_by_criterion.get(criterion, [])
-            if not items:
-                raise ValueError("Every check and quality category needs evidence/rationale, including unknowns.")
-            label = row["checks" if criterion in CHECKS else "quality"][criterion]
-            if label in ("partial_pass", "fail") and not any(
-                item["start_s"] is not None for item in items
-            ):
-                raise ValueError("An observed failure or quality issue needs a timestamp for listening review.")
+        _validate_evidence(row, evidence_fields)
+
+
+def _validate_evidence(row, evidence_fields):
+    if not isinstance(row["evidence"], list):
+        raise ValueError("Expected a list of evidence.")
+    evidence_by_criterion = {}
+    for evidence in row["evidence"]:
+        if not isinstance(evidence, dict) or evidence.keys() != evidence_fields.keys():
+            raise ValueError("Missing or unexpected evidence fields.")
+        if evidence["heard_phrase"] is not None and not isinstance(evidence["heard_phrase"], str):
+            raise ValueError("Expected a heard phrase or null.")
+        criterion = evidence["criterion"]
+        rationale = evidence["rationale"]
+        if criterion not in CHECKS + QUALITY or not isinstance(rationale, str) or not rationale.strip():
+            raise ValueError("Evidence needs a selected criterion and a nonempty rationale.")
+        a, b = evidence["start_s"], evidence["end_s"]
+        if (a is not None or b is not None) and not (
+            _is_finite_number(a) and _is_finite_number(b) and 0 <= a <= b
+        ):
+            raise ValueError("Invalid evidence span.")
+        evidence_by_criterion.setdefault(criterion, []).append(evidence)
+    for criterion in CHECKS + QUALITY:
+        items = evidence_by_criterion.get(criterion, [])
+        if not items:
+            raise ValueError("Every check and quality category needs evidence/rationale, including unknowns.")
+        label = row["checks" if criterion in CHECKS else "quality"][criterion]
+        if label in ("partial_pass", "fail") and not any(
+            item["start_s"] is not None for item in items
+        ):
+            raise ValueError("An observed failure or quality issue needs a timestamp for listening review.")
 
 
 def benchmark(configs, suite, callers_folder, destination, *, repeats=2, split="development", seed=7):
@@ -677,14 +714,50 @@ def metric_rows(score):
     return rows
 
 
+def _grader_settings(request):
+    keys = ("model", "instructions", "rubric", "schema")
+    if not isinstance(request, dict) or not all(key in request for key in keys):
+        raise ValueError("Missing assessment settings.")
+    if (not isinstance(request["model"], str) or not isinstance(request["instructions"], str)
+            or not isinstance(request["schema"], dict) or not isinstance(request["rubric"], dict | None)):
+        raise ValueError("Invalid assessment settings.")
+    # Compare JSON values exactly, including booleans that Python equates to 0 or 1.
+    return json.dumps([request[key] for key in keys], sort_keys=True, allow_nan=False)
+
+
+def _latest_assessment(path, run, settings):
+    # Each regrade creates a timestamped directory before it writes either file.
+    for attempt in sorted(path.glob("assessment-*/"), reverse=True):
+        source = attempt / "request.json"
+        try:
+            request = json.loads(source.read_text(encoding="utf-8"))
+            if _grader_settings(request) != settings:
+                continue
+            source = attempt / "result.json"
+            result = json.loads(source.read_text(encoding="utf-8"))
+            validate_assessment(run, result)
+        except (OSError, ValueError, RecursionError) as error:
+            warnings.warn(
+                f"Skipping incomplete assessment {attempt.name} in {path.parent.name}/{path.name} "
+                f"({source.name}, {type(error).__name__}).",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+            continue
+        return result
+    return None
+
+
 def saved_scorecards(folder, *, model, rubric, instructions, phase=None):
     """Rebuild from the saved schedule, retaining missing runs and missing grades.
 
-    Use the latest valid assessment with EXACTLY matching evaluator/rubric/schema.
-    A changed grader requires a fresh comparison, not mixing historical scores.
+    Use the latest valid assessment with matching evaluator, instructions, rubric
+    and schema. Warn and skip broken attempts. Leave unmatched grades unknown.
     """
     folder = Path(folder)
     experiment = json.loads((folder / "experiment.json").read_text(encoding="utf-8"))
+    settings = _grader_settings({"model": model, "instructions": instructions,
+                                 "rubric": rubric, "schema": assessment_schema()})
     cases = {case["id"]: case for case in experiment["suite"]["cases"]}
     grouped = {i: [] for i in range(len(experiment["configs"]))}
     for job in experiment["schedule"]:
@@ -693,18 +766,7 @@ def saved_scorecards(folder, *, model, rubric, instructions, phase=None):
         assessment = None
         if (path / "run.json").exists():
             run = json.loads((path / "run.json").read_text(encoding="utf-8"))
-            for result_path in sorted(path.glob("assessment-*/result.json"), reverse=True):
-                request = json.loads(result_path.with_name("request.json").read_text(encoding="utf-8"))
-                if (request["model"] != model or request["rubric"] != rubric
-                        or request["instructions"] != instructions or request["schema"] != assessment_schema()):
-                    continue
-                result = json.loads(result_path.read_text(encoding="utf-8"))
-                try:
-                    validate_assessment(run, result)
-                except ValueError:
-                    continue
-                assessment = result
-                break
+            assessment = _latest_assessment(path, run, settings)
         grouped[job["config_index"]].append((run, assessment))
     return {experiment["configs"][i]["version"]: scorecard(records, phase=phase, rubric=rubric) for i, records in grouped.items()}
 

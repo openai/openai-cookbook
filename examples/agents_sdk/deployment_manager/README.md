@@ -147,6 +147,12 @@ the local process group or removes the container after verifying its ID
 and labels. Local processes have one second to exit after `SIGTERM` before
 the manager sends `SIGKILL` to any remaining group members.
 
+If Docker returns a build error, use the deployment ID from the CLI to open
+`state/deployments/<deployment-id>/build.log` on the manager host. Older
+`orchestrator.log` files in that directory are available only on the host.
+After an upgrade, restart a local process when you're ready to see new
+output in **Logs**. The manager writes that output to `deployment.log`.
+
 If cleanup fails, resolve the reported problem and use Stop before
 retrying Start. The manager keeps the deployment record until cleanup
 succeeds. Overlapping Start, Stop or Delete requests for the same port

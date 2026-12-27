@@ -11,7 +11,7 @@ from pydantic import (
     ValidationInfo,
     ValidatorFunctionWrapHandler,
     WrapValidator,
-    model_validator,
+    field_validator,
 )
 
 DEFAULT_APP_PORT = 8421
@@ -126,19 +126,17 @@ class Deployment(_PortRecord):
     started_at: str | None = None
     stopped_at: str | None = None
 
-    @model_validator(mode="before")
+    @field_validator("error", mode="before")
     @classmethod
-    def _read_legacy_error(cls, record: object, info: ValidationInfo) -> object:
-        if info.context is not _STORED_RECORD or not isinstance(record, dict):
-            return record
-        error = record.get("error")
-        if not isinstance(error, str) or error in DeploymentError:
-            return record
-        # Older Docker runners copied the same diagnostics into the log file.
-        record = {**record, "error": DeploymentError.CHANGE_FAILED}
-        if record.get("target") == "local-docker":
-            record["log_path"] = None
-        return record
+    def _read_legacy_error(cls, value: object, info: ValidationInfo) -> object:
+        # Older stores can contain raw exceptions and command output.
+        if (
+            info.context is _STORED_RECORD
+            and isinstance(value, str)
+            and value not in DeploymentError
+        ):
+            return DeploymentError.CHANGE_FAILED
+        return value
 
 
 class TimelineEvent(BaseModel):

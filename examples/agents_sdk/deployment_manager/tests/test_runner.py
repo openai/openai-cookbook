@@ -153,7 +153,7 @@ class StartupTests(unittest.TestCase):
 
     def test_silent_retry_preserves_history_without_reusing_old_errors(self):
         self.process()
-        path = runner._run_dir(self.root, self.dep) / "orchestrator.log"
+        path = runner._run_dir(self.root, self.dep) / runner.DEPLOYMENT_LOG
         path.write_text("old failure")
         with (
             patch.object(runner, "_terminate_group"),

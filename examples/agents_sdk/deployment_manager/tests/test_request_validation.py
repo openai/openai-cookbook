@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from app.models import Deployment, DeploymentError, Project
+from app.runner import DEPLOYMENT_LOG
 from app.store import Store
 
 
@@ -155,6 +156,23 @@ class RequestValidationTests(unittest.TestCase):
         self.assertEqual(self.client.get(url + "/logs").data, b"")
         self.assertEqual(log_path.read_text(), "private exception")
 
+    def test_interrupted_legacy_retry_cannot_expose_an_old_log(self):
+        deployment = self.register_container()
+        url = f"/api/deployments/{deployment.id}/logs"
+        path = self.root / "deployments" / deployment.id / "orchestrator.log"
+        path.parent.mkdir(parents=True)
+        path.write_text("private diagnostic")
+        deployment.status = "stopped"
+        deployment.log_path = str(path)
+        deployment.container_id = None
+        deployment.container_name = None
+        for target in ("local-docker", "local-process"):
+            with self.subTest(target=target):
+                deployment.target = target
+                self.store.upsert_deployment(deployment)
+                self.assertEqual(self.client.get(url).data, b"")
+        self.assertEqual(path.read_text(), "private diagnostic")
+
     def test_invalid_stored_ids_cannot_redirect_deployment_operations(self):
         deployment = self.create_docker_deployment()
         data = json.loads(self.store.path.read_text())
@@ -230,9 +248,7 @@ class RequestValidationTests(unittest.TestCase):
                 )
         run_dir = self.root / "deployments" / deployment["id"]
         self.assertEqual((run_dir / "build.log").read_text(), "private diagnostic")
-        self.assertNotIn(
-            "private diagnostic", (run_dir / "orchestrator.log").read_text()
-        )
+        self.assertNotIn("private diagnostic", (run_dir / DEPLOYMENT_LOG).read_text())
 
     def test_frontend_cannot_serve_manager_logs_or_state(self):
         dist = self.root / "dist"
@@ -375,7 +391,7 @@ class RequestValidationTests(unittest.TestCase):
         self.store.upsert_deployment(deployment)
         self.assertEqual(self.client.get(url).data, b"")
 
-        path = self.root / "deployments" / deployment.id / "orchestrator.log"
+        path = self.root / "deployments" / deployment.id / DEPLOYMENT_LOG
         path.parent.mkdir(parents=True)
         path.symlink_to(manager_log)
         deployment.log_path = str(path)
@@ -384,7 +400,7 @@ class RequestValidationTests(unittest.TestCase):
 
     def test_log_failures_never_return_unverified_output(self):
         deployment = self.register_container()
-        log_path = self.root / "deployments" / deployment.id / "orchestrator.log"
+        log_path = self.root / "deployments" / deployment.id / DEPLOYMENT_LOG
         log_path.parent.mkdir(parents=True)
         log_path.write_text("build log")
         deployment.log_path = str(log_path)

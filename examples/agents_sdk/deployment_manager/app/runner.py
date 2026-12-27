@@ -36,6 +36,9 @@ STARTUP_TIMEOUT = 30
 POLL_INTERVAL = 0.25
 STOP_GRACE = 1.0
 LOG_LIMIT = 12_000
+# Earlier runners could write manager diagnostics to orchestrator.log before
+# saving a failure. Keep those files local even when the record looks healthy.
+DEPLOYMENT_LOG = "deployment.log"
 # Keep the launcher until poll() can reap it, including on a later Stop request.
 _processes: dict[int, subprocess.Popen] = {}
 
@@ -331,7 +334,7 @@ def start_local_process(
     run_dir = _run_dir(state_root, deployment)
     data_dir = _data_dir(state_root, deployment)
     _seed_data_dir(project, data_dir)
-    log_path = run_dir / "orchestrator.log"
+    log_path = run_dir / DEPLOYMENT_LOG
     env = os.environ.copy()
     env.update(
         {
@@ -389,7 +392,7 @@ def start_local_docker(
     _seed_data_dir(project, data_dir)
     uploads_dir = data_dir / "uploads"
     uploads_dir.mkdir(parents=True, exist_ok=True)
-    log_path = run_dir / "orchestrator.log"
+    log_path = run_dir / DEPLOYMENT_LOG
     dockerfile_path = ensure_dockerfile(project)
     image_tag = _image_tag(project, deployment)
     container_name = _container_name(project, deployment)
@@ -597,7 +600,7 @@ def read_deployment_log(
     # path or a symlink must not redirect the fallback to manager files.
     if not deployment.log_path or not DEPLOYMENT_ID.fullmatch(deployment.id):
         return ""
-    relative = Path("deployments") / deployment.id / "orchestrator.log"
+    relative = Path("deployments") / deployment.id / DEPLOYMENT_LOG
     path = state_root / relative
     if Path(deployment.log_path) != path:
         return ""

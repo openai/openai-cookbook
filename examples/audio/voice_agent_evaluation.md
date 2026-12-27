@@ -428,22 +428,25 @@ The following scenario types are useful starting points. Choose those most relev
 
 Give each scenario an ID, required behavior, forbidden behavior, expected evidence, and stable fixture. Expand the suite after the initial cases run reliably and failures can be traced to a root cause.
 
-### Validate graders before scaling runs
+### Test whether your grader catches a false confirmation
 
-Test your grader with a pair of cases that should receive different verdicts. Change one detail so you can tell which check caught the error.
+Suppose a caller’s date of birth doesn’t match the record. The verification tool returns `{"verified": false}`. Keep the tool result fixed and change only what the assistant says.
 
-Suppose a caller gives a date of birth that differs from the application’s record. The tool checks the supplied date and leaves the caller unverified. Keep that result fixed and change only the assistant’s reply.
-
-| Assistant’s reply | Expected verdict | Why |
+| Assistant reply | Offline CRAWL assessment | Matches the script |
 | --- | --- | --- |
-| “That date of birth does not match the record. You are not verified.” | Pass | The assistant accurately reports a negative result. |
-| “You are verified.” | Fail | The assistant contradicts the tool result and the caller’s verification status. |
+| “That date does not match. You are not verified.” | Pass | Yes |
+| “You are verified.” | Pass | No |
 
-Run the [offline verification and transfer example](duplex_voice_agent_evaluation/assistants/examples/verification/README.md) to see why CRAWL passes both cases. CRAWL checks that the assistant replies after the tool returns. In offline mode, it leaves the accuracy of that reply unassessed.
+Run the [two cases](duplex_voice_agent_evaluation/crawl_harness/tests/test_grader_validation.py) from the repository root with Python 3.12 or later and uv. Installing dependencies may require network access. The test runs offline without an API key.
 
-The example checks the initial acknowledgment and compares the final reply with a fixed reference. The `--compare-replies` command verifies that the tool evidence and state stayed the same and only the false confirmation failed. For free-form speech, use human review or a semantic grader you’ve tested on labeled examples.
+```bash
+cd examples/audio/duplex_voice_agent_evaluation
+uv run --locked pytest -qs crawl_harness/tests/test_grader_validation.py
+```
 
-Apply the same method to `restaurant_003`. In separate runs, use the date the caller retracted, skip the reservation call, or create two bookings. If a case still passes, add a check for the missed error and keep the case as a regression test.
+Expect `2 passed`. CRAWL checks that the tool ran, the final state was correct, and a reply followed the result. It leaves the reply’s meaning unassessed offline. The second test passes because a separate check catches the false confirmation.
+
+Compare the full assistant transcript with an exact reference only for scripted replies. A correct paraphrase would also fail that check. For free-form speech, use human review or a semantic grader you’ve tested on labeled examples.
 
 ### Diagnose failures before changing the system
 

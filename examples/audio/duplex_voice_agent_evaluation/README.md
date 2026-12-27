@@ -884,22 +884,6 @@ assistants/
     memory.py                     conversation context and transcript history
 ```
 
-### Local application example
-
-To see how to use CRAWL with a different application, run the
-[offline verification and transfer example](assistants/examples/verification/README.md).
-It runs eight single-turn scenarios with two local tools. No API key is required.
-
-- [`VerificationResources`](assistants/examples/verification/resources.py)
-  provides the prompts, tool definitions, and transfer rules. Each scenario
-  gets a separate executor with a fictional date of birth.
-- [`VerificationTools`](assistants/examples/verification/application.py)
-  checks the date or simulates a transfer and records what changed.
-- [The launcher](assistants/examples/verification/__main__.py) saves CRAWL’s
-  `results.json`, then [checks the recorded actions and reply](assistants/examples/verification/checks.py).
-  It can exit with status 1 even when the report shows a pass. Use
-  `--compare-replies` to check that the false confirmation is the only failure.
-
 ### Responses-managed delegation
 
 Edit the shared voice prompt and the files under `assistants/responses/`,

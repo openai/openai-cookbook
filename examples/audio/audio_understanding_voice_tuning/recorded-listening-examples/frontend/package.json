@@ -1,0 +1,24 @@
+{
+  "name": "recorded-listening-examples",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "pretest": "npm run build",
+    "test": "uv run --no-env-file --locked --extra player node --test player.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-devanagari": "5.3.2"
+  }
+}

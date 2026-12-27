@@ -17,6 +17,22 @@ This checks the saved evidence using only the Python standard library. You need 
 
 To listen, open the [Hindi comparison](recorded-listening-examples/hindi.html), [Spanish comparison](recorded-spanish-voice-design/comparison.html) or [Arabic conversations](recorded-listening-examples/arabic.html) in a local browser. The Arabic group scores in the terminal come from a separate [coffee recommendation](fixtures/audio/arabic-recommendation-listening.wav) and [dialect request](fixtures/audio/arabic-dialect-pressure-listening.wav). The Hindi fixture includes the saved judgments but omits the original model identifiers.
 
+## Run the local listening app
+
+To switch between Hindi and Arabic in one browser window, use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 26. Run these commands from `examples/audio/audio_understanding_voice_tuning`. The standalone pages above still work without installing anything.
+
+```sh
+npm --prefix recorded-listening-examples/frontend ci --ignore-scripts
+npm --prefix recorded-listening-examples/frontend run build
+uv run --locked --extra player uvicorn server:app --app-dir recorded-listening-examples
+```
+
+Open <http://127.0.0.1:8000/>. Start a recording, then switch tabs to pause it. In Arabic, select a caller in the score table to switch recordings. FastAPI serves the Vite build and the four saved clips locally. Playback makes no model calls.
+
+For development, leave FastAPI running and run `npm --prefix recorded-listening-examples/frontend run dev` in a second terminal from the same directory. Open the URL Vite prints. If you changed the Uvicorn port, set `PLAYER_PORT` to that port before starting Vite.
+
+Run `npm --prefix recorded-listening-examples/frontend test` to type-check, build and test the app, standalone pages and guide embeds. The tests use an installed Google Chrome browser by default. Set `CHROME_PATH` to a Chromium executable to use it instead.
+
 ## Run one live trial
 
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create a virtual environment and install the live dependency from this directory.

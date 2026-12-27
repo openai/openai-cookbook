@@ -314,6 +314,8 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
   run_ruff check --select E4,E7,E9,F,B --target-version py311 .
   run_uv --isolated --no-project python -I -S voice_tuning.py
   run_uv --isolated --locked python -m unittest discover -s tests -v
+  npm --prefix recorded-listening-examples/frontend ci --ignore-scripts --no-audit --no-fund
+  npm --prefix recorded-listening-examples/frontend test
 )
 
 (

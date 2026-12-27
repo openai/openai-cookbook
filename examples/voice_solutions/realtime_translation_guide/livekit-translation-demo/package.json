@@ -10,7 +10,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "start": "next start",
     "test": "node --test test/*.test.mjs",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && node ./node_modules/typescript-compiler/bin/tsc --noEmit",
     "verify": "pnpm test && pnpm lint && pnpm typecheck"
   },
   "dependencies": {
@@ -43,6 +43,7 @@
     "prettier-plugin-tailwindcss": "^0.7.2",
     "tailwindcss": "^4.1.18",
     "typescript": "6.0.3",
+    "typescript-compiler": "npm:typescript@7.1.2",
     "typescript-eslint": "^8.76.0"
   },
   "packageManager": "pnpm@10.34.10",

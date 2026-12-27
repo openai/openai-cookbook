@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, HTMLAttributes, KeyboardEvent, MouseEvent, PointerEvent, WheelEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -22,35 +23,95 @@ import {
 } from "lucide-react";
 import openaiLogo from "./openai-logomark.svg";
 import {
+  type RunLink,
   errorLabel,
   eventStatus,
   findSessionByUrlState,
   runList,
   sessionTraceId,
   sessionUrlPatch,
-} from "./runList.js";
+} from "./runList.ts";
+import { apiJson, apiText, getContainers, getDeployment } from "./api.ts";
+import type {
+  ContainerInfo,
+  Deployment,
+  DeploymentDetail,
+  Project,
+  ProjectDocs,
+  SessionInfo,
+  TimelineEvent,
+} from "./api.ts";
 import "./styles.css";
 
-const views = ["apps", "traces", "logs", "system"];
-const viewSet = new Set(views);
+const views = ["apps", "traces", "logs", "system"] as const;
+type View = typeof views[number];
 const viewIcons = {
   apps: Rocket,
   traces: Activity,
   logs: FileText,
   system: Boxes,
 };
-const appTabs = ["overview", "runs", "logs", "system"];
+const appTabs = ["overview", "runs", "logs", "system"] as const;
+type AppTab = typeof appTabs[number] | "list";
 const traceRangeOptions = [
   { hours: "all", label: "All", param: "all" },
   { hours: 168, label: "7d", param: "7d" },
   { hours: 24, label: "1d", param: "1d" },
-];
+] as const;
+type RangeHours = typeof traceRangeOptions[number]["hours"];
 const sidebarCollapsedStorageKey = "deployment-manager.sidebar-collapsed";
 const themePreferenceStorageKey = "deployment-manager.theme-preference";
-const themePreferences = ["auto", "dark", "light"];
+const themePreferences = ["auto", "dark", "light"] as const;
+type ThemePreference = typeof themePreferences[number];
 const detailPaneDefaultWidth = 460;
 const detailPaneMinWidth = 320;
 const detailPaneMaxWidth = 860;
+
+interface UrlPatch extends RunLink {
+  view?: View;
+  appId?: string | null;
+  appTab?: AppTab | null;
+  tab?: string | null;
+  rangeHours?: RangeHours;
+  range?: string | null;
+}
+
+interface ViewOptions {
+  appTab?: AppTab;
+  loadViewData?: boolean;
+  urlPatch?: UrlPatch;
+  replace?: boolean;
+}
+
+interface AppSelection {
+  deployment: Deployment | null;
+  project: Project | null;
+}
+
+interface ManagerData {
+  projects: Project[];
+  deployments: Deployment[];
+  sessions: SessionInfo[];
+  containerCounts: Record<string, number | null>;
+}
+
+type AgentRow = ReturnType<typeof buildAgentRows>[number];
+type Detail = { title: string; text: string; format: "text" | "json" | "markdown" };
+
+interface TimelineData {
+  events: TimelineEvent[];
+}
+
+interface Timeline extends TimelineData {
+  id: string;
+  traceId: string;
+}
+
+interface TimelineRequest extends Pick<Timeline, "id" | "traceId"> {
+  eventId: string;
+  timeline: Promise<TimelineData>;
+  detail: Promise<DeploymentDetail> | null;
+}
 
 function initialView() {
   return readUrlState().view;
@@ -60,25 +121,25 @@ function initialAppTab() {
   return readUrlState().appTab;
 }
 
-function normalizeView(view) {
-  return viewSet.has(view) ? view : "apps";
+function normalizeView(view: string) {
+  return views.find((item) => item === view) ?? "apps";
 }
 
-function normalizeAppTab(tab) {
+function normalizeAppTab(tab: string) {
   if (tab === "traces" || tab === "runs") return "runs";
-  return appTabs.includes(tab) ? tab : "list";
+  return appTabs.find((item) => item === tab) ?? "list";
 }
 
-function tabUrlValue(tab) {
+function tabUrlValue(tab: AppTab) {
   return tab === "runs" ? "traces" : tab;
 }
 
-function rangeHoursFromParam(value) {
+function rangeHoursFromParam(value: string) {
   const option = traceRangeOptions.find((item) => item.param === value);
   return option?.hours || 24;
 }
 
-function rangeParamFromHours(hours) {
+function rangeParamFromHours(hours: RangeHours) {
   const option = traceRangeOptions.find((item) => item.hours === hours);
   return option?.param || "1d";
 }
@@ -86,9 +147,9 @@ function rangeParamFromHours(hours) {
 function readUrlState() {
   const url = new URL(window.location.href);
   const hasRunLink = url.searchParams.get("trace_id") || url.searchParams.get("session_id");
-  const view = !url.hash && hasRunLink ? "traces" : normalizeView(url.hash.replace("#", ""));
+  const view: View = !url.hash && hasRunLink ? "traces" : normalizeView(url.hash.replace("#", ""));
   const appId = url.searchParams.get("app_id") || "";
-  const appTab = view === "apps" ? normalizeAppTab(url.searchParams.get("tab") || (appId ? "overview" : "")) : "list";
+  const appTab: AppTab = view === "apps" ? normalizeAppTab(url.searchParams.get("tab") || (appId ? "overview" : "")) : "list";
   return {
     view,
     appTab,
@@ -100,7 +161,7 @@ function readUrlState() {
   };
 }
 
-function writeUrlState(patch, { replace = false } = {}) {
+function writeUrlState(patch: UrlPatch, { replace = false } = {}) {
   const url = new URL(window.location.href);
   if (patch.view) {
     url.hash = `#${normalizeView(patch.view)}`;
@@ -140,30 +201,30 @@ function initialSidebarCollapsed() {
   }
 }
 
-function initialThemePreference() {
+function initialThemePreference(): ThemePreference {
   try {
     const stored = window.localStorage.getItem(themePreferenceStorageKey);
-    return themePreferences.includes(stored) ? stored : "auto";
+    return themePreferences.find((item) => item === stored) ?? "auto";
   } catch {
     return "auto";
   }
 }
 
-function systemTheme() {
+function systemTheme(): "dark" | "light" {
   if (typeof window === "undefined" || !window.matchMedia) return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function resolveTheme(preference) {
+function resolveTheme(preference: ThemePreference) {
   return preference === "auto" ? systemTheme() : preference;
 }
 
-function nextThemePreference(preference) {
+function nextThemePreference(preference: ThemePreference) {
   const currentIndex = themePreferences.indexOf(preference);
   return themePreferences[(currentIndex + 1) % themePreferences.length] || "auto";
 }
 
-async function writeClipboardText(text) {
+async function writeClipboardText(text: string) {
   const textarea = document.createElement("textarea");
   textarea.value = text;
   textarea.setAttribute("readonly", "");
@@ -186,17 +247,22 @@ async function writeClipboardText(text) {
   return false;
 }
 
-function findDeploymentByAppId(deployments, appId) {
+function findDeploymentByAppId(deployments: Deployment[], appId: string) {
   if (!appId) return null;
   return deployments.find((item) => [item.id, item.name, item.project_id].filter(Boolean).includes(appId)) || null;
 }
 
-function findProjectByAppId(projects, appId) {
+function findProjectByAppId(projects: Project[], appId: string) {
   if (!appId) return null;
   return projects.find((item) => [item.id, item.name].filter(Boolean).includes(appId)) || null;
 }
 
-function appIdForSelection(selected, row, fallbackDeployment, fallbackProject) {
+function appIdForSelection(
+  selected: AppSelection,
+  row: AgentRow | null,
+  fallbackDeployment: Deployment | null,
+  fallbackProject: Project | null,
+) {
   return selected?.deployment?.id
     || row?.deployment?.id
     || selected?.project?.id
@@ -206,11 +272,11 @@ function appIdForSelection(selected, row, fallbackDeployment, fallbackProject) {
     || "";
 }
 
-function eventUrlId(event, index) {
+function eventUrlId(event: TimelineEvent, index: number) {
   return traceSpanId(event) || event?.id || eventKey(event, index);
 }
 
-function eventKeyFromUrlId(events, eventId) {
+function eventKeyFromUrlId(events: TimelineEvent[], eventId?: string) {
   if (!eventId) return null;
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index];
@@ -221,32 +287,19 @@ function eventKeyFromUrlId(events, eventId) {
   return null;
 }
 
-async function api(path, options = {}) {
-  const response = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || response.statusText);
-  }
-  const contentType = response.headers.get("content-type") || "";
-  return contentType.includes("application/json") ? response.json() : response.text();
-}
-
 function App() {
-  const [project, setProject] = useState(null);
-  const [projects, setProjects] = useState([]);
-  const [deployment, setDeployment] = useState(null);
-  const [deployments, setDeployments] = useState([]);
-  const [sessions, setSessions] = useState([]);
-  const [selectedSessionId, setSelectedSessionId] = useState(null);
-  const [runLink, setRunLink] = useState(readUrlState);
+  const [project, setProject] = useState<Project | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [deployment, setDeployment] = useState<Deployment | null>(null);
+  const [deployments, setDeployments] = useState<Deployment[]>([]);
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [runLink, setRunLink] = useState<RunLink | null>(readUrlState);
   const [errorsOnly, setErrorsOnly] = useState(false);
-  const [timeline, setTimeline] = useState(null);
-  const [containers, setContainers] = useState([]);
-  const [containerCounts, setContainerCounts] = useState({});
-  const [appDocs, setAppDocs] = useState(null);
+  const [timeline, setTimeline] = useState<Timeline | null>(null);
+  const [containers, setContainers] = useState<ContainerInfo[]>([]);
+  const [containerCounts, setContainerCounts] = useState<ManagerData["containerCounts"]>({});
+  const [appDocs, setAppDocs] = useState<ProjectDocs | null>(null);
   const [dockerfileText, setDockerfileText] = useState("");
   const [currentView, setCurrentView] = useState(initialView());
   const [currentAppTab, setCurrentAppTab] = useState(initialAppTab());
@@ -254,17 +307,22 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed());
   const [themePreference, setThemePreference] = useState(initialThemePreference());
   const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme(initialThemePreference()));
-  const [selectedEventKey, setSelectedEventKey] = useState(null);
+  const [selectedEventKey, setSelectedEventKey] = useState<string | null>(null);
   const [managerOnline, setManagerOnline] = useState(false);
   const [detailPaneWidth, setDetailPaneWidth] = useState(detailPaneDefaultWidth);
-  const [detail, setDetail] = useState({ title: "App logs", text: "", format: "text" });
-  const selectedSessionIdRef = useRef(null);
+  const [detail, setDetail] = useState<Detail>({ title: "App logs", text: "", format: "text" });
+  const selectedSessionIdRef = useRef<string | null>(null);
   const errorsOnlyRef = useRef(false);
-  const timelineRequest = useRef(null);
-  const deploymentIdRef = useRef(null);
+  const timelineRequest = useRef<TimelineRequest | null>(null);
+  const deploymentIdRef = useRef<string | null>(null);
   const currentViewRef = useRef(currentView);
   const currentAppTabRef = useRef(currentAppTab);
-  const detailPaneResizeRef = useRef(null);
+  const detailPaneResizeRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    maxWidth: number;
+  } | null>(null);
 
   const deploymentSessions = useMemo(
     () => (deployment ? sessions.filter((session) => session.deployment_id === deployment.id) : sessions),
@@ -394,21 +452,21 @@ function App() {
     let latestProject = null;
 
     try {
-      await api("/api/health");
+      await apiJson("/api/health");
       setManagerOnline(true);
     } catch {
       setManagerOnline(false);
     }
 
-    const projectPayload = await api("/api/projects");
+    const projectPayload = await apiJson<{ projects: Project[] }>("/api/projects");
     setProjects(projectPayload.projects);
 
-    const deploymentPayload = await api("/api/deployments");
+    const deploymentPayload = await apiJson<{ deployments: Deployment[] }>("/api/deployments");
     setDeployments(deploymentPayload.deployments);
     const containerCountEntries = await Promise.all(
-      deploymentPayload.deployments.map(async (item) => {
+      deploymentPayload.deployments.map(async (item): Promise<[string, number | null]> => {
         try {
-          const payload = await api(`/api/deployments/${item.id}/containers`);
+          const payload = await getContainers(item.id);
           return [item.id, payload.containers.filter((container) => container.role !== "orchestrator").length];
         } catch {
           return [item.id, null];
@@ -423,7 +481,7 @@ function App() {
         || deploymentPayload.deployments.at(-1)
         || null;
     if (latestDeployment) {
-      const detailPayload = await api(`/api/deployments/${latestDeployment.id}`);
+      const detailPayload = await getDeployment(latestDeployment.id);
       latestDeployment = detailPayload.deployment;
       latestProject = detailPayload.project;
       deploymentIdRef.current = latestDeployment.id;
@@ -438,13 +496,13 @@ function App() {
     }
 
     if (latestDeployment) {
-      const containerPayload = await api(`/api/deployments/${latestDeployment.id}/containers`);
+      const containerPayload = await getContainers(latestDeployment.id);
       setContainers(containerPayload.containers);
     }
 
     const { traceId } = readUrlState();
     const query = traceId ? `?trace_id=${encodeURIComponent(traceId)}` : "";
-    const sessionsPayload = await api(`/api/sessions${query}`);
+    const sessionsPayload = await apiJson<{ sessions: SessionInfo[] }>(`/api/sessions${query}`);
     const runUrl = readUrlState();
     if (runUrl.traceId !== traceId) return;
     const nextSessions = sessionsPayload.sessions;
@@ -486,7 +544,7 @@ function App() {
     }
   }
 
-  function updateSelectedSessionId(sessionId, link = null) {
+  function updateSelectedSessionId(sessionId: string | null, link: RunLink | null = null) {
     if (selectedSessionIdRef.current !== sessionId) {
       timelineRequest.current = null;
       setTimeline(null);
@@ -497,7 +555,7 @@ function App() {
     setRunLink(link);
   }
 
-  function updateErrorsOnly(active) {
+  function updateErrorsOnly(active: boolean) {
     errorsOnlyRef.current = active;
     setErrorsOnly(active);
   }
@@ -510,11 +568,14 @@ function App() {
     }
   }
 
-  function showError(title, err) {
+  function showError(title: string, err: unknown) {
     setDetail({ title, text: err instanceof Error ? err.message : String(err), format: "text" });
   }
 
-  function switchView(view, { appTab = "list", loadViewData = true, urlPatch = {}, replace = false } = {}) {
+  function switchView(
+    view: View,
+    { appTab = "list", loadViewData = true, urlPatch = {}, replace = false }: ViewOptions = {},
+  ) {
     updateErrorsOnly(false);
     const nextView = normalizeView(view);
     const nextAppTab = nextView === "apps" ? appTab : "list";
@@ -550,7 +611,7 @@ function App() {
     }
   }
 
-  async function switchAppTab(tab) {
+  async function switchAppTab(tab: typeof appTabs[number]) {
     if (!appTabs.includes(tab)) return;
     const nextRun = selectedSession || deploymentSessions[0];
     if (tab === "runs") updateSelectedSessionId(nextRun?.id || null);
@@ -574,7 +635,7 @@ function App() {
     }
   }
 
-  async function selectDeploymentRow(row) {
+  async function selectDeploymentRow(row: AgentRow) {
     if (!row.deployment) {
       deploymentIdRef.current = null;
       setDeployment(null);
@@ -583,7 +644,7 @@ function App() {
       setDetail({ title: row.name, text: JSON.stringify(row.project || row, null, 2), format: "json" });
       return { deployment: null, project: row.project || null };
     }
-    const detailPayload = await api(`/api/deployments/${row.deployment.id}`);
+    const detailPayload = await getDeployment(row.deployment.id);
     deploymentIdRef.current = detailPayload.deployment.id;
     setDeployment(detailPayload.deployment);
     setProject(detailPayload.project);
@@ -599,12 +660,12 @@ function App() {
       ),
       format: "json",
     });
-    const containerPayload = await api(`/api/deployments/${row.deployment.id}/containers`);
+    const containerPayload = await getContainers(row.deployment.id);
     setContainers(containerPayload.containers);
     return detailPayload;
   }
 
-  async function openRuns(row = null) {
+  async function openRuns(row: AgentRow | null = null) {
     const selected = row ? await selectDeploymentRow(row) : { deployment, project };
     const activeDeploymentId = row
       ? selected?.deployment?.id || row?.deployment?.id || null
@@ -631,7 +692,7 @@ function App() {
     });
   }
 
-  async function openLogs(row = null) {
+  async function openLogs(row: AgentRow | null = null) {
     const selected = row ? await selectDeploymentRow(row) : { deployment, project };
     const activeDeployment = row ? selected?.deployment || row?.deployment || null : deployment;
     const activeProject = row ? selected?.project || row?.project || null : project;
@@ -648,7 +709,7 @@ function App() {
     });
   }
 
-  async function selectLogsApp(rowId) {
+  async function selectLogsApp(rowId: string) {
     const row = agentRows.find((item) => item.id === rowId);
     if (!row) return;
     const selected = await selectDeploymentRow(row);
@@ -662,7 +723,7 @@ function App() {
     });
   }
 
-  async function openSystem(row = null) {
+  async function openSystem(row: AgentRow | null = null) {
     const selected = row ? await selectDeploymentRow(row) : { deployment, project };
     await loadAppDocs(selected?.project || row?.project || project);
     switchView(row ? "apps" : "system", {
@@ -678,7 +739,7 @@ function App() {
     });
   }
 
-  async function openOverview(row = null) {
+  async function openOverview(row: AgentRow | null = null) {
     const selected = row ? await selectDeploymentRow(row) : { deployment, project };
     await loadAppDocs(selected?.project || row?.project || project);
     await loadDockerfile(selected?.deployment || row?.deployment || deployment);
@@ -693,13 +754,13 @@ function App() {
     });
   }
 
-  async function removeDeployment(row) {
+  async function removeDeployment(row: AgentRow) {
     if (!row?.deployment) return;
     const confirmed = window.confirm(
       `Remove app ${row.name}? This stops the app and deletes its local manager state.`,
     );
     if (!confirmed) return;
-    await api(`/api/deployments/${row.deployment.id}`, { method: "DELETE" });
+    await apiJson(`/api/deployments/${row.deployment.id}`, { method: "DELETE" });
     if (deploymentIdRef.current === row.deployment.id) {
       deploymentIdRef.current = null;
       setDeployment(null);
@@ -712,7 +773,7 @@ function App() {
     switchView("apps");
   }
 
-  function openRunSession(session) {
+  function openRunSession(session: SessionInfo) {
     if (!session) return;
     setSelectedEventKey(null);
     switchView("traces", { urlPatch: sessionUrlPatch(session) });
@@ -723,7 +784,7 @@ function App() {
       setAppDocs(null);
       return;
     }
-    const docs = await api(`/api/projects/${activeProject.id}/docs`);
+    const docs = await apiJson<ProjectDocs>(`/api/projects/${activeProject.id}/docs`);
     setAppDocs(docs);
   }
 
@@ -733,14 +794,14 @@ function App() {
       return;
     }
     try {
-      const dockerfile = await api(`/api/deployments/${activeDeployment.id}/dockerfile`);
+      const dockerfile = await apiText(`/api/deployments/${activeDeployment.id}/dockerfile`);
       setDockerfileText(dockerfile || "Dockerfile is empty.");
     } catch (err) {
       setDockerfileText(`Unable to load Dockerfile: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  async function loadTimeline(session, { eventId = "" } = {}) {
+  async function loadTimeline(session: SessionInfo, { eventId = "" } = {}) {
     const activeSession = session || selectedSession;
     if (!activeSession) return;
     // A slow timeline can span multiple polls. Share it until the run or trace changes.
@@ -753,14 +814,16 @@ function App() {
       request = {
         id: activeSession.id,
         traceId,
-        timeline: api(`/api/sessions/${deploymentId}/${runId}/timeline${query}`),
+        eventId,
+        timeline: apiJson<TimelineData>(`/api/sessions/${deploymentId}/${runId}/timeline${query}`),
         detail: deployment?.id !== activeSession.deployment_id
-          ? api(`/api/deployments/${activeSession.deployment_id}`)
+          ? getDeployment(activeSession.deployment_id)
           : null,
       };
       timelineRequest.current = request;
+    } else {
+      request.eventId = eventId;
     }
-    request.eventId = eventId;
     try {
       const [payload, detailPayload] = await Promise.all([request.timeline, request.detail]);
       if (request !== timelineRequest.current) return;
@@ -776,7 +839,7 @@ function App() {
     }
   }
 
-  async function selectSession(sessionId) {
+  async function selectSession(sessionId: string) {
     const session = sessions.find((item) => item.id === sessionId);
     updateSelectedSessionId(sessionId);
     setSelectedEventKey(null);
@@ -794,7 +857,7 @@ function App() {
     }
   }
 
-  function selectTimelineEvent(event, index) {
+  function selectTimelineEvent(event: TimelineEvent, index: number) {
     const key = eventKey(event, index);
     setSelectedEventKey(key);
     const patch = sessionUrlPatch(selectedSession, eventUrlId(event, index));
@@ -802,7 +865,7 @@ function App() {
     writeUrlState(patch);
   }
 
-  function selectRunActivityRange(hours) {
+  function selectRunActivityRange(hours: RangeHours) {
     setRunActivityRange(hours);
     writeUrlState({ view: "apps", rangeHours: hours });
   }
@@ -818,15 +881,15 @@ function App() {
       });
       return;
     }
-    const logs = await api(`/api/deployments/${activeDeployment.id}/logs`);
+    const logs = await apiText(`/api/deployments/${activeDeployment.id}/logs`);
     setDetail({ title: "App logs", text: logs || "No logs yet.", format: "text" });
   }
 
-  function clampDetailPaneWidth(width, maxWidth = detailPaneMaxWidth) {
+  function clampDetailPaneWidth(width: number, maxWidth = detailPaneMaxWidth) {
     return Math.max(detailPaneMinWidth, Math.min(maxWidth, Math.round(width)));
   }
 
-  function startDetailPaneResize(event) {
+  function startDetailPaneResize(event: PointerEvent<HTMLDivElement>) {
     const workspace = event.currentTarget.closest(".workspace");
     const workspaceWidth = workspace?.getBoundingClientRect().width || 0;
     const maxWidth = workspaceWidth
@@ -843,13 +906,13 @@ function App() {
     document.body.classList.add("resizing-detail-pane");
   }
 
-  function moveDetailPaneResize(event) {
+  function moveDetailPaneResize(event: PointerEvent<HTMLDivElement>) {
     const drag = detailPaneResizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     setDetailPaneWidth(clampDetailPaneWidth(drag.startWidth - (event.clientX - drag.startX), drag.maxWidth));
   }
 
-  function endDetailPaneResize(event) {
+  function endDetailPaneResize(event: PointerEvent<HTMLDivElement>) {
     const drag = detailPaneResizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.currentTarget.releasePointerCapture?.(event.pointerId);
@@ -857,7 +920,7 @@ function App() {
     document.body.classList.remove("resizing-detail-pane");
   }
 
-  function handleDetailPaneResizeKey(event) {
+  function handleDetailPaneResizeKey(event: KeyboardEvent<HTMLDivElement>) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const step = event.shiftKey ? 48 : 24;
@@ -870,7 +933,9 @@ function App() {
 
   const isAppDetail = currentView === "apps" && currentAppTab !== "list";
   const hasResizableDetailPane = currentView === "traces" || (currentView === "apps" && currentAppTab === "runs");
-  const workspaceStyle = hasResizableDetailPane ? { "--detail-pane-width": `${detailPaneWidth}px` } : undefined;
+  const workspaceStyle = hasResizableDetailPane
+    ? { "--detail-pane-width": `${detailPaneWidth}px` } as CSSProperties
+    : undefined;
   const detailResizeHandleProps = hasResizableDetailPane
     ? {
         onPointerDown: startDetailPaneResize,
@@ -1084,7 +1149,11 @@ function App() {
   );
 }
 
-function ThemeToggle({ preference, resolvedTheme, onToggle }) {
+function ThemeToggle({ preference, resolvedTheme, onToggle }: {
+  preference: ThemePreference;
+  resolvedTheme: "dark" | "light";
+  onToggle: () => void;
+}) {
   const Icon = preference === "auto" ? Monitor : resolvedTheme === "dark" ? Moon : Sun;
   const visibleLabel = preference === "auto" ? "Auto" : preference === "dark" ? "Dark" : "Light";
   const label = preference === "auto" ? `Auto theme (${resolvedTheme})` : `${visibleLabel} theme`;
@@ -1096,7 +1165,7 @@ function ThemeToggle({ preference, resolvedTheme, onToggle }) {
   );
 }
 
-function NavItem({ view, active, onClick }) {
+function NavItem({ view, active, onClick }: { view: View; active: boolean; onClick: () => void }) {
   const Icon = viewIcons[view] || FileText;
   return (
     <button
@@ -1112,7 +1181,7 @@ function NavItem({ view, active, onClick }) {
   );
 }
 
-function viewLabel(view) {
+function viewLabel(view: View) {
   const labels = {
     apps: "Apps",
     traces: "Traces",
@@ -1122,19 +1191,19 @@ function viewLabel(view) {
   return labels[view] || titleCase(view);
 }
 
-function navigateToRuntime(event, url) {
+function navigateToRuntime(event: MouseEvent, url: string) {
   event.preventDefault();
   event.stopPropagation();
   window.location.assign(url);
 }
 
-function openExternalUrl(event, url) {
+function openExternalUrl(event: MouseEvent, url: string) {
   event.preventDefault();
   event.stopPropagation();
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-function exportRunTraceJson(selectedSession, events) {
+function exportRunTraceJson(selectedSession: SessionInfo | null, events: TimelineEvent[]) {
   if (!selectedSession) return;
   const traceId = findTraceId(selectedSession, events);
   const traceEvents = traceEventsForExport(selectedSession, events);
@@ -1165,7 +1234,7 @@ function exportRunTraceJson(selectedSession, events) {
   downloadJsonFile(`${safeFilenamePart(appName)}-${safeFilenamePart(runId(selectedSession))}-trace.json`, payload);
 }
 
-function downloadJsonFile(fileName, payload) {
+function downloadJsonFile(fileName: string, payload: unknown) {
   const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -1177,7 +1246,7 @@ function downloadJsonFile(fileName, payload) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-function traceEventsForExport(selectedSession, events) {
+function traceEventsForExport(selectedSession: SessionInfo, events: TimelineEvent[]) {
   const traceId = findTraceId(selectedSession, events);
   return events.filter((event) => {
     const eventTraceId = event.trace_id || event.traceId || event.metadata?.trace_id || event.metadata?.traceId;
@@ -1187,7 +1256,7 @@ function traceEventsForExport(selectedSession, events) {
   });
 }
 
-function traceEventToSpan(event, traceId) {
+function traceEventToSpan(event: TimelineEvent, traceId: string) {
   const metadata = event.metadata || {};
   return {
     id: metadata.span_id || event.span_id || event.id || null,
@@ -1204,7 +1273,9 @@ function traceEventToSpan(event, traceId) {
   };
 }
 
-function compareTraceSpans(left, right) {
+type TraceSpan = ReturnType<typeof traceEventToSpan>;
+
+function compareTraceSpans(left: TraceSpan, right: TraceSpan) {
   const leftTime = Date.parse(left.started_at || "");
   const rightTime = Date.parse(right.started_at || "");
   if (!Number.isNaN(leftTime) && !Number.isNaN(rightTime) && leftTime !== rightTime) {
@@ -1213,7 +1284,7 @@ function compareTraceSpans(left, right) {
   return String(left.id || "").localeCompare(String(right.id || ""));
 }
 
-function safeFilenamePart(value) {
+function safeFilenamePart(value: string) {
   return String(value || "trace")
     .trim()
     .replace(/[^a-z0-9._-]+/gi, "-")
@@ -1221,7 +1292,12 @@ function safeFilenamePart(value) {
     .slice(0, 80) || "trace";
 }
 
-function AppOverviewPanel({ project, deployment, docs, dockerfile, sessions, onOpenRun }) {
+function AppOverviewPanel({ project, deployment, docs, dockerfile, sessions, onOpenRun }: AppSelection & {
+  docs: ProjectDocs | null;
+  dockerfile: string;
+  sessions: SessionInfo[];
+  onOpenRun: (session: SessionInfo) => void;
+}) {
   const title = displayDeploymentName(deployment, project) || project?.name || "No app selected";
   const latestRun = sessions[0] || null;
   return (
@@ -1279,10 +1355,16 @@ function AppOverviewPanel({ project, deployment, docs, dockerfile, sessions, onO
   );
 }
 
-function AppLogsPanel({ detail, deployment, project, appRows = [], selectedAppId = "", onSelectApp, onRefresh }) {
-  const logDetail = detail.title === "App logs" ? detail : { title: "App logs", text: "No logs loaded yet.", format: "text" };
+function AppLogsPanel({ detail, deployment, project, appRows = [], selectedAppId = "", onSelectApp, onRefresh }: AppSelection & {
+  detail: Detail;
+  appRows?: AgentRow[];
+  selectedAppId?: string;
+  onSelectApp?: (rowId: string) => void;
+  onRefresh: () => void;
+}) {
+  const logDetail: Detail = detail.title === "App logs" ? detail : { title: "App logs", text: "No logs loaded yet.", format: "text" };
   const title = displayDeploymentName(deployment, project) || project?.name;
-  const canSelectApp = Boolean(onSelectApp && appRows.length);
+  const canSelectApp = onSelectApp && appRows.length > 0;
   return (
     <section className="pane app-logs-panel primary-section">
       <div className="panel-head">
@@ -1316,7 +1398,11 @@ function AppLogsPanel({ detail, deployment, project, appRows = [], selectedAppId
   );
 }
 
-function SystemPanel({ project, deployment, containers, runtimeUrl, managerOnline }) {
+function SystemPanel({ project, deployment, containers, runtimeUrl, managerOnline }: AppSelection & {
+  containers: ContainerInfo[];
+  runtimeUrl?: string | null;
+  managerOnline: boolean;
+}) {
   const title = displayDeploymentName(deployment, project) || project?.name || "No app selected";
   return (
     <section className="app-detail system-panel primary-section">
@@ -1418,7 +1504,7 @@ function SystemPanel({ project, deployment, containers, runtimeUrl, managerOnlin
   );
 }
 
-function ManagerSystemPanel({ managerOnline, projects, deployments, sessions, containerCounts }) {
+function ManagerSystemPanel({ managerOnline, projects, deployments, sessions, containerCounts }: ManagerData & { managerOnline: boolean }) {
   const observedContainers = Object.values(containerCounts)
     .filter((count) => typeof count === "number")
     .reduce((sum, count) => sum + count, 0);
@@ -1494,7 +1580,7 @@ function ManagerSystemPanel({ managerOnline, projects, deployments, sessions, co
   );
 }
 
-function DetailContent({ detail }) {
+function DetailContent({ detail }: { detail: Detail }) {
   if (detail.format === "json") {
     const parsed = parseJson(detail.text);
     if (isTimelineEvent(parsed)) {
@@ -1508,7 +1594,7 @@ function DetailContent({ detail }) {
   return <pre className="logs">{detail.text}</pre>;
 }
 
-function EventDetailContent({ event }) {
+function EventDetailContent({ event }: { event: Partial<TimelineEvent> }) {
   const [copied, setCopied] = useState(false);
   const stats = [
     ["Source", traceLabel(event.source)],
@@ -1556,7 +1642,7 @@ function EventDetailContent({ event }) {
   );
 }
 
-function JsonView({ text }) {
+function JsonView({ text }: { text: string }) {
   const parsed = parseJson(text);
   if (parsed === null) {
     return <pre className="logs">{text}</pre>;
@@ -1568,7 +1654,7 @@ function JsonView({ text }) {
   );
 }
 
-function JsonNode({ value }) {
+function JsonNode({ value }: { value: unknown }) {
   if (Array.isArray(value)) {
     if (!value.length) return <span className="json-token muted">[]</span>;
     return (
@@ -1614,13 +1700,13 @@ function JsonNode({ value }) {
   return <span className="json-token muted">null</span>;
 }
 
-function MarkdownView({ text, className }) {
+function MarkdownView({ text, className }: { text: string; className: string }) {
   const blocks = parseMarkdownBlocks(text);
   return (
     <div className={className}>
       {blocks.map((block, index) => {
         if (block.type === "heading") {
-          const Heading = `h${block.level}`;
+          const Heading = (["h1", "h2", "h3", "h4"] as const)[block.level - 1];
           return <Heading key={index}>{renderInlineMarkdown(block.text)}</Heading>;
         }
         if (block.type === "list") {
@@ -1648,12 +1734,18 @@ function MarkdownView({ text, className }) {
   );
 }
 
-function parseMarkdownBlocks(text) {
+type MarkdownBlock =
+  | { type: "heading"; level: number; text: string }
+  | { type: "list"; items: string[] }
+  | { type: "paragraph" | "code"; text: string }
+  | { type: "space" };
+
+function parseMarkdownBlocks(text: string) {
   const lines = String(text || "").split(/\r?\n/);
-  const blocks = [];
-  let paragraph = [];
-  let list = [];
-  let code = [];
+  const blocks: MarkdownBlock[] = [];
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  let code: string[] = [];
   let inCode = false;
 
   function flushParagraph() {
@@ -1723,7 +1815,7 @@ function parseMarkdownBlocks(text) {
   return blocks.filter((block, index, items) => block.type !== "space" || items[index - 1]?.type !== "space");
 }
 
-function renderInlineMarkdown(text) {
+function renderInlineMarkdown(text: string) {
   return String(text)
     .split(/(`[^`]+`)/g)
     .map((part, index) => {
@@ -1734,7 +1826,7 @@ function renderInlineMarkdown(text) {
     });
 }
 
-function parseJson(text) {
+function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -1742,7 +1834,7 @@ function parseJson(text) {
   }
 }
 
-function DocImage({ title, src }) {
+function DocImage({ title, src }: { title: string; src?: string | null }) {
   return (
     <figure className="doc-image">
       <figcaption>{title}</figcaption>
@@ -1767,6 +1859,16 @@ function AgentsList({
   onOpenLogs,
   onOpenSystem,
   onRemoveDeployment,
+}: {
+  rows: AgentRow[];
+  selectedDeployment: Deployment | null;
+  selectedProject: Project | null;
+  activeTab: AppTab;
+  onOpenOverview: (row: AgentRow) => void;
+  onOpenRuns: (row: AgentRow) => void;
+  onOpenLogs: (row: AgentRow) => void;
+  onOpenSystem: (row: AgentRow) => void;
+  onRemoveDeployment: (row: AgentRow) => void;
 }) {
   return (
     <section className="agents-panel primary-section">
@@ -1784,6 +1886,7 @@ function AgentsList({
               <span>Actions</span>
             </div>
             {rows.map((row) => {
+              const appUrl = row.appUrl;
               const rowIsSelected = row.deployment?.id === selectedDeployment?.id
                 || (!selectedDeployment && row.project?.id === selectedProject?.id);
               return (
@@ -1811,18 +1914,18 @@ function AgentsList({
                     </small>
                   </span>
                   <span className="agent-url-cell" role="cell">
-                    {row.appUrl ? (
+                    {appUrl ? (
                       <span className="agent-url-row">
                         <a
                           className="agent-url"
-                          href={row.appUrl}
+                          href={appUrl}
                           target="_blank"
                           rel="noreferrer"
                           onClick={(event) => event.stopPropagation()}
                         >
-                          {row.appUrl}
+                          {appUrl}
                         </a>
-                        <button type="button" className="ghost agent-open-app" onClick={(event) => navigateToRuntime(event, row.appUrl)}>
+                        <button type="button" className="ghost agent-open-app" onClick={(event) => navigateToRuntime(event, appUrl)}>
                           <AppWindow aria-hidden="true" size={15} strokeWidth={1.8} />
                           Open app
                         </button>
@@ -1891,11 +1994,23 @@ function AgentsList({
   );
 }
 
-function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeChange, onOpenRun }) {
+function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeChange, onOpenRun }: {
+  appRows?: AgentRow[];
+  sessions: SessionInfo[];
+  rangeHours?: RangeHours;
+  onRangeChange: (hours: RangeHours) => void;
+  onOpenRun: (session: SessionInfo) => void;
+}) {
   const [timelineZoom, setTimelineZoom] = useState(1);
-  const gridRef = useRef(null);
-  const dragRef = useRef(null);
-  const activeRange = traceRangeOptions.find((option) => option.hours === rangeHours) || traceRangeOptions.at(-1);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+  } | null>(null);
+  const activeRange = traceRangeOptions.find((option) => option.hours === rangeHours) || traceRangeOptions.at(-1)!;
   const timeline = buildTraceTimeline(sessions, rangeHours, appRows);
   const tracedCount = timeline.sessions.filter((item) => item.session.trace_id).length;
   const emptyLabel = activeRange.hours === "all" ? "all time" : activeRange.label.toLowerCase();
@@ -1916,12 +2031,12 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
     });
   }
 
-  function selectRange(hours) {
+  function selectRange(hours: RangeHours) {
     resetTimelineView();
     onRangeChange?.(hours);
   }
 
-  function handleTimelineWheel(event) {
+  function handleTimelineWheel(event: WheelEvent<HTMLDivElement>) {
     const grid = gridRef.current;
     if (!grid || !timeline.lanes.length) return;
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
@@ -1942,9 +2057,9 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
     });
   }
 
-  function handleTimelinePointerDown(event) {
+  function handleTimelinePointerDown(event: PointerEvent<HTMLDivElement>) {
     const grid = gridRef.current;
-    if (!grid || event.button !== 0 || event.target.closest?.("button,a")) return;
+    if (!grid || event.button !== 0 || (event.target instanceof Element && event.target.closest("button,a"))) return;
     if (grid.scrollWidth <= grid.clientWidth && grid.scrollHeight <= grid.clientHeight) return;
     dragRef.current = {
       pointerId: event.pointerId,
@@ -1957,7 +2072,7 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
     grid.classList.add("dragging");
   }
 
-  function handleTimelinePointerMove(event) {
+  function handleTimelinePointerMove(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     const grid = gridRef.current;
     if (!drag || !grid || drag.pointerId !== event.pointerId) return;
@@ -1965,7 +2080,7 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
     grid.scrollTop = drag.top - (event.clientY - drag.y);
   }
 
-  function endTimelineDrag(event) {
+  function endTimelineDrag(event: PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     const grid = gridRef.current;
     if (!drag || !grid || drag.pointerId !== event.pointerId) return;
@@ -2002,7 +2117,7 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
         className={`trace-time-grid ${timeline.lanes.length ? "" : "empty"}`}
         tabIndex={0}
         aria-label="Zoomable run activity timeline"
-        style={{ "--trace-time-width": timelineWidth }}
+        style={{ "--trace-time-width": timelineWidth } as CSSProperties}
         onWheel={handleTimelineWheel}
         onPointerDown={handleTimelinePointerDown}
         onPointerMove={handleTimelinePointerMove}
@@ -2059,6 +2174,12 @@ function RecentRunsSummary({ appRows = [], sessions, rangeHours = 24, onRangeCha
   );
 }
 
+interface SessionPickerProps {
+  sessions: SessionInfo[];
+  selectedSession: SessionInfo | null;
+  onSelectSession: (sessionId: string) => void;
+}
+
 function RunsPanel({
   errorsOnly,
   errorRunCount,
@@ -2072,8 +2193,18 @@ function RunsPanel({
   selectedEvent,
   onSelectEvent,
   onSelectSession,
+}: SessionPickerProps & {
+  errorsOnly: boolean;
+  errorRunCount: number;
+  onToggleErrorsOnly: () => void;
+  eyebrow?: string;
+  hasRunLink: boolean;
+  events: TimelineEvent[];
+  allEvents: TimelineEvent[];
+  selectedEvent: TimelineEvent | null;
+  onSelectEvent: (event: TimelineEvent, index: number) => void;
 }) {
-  const [collapsedTraceNodes, setCollapsedTraceNodes] = useState(() => new Set());
+  const [collapsedTraceNodes, setCollapsedTraceNodes] = useState(() => new Set<string>());
   const traceId = findTraceId(selectedSession, allEvents);
   const traceUrl = traceId ? `https://platform.openai.com/traces/trace?trace_id=${encodeURIComponent(traceId)}` : "";
   const canExportTrace = Boolean(selectedSession && traceEventsForExport(selectedSession, allEvents).length);
@@ -2099,7 +2230,7 @@ function RunsPanel({
     setCollapsedTraceNodes(new Set());
   }, [selectedSession?.id, traceId]);
 
-  function toggleTraceNode(nodeId) {
+  function toggleTraceNode(nodeId: string) {
     setCollapsedTraceNodes((collapsed) => {
       const next = new Set(collapsed);
       if (next.has(nodeId)) {
@@ -2190,7 +2321,7 @@ function RunsPanel({
                 data-trace-depth={row.depth}
                 aria-label={`${title}, ${formatSpanDuration(timing.durationMs)}`}
                 className={`trace-row ${traceClass(row.event)} ${row.event === selectedEvent ? "active" : ""} ${row.depth ? "nested" : ""} ${row.hasChildren ? "has-children" : ""}`}
-                style={{ "--trace-depth": row.depth }}
+                style={{ "--trace-depth": row.depth } as CSSProperties}
                 title={row.event.message || title}
                 onClick={() => onSelectEvent(row.event, row.index)}
                 onKeyDown={(event) => {
@@ -2249,9 +2380,19 @@ function RunsPanel({
   );
 }
 
-function buildTraceTree(events) {
-  const nodes = [];
-  const nodesById = new Map();
+interface TraceNode {
+  id: string;
+  parentId: string;
+  event: TimelineEvent;
+  index: number;
+  depth: number;
+  sortTime: number;
+  children: TraceNode[];
+}
+
+function buildTraceTree(events: TimelineEvent[]) {
+  const nodes: TraceNode[] = [];
+  const nodesById = new Map<string, TraceNode>();
   events.forEach((event, index) => {
     const baseId = traceSpanId(event) || eventKey(event, index);
     const id = nodesById.has(baseId) ? `${baseId}-${index}` : baseId;
@@ -2268,7 +2409,7 @@ function buildTraceTree(events) {
     nodesById.set(id, node);
   });
 
-  const roots = [];
+  const roots: TraceNode[] = [];
   nodes.forEach((node) => {
     const parent = node.parentId ? nodesById.get(node.parentId) : null;
     if (parent && parent.id !== node.id) {
@@ -2278,7 +2419,7 @@ function buildTraceTree(events) {
     }
   });
 
-  function sortAndDepth(items, depth) {
+  function sortAndDepth(items: TraceNode[], depth: number) {
     items.sort(compareTraceNodes);
     items.forEach((node) => {
       node.depth = depth;
@@ -2290,9 +2431,14 @@ function buildTraceTree(events) {
   return roots;
 }
 
-function flattenTraceTree(nodes, collapsedTraceNodes) {
-  const rows = [];
-  function visit(node) {
+function flattenTraceTree(nodes: TraceNode[], collapsedTraceNodes: Set<string>) {
+  const rows: Array<Pick<TraceNode, "event" | "index" | "depth"> & {
+    nodeId: string;
+    hasChildren: boolean;
+    childCount: number;
+    collapsed: boolean;
+  }> = [];
+  function visit(node: TraceNode) {
     const collapsed = collapsedTraceNodes.has(node.id);
     rows.push({
       event: node.event,
@@ -2311,14 +2457,14 @@ function flattenTraceTree(nodes, collapsedTraceNodes) {
   return rows;
 }
 
-function compareTraceNodes(left, right) {
+function compareTraceNodes(left: TraceNode, right: TraceNode) {
   if (Number.isFinite(left.sortTime) && Number.isFinite(right.sortTime) && left.sortTime !== right.sortTime) {
     return left.sortTime - right.sortTime;
   }
   return left.index - right.index;
 }
 
-function traceSpanId(event) {
+function traceSpanId(event: TimelineEvent) {
   const metadata = event?.metadata || {};
   return firstNonEmptyString([
     metadata.span_id,
@@ -2329,7 +2475,7 @@ function traceSpanId(event) {
   ]);
 }
 
-function traceParentSpanId(event) {
+function traceParentSpanId(event: TimelineEvent) {
   const metadata = event?.metadata || {};
   return firstNonEmptyString([
     metadata.parent_id,
@@ -2339,7 +2485,7 @@ function traceParentSpanId(event) {
   ]);
 }
 
-function traceEventTimeMs(event) {
+function traceEventTimeMs(event: TimelineEvent) {
   const metadata = event?.metadata || {};
   for (const value of [metadata.started_at, event?.timestamp, metadata.ended_at]) {
     const parsed = Date.parse(value || "");
@@ -2348,7 +2494,7 @@ function traceEventTimeMs(event) {
   return Number.NaN;
 }
 
-function buildSpanTiming(events) {
+function buildSpanTiming(events: TimelineEvent[]) {
   const spans = events.map((event, index) => {
     const started = traceEventTimeMs(event);
     const durationMs = traceDurationMs(event);
@@ -2379,11 +2525,11 @@ function buildSpanTiming(events) {
   );
 }
 
-function defaultSpanTiming(event) {
+function defaultSpanTiming(event: TimelineEvent) {
   return { left: 0, width: 1, durationMs: traceDurationMs(event) };
 }
 
-function traceDurationMs(event) {
+function traceDurationMs(event: TimelineEvent) {
   const metadata = event?.metadata || {};
   const explicitDuration = Number(metadata.duration_ms ?? metadata.durationMs ?? event?.duration_ms ?? event?.durationMs);
   if (Number.isFinite(explicitDuration)) return Math.max(0, explicitDuration);
@@ -2393,7 +2539,7 @@ function traceDurationMs(event) {
   return 0;
 }
 
-function formatSpanDuration(durationMs) {
+function formatSpanDuration(durationMs: number) {
   const value = Number(durationMs);
   if (!Number.isFinite(value)) return "0 ms";
   const ms = Math.max(0, value);
@@ -2401,7 +2547,7 @@ function formatSpanDuration(durationMs) {
   return `${Math.round(ms).toLocaleString()} ms`;
 }
 
-function spanRowTitle(event) {
+function spanRowTitle(event: TimelineEvent) {
   const spanData = event?.metadata?.span_data || {};
   const spanType = String(spanData.type || "").toLowerCase();
   if (spanType === "agent" && spanData.name) return spanData.name;
@@ -2413,15 +2559,18 @@ function spanRowTitle(event) {
   return eventTitle(event);
 }
 
-function clamp(value, min, max) {
+function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function firstNonEmptyString(values) {
+function firstNonEmptyString(values: (string | null | undefined)[]) {
   return values.find((value) => typeof value === "string" && value.trim()) || "";
 }
 
-function EventDetailPane({ event, resizeHandleProps = null }) {
+function EventDetailPane({ event, resizeHandleProps = null }: {
+  event: TimelineEvent | null;
+  resizeHandleProps?: HTMLAttributes<HTMLDivElement> | null;
+}) {
   return (
     <aside className="pane detail-pane event-detail-pane">
       {resizeHandleProps && (
@@ -2451,15 +2600,15 @@ function EventDetailPane({ event, resizeHandleProps = null }) {
   );
 }
 
-function isTimelineEvent(value) {
+function isTimelineEvent(value: unknown): value is Partial<TimelineEvent> {
   return Boolean(value && typeof value === "object" && ("source" in value || "type" in value || "timestamp" in value));
 }
 
-function eventKey(event, index) {
+function eventKey(event: TimelineEvent, index: number) {
   return event?.id || `${event?.timestamp || "event"}-${event?.source || "source"}-${event?.type || "type"}-${index}`;
 }
 
-function eventTitle(event) {
+function eventTitle(event: TimelineEvent) {
   const source = traceLabel(event.source);
   const type = titleCase(String(event.type || "event").replaceAll("_", " "));
   if (!event.source) return type;
@@ -2467,7 +2616,7 @@ function eventTitle(event) {
   return `${source}: ${type}`;
 }
 
-function findTraceId(selectedSession, traceEvents) {
+function findTraceId(selectedSession: SessionInfo | null, traceEvents: TimelineEvent[]) {
   const candidates = [
     selectedSession?.trace_id,
     selectedSession?.traceId,
@@ -2477,10 +2626,10 @@ function findTraceId(selectedSession, traceEvents) {
   for (const event of traceEvents) {
     candidates.push(event.trace_id, event.traceId, event.metadata?.trace_id, event.metadata?.traceId);
   }
-  return candidates.find((value) => typeof value === "string" && value.trim()) || "";
+  return firstNonEmptyString(candidates);
 }
 
-function SessionSelect({ sessions, selectedSession, onSelectSession }) {
+function SessionSelect({ sessions, selectedSession, onSelectSession }: SessionPickerProps) {
   return (
     <select value={selectedSession?.id || ""} onChange={(event) => onSelectSession(event.target.value)}>
       {!selectedSession && sessions.length > 0 && <option value="" disabled>Choose a run</option>}
@@ -2497,7 +2646,7 @@ function SessionSelect({ sessions, selectedSession, onSelectSession }) {
   );
 }
 
-function SessionLanes({ sessions, selectedSession, onSelectSession }) {
+function SessionLanes({ sessions, selectedSession, onSelectSession }: SessionPickerProps) {
   return (
     <div className="session-lanes">
       {sessions.map((session) => (
@@ -2512,7 +2661,7 @@ function SessionLanes({ sessions, selectedSession, onSelectSession }) {
   );
 }
 
-function ContainerList({ containers, appName }) {
+function ContainerList({ containers, appName }: { containers: ContainerInfo[]; appName: string }) {
   if (!containers.length) {
     return <div className="container-list">No Docker containers observed.</div>;
   }
@@ -2536,7 +2685,7 @@ function ContainerList({ containers, appName }) {
   );
 }
 
-function traceClass(event) {
+function traceClass(event: TimelineEvent) {
   if (event.level === "error") return "trace-error";
   const eventType = String(event.type || "").toLowerCase();
   const eventMessage = String(event.message || "").toLowerCase();
@@ -2560,8 +2709,8 @@ function traceClass(event) {
   return "trace-orchestrator";
 }
 
-function traceLabel(source) {
-  const labels = {
+function traceLabel(source = "") {
+  const labels: Record<string, string> = {
     trace: "Platform",
     agent: "Agent",
     tool: "Tool",
@@ -2573,7 +2722,15 @@ function traceLabel(source) {
   return labels[source] || titleCase(String(source || "event"));
 }
 
-function buildTraceTimeline(sessions, rangeHours = 24, appRows = []) {
+interface TimelineLane {
+  key: string;
+  appName: string;
+  runs: Array<{ session: SessionInfo; date: Date; timeLabel: string; position: number }>;
+  hasTrace: boolean;
+  matchKeys: string[];
+}
+
+function buildTraceTimeline(sessions: SessionInfo[], rangeHours: RangeHours = 24, appRows: AgentRow[] = []) {
   const now = Date.now();
   const appOrder = buildAppOrder(appRows);
   const lanes = buildAppTimelineLanes(appRows);
@@ -2583,7 +2740,7 @@ function buildTraceTimeline(sessions, rangeHours = 24, appRows = []) {
       const date = parseSessionDate(session);
       return date ? { session, date } : null;
     })
-    .filter(Boolean);
+    .filter((item) => item !== null);
   const allTime = rangeHours === "all";
   const max = allTime && datedSessions.length ? Math.max(...datedSessions.map((item) => item.date.getTime()), now) : now;
   const min = allTime
@@ -2633,7 +2790,7 @@ function buildTraceTimeline(sessions, rangeHours = 24, appRows = []) {
         lanesByKey.set(laneKey, lane);
       }
     }
-    const lane = lanesByKey.get(laneKey);
+    const lane = lanesByKey.get(laneKey)!;
     lane.runs.push(item);
     lane.hasTrace = lane.hasTrace || Boolean(item.session.trace_id);
   }
@@ -2650,7 +2807,18 @@ function buildTraceTimeline(sessions, rangeHours = 24, appRows = []) {
   };
 }
 
-function buildAppTimelineLanes(appRows) {
+function appMatchKeys(row: AgentRow) {
+  return [
+    row.id,
+    row.name,
+    row.deployment?.id,
+    row.deployment?.name,
+    row.project?.id,
+    row.project?.name,
+  ].filter((key): key is string => Boolean(key));
+}
+
+function buildAppTimelineLanes(appRows: AgentRow[]): TimelineLane[] {
   return appRows.map((row, index) => {
     const key = row.id || row.deployment?.id || row.project?.id || `app-${index}`;
     return {
@@ -2658,19 +2826,12 @@ function buildAppTimelineLanes(appRows) {
       appName: row.name || row.deployment?.name || row.project?.name || key,
       runs: [],
       hasTrace: false,
-      matchKeys: [
-        row.id,
-        row.name,
-        row.deployment?.id,
-        row.deployment?.name,
-        row.project?.id,
-        row.project?.name,
-      ].filter(Boolean),
+      matchKeys: appMatchKeys(row),
     };
   });
 }
 
-function sessionAppLaneKey(session, lanes) {
+function sessionAppLaneKey(session: SessionInfo, lanes: TimelineLane[]) {
   const sessionKeys = [
     session.deployment_id,
     session.deployment_name,
@@ -2680,59 +2841,51 @@ function sessionAppLaneKey(session, lanes) {
   return lanes.find((lane) => lane.matchKeys.some((key) => sessionKeys.includes(key)))?.key || "";
 }
 
-function runMarkerTop(index, total) {
+function runMarkerTop(index: number, total: number) {
   if (total <= 1) return 50;
   const visibleIndex = index % 3;
   if (visibleIndex === 0) return 50;
   return visibleIndex === 1 ? 28 : 72;
 }
 
-function buildAppOrder(appRows) {
-  const order = new Map();
+function buildAppOrder(appRows: AgentRow[]) {
+  const order = new Map<string, number>();
   appRows.forEach((row, index) => {
-    [
-      row.id,
-      row.name,
-      row.deployment?.id,
-      row.deployment?.name,
-      row.project?.id,
-      row.project?.name,
-    ]
-      .filter(Boolean)
-      .forEach((key) => {
-        if (!order.has(key)) order.set(key, index);
-      });
+    for (const key of appMatchKeys(row)) {
+      if (!order.has(key)) order.set(key, index);
+    }
   });
   return order;
 }
 
-function sessionAppOrder(session, appOrder) {
+function sessionAppOrder(session: SessionInfo, appOrder: Map<string, number>) {
   for (const key of [
     session.deployment_id,
     session.deployment_name,
     session.project_id,
     session.project_name,
-  ].filter(Boolean)) {
-    if (appOrder.has(key)) return appOrder.get(key);
+  ]) {
+    const index = key ? appOrder.get(key) : undefined;
+    if (index !== undefined) return index;
   }
   return Number.MAX_SAFE_INTEGER;
 }
 
-function parseSessionDate(session) {
+function parseSessionDate(session: SessionInfo) {
   const timestamp = session?.updated_at || session?.started_at;
   if (!timestamp) return null;
   const date = new Date(timestamp);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function formatTraceDate(date) {
+function formatTraceDate(date: Date) {
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
   }).format(date);
 }
 
-function formatGridTime(date) {
+function formatGridTime(date: Date) {
   return new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
     minute: "2-digit",
@@ -2740,7 +2893,7 @@ function formatGridTime(date) {
   }).format(date);
 }
 
-function formatShortDate(timestamp) {
+function formatShortDate(timestamp?: string | null) {
   if (!timestamp) return "-";
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "-";
@@ -2751,7 +2904,7 @@ function formatShortDate(timestamp) {
   }).format(date);
 }
 
-function formatDurationBetween(startTimestamp, endTimestamp) {
+function formatDurationBetween(startTimestamp?: string | null, endTimestamp?: string | null) {
   if (!startTimestamp || !endTimestamp) return "-";
   const started = new Date(startTimestamp);
   const ended = new Date(endTimestamp);
@@ -2762,57 +2915,57 @@ function formatDurationBetween(startTimestamp, endTimestamp) {
   return minutes ? `${minutes}m ${seconds}s` : `${seconds}s`;
 }
 
-function formatTraceTime(timestamp) {
+function formatTraceTime(timestamp?: string | null) {
   if (!timestamp) return "";
   const value = String(timestamp);
   const match = value.match(/T(\d{2}:\d{2}:\d{2})/);
   return match ? match[1] : value;
 }
 
-function shortId(value) {
+function shortId(value: string) {
   if (!value) return "-";
   const text = String(value);
   return text.length > 16 ? `${text.slice(0, 12)}...` : text;
 }
 
-function runId(session) {
+function runId(session: SessionInfo) {
   return session?.expense_id || session?.id || "-";
 }
 
-function titleCase(value) {
+function titleCase(value: string) {
   return value.slice(0, 1).toUpperCase() + value.slice(1);
 }
 
-function runCounts(session) {
+function runCounts(session: SessionInfo) {
   const events = `${session.event_count} events`;
   if (!session.error_count) return events;
   // Errors come first because narrow run cards cut off the end of this line.
   return `${errorLabel(session.error_count)} · ${events}`;
 }
 
-function sessionTitle(session) {
+function sessionTitle(session: SessionInfo) {
   return `${session.deployment_name || session.project_name || session.deployment_id} / Run ID ${runId(session)}`;
 }
 
-function projectFolderName(project) {
+function projectFolderName(project: Project | null) {
   const value = project?.path || project?.id;
   if (!value) return "No project folder";
   const normalized = String(value).replace(/\/+$/, "");
   return normalized.split("/").pop() || normalized;
 }
 
-function formatContainerLabels(labels = {}) {
+function formatContainerLabels(labels: ContainerInfo["labels"] = {}) {
   return ["agents-sdk.deployment-id", "agents-sdk.session-id"]
     .map((key) => labels[key] && `${key.replace("agents-sdk.", "")}=${labels[key]}`)
     .filter(Boolean)
     .join(" ");
 }
 
-function displayContainerName(container, appName) {
+function displayContainerName(container: ContainerInfo, appName: string) {
   return appName || container.name;
 }
 
-function buildAgentRows({ projects, deployments, sessions, containerCounts }) {
+function buildAgentRows({ projects, deployments, sessions, containerCounts }: ManagerData) {
   const projectsById = new Map(projects.map((item) => [item.id, item]));
   const rows = deployments.map((deployment) => {
     const project = projectsById.get(deployment.project_id) || null;
@@ -2838,7 +2991,7 @@ function buildAgentRows({ projects, deployments, sessions, containerCounts }) {
   return rows;
 }
 
-function selectedAppRowId(rows, deployment, project) {
+function selectedAppRowId(rows: AgentRow[], deployment: Deployment | null, project: Project | null) {
   const row = rows.find((item) => {
     if (deployment?.id && item.deployment?.id === deployment.id) return true;
     return project?.id && item.project?.id === project.id;
@@ -2846,7 +2999,7 @@ function selectedAppRowId(rows, deployment, project) {
   return row?.id || rows[0]?.id || "";
 }
 
-function displayDeploymentName(deployment, project) {
+function displayDeploymentName(deployment: Deployment | null, project: Project | null) {
   if (!deployment) return project?.name || "";
   if (project?.name && deployment.name === `${project.name} local`) {
     return project.name;
@@ -2854,4 +3007,4 @@ function displayDeploymentName(deployment, project) {
   return deployment.name || project?.name || deployment.id;
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")!).render(<App />);

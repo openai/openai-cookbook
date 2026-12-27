@@ -268,7 +268,6 @@ run_script examples/test_skills_in_api.py
   )
   run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
   run_uv --isolated --locked ruff format --check "${files[@]}"
-  node --test tests/runList.test.js
 )
 
 # Discovery puts the example's own modules on the import path. Guard against

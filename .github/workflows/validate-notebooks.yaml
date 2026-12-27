@@ -2,20 +2,21 @@ name: Validate Changed Notebooks
 
 on: [pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   validate-windows-checkout:
     name: Validate Windows Checkout
     runs-on: windows-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
 
     steps:
       - name: Enable Windows path protections
         run: git config --global core.protectNTFS true
 
       - name: Checkout code
-        uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -29,20 +30,76 @@ jobs:
   validate-notebooks:
     name: Validate Notebooks
     runs-on: ubuntu-latest
+    env:
+      SECURITY_RULES: S102,S301,S302,S307,S501,S506,S602,S604,S605
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@f43a0e5ff2bd294095638e18286ca9a3d1956744 # v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # needed for git diff to work
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: '0.14.0'
           python-version: '3.12'
+          enable-cache: false
+          activate-environment: true
+          venv-path: ci/.venv
 
-      - name: Install dependencies
-        run: pip install nbformat
+      - run: uv sync --project ci --locked --no-build --no-sources --no-install-project
+
+      - name: Check the Cookbook registry and author profiles
+        run: |
+          python -I -m unittest discover -s .github/scripts -p test_check_registry.py
+          python -I .github/scripts/check_registry.py
+
+      - name: Check Python notebook cells for unsafe calls
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git ls-files -z -- '*.ipynb' | while IFS= read -r -d '' notebook; do
+            printf 'Checking %q\n' "$notebook"
+            test -f "$notebook" && test ! -L "$notebook" || exit 1
+            # Ruff expects "python" exactly. Normalize labels in memory and
+            # leave explicitly non-Python notebooks to the format validator.
+            notebook_json=$(jq -cs '
+              if length != 1 then error("Expected one notebook") else .[0] end
+              | .metadata.kernelspec as $kernel
+              | [(.metadata.language_info.name, $kernel.language)
+                 | strings | select(test("[^[:space:]]"))][0] as $language
+              | if any($language // ($kernel.name, $kernel.display_name);
+                       type == "string" and test("(^|[^a-z])i?python([^a-z]|$)"; "i"))
+              then .metadata.language_info.name = "python"
+              elif $language == null then . else empty end
+            ' < "$notebook")
+            if [[ -n "$notebook_json" ]]; then
+              # Let the kernel and cell magics determine the language in changed
+              # notebooks. Keep the existing scan for untouched mixed-language files.
+              if ! git --literal-pathspecs diff --quiet "$BASE_SHA" HEAD -- "$notebook"; then
+                notebook_json=$(jq -c 'del(.cells[].metadata.vscode)' <<< "$notebook_json")
+              fi
+              ruff check --isolated --no-cache --ignore-noqa --quiet \
+                --select "$SECURITY_RULES" \
+                --output-format concise --stdin-filename notebook.ipynb - <<< "$notebook_json"
+            fi
+          done
+
+      - name: Check Python fences in Markdown and notebook text
+        run: |
+          python -I -m unittest discover -s .github/scripts -p test_check_markdown_security.py
+          python -I .github/scripts/check_markdown_security.py --select "$SECURITY_RULES"
+
+      - name: Check repository scripts with Ruff and ty
+        run: |
+          ruff check .github/scripts
+          ruff format --check .github/scripts
+          ty check .github/scripts
+
+      - name: Test notebook validation
+        run: python -m unittest discover -s .github/scripts/tests -v
 
       - name: Validate changed .ipynb files
         run: python .github/scripts/check_notebooks.py

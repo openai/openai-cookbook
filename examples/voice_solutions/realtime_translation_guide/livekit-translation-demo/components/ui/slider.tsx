@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 
 function Slider({
   className,
+  "aria-label": label,
   defaultValue,
   value,
   min = 0,
@@ -48,8 +49,10 @@ function Slider({
       {Array.from({ length: _values.length }, (_, index) => (
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
+          aria-label={label}
+          // biome-ignore lint/suspicious/noArrayIndexKey: Each thumb keeps its position while its value changes.
           key={index}
-          className="block h-4 w-6 shrink-0 rounded-full bg-white shadow-md ring-1 ring-black/10 transition-[color,box-shadow,background-color] select-none not-dark:bg-clip-padding hover:ring-4 hover:ring-ring/30 focus-visible:ring-4 focus-visible:ring-ring/30 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 data-vertical:h-6 data-vertical:w-4"
+          className="block h-4 w-6 shrink-0 rounded-full bg-white shadow-md ring-1 ring-foreground/30 transition-[color,box-shadow,background-color] select-none not-dark:bg-clip-padding hover:ring-4 hover:ring-primary/40 focus-visible:ring-4 focus-visible:ring-primary focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50 data-vertical:h-6 data-vertical:w-4"
         />
       ))}
     </SliderPrimitive.Root>

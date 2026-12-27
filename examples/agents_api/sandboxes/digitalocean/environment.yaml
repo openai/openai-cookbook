@@ -2,7 +2,7 @@ name: {name}
 agent: codex-agentapi
 config:
   agent:
-    model: gpt-5.6-sol
+    model: gpt-6.2-sol
   environment:
     type: self_hosted
     workspace_directory: /workspace

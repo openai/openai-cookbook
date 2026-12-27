@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { AddressInfo } from "node:net";
 
@@ -111,6 +112,7 @@ describe("Flight MCP server", () => {
       });
       expect(tool._meta).toMatchObject({
         ui: { resourceUri: FLIGHT_WIDGET_URI },
+        "ui/resourceUri": FLIGHT_WIDGET_URI,
         "openai/outputTemplate": FLIGHT_WIDGET_URI
       });
     }
@@ -131,6 +133,9 @@ describe("Flight MCP server", () => {
     const content = resource.contents[0];
     if (!("text" in content)) throw new Error("Expected a text MCP Apps resource");
     expect(content.mimeType).toBe("text/html;profile=mcp-app");
+    expect(content.text).toBe(await readFile("public/flight-widget.html", "utf8"));
+    expect(content.text).toContain("ui/initialize");
+    expect(content.text).toContain("ui/notifications/initialized");
     expect(content.text).toContain("ui/notifications/tool-result");
     expect(content.text).toContain("--widget-safe-area: 20px");
     expect(content.text).toContain("textContent");
@@ -146,14 +151,14 @@ describe("Flight MCP server", () => {
     expect(content.text).toMatch(
       /main\s*\{[^}]*background: var\(--eliza-white\);[^}]*border-radius: 16px;/s
     );
-    expect(content.text).toContain("Status: ${flight.status");
     expect(content.text).toMatch(
       /\.error\s*\{[^}]*border-inline-start: 3px solid var\(--eliza-accent-4\);[^}]*color: var\(--eliza-charcoal\);/s
     );
     expect(content.text).not.toContain("#16803a");
     expect(content.text).not.toContain("#b42318");
     expect(content.text).not.toContain(">AgentCore Runtime<");
-    expect(content.text).not.toMatch(/<script[^>]+src=/);
+    expect(content.text).toMatch(/<script type="module">[\s\S]+<\/script>/);
+    expect(content.text).not.toMatch(/<script\b[^>]*\bsrc\s*=/i);
     expect(content._meta).toMatchObject({
       ui: {
         prefersBorder: true,
@@ -164,7 +169,17 @@ describe("Flight MCP server", () => {
     const compatibilityResource = await client.readResource({ uri: LEGACY_FLIGHT_WIDGET_URI });
     expect(compatibilityResource.contents[0]).toMatchObject({
       uri: LEGACY_FLIGHT_WIDGET_URI,
-      mimeType: "text/html;profile=mcp-app"
+      mimeType: "text/html;profile=mcp-app",
+      text: content.text
+    });
+  });
+
+  it("honors a custom FLIGHT_WIDGET_PATH", async () => {
+    vi.stubEnv("FLIGHT_WIDGET_PATH", "widget/flight-widget.html");
+    const client = await connectedClient();
+    const resource = await client.readResource({ uri: FLIGHT_WIDGET_URI });
+    expect(resource.contents[0]).toMatchObject({
+      text: await readFile("widget/flight-widget.html", "utf8")
     });
   });
 

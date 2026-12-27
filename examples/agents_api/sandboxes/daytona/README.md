@@ -10,3 +10,7 @@ Run Agents API tasks with `codex exec-server` in Daytona sandboxes:
 Both modes use [sandbox.py](sandbox.py) for executor installation and launch.
 Workers receive only the restricted executor key; application credentials stay
 in the application or webhook controller.
+
+These examples use the Daytona 0.x SDK for its sandbox API and support for
+`DAYTONA_API_URL`. The inline dependencies select the latest compatible 0.x
+release. Daytona 2.x changes the imports and how clients select an endpoint.

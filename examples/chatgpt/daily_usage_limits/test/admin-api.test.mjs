@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAdminApi, inheritedSettingsEquivalent, matchesTarget, settingsEquivalent } from '../src/admin-api.mjs';
+import { validateSnapshot } from '../src/policy.mjs';
 
 const workspaceId = 'workspace-example';
 const userId = 'user-example';
@@ -177,6 +178,28 @@ test('snapshot preserves original settings/source and rounds counters upward', a
   assert.equal(h.patches, 0);
   assert.ok(h.requests.every(request => request.url.startsWith('https://api.chatgpt.com/v1/')));
   assert.ok(h.requests.every(request => request.redirect === 'error'));
+});
+
+test('snapshot age includes every GET and the wait until validation', async () => {
+  const config = { workspaceId, unit: 'credit', period: { start: '2030-06-01T00:00:00.000Z', end: END } };
+  for (const delays of [[59_999, 0, 0, 0], [0, 60_000, 0, 0], [0, 0, 60_001, 0],
+    [0, 0, 0, -1], [15_000, 15_000, 15_000, 15_000]]) {
+    let elapsed = 0;
+    const clock = () => new Date(Date.parse(NOW) + elapsed).toISOString();
+    const h = harness({ options: { clock }, intercept({ requests }) {
+      elapsed += delays[requests.length - 1];
+    } });
+    const snapshot = await h.api.readSnapshot(userId);
+    assert.equal(h.requests.length, delays.length);
+    assert.equal(snapshot.observedAt, NOW);
+    const validate = () => validateSnapshot(snapshot, config, userId, clock());
+    if (elapsed < 0 || elapsed > 60_000) assert.throws(validate, { code: 'SNAPSHOT_NOT_FRESH' });
+    else {
+      validate();
+      elapsed = 60_001;
+      assert.throws(validate, { code: 'SNAPSHOT_NOT_FRESH' });
+    }
+  }
 });
 
 test('identity allowlist cannot be expanded by a method argument', async () => {
@@ -490,6 +513,24 @@ test('no write starts in the last thirty seconds of an approved period', async (
   await rejectsCode(h.api.setCap(userId, { amount: '50', unit: 'credit', periodEnd: END }), 'WRITE_PERIOD_EXPIRED');
   assert.equal(h.patches, 0);
 });
+
+for (const command of ['setCap', 'restore']) {
+  test(`${command} checks the age of its own snapshot before PATCH`, async () => {
+    const { settings } = await harness().api.readSnapshot(userId);
+    for (const delay of [-1, 60_000, 60_001]) {
+      let now = Date.parse(NOW);
+      const h = harness({ allowWrites: true, options: { clock: () => new Date(now).toISOString() },
+        intercept({ requests }) {
+          if (requests.length === 4) now += delay;
+        } });
+      const write = h.api[command](userId, { unit: 'credit', periodEnd: END, amount: '50', settings,
+        expectedSettings: settings, expectedUsage: '25' });
+      if (delay === 60_000) await write;
+      else await rejectsCode(write, 'SNAPSHOT_NOT_FRESH');
+      assert.equal(h.patches, delay === 60_000 ? 1 : 0);
+    }
+  });
+}
 
 test('review expiry during internal reads prevents set and restore mutations', async () => {
   const settings = (await harness().api.readSnapshot(userId)).settings;

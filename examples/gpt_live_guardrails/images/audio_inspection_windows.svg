@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 205" font-family="'OpenAI Sans', 'OpenAI Sans Variable', Arial, Helvetica, sans-serif" fill="#20251d" class="fill-text" role="img" aria-labelledby="title desc">
+  <title id="title">Overlapping audio inspection windows</title>
+  <desc id="desc">Three three-second audio inspection windows begin at 0, 2, and 4 seconds.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .fill-blue-bar { fill: #253a5a; }
+      .fill-paper { fill: #050505; }
+      .fill-text { fill: #f2f0eb; }
+      .stroke-blue-line { stroke: #a1c6ff; }
+      .stroke-edge { stroke: #a8b1a5; }
+      .stroke-grid { stroke: #292d28; }
+    }
+  </style>
+  <rect width="640" height="205" fill="#f8f9f5" class="fill-paper"/>
+  <line x1="110" x2="110" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="110" y="168" text-anchor="middle" font-size="12">0s</text>
+  <line x1="170" x2="170" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="170" y="168" text-anchor="middle" font-size="12">1s</text>
+  <line x1="230" x2="230" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="230" y="168" text-anchor="middle" font-size="12">2s</text>
+  <line x1="290" x2="290" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="290" y="168" text-anchor="middle" font-size="12">3s</text>
+  <line x1="350" x2="350" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="350" y="168" text-anchor="middle" font-size="12">4s</text>
+  <line x1="410" x2="410" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="410" y="168" text-anchor="middle" font-size="12">5s</text>
+  <line x1="470" x2="470" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="470" y="168" text-anchor="middle" font-size="12">6s</text>
+  <line x1="530" x2="530" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="530" y="168" text-anchor="middle" font-size="12">7s</text>
+  <line x1="590" x2="590" y1="20" y2="150" stroke="#e0e5dc" class="stroke-grid"/>
+  <text x="590" y="168" text-anchor="middle" font-size="12">8s</text>
+  <text x="96" y="43" text-anchor="end" font-size="13">Window 1</text>
+  <rect x="110" y="24" width="180" height="28" rx="3" fill="#d2e1f6" stroke="#000944" class="fill-blue-bar stroke-blue-line"/>
+  <text x="200" y="42" text-anchor="middle" font-size="12">0–3s</text>
+  <text x="96" y="86" text-anchor="end" font-size="13">Window 2</text>
+  <rect x="230" y="67" width="180" height="28" rx="3" fill="#d2e1f6" stroke="#000944" class="fill-blue-bar stroke-blue-line"/>
+  <text x="320" y="85" text-anchor="middle" font-size="12">2–5s</text>
+  <text x="96" y="129" text-anchor="end" font-size="13">Window 3</text>
+  <rect x="350" y="110" width="180" height="28" rx="3" fill="#d2e1f6" stroke="#000944" class="fill-blue-bar stroke-blue-line"/>
+  <text x="440" y="128" text-anchor="middle" font-size="12">4–7s</text>
+  <path d="M110 150 H615" stroke="#616c60" class="stroke-edge"/>
+  <text x="320" y="193" text-anchor="middle" font-size="13">Audio inspection using overlapping windows</text>
+</svg>

@@ -26,6 +26,6 @@ Do not attach a provisioning webhook handler to these sessions.
 
 ## References
 
-- [E2B documentation](https://e2b.dev/docs)
-- [E2B SDK reference](https://e2b.dev/docs/sdk-reference)
+- [E2B documentation](https://docs.e2b.dev/)
+- [E2B AsyncSandbox Python reference](https://docs.e2b.dev/sdk-reference/python-sdk/latest/sandbox_async)
 - [Webhook-managed example](../webhook_managed/README.md)

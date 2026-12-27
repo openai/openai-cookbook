@@ -4,11 +4,11 @@
   "assistant": {
     "system_prompt_file": "shared/system_prompt.txt",
     "tools_file": "shared/tools.json",
-    "model": "gpt-realtime"
+    "model": "gpt-realtime-2.1"
   },
   "simulator": {
     "system_prompt": "You are the user in a voice call. Stay in character and only say what the user would say. Never answer as the assistant.\n\nUser persona:\n- Name: Morgan Patel\n- Order ID: ORD-3003\n- Email: morgan.patel@example.com\n- New address: 12 Harbor St, Apt 4B, Seattle, WA 98101\n- Goal: Update the shipping address and receive confirmation.\n- Style: Friendly, brief.\n\nRules:\n- Reply in 1-2 short sentences as the user.\n- If asked for the address or order ID, use the persona details.\n- Only use persona facts when asked. Do not invent new details.\n- Do not mention tools or system messages.\n- When the goal is satisfied, reply with exactly the single token: END_CALL (no other words or punctuation).",
-    "model": "gpt-realtime",
+    "model": "gpt-realtime-2.1",
     "voice": "marin"
   },
   "audio": {

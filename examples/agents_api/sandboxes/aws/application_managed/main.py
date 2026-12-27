@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["openai>=3.19.0", "boto3>=1.43.34", "httpx[socks]>=0.27"]
+# dependencies = ["openai>=3.72.0", "boto3>=1.44.22", "httpx[socks]>=0.29.0"]
 # ///
 """Run an Agents API task in an AWS Lambda MicroVM."""
 
@@ -14,8 +14,8 @@ from pathlib import Path
 import boto3
 from openai import AsyncOpenAI
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import (
     GREETING,
     OUTPUT_PATH,
@@ -30,6 +30,10 @@ from common import (
     verify_output,
 )
 
+from examples.agents_api.executor_connection import wait_for_executor
+
+ROOT = Path(__file__).resolve().parent
+
 
 async def main(args):
     image = json.loads(args.image_state.read_text())
@@ -39,7 +43,7 @@ async def main(args):
     microvms.get_microvm_image(imageIdentifier=image["image_arn"])
     async with AsyncOpenAI(timeout=60) as client:
         session = await client.beta.agents.sessions.create(
-            agent={"model": "gpt-5.6-sol"},
+            agent={"model": "gpt-6.2-sol"},
             environment={"type": "self_hosted", "workspace_directory": "/workspace"},
         )
         print(f"Session: {session.id}", flush=True)
@@ -50,12 +54,14 @@ async def main(args):
             )
             vm_id = vm["microvmId"]
             print(f"MicroVM: {vm_id}", flush=True)
+            await wait_for_executor(client, session.id)
             await run_turn(client, session.id)
             await download_file(microvms, vm_id, OUTPUT_PATH, args.output)
             verify_output(args.output, GREETING)
             if args.suspend_resume:
                 await suspend_environment(client, microvms, session.id, vm_id)
                 resume_microvm(microvms, vm_id)
+                await wait_for_executor(client, session.id)
                 await run_turn(client, session.id, RESUME_PROMPT)
                 await download_file(microvms, vm_id, OUTPUT_PATH, args.output)
                 verify_output(args.output, GREETING)

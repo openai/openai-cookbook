@@ -4,8 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
-  registerAppResource,
-  registerAppTool,
+  RESOURCE_URI_META_KEY,
   RESOURCE_MIME_TYPE
 } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -26,6 +25,13 @@ const DeprecatedProviderSchema = z.literal("agentcore-runtime")
   .describe("Deprecated compatibility field; use executionMode.");
 export const FLIGHT_WIDGET_URI = "ui://flight-status/flight-widget-v2.html";
 export const LEGACY_FLIGHT_WIDGET_URI = "ui://flight-status/flight-widget-v1.html";
+// The ext-apps 2 registration helpers target MCP SDK 2. Keep both widget
+// metadata formats when registering directly with the SDK 1 server.
+const FlightWidgetMeta = {
+  ui: { resourceUri: FLIGHT_WIDGET_URI },
+  [RESOURCE_URI_META_KEY]: FLIGHT_WIDGET_URI,
+  "openai/outputTemplate": FLIGHT_WIDGET_URI
+} as const;
 const SearchOutputShape = {
   provider: DeprecatedProviderSchema,
   executionMode: ExecutionModeSchema,
@@ -146,11 +152,11 @@ export function createFlightMcpServer(
     "utf8"
   );
   for (const resourceUri of [FLIGHT_WIDGET_URI, LEGACY_FLIGHT_WIDGET_URI]) {
-    registerAppResource(
-      server,
+    server.registerResource(
       `Flight status widget (${resourceUri === FLIGHT_WIDGET_URI ? "current" : "compatibility"})`,
       resourceUri,
       {
+        mimeType: RESOURCE_MIME_TYPE,
         description: "Renders read-only flight search and status results.",
         _meta: {
           ui: {
@@ -179,8 +185,7 @@ export function createFlightMcpServer(
     );
   }
 
-  registerAppTool(
-    server,
+  server.registerTool(
     "search_flights",
     {
       title: "Search flights",
@@ -193,8 +198,7 @@ export function createFlightMcpServer(
       outputSchema: SearchOutputShape,
       annotations: ReadOnlyAnnotations,
       _meta: {
-        ui: { resourceUri: FLIGHT_WIDGET_URI },
-        "openai/outputTemplate": FLIGHT_WIDGET_URI,
+        ...FlightWidgetMeta,
         "openai/toolInvocation/invoking": "Searching sample flights…",
         "openai/toolInvocation/invoked": "Flight options ready."
       }
@@ -206,8 +210,7 @@ export function createFlightMcpServer(
       ))
   );
 
-  registerAppTool(
-    server,
+  server.registerTool(
     "get_upcoming_status",
     {
       title: "Get upcoming flight status",
@@ -217,8 +220,7 @@ export function createFlightMcpServer(
       outputSchema: UpcomingOutputShape,
       annotations: ReadOnlyAnnotations,
       _meta: {
-        ui: { resourceUri: FLIGHT_WIDGET_URI },
-        "openai/outputTemplate": FLIGHT_WIDGET_URI,
+        ...FlightWidgetMeta,
         "openai/toolInvocation/invoking": "Checking the upcoming trip…",
         "openai/toolInvocation/invoked": "Upcoming status ready."
       }
@@ -229,8 +231,7 @@ export function createFlightMcpServer(
     ))
   );
 
-  registerAppTool(
-    server,
+  server.registerTool(
     "get_live_status",
     {
       title: "Get live flight status",
@@ -245,8 +246,7 @@ export function createFlightMcpServer(
       outputSchema: LiveOutputShape,
       annotations: ReadOnlyAnnotations,
       _meta: {
-        ui: { resourceUri: FLIGHT_WIDGET_URI },
-        "openai/outputTemplate": FLIGHT_WIDGET_URI,
+        ...FlightWidgetMeta,
         "openai/toolInvocation/invoking": "Checking live flight status…",
         "openai/toolInvocation/invoked": "Live status ready."
       }

@@ -171,6 +171,8 @@ def test_instruction_following_grader_uses_instruction_prompt_and_schema() -> No
         "adheres_to_instructions",
     ]
     assert request["model"] == DEFAULT_GRADER_MODEL
+    assert request["store"] is False
+    assert "reasoning" not in request
 
 
 def test_audio_text_mismatch_grader_uses_specialized_prompt() -> None:

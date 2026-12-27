@@ -40,6 +40,7 @@ def launch_microvm(microvms, environment, image, execution, *, suspend_resume=Fa
 
 
 async def run_turn(client, session_id, prompt=PROMPT):
+    completed_turn_id = None
     async with asyncio.timeout(420):
         async with client.beta.agents.sessions.stream(session_id, input=prompt) as events:
             async for event in events:
@@ -54,15 +55,19 @@ async def run_turn(client, session_id, prompt=PROMPT):
                         continue
                     if event.type != "agent.session.turn.completed":
                         raise RuntimeError(f"Turn failed: {event.type}")
-                    print(f"\nCompleted turn: {event.turn.id}", flush=True)
-                    return
+                    # Keep reading until the session is idle or reports a failure.
+                    completed_turn_id = event.turn.id
                 elif event.type in {
                     "error",
                     "agent.session.failed",
+                    "agent.session.expired",
+                    "agent.session.environment.expired",
                     "agent.session.environment.failed",
                 }:
                     raise RuntimeError(f"Session failed: {event.type}")
-    raise RuntimeError("Stream ended without a completed turn")
+    if completed_turn_id is None:
+        raise RuntimeError("Stream ended without a completed turn")
+    print(f"\nCompleted turn: {completed_turn_id}", flush=True)
 
 
 def microvm_http(microvms, vm_id):
@@ -153,7 +158,9 @@ async def delete_session(client, session_id):
         except APIStatusError as error:
             if error.status_code != 409 or attempt == 9:
                 raise
-            await client.beta.agents.sessions.cancel(session_id)
+            await client.beta.agents.sessions.events.create(
+                session_id, events=[{"type": "agent.session.input.cancel"}]
+            )
             await asyncio.sleep(2)
     try:
         await client.beta.agents.sessions.retrieve(session_id)

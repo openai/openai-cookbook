@@ -1,6 +1,6 @@
 # Build a ChatGPT plugin with the OpenAI Agents SDK and Amazon Bedrock AgentCore
 
-[OpenAI Cookbook](https://github.com/openai/openai-cookbook) · [Notebook](../notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb) · [Optional Runtime ARN](existing-agentcore-runtime.md)
+[OpenAI Cookbook](https://github.com/openai/openai-cookbook) · [Walkthrough](../notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md) · [Optional Runtime ARN](existing-agentcore-runtime.md)
 
 This guide describes the repository's default private-MCP topology. ChatGPT
 reaches a locally hosted MCP adapter through OpenAI Secure MCP Tunnel. The
@@ -19,8 +19,10 @@ dual-mode opt-in, not a default destination.
   AWS ADOT instrumentation for each MCP tool invocation.
 - `mcp-adapter/server.ts` exposes three typed, read-only tools over Streamable
   HTTP at `/mcp`.
-- `mcp-adapter/public/flight-widget.html` is a self-contained, versioned Apps
-  SDK resource.
+- `npm run build` in `mcp-adapter/` bundles the HTML template and TypeScript
+  in `widget/` into one self-contained Apps SDK resource at
+  `public/flight-widget.html`. Set `FLIGHT_WIDGET_PATH` to serve a different
+  self-contained HTML file.
 - `runtime-agent/promptfooconfig.cjs` checks sample Runtime-response fixtures
   locally with Promptfoo's echo provider.
 - `runtime-agent/promptfooconfig.agent.cjs` runs the three canonical cases
@@ -96,7 +98,7 @@ service availability, logging, and retention behind that seam.
 
 ## Install and configure
 
-Follow the root [README](../README.md) for locked installation, notebook
+Follow the root [README](../README.md) for locked installation, example
 launch, AWS CLI authentication, and the complete `.env` field list. The
 essential local setting is:
 

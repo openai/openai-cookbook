@@ -4,31 +4,33 @@
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=24"
+    "node": "26.x"
   },
   "type": "module",
   "description": "Typed MCP server backed by a local Agents SDK workflow with AWS-default tracing",
-  "overrides": {
-    "@hono/node-server": "2.0.11"
-  },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && npm run build:widget",
+    "build:widget": "tsc -p widget && node build-widget.ts",
     "smoke:agent": "node --env-file=../.env dist/live-smoke.js",
     "smoke:live": "node --env-file=../.env dist/live-smoke.js",
     "start": "node --env-file=../.env dist/server.js",
     "trace:run": "node --env-file=../.env dist/trace-smoke.js",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc -p widget",
+    "pretest": "npm run build:widget",
+    "test": "vitest run",
+    "test:browser": "node --test tests/flight-widget.browser.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-agentcore": "3.1109.0",
-    "@modelcontextprotocol/ext-apps": "1.7.5",
-    "@modelcontextprotocol/sdk": "1.30.0",
-    "zod": "3.25.76"
+    "@aws-sdk/client-bedrock-agentcore": "^3.1197.0",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
-    "typescript": "^5.8.0",
-    "vitest": "4.1.9"
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

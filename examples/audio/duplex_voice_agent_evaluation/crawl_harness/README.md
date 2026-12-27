@@ -151,6 +151,18 @@ CRAWL saves generated caller speech under `.audio_cache/` and reuses the same
 WAV on later runs. Changing the scenario text, TTS model, voice, or sample
 rate automatically creates a new recording.
 
+CRAWL uses the first uncached recording to check Speech access before sending
+other synthesis requests in parallel. If Speech returns HTTP 403 or 404 with
+`model_not_found`, CRAWL stops sending new synthesis requests for that run.
+Cached recordings and requests already in progress can still finish.
+Check `results.json` for `audio_synthesis` errors, verify `--tts-model` and
+your project's access, then rerun to generate the missing recordings.
+
+The default model, `gpt-4o-mini-tts`, is scheduled to shut down on January 6,
+2027. Its [recommended replacement](https://developers.openai.com/api/docs/guides/text-to-speech),
+`gpt-realtime-2.1-mini`, requires the Realtime API. You can't use it with
+`--tts-model`, which sends requests to `/v1/audio/speech`.
+
 Each concurrent worker receives a separate GPT Live session, application
 executor, initial state, and artifact directory. Concurrency is limited to
 1–8; begin with a low value appropriate for your API project’s rate limits. Do not

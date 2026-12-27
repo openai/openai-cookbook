@@ -14,7 +14,7 @@ from openai import AsyncOpenAI
 
 from shared.grading.matching import expected_arguments_match, normalize_argument_text
 from shared.grading.outcomes import assess_outcome
-from shared.grading.scoring import EvalResult, build_result
+from shared.grading.scoring import EvalResult, build_result, requirement_timing
 from shared.grading.semantic import (
     RUBRIC_VERSION,
     SEMANTIC_JUDGE_SYSTEM_PROMPT,
@@ -292,6 +292,11 @@ def _reconcile_single_turn_task_evidence(
             "unique_failed_tool_invocation_count": len(failed),
         }
     )
+    # The application execution log can contradict a generated call even
+    # when the timeline has no terminal executor event for it.
+    if not execution_correct and source_result.turn_metrics:
+        source_result.turn_metrics[-1]["task"].update(requirements_satisfied=False, task_completed=False)
+        efficiency.update(requirement_timing(source_result.turn_metrics))
     source_result.task_status = "passed" if task["task_completed"] else "incomplete"
 
 

@@ -1,3 +1,4 @@
+import csv
 import json
 import sys
 from pathlib import Path
@@ -9,24 +10,25 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from shared.scripts.validate_eval_output import validate_output
-from shared.scripts.validate_eval_input import validate_input
+from run_harness.run_realtime_evals import compute_summary
 from shared.result_types import (
     EvalErrorInfo,
     ExpectedToolCall,
-    NumericMetricSummary,
     OutputTokenUsage,
     ResultLatencies,
     RunEvalRunConfig,
-    RunEvalRunSummary,
     RunTurnArtifactPaths,
     RunTurnResult,
     ToolCallGrade,
     ToolCallRecord,
 )
+from shared.scripts.validate_eval_input import main as validate_input_cli
+from shared.scripts.validate_eval_input import validate_input
+from shared.scripts.validate_eval_output import validate_output
 
 
-def test_validate_input_accepts_valid_run_bundle(tmp_path: Path) -> None:
+@pytest.fixture
+def run_index(tmp_path: Path) -> Path:
     assistant_prompt_path = tmp_path / "assistant_prompt.txt"
     tools_path = tmp_path / "tools.json"
     assistant_prompt_path.write_text("Prompt", encoding="utf-8")
@@ -51,8 +53,12 @@ def test_validate_input_accepts_valid_run_bundle(tmp_path: Path) -> None:
                     "arguments": {"order_id": "A123"},
                 },
                 "graders": {
-                    "turn_level": [{"id": "instruction_following", "criteria": "Be correct."}],
-                    "trace_level": [{"id": "resolved", "criteria": "Issue is resolved."}],
+                    "turn_level": [
+                        {"id": "instruction_following", "criteria": "Be correct."}
+                    ],
+                    "trace_level": [
+                        {"id": "resolved", "criteria": "Issue is resolved."}
+                    ],
                 },
             }
         ),
@@ -64,7 +70,122 @@ def test_validate_input_accepts_valid_run_bundle(tmp_path: Path) -> None:
         [{"simulation_id": "sim_demo", "simulation_path": str(simulation_path)}]
     ).to_csv(simulations_csv_path, index=False)
 
-    validate_input("run", simulations_csv_path)
+    return simulations_csv_path
+
+
+def test_validate_input_accepts_valid_run_bundle(run_index: Path) -> None:
+    validate_input("run", run_index)
+
+
+@pytest.mark.parametrize("harness", ["crawl", "walk", "run"])
+def test_reject_dataset_directory(tmp_path: Path, harness: str) -> None:
+    with pytest.raises(ValueError, match="is not a file") as error:
+        validate_input(harness, tmp_path)
+    assert str(tmp_path) in str(error.value)
+
+
+def test_input_cli_rejects_symlink_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "loop.csv"
+    try:
+        link.symlink_to(link.name)
+    except (OSError, NotImplementedError):
+        pytest.skip("File symlinks are unavailable")
+    monkeypatch.setattr(
+        sys, "argv", ["validate", "--harness", "walk", "--data-path", str(link)]
+    )
+    with pytest.raises(ValueError, match="loop[.]csv"):
+        validate_input_cli()
+
+
+@pytest.mark.parametrize("directory", [False, True], ids=["missing", "directory"])
+def test_invalid_audio_on_second_row(tmp_path: Path, directory: bool) -> None:
+    target = tmp_path / "invalid audio.wav"
+    if directory:
+        target.mkdir()
+    index = tmp_path / "walk.csv"
+    pd.DataFrame(
+        {
+            "example_id": ["one", "two"],
+            "user_text": "",
+            "gt_tool_call": "",
+            "gt_tool_call_arg": "",
+            "audio_path": [
+                ROOT_DIR / "walk_harness/data/audio/cs_001.wav",
+                target.name,
+            ],
+        }
+    ).to_csv(index, index=False)
+    with pytest.raises(ValueError) as error:
+        validate_input("walk", index)
+    if directory:
+        assert (
+            str(error.value)
+            == f"`audio_path` in row 3 of {index} is not a file: {target}"
+        )
+    else:
+        assert str(error.value) == f"Audio file does not exist: {target}"
+
+
+@pytest.mark.parametrize("directory", [False, True], ids=["missing", "directory"])
+def test_invalid_simulation_on_second_row(run_index: Path, directory: bool) -> None:
+    target = run_index.parent / "invalid simulation.json"
+    if directory:
+        target.mkdir()
+    with run_index.open("a", encoding="utf-8") as stream:
+        stream.write(f"second,{target.name}\n")
+    with pytest.raises(ValueError) as error:
+        validate_input("run", run_index)
+    reason = "is not a file" if directory else "does not exist"
+    assert (
+        str(error.value)
+        == f"`simulation_path` in row 3 of {run_index} {reason}: {target}"
+    )
+
+
+@pytest.mark.parametrize("directory", [False, True], ids=["missing", "directory"])
+@pytest.mark.parametrize(
+    "filename,field,missing_label",
+    [
+        ("assistant_prompt.txt", "system_prompt_file", "Assistant system prompt file"),
+        ("tools.json", "tools_file", "Assistant tools file"),
+    ],
+)
+def test_invalid_assistant_file(
+    run_index: Path, directory: bool, filename: str, field: str, missing_label: str
+) -> None:
+    target = run_index.parent / filename
+    target.unlink()
+    if directory:
+        target.mkdir()
+    with pytest.raises(ValueError) as error:
+        validate_input("run", run_index)
+    if directory:
+        assert f"`assistant.{field}`" in str(error.value)
+        assert f"is not a file: {target}" in str(error.value)
+    else:
+        assert str(error.value) == f"{missing_label} does not exist: {target}"
+
+
+@pytest.mark.parametrize(
+    "filename,contents",
+    [
+        ("assistant_prompt.txt", b"\xff"),
+        ("tools.json", b"\xff"),
+        ("tools.json", b"["),
+        ("tools.json", b"{}"),
+        ("tools.json", b"[null]"),
+    ],
+)
+def test_invalid_assistant_contents(
+    run_index: Path, filename: str, contents: bytes
+) -> None:
+    target = run_index.parent / filename
+    target.write_bytes(contents)
+    with pytest.raises(ValueError) as error:
+        validate_input("run", run_index)
+    assert str(target) in str(error.value)
 
 
 def test_validate_input_rejects_walk_audio_with_wrong_format(tmp_path: Path) -> None:
@@ -84,11 +205,14 @@ def test_validate_input_rejects_walk_audio_with_wrong_format(tmp_path: Path) -> 
         ]
     ).to_csv(dataset_path, index=False)
 
-    with pytest.raises(ValueError, match="Expected RIFF/WAVE header|Invalid WAV header"):
+    with pytest.raises(
+        ValueError, match="Expected RIFF/WAVE header|Invalid WAV header"
+    ):
         validate_input("walk", dataset_path)
 
 
-def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
+@pytest.fixture
+def run_report(tmp_path: Path) -> Path:
     run_dir = tmp_path / "run_harness" / "results" / "demo_run"
     user_audio_path = run_dir / "audio" / "sim_1" / "turn_01_user.wav"
     assistant_audio_path = run_dir / "audio" / "sim_1" / "turn_01_assistant.wav"
@@ -110,7 +234,9 @@ def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
             name="lookup_order",
             arguments_json='{"order_id":"ORD-1"}',
         ),
-        tool_calls=[ToolCallRecord(name="lookup_order", arguments={"order_id": "ORD-1"})],
+        tool_calls=[
+            ToolCallRecord(name="lookup_order", arguments={"order_id": "ORD-1"})
+        ],
         tool_outputs=[],
         tool_call_grade=ToolCallGrade(),
         artifact_paths=RunTurnArtifactPaths(
@@ -124,13 +250,15 @@ def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
     )
     row.set_grader_result("instruction_following", 1, "ok")
 
-    pd.DataFrame([row.to_csv_row()]).to_csv(run_dir / "results.csv", index=False)
+    first = row.to_csv_row()
+    results = pd.DataFrame([first, {**first, "turn_index": 2}])
+    results["trace_grade"] = [None, 0]
+    results["unscored_grade"] = None
+    results.to_csv(run_dir / "results.csv", index=False)
 
-    summary = RunEvalRunSummary(
-        total_rows=1,
-        failed_simulations=0,
-        grade_means={"instruction_following_grade_mean": 1.0},
-        config=RunEvalRunConfig(
+    summary = compute_summary(
+        results,
+        RunEvalRunConfig(
             run_name="demo_run",
             assistant_model_default="assistant-model",
             simulator_model_default="simulator-model",
@@ -141,15 +269,77 @@ def test_validate_output_accepts_valid_run_output(tmp_path: Path) -> None:
             real_time=False,
             data_csv=tmp_path / "run_harness" / "data" / "simulations.csv",
         ),
-        latency_response_done_ms=NumericMetricSummary(avg=250.0),
     )
-    summary_dict = summary.to_flat_summary()
+    assert summary.grade_means == {
+        "instruction_following_grade_mean": 1.0,
+        "trace_grade_mean": 0.0,
+    }
     (run_dir / "summary.json").write_text(
-        json.dumps(summary_dict, indent=2),
-        encoding="utf-8",
+        json.dumps(summary.to_flat_summary()), encoding="utf-8"
     )
+    return run_dir
 
-    validate_output("run", run_dir)
+
+def test_validate_output_accepts_unscored_grader(run_report: Path) -> None:
+    validate_output("run", run_report)
+
+
+@pytest.mark.parametrize(
+    "replacement", [{}, {"trace_grade_mean": None}, {"trace_grade_mean": ""}]
+)
+def test_validate_output_requires_mean_for_zero(
+    run_report: Path, replacement: dict
+) -> None:
+    path = run_report / "summary.json"
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    del summary["trace_grade_mean"]
+    path.write_text(json.dumps({**summary, **replacement}), encoding="utf-8")
+    with pytest.raises(ValueError, match="trace_grade_mean"):
+        validate_output("run", run_report)
+
+
+@pytest.mark.parametrize(
+    ("columns", "fields", "error"),
+    [
+        (["x_grade", "x_grade"], ["", "0"], "Duplicate column `x_grade`"),
+        (["x_grade"], [], "fields"),
+        (["x_grade"], ["", "0"], "fields"),
+        (["x_grade"], [" "], "x_grade_mean"),
+        (["x_grade"], ["NaN"], "x_grade_mean"),
+        (["x_grade"], ["\x000"], "x_grade_mean"),
+    ],
+)
+def test_validate_output_rejects_malformed_grades(
+    run_report: Path, columns: list[str], fields: list[str], error: str
+) -> None:
+    path = run_report / "results.csv"
+    with path.open(encoding="utf-8", newline="") as stream:
+        header, first, last = csv.reader(stream)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(header + columns)
+        writer.writerow(first + [""] * len(columns))
+        writer.writerow(last + fields)
+    with pytest.raises(ValueError, match=error):
+        validate_output("run", run_report)
+
+
+def test_validate_output_rejects_truncated_report(run_report: Path) -> None:
+    path = run_report / "results.csv"
+    header = path.read_text(encoding="utf-8").splitlines()[0]
+    path.write_text(header + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="total_rows"):
+        validate_output("run", run_report)
+
+
+def test_validate_output_accepts_long_multiline_text(run_report: Path) -> None:
+    path = run_report / "results.csv"
+    results = pd.read_csv(path, keep_default_na=False)
+    results["assistant_text"] = "hello,\n" * 20_000
+    results.to_csv(path, index=False)
+    limit = csv.field_size_limit()
+    validate_output("run", run_report)
+    assert csv.field_size_limit() == limit
 
 
 def test_validate_output_rejects_missing_run_grade_mean(tmp_path: Path) -> None:
@@ -196,3 +386,31 @@ def test_validate_output_rejects_missing_run_grade_mean(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="instruction_following_grade_mean"):
         validate_output("run", run_dir)
+
+
+@pytest.mark.parametrize(
+    "ident,audio,match",
+    [
+        (1, {}, "simulation_id"),
+        ("01", {"chunk_ms": 0}, "chunk_ms"),
+        ("01", {"chunk_ms": True}, "chunk_ms"),
+        ("01", {"input_format": "g711_ulaw"}, "24 kHz"),
+        ("01", {"output_format": "g711_alaw"}, "24 kHz"),
+        ("01", {"sample_rate_hz": 8000}, "24 kHz"),
+        ("01", {"real_time": "false"}, "real_time"),
+    ],
+)
+def test_reject_incompatible_simulation_before_live_use(
+    tmp_path: Path, ident, audio, match
+) -> None:
+    index = tmp_path / "index.csv"
+    index.write_text("simulation_id,simulation_path\n01,case.json\n", encoding="utf-8")
+    scenario = json.loads(
+        (ROOT_DIR / "run_harness/data/sim_cs_order_status.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    scenario.update(simulation_id=ident, audio=audio)
+    (tmp_path / "case.json").write_text(json.dumps(scenario), encoding="utf-8")
+    with pytest.raises(ValueError, match=match):
+        validate_input("run", index)

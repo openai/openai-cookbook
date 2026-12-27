@@ -1,85 +1,72 @@
 # How to run gpt-oss locally with Ollama
 
-Want to get [**OpenAI gpt-oss**](https://openai.com/open-models) running on your own hardware? This guide will walk you through how to use [Ollama](https://ollama.ai) to set up **gpt-oss-20b** or **gpt-oss-120b** locally, to chat with it offline, use it through an API, and even connect it to the Agents SDK.
+Use [Ollama](https://ollama.com/) to run OpenAI’s [gpt-oss models](https://openai.com/open-models) on your PC or Mac. You can chat with the model in a terminal, call it from Python, or connect it to the OpenAI Agents SDK.
 
-Note that this guide is meant for consumer hardware, like running a model on a PC or Mac. For server applications with dedicated GPUs like NVIDIA’s H100s, [check out our vLLM guide](https://cookbook.openai.com/articles/gpt-oss/run-vllm).
+For servers with dedicated GPUs, see the [archived vLLM guide](https://developers.openai.com/cookbook/articles/gpt-oss/run-vllm).
 
 ## Pick your model
 
-Ollama supports both model sizes of gpt-oss:
+Both models use MXFP4 quantization. The hardware examples below come from [Ollama’s gpt-oss model page](https://ollama.com/library/gpt-oss). Longer conversations can require more memory.
 
-- **`gpt-oss-20b`**
-  - The smaller model
-  - Best with **≥16GB VRAM** or **unified memory**
-  - Perfect for higher-end consumer GPUs or Apple Silicon Macs
-- **`gpt-oss-120b`**
-  - Our larger full-sized model
-  - Best with **≥60GB VRAM** or **unified memory**
-  - Ideal for multi-GPU or beefy workstation setup
+| Ollama model | Example hardware |
+| --- | --- |
+| `gpt-oss:20b` | A computer with 16 GB of memory |
+| `gpt-oss:120b` | A single GPU with 80 GB of VRAM |
 
-**A couple of notes:**
-
-- These models ship **MXFP4 quantized** out the box and there is currently no other quantization
-- You _can_ offload to CPU if you’re short on VRAM, but expect it to run slower.
+If you offload some of the model to the CPU, expect slower responses.
 
 ## Quick setup
 
-1. **Install Ollama** → [Get it here](https://ollama.com/download)
-2. **Pull the model you want:**
+[Install Ollama](https://ollama.com/download), start it, and pull the 20B model used in the examples.
 
 ```shell
-# For 20B
 ollama pull gpt-oss:20b
-
-# For 120B
-ollama pull gpt-oss:120b
 ```
+
+For the larger model, run `ollama pull gpt-oss:120b` and replace `gpt-oss:20b` with `gpt-oss:120b` in the remaining examples, including the Agents SDK script.
 
 ## Chat with gpt-oss
 
-Ready to talk to the model? You can fire up a chat in the app or the terminal:
+Start a terminal session with the model.
 
 ```shell
 ollama run gpt-oss:20b
 ```
 
-Ollama applies a **chat template** out of the box that mimics the [OpenAI harmony format](https://cookbook.openai.com/articles/openai-harmony). Type your message and start the conversation.
+Ollama applies the [Harmony chat template](https://developers.openai.com/cookbook/articles/openai-harmony) for you. Type a message to start the conversation.
 
-## Use the API
+## Use Chat Completions
 
-Ollama exposes a **Chat Completions-compatible API**, so you can use the OpenAI SDK without changing much. Here’s a Python example:
+Ollama exposes an OpenAI-compatible API at `http://localhost:11434/v1`. In a new terminal, use [uv](https://docs.astral.sh/uv/getting-started/installation/) to start Python with the OpenAI SDK.
+
+```shell
+uv run --isolated --with openai python
+```
+
+Run the next three Python snippets in the same session. The SDK requires an API key value, but the local Ollama server ignores it.
 
 ```py
 from openai import OpenAI
 
-client = OpenAI(
-    base_url="http://localhost:11434/v1",  # Local Ollama API
-    api_key="ollama"                       # Dummy key
-)
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+model = "gpt-oss:20b"
 
 response = client.chat.completions.create(
-    model="gpt-oss:20b",
+    model=model,
     messages=[
         {"role": "system", "content": "You are a helpful assistant."},
-        {"role": "user", "content": "Explain what MXFP4 quantization is."}
-    ]
+        {"role": "user", "content": "Explain what MXFP4 quantization is."},
+    ],
 )
 
 print(response.choices[0].message.content)
 ```
 
-If you’ve used the OpenAI SDK before, this will feel instantly familiar.
+You can also use Ollama’s [Python](https://github.com/ollama/ollama-python) or [JavaScript](https://github.com/ollama/ollama-js) SDK directly.
 
-Alternatively, you can use the Ollama SDKs in [Python](https://github.com/ollama/ollama-python) or [JavaScript](https://github.com/ollama/ollama-js) directly.
+## Request a tool call
 
-## Using tools (function calling)
-
-Ollama can:
-
-- Call functions
-- Use a **built-in browser tool** (in the app)
-
-Example of invoking a function via Chat Completions:
+To let the model request a weather lookup, pass the function definition in `tools`. This example prints the assistant’s message so you can inspect any tool calls.
 
 ```py
 tools = [
@@ -91,73 +78,79 @@ tools = [
             "parameters": {
                 "type": "object",
                 "properties": {"city": {"type": "string"}},
-                "required": ["city"]
+                "required": ["city"],
             },
         },
     }
 ]
 
 response = client.chat.completions.create(
-    model="gpt-oss:20b",
+    model=model,
     messages=[{"role": "user", "content": "What's the weather in Berlin right now?"}],
-    tools=tools
+    tools=tools,
 )
 
 print(response.choices[0].message)
 ```
 
-Since the models can perform tool calling as part of the chain-of-thought (CoT) it’s important for you to return the reasoning returned by the API back into a subsequent call to a tool call where you provide the answer until the model reaches a final answer.
+If the model requests a tool, run the function in your application. Append the assistant message to the conversation, then add a `tool` message for each result with the matching `tool_call_id`. Send the updated conversation back to the model. The Agents SDK handles this loop for you.
 
-## Responses API workarounds
+## Use the Responses API
 
-Ollama doesn’t (yet) support the **Responses API** natively.
+Ollama v0.13.3 and later support [stateless requests to `/v1/responses`](https://docs.ollama.com/api/openai-compatibility#responses-api). Include any conversation history in `input` for each request. Ollama doesn’t support `previous_response_id` or `conversation`.
 
-If you do want to use the Responses API you can use [**Hugging Face’s `Responses.js` proxy**](https://github.com/huggingface/responses.js) to convert Chat Completions to Responses API.
-
-For basic use cases you can also [**run our example Python server with Ollama as the backend.**](https://github.com/openai/gpt-oss?tab=readme-ov-file#responses-api) This server is a basic example server and does not have the
-
-```shell
-pip install gpt-oss
-python -m gpt_oss.responses_api.serve \
-    --inference_backend=ollama \
-    --checkpoint gpt-oss:20b
+```py
+response = client.responses.create(
+    model=model,
+    input="Explain what MXFP4 quantization is.",
+)
+print(response.output_text)
 ```
 
 ## Agents SDK integration
 
-Want to use gpt-oss with OpenAI’s **Agents SDK**?
+The Python Agents SDK can connect to Ollama through [LiteLLM](https://openai.github.io/openai-agents-python/models/litellm/). The [`ollama_chat/` prefix](https://docs.litellm.ai/docs/providers/ollama) sends messages and tool definitions to Ollama’s native `/api/chat` endpoint.
 
-Both Agents SDK enable you to override the OpenAI base client to point to Ollama using Chat Completions or your Responses.js proxy for your local models. Alternatively, you can use the built-in functionality to point the Agents SDK against third party models.
-
-- **Python:** Use [LiteLLM](https://openai.github.io/openai-agents-python/models/litellm/) to proxy to Ollama through LiteLLM
-- **TypeScript:** Use [AI SDK](https://openai.github.io/openai-agents-js/extensions/ai-sdk/) with the [ollama adapter](https://ai-sdk.dev/providers/community-providers/ollama)
-
-Here’s a Python Agents SDK example using LiteLLM:
+Save this standalone example as `agent.py`. The weather tool returns a fixed forecast so you can test the tool call without a weather service.
 
 ```py
 import asyncio
+
 from agents import Agent, Runner, function_tool, set_tracing_disabled
 from agents.extensions.models.litellm_model import LitellmModel
 
 set_tracing_disabled(True)
 
+
 @function_tool
-def get_weather(city: str):
+def get_weather(city: str) -> str:
+    """Return a sample forecast for the requested city."""
     print(f"[debug] getting weather for {city}")
     return f"The weather in {city} is sunny."
 
 
-async def main(model: str, api_key: str):
+async def main() -> None:
     agent = Agent(
         name="Assistant",
         instructions="You only respond in haikus.",
-        model=LitellmModel(model="ollama/gpt-oss:120b", api_key=api_key),
+        model=LitellmModel(model="ollama_chat/gpt-oss:20b"),
         tools=[get_weather],
     )
 
     result = await Runner.run(agent, "What's the weather in Tokyo?")
     print(result.final_output)
 
+
 if __name__ == "__main__":
     asyncio.run(main())
 ```
+
+In the directory where you saved the script, run it with the Agents SDK and its LiteLLM extra.
+
+```shell
+uv run --isolated --with 'openai-agents[litellm]' python agent.py
+```
+
+If the agent calls the tool, you’ll see a debug line with the city before the final answer.
+
+For TypeScript, use the [AI SDK extension](https://openai.github.io/openai-agents-js/extensions/ai-sdk/) with the [Ollama adapter](https://ai-sdk.dev/providers/community-providers/ollama).

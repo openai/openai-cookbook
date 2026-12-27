@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from html import escape
-from typing import Optional
 
 from vision_harness.types import TestCase
 
@@ -34,7 +33,9 @@ def _pre(text: str) -> str:
     )
 
 
-def render_result_table(*, case: TestCase, result: dict[str, object], title: str) -> None:
+def render_result_table(
+    *, case: TestCase, result: dict[str, object], title: str
+) -> None:
     sep = os.linesep
     prompt_text = f"{case.prompt}{sep}{sep}Criteria:{sep}{case.criteria}"
     scores = result["scores"]

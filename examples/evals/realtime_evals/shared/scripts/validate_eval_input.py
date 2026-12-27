@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import argparse
-import json
+import stat
 import sys
 from pathlib import Path
 from typing import Mapping
-
-import pandas as pd
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
@@ -16,12 +14,12 @@ from crawl_harness.run_realtime_evals import load_dataset as load_crawl_dataset
 from run_harness.run_realtime_evals import (
     load_simulation,
     load_simulation_index,
+    load_system_prompt,
+    load_tools,
     resolve_path,
 )
-from walk_harness.run_realtime_evals import (
-    load_dataset as load_walk_dataset,
-    read_ulaw_wav,
-)
+from walk_harness.run_realtime_evals import load_dataset as load_walk_dataset
+from walk_harness.run_realtime_evals import read_ulaw_wav
 
 DEFAULT_INPUT_PATHS = {
     "crawl": ROOT_DIR / "crawl_harness" / "data" / "customer_service_synthetic.csv",
@@ -31,14 +29,16 @@ DEFAULT_INPUT_PATHS = {
 EXPECTED_WALK_SAMPLE_RATE_HZ = 8000
 
 
-def _json_object_from_text(text: str, *, context: str) -> Mapping[str, object]:
+def _require_file(path: Path, field: str, *, missing_label: str | None = None) -> None:
+    """Follow symlinks and preserve the existing messages for missing paths."""
     try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"{context} is not valid JSON: {exc}") from exc
-    if not isinstance(parsed, dict):
-        raise ValueError(f"{context} must be a JSON object.")
-    return parsed
+        mode = path.stat().st_mode
+    except (FileNotFoundError, NotADirectoryError) as exc:
+        raise ValueError(f"{missing_label or field} does not exist: {path}") from exc
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Cannot inspect {field}: {path}") from exc
+    if not stat.S_ISREG(mode):
+        raise ValueError(f"{field} is not a file: {path}")
 
 
 def _coerce_mapping(
@@ -76,37 +76,28 @@ def _grader_type(
     return normalized or "llm_as_judge"
 
 
-def _validate_expected_tool_arg_json(dataset: pd.DataFrame, data_path: Path) -> None:
-    for row_index, row in dataset.iterrows():
-        argument_value = row.get("gt_tool_call_arg", "")
-        if pd.isna(argument_value):
-            continue
-        argument_text = str(argument_value).strip()
-        if not argument_text:
-            continue
-        _json_object_from_text(
-            argument_text,
-            context=f"`gt_tool_call_arg` in row {row_index + 2} of {data_path}",
-        )
-
-
 def validate_crawl_input(data_path: Path) -> None:
-    dataset = load_crawl_dataset(data_path)
-    _validate_expected_tool_arg_json(dataset, data_path)
+    _require_file(data_path, "Crawl dataset")
+    load_crawl_dataset(data_path)
 
 
 def validate_walk_input(data_path: Path) -> None:
+    _require_file(data_path, "Walk dataset")
     dataset = load_walk_dataset(data_path)
-    _validate_expected_tool_arg_json(dataset, data_path)
-    for row_index, row in dataset.iterrows():
+    for position in range(len(dataset)):
+        row_number = position + 2
+        row = dataset.iloc[position]
         audio_path_value = str(row.get("audio_path", "")).strip()
         if not audio_path_value:
             raise ValueError(
-                f"`audio_path` in row {row_index + 2} of {data_path} must be non-empty."
+                f"`audio_path` in row {row_number} of {data_path} must be non-empty."
             )
         audio_path = resolve_path(audio_path_value, data_path.parent)
-        if not audio_path.exists():
-            raise ValueError(f"Audio file does not exist: {audio_path}")
+        _require_file(
+            audio_path,
+            f"`audio_path` in row {row_number} of {data_path}",
+            missing_label="Audio file",
+        )
         read_ulaw_wav(audio_path, EXPECTED_WALK_SAMPLE_RATE_HZ)
 
 
@@ -115,16 +106,7 @@ def _validate_run_simulation_file(
     *,
     expected_simulation_id: str,
 ) -> None:
-    simulation = load_simulation(simulation_path)
-    if not isinstance(simulation, dict):
-        raise ValueError(f"Simulation file must contain an object: {simulation_path}")
-
-    simulation_id = str(simulation.get("simulation_id", "")).strip()
-    if simulation_id and simulation_id != expected_simulation_id:
-        raise ValueError(
-            f"`simulation_id` mismatch in {simulation_path}: "
-            f"expected `{expected_simulation_id}`, found `{simulation_id}`."
-        )
+    simulation = load_simulation(simulation_path, expected_simulation_id)
 
     _require_non_empty_string(
         simulation.get("scenario", ""),
@@ -145,8 +127,17 @@ def _validate_run_simulation_file(
         ),
         ROOT_DIR,
     )
-    if not prompt_path.exists():
-        raise ValueError(f"Assistant system prompt file does not exist: {prompt_path}")
+    _require_file(
+        prompt_path,
+        f"`assistant.system_prompt_file` in {simulation_path}",
+        missing_label="Assistant system prompt file",
+    )
+    try:
+        load_system_prompt(prompt_path)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(
+            f"Cannot read assistant system prompt as UTF-8: {prompt_path}"
+        ) from exc
 
     tools_path = resolve_path(
         _require_non_empty_string(
@@ -156,8 +147,21 @@ def _validate_run_simulation_file(
         ),
         ROOT_DIR,
     )
-    if not tools_path.exists():
-        raise ValueError(f"Assistant tools file does not exist: {tools_path}")
+    _require_file(
+        tools_path,
+        f"`assistant.tools_file` in {simulation_path}",
+        missing_label="Assistant tools file",
+    )
+    try:
+        tools = load_tools(tools_path)
+    except (OSError, ValueError) as exc:
+        raise ValueError(
+            f"Cannot read assistant tools as UTF-8 JSON: {tools_path}"
+        ) from exc
+    if not isinstance(tools, list) or not all(isinstance(tool, dict) for tool in tools):
+        raise ValueError(
+            f"Assistant tools must be a JSON array of objects: {tools_path}"
+        )
 
     simulator_config = _coerce_mapping(
         simulation.get("simulator", {}),
@@ -170,11 +174,6 @@ def _validate_run_simulation_file(
         source_path=simulation_path,
     )
 
-    _coerce_mapping(
-        simulation.get("audio", {}),
-        field_name="audio",
-        source_path=simulation_path,
-    )
     turns_config = _coerce_mapping(
         simulation.get("turns", {}),
         field_name="turns",
@@ -225,7 +224,9 @@ def _validate_run_simulation_file(
     for level_name in ("turn_level", "trace_level"):
         level_value = graders.get(level_name, [])
         if not isinstance(level_value, list):
-            raise ValueError(f"`graders.{level_name}` in {simulation_path} must be a list.")
+            raise ValueError(
+                f"`graders.{level_name}` in {simulation_path} must be a list."
+            )
         for grader_index, grader in enumerate(level_value, start=1):
             grader_mapping = _coerce_mapping(
                 grader,
@@ -251,18 +252,17 @@ def _validate_run_simulation_file(
 
 
 def validate_run_input(data_path: Path) -> None:
+    _require_file(data_path, "Simulation index")
     simulation_index = load_simulation_index(data_path)
-    if simulation_index["simulation_id"].duplicated().any():
-        raise ValueError(f"`simulation_id` values must be unique in {data_path}.")
 
-    for row_index, row in simulation_index.iterrows():
+    for position in range(len(simulation_index)):
+        row_number = position + 2
+        row = simulation_index.iloc[position]
         simulation_id = str(row["simulation_id"]).strip()
         simulation_path = resolve_path(str(row["simulation_path"]), data_path.parent)
-        if not simulation_path.exists():
-            raise ValueError(
-                f"`simulation_path` in row {row_index + 2} of {data_path} does not exist: "
-                f"{simulation_path}"
-            )
+        _require_file(
+            simulation_path, f"`simulation_path` in row {row_number} of {data_path}"
+        )
         _validate_run_simulation_file(
             simulation_path,
             expected_simulation_id=simulation_id,
@@ -301,7 +301,12 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    data_path = (args.data_path or DEFAULT_INPUT_PATHS[args.harness]).resolve()
+    data_path = args.data_path or DEFAULT_INPUT_PATHS[args.harness]
+    try:
+        data_path = data_path.resolve()
+    except (OSError, RuntimeError) as exc:
+        # Before Python 3.13, resolve() raises RuntimeError on symlink loops.
+        raise ValueError(f"Cannot resolve dataset path: {data_path}") from exc
     validate_input(args.harness, data_path)
     print(f"Validated {args.harness} input: {data_path}")
 

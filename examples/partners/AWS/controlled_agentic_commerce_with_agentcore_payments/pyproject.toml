@@ -6,8 +6,8 @@ requires-python = ">=3.11,<3.14"
 dependencies = [
   "botocore[crt]>=1.40.0",
   "httpx>=0.28.0,<1",
-  "openai[bedrock]>=2.46.0,<3",
-  "openai-agents>=0.18.2,<0.19",
+  "openai[bedrock]>=2.46.0,<4",
+  "openai-agents>=0.18.2,<0.30",
   "pydantic>=2.13.0,<3",
 ]
 
@@ -18,24 +18,33 @@ agentic-commerce-agentcore-session = "agentic_commerce.agentcore_session:main"
 
 [project.optional-dependencies]
 agentcore = [
-  "bedrock-agentcore==1.18.1",
+  "bedrock-agentcore==1.30.0",
 ]
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-  "pytest>=8.4.0,<9",
+  "pytest>=9.0.3,<10",
   "ruff>=0.16.0,<0.17",
 ]
 
 [tool.uv]
 package = true
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/agentic_commerce"]
+[tool.uv.build-backend]
+source-include = [
+  ".env.example",
+  ".gitignore",
+  "README.md",
+  "controlled_agentic_commerce.md",
+  "purchase.py",
+  "tests/test_*.py",
+]
+source-exclude = ["**/.env", "*/**/.env.*", "**/.agentcore-session.env*", "**/.venv/**"]
+module-name = "agentic_commerce"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

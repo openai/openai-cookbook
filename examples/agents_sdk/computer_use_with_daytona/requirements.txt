@@ -1,2 +1,2 @@
-openai-agents
-daytona
+openai-agents==0.29.0
+daytona[v0-sdk]==2.19.0

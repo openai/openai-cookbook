@@ -67,7 +67,7 @@ def load_wav(path):
             reader.getcomptype(),
         ) != (1, 2, RATE, "NONE"):
             raise ValueError(
-                "Input WAV must be mono uncompressed PCM16 at24000Hz; convert it explicitly first"
+                "Input WAV must be mono uncompressed PCM16 at 24 kHz"
             )
         pcm = reader.readframes(reader.getnframes())
         if len(pcm) != reader.getnframes() * 2 or not pcm:

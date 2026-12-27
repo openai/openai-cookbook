@@ -1,0 +1,6 @@
+bedrock-agentcore==1.19.0
+boto3==1.45.8
+openai[bedrock]==3.76.1
+openai-agents==0.29.0
+pydantic==2.14.4
+pypdf==7.4.1

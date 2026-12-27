@@ -156,7 +156,7 @@ Delegate complex investigations when helpful.
 
 session = await client.beta.agents.sessions.create(
     agent={
-        "model": "gpt-5.6-sol",
+        "model": "gpt-6.2-sol",
         "instructions": instructions,
         "reasoning": {"effort": "medium"},
         "multi_agent": {"enabled": True, "max_concurrent_subagents": 3},
@@ -169,12 +169,14 @@ sessions[thread_id] = session.id
 ```
 
 Start `codex exec-server` using the returned connection URL and environment ID.
-Only the restricted executor key enters the container.
+Only the restricted executor key enters the container. Wait for the session to
+become idle before submitting the first turn.
 
 ```python
 import asyncio
 import os
 import docker
+from examples.agents_api.executor_connection import wait_for_executor
 
 environment = session.environment
 assert environment.type == "self_hosted"
@@ -191,6 +193,7 @@ container = await asyncio.to_thread(
     auto_remove=True,
     init=True,
 )
+await wait_for_executor(client, session.id)
 ```
 
 ### 4. Stream the investigation into Slack

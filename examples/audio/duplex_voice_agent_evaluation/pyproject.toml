@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "aiohttp>=3.14.3",
-  "openai>=2.52.0",
+  "openai>=3.76.1",
   "pydantic>=2.10",
   "python-dotenv>=1.0",
 ]
@@ -15,7 +15,7 @@ dependencies = [
 playback = ["sounddevice>=0.5"]
 
 [dependency-groups]
-dev = ["pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.9"]
+dev = ["httpx2>=2.18.2,<3", "pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.9"]
 
 [project.scripts]
 crawl-eval = "crawl_harness.evaluate:main"

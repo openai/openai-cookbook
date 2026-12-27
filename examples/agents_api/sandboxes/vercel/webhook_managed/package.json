@@ -7,12 +7,12 @@
     "deploy": "vercel --prod"
   },
   "dependencies": {
-    "@vercel/sandbox": ">=3.1.0-beta.1",
+    "@vercel/sandbox": ">=5.4.1",
     "@vercel/queue": ">=0.12.1",
     "openai": ">=7.82.1"
   },
   "devDependencies": {
-    "@types/node": "^24",
+    "@types/node": "^26",
     "typescript": "^7.1"
   },
   "overrides": {

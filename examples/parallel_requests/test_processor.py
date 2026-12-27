@@ -497,6 +497,36 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             [[{"model": "test", "input": value}, result] for value, _, result in cases],
         )
 
+    async def test_nonfinite_success_responses_do_not_stop_other_rows(self):
+        numbers = ("NaN", "Infinity", "-Infinity", "1e400", "-1e400", "0.25", "1e-3")
+        rows = [{"model": "test", "input": str(i)} for i in range(len(numbers))]
+        self.input.write_text(
+            "".join(json.dumps(row) + "\n" for row in rows),
+            encoding="utf-8",
+        )
+
+        @asynccontextmanager
+        async def raw_response(number):
+            # Simulate aiohttp's response.json(loads=...) on raw HTTP 200 bodies.
+            raw = '{"data":[{"embedding":[' + number + "]}]}"
+
+            def decode(*, content_type, loads=json.loads):
+                return loads(raw)
+
+            yield SimpleNamespace(
+                status=200, headers={}, json=AsyncMock(side_effect=decode)
+            )
+
+        self.post.side_effect = [raw_response(number) for number in numbers]
+        with self.assertLogs(level="ERROR"):
+            self.assertEqual(await self.process(concurrency=1), 5)
+        self.assertEqual(self.post.call_count, len(rows))
+        self.assertEqual(
+            self.results(),
+            [[row, ["Unexpected response."]] for row in rows[:5]]
+            + [[rows[5], OK], [rows[6], {"data": [{"embedding": [0.001]}]}]],
+        )
+
     async def test_no_retry_on_redirect_stop_header_or_bad_payload(self):
         self.input.write_text('{"model":"test","input":"sensitive"}\n' * 4)
         self.post.side_effect = [

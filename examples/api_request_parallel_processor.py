@@ -257,6 +257,18 @@ def retry_delay(headers, attempt: int) -> float:
     return random.uniform(0.5, 1) * 2 ** min(attempt, 5)  # noqa: S311 - retry jitter
 
 
+def decode_success_response(raw: str):
+    """Reject numbers that cannot be written to the strict JSONL results."""
+
+    def finite_float(value: str) -> float:
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("Non-finite response number.")
+        return number
+
+    return json.loads(raw, parse_float=finite_float, parse_constant=finite_float)
+
+
 def is_expected_response(endpoint: str, body: dict, data: object) -> bool:
     if not isinstance(data, dict) or "error" in data:
         return False
@@ -288,7 +300,12 @@ async def send(session, url, body, cost, budget, attempts, api_headers):
                 if transient:
                     budget.defer(retry_delay(headers, attempt))
                 try:
-                    data = await response.json(content_type=None)
+                    data = await response.json(
+                        content_type=None,
+                        loads=decode_success_response
+                        if 200 <= status < 300
+                        else json.loads,
+                    )
                 except ValueError:
                     data = None
         except (aiohttp.ClientError, TimeoutError):

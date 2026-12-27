@@ -100,11 +100,22 @@ async function main() {
       PROMPTFOO_DISABLE_TEMPLATE_ENV_VARS: "true",
     },
   });
-  // Let the child stop before disposing of its working directory.
-  for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.once(signal, () => child.kill(signal));
+  // Remember the interruption even if Promptfoo handles the signal and exits normally.
+  let interrupted: NodeJS.Signals | undefined;
+  function forward(signal: NodeJS.Signals) {
+    interrupted ??= signal;
+    child.kill(signal);
   }
-  await once(child, "close");
+  process.on("SIGINT", forward);
+  process.on("SIGTERM", forward);
+  try {
+    await once(child, "close");
+  } finally {
+    process.off("SIGINT", forward);
+    process.off("SIGTERM", forward);
+  }
+  const signal = interrupted ?? child.signalCode;
+  if (signal) return signal;
   if (child.exitCode !== 0) return child.exitCode ?? 1;
 
   const results: unknown = JSON.parse(readFileSync(join(work.path, "report.json"), "utf8"));
@@ -112,4 +123,7 @@ async function main() {
   return 0;
 }
 
-process.exitCode = await main();
+// Re-raise the signal only after main has disposed of the working directory.
+const result = await main();
+if (typeof result === "number") process.exitCode = result;
+else process.kill(process.pid, result);

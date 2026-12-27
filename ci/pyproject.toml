@@ -4,7 +4,7 @@ name = "cookbook-checks"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "jsonschema==4.25.1",
+    "jsonschema==4.26.0",
     "nbformat==5.11.1",
     "packaging==26.3",
     "pyyaml==6.0.3",

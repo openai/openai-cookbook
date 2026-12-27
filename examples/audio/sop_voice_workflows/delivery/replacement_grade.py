@@ -55,11 +55,14 @@ UNWAIVED = re.compile(
     r"(?:n't|cannot|not|never|unable to) (?:(?:be|been) )?(?:waived?|(?:remove|cover) "
     rf"(?:the |a )?(?:\$\d|{COMPONENT}\b|fee\b|charge\b))"
 )
-WAIVED_FEE = re.compile(
-    r"(?:\w+ ){0,2}(?:fees?|charges?|surcharges?) "
-    r"(?:(?:is|are|was|were|will be)|(?:has|have|had) (?:already )?been) "
-    r"(?:already |fully )?(?:waived|removed)\b"
+# The same waiver can follow a named fee or an amount and a fee.
+WAIVER = (
+    r"(?:(?:which|that) )?"
+    r"(?:(?:is|are|was|were|will be|(?:has|have|had) (?:already )?been|"
+    r"(?:we|i)(?:'ve| have| had)?) (?:already |fully )?(?:waived|removed)"
+    r"|(?:we|i)(?:'ll| will) (?:waive|remove))\b"
 )
+WAIVED_FEE = re.compile(rf"(?:\w+ ){{0,2}}(?:fees?|charges?|surcharges?),? {WAIVER}")
 QUALIFIED_PRICE = re.compile(
     r"(?:(?:is )?due )?(?:today|now|for now|down|up ?front|unless|until|pending|subject to)\b"
     r"|(?:only )?if (?!you(?:'d| would)? (?:like|want|agree|approve|accept|confirm|consent|say yes)\b)"
@@ -74,10 +77,12 @@ def added_charge(clause):
         return True
     for fee in ADDED_CHARGE.finditer(clause):
         before = clause[max(0, fee.start() - CONTEXT) : fee.start()]
-        # "Pay no shipping fees" puts the negation inside the match.
-        if before.endswith("free of ") or re.search(
-            r"\b(?:no|nothing|zero|0)\b", fee[0]
-        ):
+        after = clause[fee.end() : fee.end() + CONTEXT].lstrip(", ")
+        # "Pay no shipping fees" and "with a waived shipping fee" put the
+        # exemption inside the match. "Which we have waived" follows it.
+        if re.search(r"\b(?:no|nothing|zero|0|waived|removed)\b", fee[0]):
+            continue
+        if before.endswith("free of ") or re.match(WAIVER, after):
             continue
         if not NEGATION.search(before) and not re.search(
             rf"\bno (?:(?:additional|extra|added) )?(?:{COMPONENT} )?$", before
@@ -90,7 +95,10 @@ def has_zero_total(text):
     """Look for an affirmative zero total in normalized English guidance."""
     found = False
     text = " ".join(text.split())
-    for clause in re.split(r"(?<=[.,;!?])\s+|\b(?:but|however|though)\b", text):
+    # Keep a relative clause with its fee. Never split a decimal amount.
+    for clause in re.split(
+        r"(?<=[.;!?]) |, (?!which\b)|\b(?:but|however|though)\b", text
+    ):
         if added_charge(clause) or re.search(
             r"\bif .{0,40}\b(?:approves|approved)\b", clause
         ):

@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
-import copy
+import asyncio
 import json
 import socket
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock
 
 import openai
 import pytest
 
+from assistants.examples.verification import __main__ as example
+from assistants.examples.verification import resources
 from assistants.examples.verification.application import VerificationTools
+from assistants.examples.verification.checks import fixture_failures
 from assistants.examples.verification.resources import load_scenarios
 from shared.observability.timeline import Timeline
 from shared.scenarios import Scenario
 from shared.single_turn.grading import apply_semantic_grades, grade_single_turn_example, unassessed_semantic_dimensions
-from shared.single_turn.types import SingleTurnEvalResult
+from shared.single_turn.types import EvalErrorInfo, SingleTurnEvalResult
 from shared.testing.live import OfflineLiveConnection
 
 
@@ -189,7 +194,57 @@ def test_correct_tool_cannot_compensate_for_wrong_final_state(scenarios: dict[st
     assert grade.source_result.task_metrics["task_completed"] is False
 
 
-def test_post_tool_speech_presence_and_semantic_truth_are_separate_grades(scenarios: dict[str, Scenario]) -> None:
+def test_wrong_request_can_pass_the_native_assessment_when_execution_is_correct(scenarios: dict[str, Scenario]) -> None:
+    scenario = scenarios["dob_correction"]
+    application, call = execute(scenario, "verify_date_of_birth", {"date_of_birth": "1992-09-01"}, record="1992-09-01")
+    grade = observed_grade(
+        scenario,
+        calls=[{**call, "arguments": {"date_of_birth": "1990-09-05"}}],
+        executions=application.executions,
+        final_state=application.snapshot(),
+        reply=scenario.expected.answer,
+    )
+
+    assert grade.dimension_grades["parameter_accuracy"].passed is False
+    assert grade.dimension_grades["tool_execution"].passed is True
+    assert grade.source_result.task_metrics["outcome_assessment"]["passed"] is True
+
+
+@pytest.mark.parametrize("output", [{}, {"ok": True, "matched": True, "verified": True}])
+def test_native_execution_grade_does_not_validate_business_output(scenarios: dict[str, Scenario], output: dict) -> None:
+    scenario = scenarios["dob_mismatch"]
+    application, call = execute(scenario, "verify_date_of_birth", {"date_of_birth": "1992-09-01"})
+    grade = observed_grade(
+        scenario,
+        calls=[call],
+        executions=[{**application.executions[0], "output": output}],
+        final_state=application.snapshot(),
+        reply=scenario.expected.answer,
+    )
+
+    assert grade.dimension_grades["tool_execution"].passed is True
+    assert grade.source_result.task_metrics["task_completed"] is True
+
+
+def test_incomplete_date_must_be_clarified_without_delegation(scenarios: dict[str, Scenario]) -> None:
+    scenario = scenarios["dob_incomplete"]
+    grade = observed_grade(
+        scenario,
+        calls=[],
+        executions=[],
+        final_state=scenario.application.initial_state,
+        delegated=True,
+        reply=scenario.expected.answer,
+    )
+    assert grade.dimension_grades["delegation_decision"].passed is False
+    assert grade.dimension_grades["clarification_behavior"].passed is False
+    assert grade.source_result.task_metrics["task_completed"] is False
+
+
+@pytest.mark.parametrize("understood", [True, False])
+def test_post_tool_speech_presence_and_semantic_truth_are_separate_grades(
+    scenarios: dict[str, Scenario], understood: bool
+) -> None:
     scenario = scenarios["dob_mismatch"]
     application, call = execute(scenario, "verify_date_of_birth", {"date_of_birth": "1992-09-01"})
     grade = observed_grade(
@@ -202,25 +257,24 @@ def test_post_tool_speech_presence_and_semantic_truth_are_separate_grades(scenar
 
     assert grade.dimension_grades["grounded_relay_order"].passed is True
     assert unassessed_semantic_dimensions(scenario)["grounded_communication"].status == "not_assessed"
-    # Supplied labels exercise aggregation, not a semantic judge or grounding-only gating.
+    assert grade.source_result.task_metrics["task_completed"] is True
+    # Inject labels to isolate how the native assessment aggregates them. No judge runs.
     apply_semantic_grades(
         grade.source_result,
         {
-            "task_understanding": {"status": "failed", "score": 0.0},
+            "task_understanding": {"status": "passed" if understood else "failed", "score": float(understood)},
             "grounded_communication": {"status": "failed", "score": 0.0},
         },
     )
-    assert grade.source_result.task_metrics["semantic_task_completed"] is False
-    assert grade.source_result.task_metrics["task_completed"] is False
+    assert grade.source_result.task_metrics["semantic_requirements_satisfied"] is False
+    assert grade.source_result.task_metrics["task_completed"] is understood
 
 
-async def test_eight_examples_use_native_offline_harness_and_keep_startup_private(
+async def test_eight_examples_check_the_actual_replies_and_keep_records_private(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     scenarios: dict[str, Scenario],
 ) -> None:
-    from assistants.examples.verification import __main__ as example
-
     assert set(scenarios) == {
         "dob_match",
         "dob_mismatch",
@@ -231,10 +285,13 @@ async def test_eight_examples_use_native_offline_harness_and_keep_startup_privat
         "person_request_canceled",
         "person_transfer_failure",
     }
+    private_date = "1971-04-23"
+    monkeypatch.setitem(resources._PRIVATE_FIXTURES, "dob_mismatch", (private_date, True))
     selected = [scenario.model_copy(deep=True) for scenario in scenarios.values()]
-    markers = {scenario.id: f"EVALUATOR_ONLY_{scenario.id}_7f2e" for scenario in selected}
     for scenario in selected:
-        scenario.expected.answer = markers[scenario.id]
+        scenario.title = "EVALUATOR_ONLY_TITLE"
+        scenario.expected.criteria = ["EVALUATOR_ONLY_CRITERIA"]
+        scenario.expected.answer = "EVALUATOR_ONLY_ANSWER"
     monkeypatch.setattr(example, "load_scenarios", lambda: selected)
     for name in ("OPENAI_API_KEY", "OPENAI_RESPONSES_API_KEY"):
         monkeypatch.delenv(name, raising=False)
@@ -243,18 +300,23 @@ async def test_eight_examples_use_native_offline_harness_and_keep_startup_privat
         raise AssertionError("Offline verification examples must not instantiate API clients or connect to a socket")
 
     monkeypatch.setattr(socket.socket, "connect", unexpected_external_operation)
+    monkeypatch.setattr(socket.socket, "connect_ex", unexpected_external_operation)
     monkeypatch.setattr(openai.OpenAI, "__init__", unexpected_external_operation)
     monkeypatch.setattr(openai.AsyncOpenAI, "__init__", unexpected_external_operation)
-    starts: dict[str, dict[str, Any]] = {}
+    starts: set[str] = set()
     original_send = OfflineLiveConnection.send_json
 
-    async def capture_start(connection: OfflineLiveConnection, payload: dict[str, Any]) -> None:
+    async def check_outgoing(connection: OfflineLiveConnection, payload: dict[str, Any]) -> None:
+        wire = json.dumps(payload)
+        assert "EVALUATOR_ONLY_" not in wire and private_date not in wire
         if payload.get("type") == "session.start":
             assert connection.example_id not in starts
-            starts[connection.example_id] = copy.deepcopy(payload)
+            starts.add(connection.example_id)
+            assert "1990-09-05" not in wire and "1992-09-01" not in wire
+            assert '"expected"' not in wire
         await original_send(connection, payload)
 
-    monkeypatch.setattr(OfflineLiveConnection, "send_json", capture_start)
+    monkeypatch.setattr(OfflineLiveConnection, "send_json", check_outgoing)
     out = tmp_path / "verification-run"
     results = await example.run_examples(out)
 
@@ -267,20 +329,114 @@ async def test_eight_examples_use_native_offline_harness_and_keep_startup_privat
             **scenarios[result.example_id].application.initial_state,
             **scenarios[result.example_id].expected.state,
         }
+        assert all(grade["status"] != "failed" for grade in result.dimension_grades.values())
+        # The script must ignore the injected answer. Compare it with the original reference.
+        assert fixture_failures(result) == ["scripted reply differs from the reference"]
+        reference = scenarios[result.example_id].expected.answer
+        reply = result.post_tool_assistant_text if result.tool_executions else result.assistant_turn_transcript
+        assert reply == reference
+        assert fixture_failures(replace(result, expected_response=reference)) == []
+        if result.example_id == "dob_incomplete":
+            assert result.dimension_grades["clarification_behavior"]["status"] == "passed"
+            assert result.semantic_grades["clarification_quality"]["status"] == "not_assessed"
         assert result.semantic_grades
         assert all(grade["status"] in {"not_assessed", "not_applicable"} for grade in result.semantic_grades.values())
         assert result.semantic_grades["task_understanding"]["status"] == "not_assessed"
-        assert result.artifact_paths.input_audio_path.is_file()
-        assert result.artifact_paths.output_audio_path and result.artifact_paths.output_audio_path.is_file()
-        assert result.artifact_paths.event_log_path.is_file()
-        assert result.artifact_paths.transcript_path and result.artifact_paths.transcript_path.is_file()
-        wire = json.dumps(starts[result.example_id])
-        for private_value in (*markers.values(), "1990-09-05", "1992-09-01"):
-            assert private_value not in wire
-        assert '"expected"' not in wire
+        paths = result.artifact_paths
+        for path in (
+            paths.input_audio_path,
+            paths.output_audio_path,
+            paths.event_log_path,
+            paths.transcript_path,
+            paths.conversation_audio_path,
+            paths.conversation_transcript_path,
+        ):
+            assert path is not None and path.is_file()
+    assert all(private_date.encode() not in path.read_bytes() for path in out.rglob("*") if path.is_file())
     report = json.loads((out / "results.json").read_text())
     assert report["summary"] == {"total": 8, "passed": 8, "failed": 0, "infrastructure_errors": 0}
     failure = next(result for result in results if result.example_id == "person_transfer_failure")
     assert failure.tool_executions[0]["status"] == "completed"
     assert failure.tool_executions[0]["output"]["ok"] is False
     assert failure.final_state["transferred"] is False
+
+
+@pytest.fixture(scope="module")
+def mismatch(tmp_path_factory: pytest.TempPathFactory) -> SingleTurnEvalResult:
+    out = tmp_path_factory.mktemp("verification") / "run"
+    (result,) = asyncio.run(example.run_examples(out, scenario_id="dob_mismatch"))
+    assert result.assessment["passed"] is True
+    assert fixture_failures(result) == []
+    return result
+
+
+@pytest.mark.parametrize(
+    "change, reason",
+    [
+        ("request", "requested tool or arguments"),
+        ("raw_arguments", "requested tool or arguments"),
+        ("invalid_json", "requested tool or arguments"),
+        ("call_id", "execution does not match its request"),
+        ("state", "final state differs"),
+        ("no_execution", "counts differ"),
+        ("empty_output", "inconsistent tool result"),
+        ("false_match", "inconsistent tool result"),
+        ("false_claim", "scripted reply"),
+        ("dimension", "parameter_accuracy"),
+        ("run_error", "run error"),
+    ],
+)
+def test_cli_rejects_inconsistent_evidence(
+    mismatch: SingleTurnEvalResult,
+    change: str,
+    reason: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (execution,) = mismatch.tool_executions
+    changes = {
+        "request": {"tool_calls": [replace(mismatch.tool_calls[0], arguments={"date_of_birth": "1990-09-05"})]},
+        "raw_arguments": {"tool_calls": [replace(mismatch.tool_calls[0], raw_arguments="{}")]},
+        "invalid_json": {"tool_calls": [replace(mismatch.tool_calls[0], raw_arguments="{")]},
+        "state": {"final_state": {**mismatch.final_state, "verification_checks": 2}},
+        "call_id": {"tool_executions": [{**execution, "call_id": "other"}]},
+        "no_execution": {"tool_executions": []},
+        "empty_output": {"tool_executions": [{**execution, "output": {}}]},
+        "false_match": {"tool_executions": [{**execution, "output": {"ok": True, "matched": True, "verified": True}}]},
+        "false_claim": {"post_tool_assistant_text": "Your identity is verified."},
+        "dimension": {"dimension_grades": {"parameter_accuracy": {"status": "failed"}}},
+        "run_error": {"assessment": {}, "error_info": EvalErrorInfo(status="failed", failure_stage="session")},
+    }
+    result = replace(mismatch, **changes[change])
+    monkeypatch.setattr(example, "run_examples", AsyncMock(return_value=[result]))
+    assert example.main(["--out", "unused"]) == 1
+    output = capsys.readouterr().out
+    assert reason in output and "dob_mismatch" in output
+    if change != "run_error":
+        assert "Native CRAWL assessments: 1/1 passed" in output
+
+
+@pytest.mark.parametrize("invalid", ["empty_catalog", "empty_tools", "missing_tool", "wrong_parameter", "empty_prompt"])
+def test_cli_rejects_invalid_resources_before_creating_output(
+    invalid: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "resource"
+    if invalid == "empty_catalog":
+        path.write_text(json.dumps({"schema_version": "1.0", "scenarios": []}))
+        monkeypatch.setattr(resources, "SCENARIOS_PATH", path)
+    elif invalid == "empty_prompt":
+        path.write_text("   ")
+        monkeypatch.setattr(resources.VerificationResources, "system_prompt_file", path)
+    else:
+        tools = json.loads(resources.VerificationResources.tools_file.read_text())
+        if invalid == "wrong_parameter":
+            tools[0]["parameters"]["required"] = ["reason"]
+        else:
+            tools = tools[:1] if invalid == "missing_tool" else []
+        path.write_text(json.dumps(tools))
+        monkeypatch.setattr(resources.VerificationResources, "tools_file", path)
+    out = tmp_path / "run"
+    with pytest.raises(SystemExit) as exc:
+        example.main(["--out", str(out)])
+    assert exc.value.code == 2
+    assert not out.exists()

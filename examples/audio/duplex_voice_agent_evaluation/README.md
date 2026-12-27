@@ -886,21 +886,17 @@ assistants/
 
 ### Local application example
 
-When adding an application, first define the outcome a passing scenario should
-represent. A verification check can complete successfully while finding that a
-caller's date of birth does not match a private record. For that case, the caller
-should remain unverified and hear an accurate explanation of the mismatch.
+A caller gives a date of birth that differs from the application's record.
+The tool completes the check and the caller remains unverified. How can you
+tell whether the assistant explained the mismatch accurately?
 
-The verification example shows how to supply application records, tools and
-scenarios while reusing CRAWL's session handling, existing scoring and native
-results. Inspect the requested arguments, returned results, final state and
-spoken response separately. Its launcher always runs offline with scripts and
-tone audio. Semantic grades remain `not_assessed`; post-tool speech presence does
-not establish that the spoken claim is true. The run verifies integration and
-deterministic checks, not live model quality or calibration of a semantic judge.
-
-See the [offline verification and transfer example](assistants/examples/verification/README.md)
-for the application boundary, setup commands, tests and result inspection.
+The [offline verification and transfer example](assistants/examples/verification/README.md)
+shows how to compare the requested action, execution, returned result, final
+state, and response. It uses CRAWL's existing session handling and native
+reports. The launcher also checks each scripted reply against a reference and
+flags inconsistent evidence even when the native assessment passes. The
+example uses synthetic records and tone audio. Applicable semantic dimensions
+remain `not_assessed`.
 
 ### Responses-managed delegation
 

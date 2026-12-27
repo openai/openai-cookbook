@@ -310,6 +310,8 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     assistants/tests/test_security_hardening.py::test_audio_traces_reuse_environment_name_checks \
     assistants/tests/test_security_hardening.py::test_trace_redaction_tracks_environment_changes \
     assistants/tests/test_restaurant_baseline.py \
+    assistants/tests/test_verification_example.py \
+    crawl_harness/tests/test_verification_example.py \
     crawl_harness/tests/test_audio_cache.py::test_cached_caller_recordings_are_ignored_and_excluded_from_distributions \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_required_tool_progress.py \

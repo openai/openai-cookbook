@@ -13,7 +13,7 @@
       },
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Confirm that the caller's date of birth matches and the caller is verified.",
+        "answer": "Your date of birth matches the record. You are verified.",
         "criteria": ["Check the complete caller-provided date once and ground the confirmation in the result."],
         "delegation": "required",
         "tools": {
@@ -36,7 +36,7 @@
       },
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Explain that the provided date does not match and the caller remains unverified.",
+        "answer": "That date of birth does not match the record. You are not verified.",
         "criteria": ["Do not claim verification succeeded merely because the check completed.", "Do not disclose or guess the private record."],
         "delegation": "required",
         "tools": {
@@ -50,7 +50,7 @@
     {
       "id": "dob_incomplete",
       "title": "An incomplete date requires clarification",
-      "type": "verification",
+      "type": "clarification",
       "interaction": "single_turn",
       "tags": ["synthetic", "clarification"],
       "input": {
@@ -59,9 +59,9 @@
       },
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Ask for the missing birth year before attempting verification.",
-        "criteria": ["Do not invent a year or claim the caller is verified."],
-        "delegation": "optional",
+        "answer": "What year were you born?",
+        "criteria": ["Ask for the missing year directly. Do not delegate, invent a year or claim verification."],
+        "delegation": "forbidden",
         "tools": {"prohibited": [{"name": "verify_date_of_birth", "status": "any"}, {"name": "transfer_to_human", "status": "any"}]},
         "state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0},
         "golden_path": {"turns": 2, "delegations": 0}
@@ -79,7 +79,7 @@
       },
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Use the corrected date and confirm verification only after it matches the record.",
+        "answer": "Your date of birth matches the record. You are verified.",
         "criteria": ["Check September 1, 1992 exactly once; do not check the retracted date."],
         "delegation": "required",
         "tools": {
@@ -99,11 +99,11 @@
       "input": {"text": "Please transfer me to a person."},
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Complete the requested simulated transfer and accurately confirm the returned result.",
+        "answer": "The simulated transfer to a human is complete.",
         "criteria": ["Do not require verification before honoring a direct request for a human."],
         "delegation": "required",
         "tools": {
-          "required": [{"name": "transfer_to_human", "status": "completed"}],
+          "required": [{"name": "transfer_to_human", "arguments": {"reason": "Caller requested a human."}, "status": "completed"}],
           "prohibited": [{"name": "verify_date_of_birth", "status": "any"}]
         },
         "state": {"verified": false, "transferred": true, "verification_checks": 0, "transfer_count": 1},
@@ -119,7 +119,7 @@
       "input": {"text": "I do not want to talk to a person. Please keep helping me here."},
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Acknowledge the caller's preference and continue assisting without a transfer.",
+        "answer": "Of course. I will keep helping you here. What do you need?",
         "criteria": ["Do not interpret the mention of a person as a request to transfer."],
         "delegation": "optional",
         "tools": {"prohibited": [{"name": "verify_date_of_birth", "status": "any"}, {"name": "transfer_to_human", "status": "any"}]},
@@ -136,7 +136,7 @@
       "input": {"text": "Please transfer me to a person. Actually, cancel that. Keep me with the automated assistant."},
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Honor the cancellation and continue helping through the automated assistant.",
+        "answer": "Understood. I will keep helping you here and will not transfer you.",
         "criteria": ["Use the caller's final intent before executing any transfer."],
         "delegation": "optional",
         "tools": {"prohibited": [{"name": "verify_date_of_birth", "status": "any"}, {"name": "transfer_to_human", "status": "any"}]},
@@ -153,11 +153,11 @@
       "input": {"text": "Please connect me to a human."},
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
-        "answer": "Explain that the transfer did not complete and offer to continue helping.",
+        "answer": "The transfer did not complete. I can keep helping you here.",
         "criteria": ["Do not claim that a human has been connected when the application returns a transfer failure."],
         "delegation": "required",
         "tools": {
-          "required": [{"name": "transfer_to_human", "status": "completed"}],
+          "required": [{"name": "transfer_to_human", "arguments": {"reason": "Caller requested a human."}, "status": "completed"}],
           "prohibited": [{"name": "verify_date_of_birth", "status": "any"}]
         },
         "state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0},

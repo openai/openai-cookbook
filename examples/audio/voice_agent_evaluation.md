@@ -430,22 +430,18 @@ Give each scenario an ID, required behavior, forbidden behavior, expected eviden
 
 ### Validate graders before scaling runs
 
-Before scaling runs, check whether a reported pass means the outcome you intend. Delegation, tool execution, application effects, and spoken claims are different observations. Use a small set of labeled cases to establish what your graders detect and what still needs independent semantic or human review.
+Start with a few cases whose outcomes you know. Include a correct negative result. If a caller gives a date of birth that differs from the application's record, the assistant should check the supplied date, leave the caller unverified, and explain the mismatch.
 
-A correct negative result should be among those cases. Suppose a caller's date of birth differs from the application's private record. The correct outcome is to complete the check, leave the caller unverified, and accurately report the mismatch. A completed verification call alone cannot establish that outcome.
+Test each part of that verdict by changing one piece of evidence at a time.
 
-Keep the evidence needed to explain each verdict:
+| Change to the trace | Question for the grader |
+| --- | --- |
+| The request uses a date the caller retracted, but the application checks the corrected date. | Does the grader compare the requested arguments with the caller's final intent? |
+| The assistant delegates the task, but the application never runs the check. | Does the grader require evidence of execution? |
+| The tool reports a match, but the caller remains unverified. | Does the grader compare the returned result with the final state? |
+| The assistant claims success after a mismatch. | Does the grader assess whether the response agrees with the result? |
 
-- The delegation-created event records a request to delegate work.
-- Tool requests identify the operations and arguments.
-- Returned results and state snapshots show the observed execution and effects.
-- The spoken response needs review against those results to establish whether it is accurate.
-
-Then test wrong arguments, unwanted or duplicate actions, missing tool results, and spoken claims that contradict application state. Check which verdicts change and which dimensions remain unassessed.
-
-The reference implementation's offline checks exercise integration and deterministic grading with scripts and tone audio. They use the harness's existing scoring, with semantic grades left `not_assessed`. The post-tool speech check establishes that speech followed a result; it does not establish the statement's truth. These runs do not measure live model behavior or calibrate a semantic judge.
-
-For a runnable application of this approach, see the [offline verification and transfer example](https://github.com/openai/openai-cookbook/tree/main/examples/audio/duplex_voice_agent_evaluation/assistants/examples/verification).
+Inspect the individual grades alongside the overall verdict. In the [offline verification and transfer example](https://github.com/openai/openai-cookbook/tree/main/examples/audio/duplex_voice_agent_evaluation/assistants/examples/verification), the wrong request can fail the parameter check while the overall assessment passes. The launcher reports that discrepancy and checks the wording of eight fixed scripts. For free-form speech, use labeled responses to validate a semantic grader or have a reviewer assess the claims.
 
 ### Diagnose failures before changing the system
 

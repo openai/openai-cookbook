@@ -5,9 +5,10 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 from assistants.examples.verification.application import VerificationTools
+from assistants.resources import AssistantResources
 from assistants.runtime import OfflineApplicationBehavior
 from shared.scenarios import Scenario, load_scenario_dataset
 
@@ -76,31 +77,32 @@ class ScriptedVerificationBehavior:
         return _SCRIPTED_REPLIES[user_text]
 
     def final_answer(self, output: dict[str, Any]) -> str:
-        if "matched" in output:
-            if output["matched"]:
+        # Accept only a complete result from one operation. A validation error has no outcome.
+        match output:
+            case {"ok": True, "matched": True, "verified": True, **extra} if not extra:
                 return "Your date of birth matches the record. You are verified."
-            return "That date of birth does not match the record. You are not verified."
-        if output.get("result") == "transferred":
-            return "The simulated transfer to a human is complete."
-        if output.get("result") == "already_transferred":
-            return "The simulated transfer to a human was already completed."
-        return "The transfer did not complete. I can keep helping you here."
+            case {"ok": True, "matched": False, "verified": False, **extra} if not extra:
+                return "That date of birth does not match the record. You are not verified."
+            case {"ok": True, "result": "transferred", "transferred": True, **extra} if not extra:
+                return "The simulated transfer to a human is complete."
+            case {"ok": True, "result": "already_transferred", "transferred": True, **extra} if not extra:
+                return "The simulated transfer to a human was already completed."
+            case {"ok": False, "result": "transfer_failed", "transferred": False, **extra} if not extra:
+                return "The transfer did not complete. I can keep helping you here."
+        return "I couldn't confirm the result. Please try again."
 
 
-@dataclass(frozen=True, slots=True)
-class VerificationResources:
-    """Supply public prompts and a private local application to the harness."""
+@dataclass(frozen=True, kw_only=True)
+class VerificationResources(AssistantResources):
+    """Keep the synthetic record in the executor and expose only public policy."""
 
+    assistant_mode: str = field(default="responses", init=False)
+    system_prompt_file: Path = field(default=RESOURCE_DIR / "frontend.txt", init=False)
+    backend_system_prompt_file: Path = field(default=RESOURCE_DIR / "backend.txt", init=False)
+    tools_file: Path = field(default=RESOURCE_DIR / "tools.json", init=False)
+    facts_file: Path = field(default=RESOURCE_DIR / "public_facts.json", init=False)
     record: str = field(repr=False)
     transfer_available: bool = True
-    assistant_mode: ClassVar[str] = "responses"
-    system_prompt_file: ClassVar[Path] = RESOURCE_DIR / "frontend.txt"
-    backend_system_prompt_file: ClassVar[Path] = RESOURCE_DIR / "backend.txt"
-    tools_file: ClassVar[Path] = RESOURCE_DIR / "tools.json"
-    facts_file: ClassVar[None] = None
-
-    def load_facts(self) -> dict[str, Any]:
-        return {}
 
     def create_executor(
         self,
@@ -129,9 +131,14 @@ def resources_for_scenario(scenario_id: str) -> VerificationResources:
         record, transfer_available = _PRIVATE_FIXTURES[scenario_id]
     except KeyError:
         raise ValueError(f"Unknown verification scenario: {scenario_id}") from None
-    return VerificationResources(record, transfer_available)
+    return VerificationResources(record=record, transfer_available=transfer_available)
 
 
 def load_scenarios() -> list[Scenario]:
     """Load the single authoritative scenario and expectation catalog."""
-    return load_scenario_dataset(SCENARIOS_PATH).scenarios
+    scenarios = load_scenario_dataset(SCENARIOS_PATH).scenarios
+    if any(row.interaction != "single_turn" for row in scenarios):
+        raise ValueError("The verification example only supports single-turn scenarios")
+    if scenarios and {row.id for row in scenarios} != set(_PRIVATE_FIXTURES):
+        raise ValueError("Each verification scenario must have exactly one corresponding application fixture")
+    return scenarios

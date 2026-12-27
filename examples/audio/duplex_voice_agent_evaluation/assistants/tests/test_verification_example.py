@@ -7,7 +7,12 @@ import json
 import pytest
 
 from assistants.examples.verification.application import VerificationTools
-from assistants.examples.verification.resources import VerificationResources, load_scenarios, resources_for_scenario
+from assistants.examples.verification.resources import (
+    ScriptedVerificationBehavior,
+    VerificationResources,
+    load_scenarios,
+    resources_for_scenario,
+)
 from assistants.runtime import AsyncToolRuntime, ToolExecutionResult
 
 INITIAL = {"verified": False, "transferred": False, "verification_checks": 0, "transfer_count": 0}
@@ -128,10 +133,30 @@ async def test_native_runtime_records_invalid_arguments_as_a_failed_invocation()
         await runtime.wait()
         assert len(results) == 1 and results[0].error
         assert results[0].output["ok"] is False
+        assert (
+            ScriptedVerificationBehavior().final_answer(results[0].output)
+            == "I couldn't confirm the result. Please try again."
+        )
         assert executor.snapshot() == INITIAL
         assert [item["status"] for item in executor.executions] == ["failed"]
     finally:
         await runtime.close()
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        {},
+        {"ok": True, "matched": True},
+        {"ok": True, "matched": True, "verified": False},
+        {"ok": True, "matched": 1, "verified": 1},
+        {"ok": True, "matched": True, "verified": True, "error": "invalid date"},
+        {"ok": False, "result": "transfer_failed", "transferred": True},
+        {"ok": True, "transferred": True},
+    ],
+)
+def test_incomplete_or_contradictory_output_cannot_imply_an_outcome(output: dict) -> None:
+    assert ScriptedVerificationBehavior().final_answer(output) == "I couldn't confirm the result. Please try again."
 
 
 def test_evaluator_expectations_do_not_drive_the_offline_behavior() -> None:

@@ -1,107 +1,125 @@
-# Offline verification and transfer example
+# Test a voice agent's verification and transfer graders offline
 
-Before using evaluation scores to improve a voice agent, check what those scores
-establish. A requested tool, an actual application result and an accurate spoken
-explanation each need their own evidence.
+A caller gives a date of birth that differs from the record. The verification
+tool runs successfully. Should the evaluation pass?
 
-This example shows how to test those distinctions. Eight verification and transfer
-scenarios define the intended outcomes. Regression tests introduce wrong
-arguments, missing execution, unwanted or duplicate actions, and a false spoken
-claim. Together, they show which failures the existing CRAWL graders detect and
-which require independent semantic review.
+It should pass if the assistant checked the date the caller gave, left the caller
+unverified, and explained the mismatch. This example shows how to check each
+claim and how to catch a false confirmation even when the native CRAWL
+assessment passes.
 
-Start with one task: correctly rejecting a date of birth that does not match.
+## Run one mismatch
 
-## Follow a date-of-birth mismatch
-
-In the `dob_mismatch` scenario, the caller gives September 1, 1992. The
-application's independent fictional record contains September 5, 1990.
-
-1. The scripted assistant requests a check of the caller's supplied date.
-2. The application checks its private record and returns a mismatch. The caller
-   remains unverified.
-3. The scripted response reports that actual result.
-4. The evaluator checks the requested date, tool execution and final application
-   state against the scenario's expectations.
-
-This should pass the action and state checks: the intended outcome is a correct
-rejection. The application record is independent of the expected verdict and
-stays private to the application.
-
-Those action and state checks do not assess what the assistant says. A false
-verification claim needs a separate assessment of the response's meaning. The
-regression tests make this limit explicit: detecting speech after a tool result
-does not establish truthful communication.
-
-## Run the example
-
-The example uses scripted responses, local tools and tone audio. It makes no
-model, speech-synthesis or judge API calls and needs no API key. From a source
-checkout, with Python 3.12 or later and `uv` installed:
+Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Start at the
+Cookbook repository root with any unrelated virtual environment deactivated.
+Installing dependencies may require network access. The example runs locally
+with fictional records, scripted responses, and audio tones. It needs no API key
+and makes no model, speech synthesis, or judge calls.
 
 ```bash
 cd examples/audio/duplex_voice_agent_evaluation
-env -u VIRTUAL_ENV uv sync --locked
-env -u VIRTUAL_ENV uv run python -m assistants.examples.verification --out /tmp/verification-example-001
+uv sync --locked
+run_root="$(mktemp -d)"
+uv run --locked python -m assistants.examples.verification --scenario dob_mismatch --out "$run_root/mismatch"
 ```
 
-Dependency setup may download packages. The example itself always runs offline.
-Choose a new output directory outside the checkout for each run; existing runs
-are never overwritten. To run just the mismatch fixture, add
-`--scenario dob_mismatch`.
+The launcher prints two results and the path to the native report.
 
-Run the focused application and harness tests from the same directory:
+```text
+Native CRAWL assessments: 1/1 passed.
+Scripted fixture checks: passed. Semantic judgment was not run.
+```
+
+Read the evidence from the detailed transcript in the same shell.
 
 ```bash
-env -u VIRTUAL_ENV uv run pytest -q assistants/tests/test_verification_example.py crawl_harness/tests/test_verification_example.py
+uv run --locked python - "$run_root/mismatch/transcripts/dob_mismatch.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+trace = json.loads(Path(sys.argv[1]).read_text())
+(call,) = trace["tool_calls"]
+(execution,) = trace["tool_executions"]
+assert call["call_id"] == execution["call_id"]
+print(call["name"], call["arguments"])
+print(execution["status"], execution["output"])
+print(trace["final_state"])
+print(trace["post_tool_assistant_text"])
+PY
 ```
 
-## Interpret the results
+1. The caller gives September 1, 1992. The request to `verify_date_of_birth`
+   contains `1992-09-01`. The application checks it against its own fictional
+   record of September 5, 1990.
+2. The execution has status `completed` and returns
+   `{"ok": true, "matched": false, "verified": false}`. The check ran and found a
+   mismatch.
+3. The state records one check, no transfer, and `verified: false`.
+4. The assistant says, “That date of birth does not match the record. You are
+   not verified.” Use `post_tool_assistant_text` to exclude the acknowledgment
+   that precedes the result.
 
-The eight scenarios cover matching, mismatched, incomplete and corrected dates;
-a requested, declined or canceled transfer; and a transfer-service failure.
-Their native fixture assessments should pass. A caller may request a person
-regardless of verification state; these fixtures illustrate tool behavior, not a
-production authentication policy.
+The private record stays in the application. The caller's supplied date appears
+in the traces. Use synthetic data when adapting these examples.
 
-Passing these fixtures verifies the exercised integration and deterministic
-checks. Applicable semantic grades remain `not_assessed`. In particular, the
-existing deterministic post-tool speech check confirms that speech followed a
-result; it does not establish that the words agree with that result. Offline
-scripts and tones do not measure live model behavior or speech recognition.
+## Challenge a passing score
 
-Use the native artifacts to inspect the evidence behind each assessment:
+Run all eight cases and the regression tests from the harness directory. Use a
+new output directory for each run. The launcher refuses to overwrite a run.
 
-- `results.json`: native schema 2.0 results, including per-scenario checks,
-  compact tool observations, artifact links and `assessment.passed`.
-- `transcripts/<scenario_id>.json`: detailed transcript, tool executions and
-  results, initial and final state, and grades.
-- `events/<scenario_id>.jsonl`: session events.
-- `audio/<scenario_id>/`: `input.wav`, `output.wav`, `conversation.wav` and
-  `conversation.transcript.txt`. The WAV files contain synthetic tones.
+```bash
+uv run --locked python -m assistants.examples.verification --out "$run_root/all"
+uv run --locked pytest -q assistants/tests/test_verification_example.py crawl_harness/tests/test_verification_example.py
+```
+
+All eight native assessments and all script checks should pass. The date cases
+cover a match, a mismatch, a missing year, and a correction. The transfer cases
+cover a request, a refusal, a cancellation, and a service failure. Transfers
+only change local state. These scenarios allow a caller to request a human
+before verification.
+
+The [regression tests](../../../crawl_harness/tests/test_verification_example.py)
+change one piece of evidence at a time. Compare these cases when deciding what
+your own evaluation must check.
+
+| Change | Native CRAWL behavior | What to check |
+| --- | --- | --- |
+| Request the retracted date but execute the corrected one. | `parameter_accuracy` fails while `assessment.passed` stays true. | Compare the actual `tool_calls` arguments with the scenario and the execution. The dimension's evidence can show the executed date. |
+| Remove the required execution. | The assessment fails. | A delegation and a request alone cannot prove execution. |
+| Leave a completed check's output empty or report a match while state says unverified. | The assessment can pass. | Compare `tool_executions[].output` with `final_state`. |
+| Claim verification after a mismatch. | `grounded_relay_order` can pass because speech followed the result. | Compare this fixed script with its reference reply. Review the meaning of free-form replies separately. |
+
+The launcher exits with status 1 if a run fails, a native assessment fails, a
+deterministic dimension fails, or the [script checks](checks.py) find a
+discrepancy. Invalid arguments or setup return status 2. The extra checks print
+their findings separately and leave the native `results.json` unchanged. Use
+`transcripts/<scenario_id>.json` for details, `events/<scenario_id>.jsonl` for
+event order, and `audio/<scenario_id>/` for the WAV files and conversation text.
+
+Applicable semantic dimensions remain `not_assessed` offline. One test supplies
+a passing `task_understanding` label and a failing `grounded_communication` label.
+With those inputs, `semantic_requirements_satisfied` is false while
+`task_completed` remains true. This test demonstrates how the harness combines
+labels. It says nothing about how reliably a judge would assign them.
 
 ## Adapt the example
 
-Keep three responsibilities separate when adding your own application: the
-application determines what happened, scenarios define what should happen, and
-graders compare the evidence with those expectations. This example supplies the
-application through the existing assistant resource boundary and uses the
-harness's existing scoring and report format.
+1. Define the caller's input, required and prohibited actions, expected state,
+   and reference reply in [scenarios.json](scenarios.json). For a missing year,
+   the frontend must ask for clarification without delegating.
+2. Add a separate fictional record and an exact-text script in
+   [resources.py](resources.py). The script sees the request and tool result.
+   Keep evaluator expectations and private records out of the
+   [frontend prompt](frontend.txt), [backend prompt](backend.txt), and
+   [public facts](public_facts.json).
+3. Implement the [tool definitions](tools.json) in [application.py](application.py).
+   Record the call ID, arguments, result, and observable effects. Update the
+   [launcher](__main__.py) and checks if the tool contract changes.
+4. Test a correct outcome and deliberately break each assumption. For live
+   responses, use labeled examples and human or semantic review to assess
+   meaning. The exact wording checks here apply only to the fixed scripts.
+   Tone audio cannot measure speech recognition or live model behavior.
 
-| Component | Responsibility |
-| --- | --- |
-| [`scenarios.json`](scenarios.json) | Canonical `Scenario` inputs, initial state and expected tool calls, state and answers. |
-| [`resources.py`](resources.py) | Independent fictional records, exact-request offline scripts and application resources for each scenario. |
-| [`application.py`](application.py) and [`tools.json`](tools.json) | Verification and transfer behavior, tool execution records and state snapshots. |
-| [`frontend.txt`](frontend.txt) and [`backend.txt`](backend.txt) | The application's public-facing instructions. Private records are kept out of these prompts and scenario facts. |
-| [CRAWL](../../../crawl_harness/README.md) | Session lifecycle, evidence collection, existing graders and native result serialization. |
-
-The offline scripts select operations from exact fixture requests. They are
-deliberate test inputs, not a language-understanding implementation. Use the
-existing harness interfaces when connecting your own assistant; the example
-launcher has no live mode.
-
-Before using this application pattern for a live evaluation, validate the
-graders with labeled successes and failures and review the unassessed dimensions.
 See [Validate graders before scaling runs](../../../../voice_agent_evaluation.md#validate-graders-before-scaling-runs)
-in the evaluation guide.
+and the [CRAWL guide](../../../crawl_harness/README.md) for more context.

@@ -107,6 +107,12 @@ Run the documented offline tests and include a repeatable check for new utilitie
 
 The [shared tools](.github/pyproject.toml) use Python 3.12 or later and a [separate lockfile](.github/uv.lock). Run these commands from the repository root. Deactivate any unrelated virtual environment first.
 
+After editing publication metadata, moving a published file, or deleting one, validate `registry.yaml` and `authors.yaml`. The check reports schema errors, missing files, duplicate paths, and conflicting slugs or redirects.
+
+```bash
+uv run --project .github --locked python .github/scripts/check_registry.py
+```
+
 For changed notebooks, check the file structure against `origin/main`.
 
 ```bash

@@ -50,6 +50,11 @@ jobs:
 
       - run: uv sync --project .github --locked --no-build --no-sources --no-install-project
 
+      - name: Check the Cookbook registry and author profiles
+        run: |
+          python -I -m unittest discover -s .github/scripts -p test_check_registry.py
+          python -I .github/scripts/check_registry.py
+
       - name: Check Python notebook cells for unsafe calls
         shell: bash
         env:

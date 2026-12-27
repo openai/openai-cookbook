@@ -12,7 +12,7 @@ dependencies = [
   "botocore[crt]>=1.43.70,<2",
   "openai-agents==0.17.4",
   "opentelemetry-instrumentation-openai-agents-v2==0.1.0",
-  "pydantic==2.13.4",
+  "pydantic==2.14.4",
 ]
 
 [project.optional-dependencies]

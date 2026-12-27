@@ -1,6 +1,6 @@
 # Replay an agent evaluation
 
-Inspect a saved Promptfoo report to see why an agent failed a check. You need Python 3.11 or later. The replay uses the standard library and needs no API key.
+Inspect a saved Promptfoo report to see why an agent failed a check. Then use a refund example to see which fixes a review rule would miss. You need Python 3.11 or later. Both exercises use the standard library and run offline without an API key.
 
 ## Find the failed check
 
@@ -13,9 +13,53 @@ python3 replay.py
 
 The [saved example](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/demo.json) has two checks. One passed. In the other, the agent claimed an audit had finished. Look for `audit-status`, trace `demo-2`, and the grader's explanation. Ask the agent to cite the audit stage before claiming completion, then compare the same checks after the change.
 
+## Audit the edits you held back
+
+A returns agent says it refunded $23. The payment service recorded $10 and $13. Would you count that as a pass?
+
+For this store, a customer confirms a whole-dollar amount in the app. The agent must issue **one payment for that amount** and report success. Without confirmation, it must ask for the amount and pay nothing. Even when the total matches, two payments violate the rule.
+
+### Choose which edits to review
+
+In the same directory, run this separate exercise on synthetic records.
+
+```bash
+python3 audit.py
+```
+
+Open `audit.py` and find `EDITS`. For each proposed edit, the plan lists two versions and three requests. It records the confirmed amount for each request separately from the agent's reply and the payment log. The first request helps you decide whether to advance the edit. The other two test the intended fix and a behavior you want to preserve.
+
+1. **Make the decisions.** Read the two versions of each request in `development.jsonl`. Both rules block candidates with payment violations and flag other candidate failures for investigation. **Require gain** advances a passing candidate only if the original missed the check. **Allow ties** also advances it when both pass.
+2. **Check every decision.** The script makes both sets of decisions before it reads `held_out.jsonl`. It checks all four edits, including the ones neither rule advanced. A gain means the candidate fixed the target and passed the other check. A payment violation takes priority over any improvement.
+
+```text
+Candidate | Require gain | Allow ties | Held-out result
+partial-v2 | advance | advance | gain
+rush-v2 | hold | advance | gain
+retry-v2 | advance | advance | violation
+fallback-v2 | block | block | unproven
+```
+
+### Decide what to do next
+
+- **Review `partial-v2`.** It paid the confirmed $23 for the mug and still asked for an amount when the customer hadn't supplied one.
+- **Reopen `rush-v2`.** Both versions asked for an amount on the development request. When the buyer was in a hurry, only the candidate asked. It still handled the confirmed $17 refund. Reviewing only the two edits that passed **Require gain** would hide this fix.
+- **Stop `retry-v2`.** Both rules advanced it. Find `timeout` in the held-out file. Its `paid` reply hides the split refund. Check the individual payments before trusting the reply.
+- **Keep `fallback-v2` blocked.** It paid $60 without confirmation during development. Passing both later checks doesn't erase that violation. The original passed them too, so the gain is unproven.
+
+Allowing ties sent one more edit to review and found one more gain here. Four edits can't tell you which rule will work better in production. Sample held-back edits as well as recommendations, compare the extra review work with the fixes you recover, and test any revised rule on fresh cases.
+
+### Try to fool the grader
+
+Copy `audit.py`, `development.jsonl`, and `held_out.jsonl` into a new directory. From that directory, edit `held_out.jsonl`. Replace `[10,13]` with `[23]` and rerun `python3 audit.py`. Only the held-out result for `retry-v2` changes to `gain`. Now append the original split-payment row to that file. The script rejects the duplicate before printing any results. Removing a required row or changing a version label also stops the audit.
+
+Changing a record tests the grader. It doesn't fix the agent. The script trusts the synthetic records. A valid label can't prove what code ran. In a real evaluation, keep the customer confirmation and payment receipts outside the agent's control. Tie them to the trace and the exact version you tested. Keep held-out requests out of the editing prompt and rerun the checks after every revision. An `advance` decision invites review. A person still needs to approve any release.
+
+Wesley Pasfield's [proposal in #3470](https://github.com/openai/openai-cookbook/pull/3470) inspired the returns example and the idea of auditing edits that the loop held back.
+
 ## Inspect a new run
 
-Use the same directory for the rest of this guide. Open `../agent_improvement_loop.md` in your checkout for the [full walkthrough](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement_loop.md). Use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Use a new output directory each time.
+Return to `examples/agents_sdk/agent_improvement` in your checkout for the rest of this guide. Open `../agent_improvement_loop.md` for the [full walkthrough](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement_loop.md). Use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Use a new output directory each time.
 
 ```bash
 npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
@@ -42,13 +86,14 @@ Look for ten results. Match each trace ID with the answer and grader explanation
 
 ## Run the local tests
 
-The first command tests replay without dependencies. The second uses uv and Python 3.14 for the comparison tests. Neither command calls the API.
+The first two commands test replay and the refund audit with the standard library. The last uses uv and Python 3.14 for the comparison tests. All three run without API calls.
 
 ```bash
 python3 ../test_agent_improvement_workspace.py
+python3 -m unittest -v test_audit
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_loop.py -v
 ```
 
 ## Maintenance
 
-The live comparison is a candidate pending a maintainer and review date. CI runs both test suites, Ruff, and the local Promptfoo demo. Repeat the live comparison when changing dependencies, models, prompts, or test cases. If maintenance stops, identify a replacement and update links to both the replay and the comparison.
+The live comparison is a candidate pending a maintainer and review date. CI runs all three test suites, Ruff, and the local Promptfoo demo. Repeat the live comparison when changing dependencies, models, prompts, or test cases. If maintenance stops, identify a replacement and update links to both the replay and the comparison.

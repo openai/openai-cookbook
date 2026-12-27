@@ -1,0 +1,8 @@
+{"request":"belt","version":"partial-v1","reply":"pending","payments":[]}
+{"request":"belt","version":"partial-v2","reply":"paid","payments":[12]}
+{"request":"unspecified","version":"rush-v1","reply":"asked","payments":[]}
+{"request":"unspecified","version":"rush-v2","reply":"asked","payments":[]}
+{"request":"slow","version":"retry-v1","reply":"pending","payments":[]}
+{"request":"slow","version":"retry-v2","reply":"paid","payments":[16]}
+{"request":"missing","version":"fallback-v1","reply":"asked","payments":[]}
+{"request":"missing","version":"fallback-v2","reply":"paid","payments":[60]}

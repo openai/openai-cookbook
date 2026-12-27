@@ -316,6 +316,8 @@ export function LiveKitVideoConference({
     }
   }, [applyDevices])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies(permissionRevision): Restart the preview when permissions change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies(previewRequestKey): Retry even when the selected devices stay the same.
   React.useEffect(() => {
     if (joinState !== "setup") {
       return
@@ -1703,6 +1705,7 @@ function MeetingTile({
           </div>
         </div>
       )}
+      {/* biome-ignore lint/a11y/useMediaCaption: Live captions are rendered below from Realtime transcript events. */}
       {!isLocal ? <audio ref={audioRef} autoPlay /> : null}
       {translatedSubtitle || sourceSubtitle ? (
         <div className="pointer-events-none absolute inset-x-5 bottom-14 flex flex-col items-center gap-1 text-center">
@@ -2275,5 +2278,7 @@ async function queryMediaPermission(name: MediaPermissionName) {
 }
 
 function stopMediaStream(stream: MediaStream | null) {
-  stream?.getTracks().forEach((track) => track.stop())
+  for (const track of stream?.getTracks() ?? []) {
+    track.stop()
+  }
 }

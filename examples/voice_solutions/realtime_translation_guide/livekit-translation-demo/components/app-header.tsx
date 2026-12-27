@@ -79,9 +79,8 @@ function ThemeToggle() {
   const activeTheme = mounted ? theme : "system"
 
   return (
-    <div
+    <fieldset
       className="ms-auto flex items-center gap-1 rounded-full border border-border bg-background p-1"
-      role="group"
       aria-label="Theme"
     >
       <ThemeModeButton
@@ -105,7 +104,7 @@ function ThemeToggle() {
       >
         <MonitorIcon />
       </ThemeModeButton>
-    </div>
+    </fieldset>
   )
 }
 

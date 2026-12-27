@@ -42,10 +42,9 @@ production run.
 
 ## Validation
 
-From the demo directory, `npm run verify` runs the same offline tests, lint
-checks, Next.js type generation, and strict TypeScript 7 checks as CI.
-The pnpm overrides keep the TypeScript 6 API local to the ESLint parser and
-plugin, which still require it.
+From the demo directory, `npm run verify` runs the same offline tests,
+Biome lint checks, Next.js type generation, and strict TypeScript 7 checks as
+CI. Run `npm run lint` to check the TypeScript files with Biome alone.
 
 The OpenAI translation payload tests cover the translation client secret request,
 the translation WebRTC call endpoint, `session.audio.output.language`, optional

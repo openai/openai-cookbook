@@ -4,7 +4,7 @@ Use the [OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents
 
 ## Run the offline checks
 
-Use Python 3.14 and [uv](https://docs.astral.sh/uv/). The PostgreSQL test needs Bash, macOS or Linux, and a local server installation with `pg_config`, `initdb`, `pg_ctl`, and `psql`. Run as a regular user. The Promptfoo checks use Node.js 24.15 or later in the 24.x series and the [shared lockfile](../../agents_sdk/agent_improvement/package-lock.json).
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). The PostgreSQL test needs Bash, macOS or Linux, and a local server installation with `pg_config`, `initdb`, `pg_ctl`, and `psql`. Run as a regular user. For the Promptfoo checks, use Node.js 26 and the [shared lockfile](../../agents_sdk/agent_improvement/package-lock.json). Node.js runs the [TypeScript helper](check_fields.mts) directly.
 
 Start in the repository root without an API key. If you only want the Python checks, skip npm and both Bash commands.
 
@@ -44,4 +44,10 @@ This candidate still needs an agreed maintainer and review date. Repeat the offl
 ```bash
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
+```
+
+To type-check the helper after the shared npm install, run this command from the same directory with TypeScript 7 on your `PATH`.
+
+```bash
+tsc --noEmit --strict --module nodenext --erasableSyntaxOnly --types node --typeRoots ../../agents_sdk/agent_improvement/node_modules/@types check_fields.mts
 ```

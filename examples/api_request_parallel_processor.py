@@ -299,13 +299,10 @@ async def send(session, url, body, cost, budget, attempts, api_headers):
                 transient = status in (408, 409, 429) or 500 <= status < 600
                 if transient:
                     budget.defer(retry_delay(headers, attempt))
+                # Keep error bodies readable so a quota code can still stop retries.
+                loads = decode_success_response if 200 <= status < 300 else json.loads
                 try:
-                    data = await response.json(
-                        content_type=None,
-                        loads=decode_success_response
-                        if 200 <= status < 300
-                        else json.loads,
-                    )
+                    data = await response.json(content_type=None, loads=loads)
                 except ValueError:
                     data = None
         except (aiohttp.ClientError, TimeoutError):

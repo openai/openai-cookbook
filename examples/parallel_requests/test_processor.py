@@ -37,12 +37,13 @@ LIMITED = {"error": {"code": "rate_limit_exceeded"}}
 
 
 @asynccontextmanager
-async def response(status=200, data=OK, headers=None, *, read_error=None):
-    yield SimpleNamespace(
-        status=status,
-        headers=headers or {},
-        json=AsyncMock(return_value=data, side_effect=read_error),
-    )
+async def response(status=200, data=OK, headers=None, *, read_error=None, raw=None):
+    async def decode(*, content_type, loads=json.loads):
+        if read_error is not None:
+            raise read_error
+        return loads(raw if raw is not None else json.dumps(data))
+
+    yield SimpleNamespace(status=status, headers=headers or {}, json=decode)
 
 
 class InputTests(unittest.TestCase):
@@ -505,19 +506,10 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             encoding="utf-8",
         )
 
-        @asynccontextmanager
-        async def raw_response(number):
-            # Simulate aiohttp's response.json(loads=...) on raw HTTP 200 bodies.
-            raw = '{"data":[{"embedding":[' + number + "]}]}"
-
-            def decode(*, content_type, loads=json.loads):
-                return loads(raw)
-
-            yield SimpleNamespace(
-                status=200, headers={}, json=AsyncMock(side_effect=decode)
-            )
-
-        self.post.side_effect = [raw_response(number) for number in numbers]
+        self.post.side_effect = [
+            response(raw='{"data":[{"embedding":[' + number + "]}]}")
+            for number in numbers
+        ]
         with self.assertLogs(level="ERROR"):
             self.assertEqual(await self.process(concurrency=1), 5)
         self.assertEqual(self.post.call_count, len(rows))
@@ -526,6 +518,32 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             [[row, ["Unexpected response."]] for row in rows[:5]]
             + [[rows[5], OK], [rows[6], {"data": [{"embedding": [0.001]}]}]],
         )
+
+    async def test_nonfinite_usage_fails_but_quoted_numbers_are_text(self):
+        row = {"model": "test", "prompt": "hello"}
+        reply = {"choices": [{"text": "NaN, Infinity, 1e400"}]}
+        self.input.write_text((json.dumps(row) + "\n") * 2)
+        self.post.side_effect = [
+            response(201, raw='{"choices":[{}],"usage":{"tokens":1e400}}'),
+            response(data=reply),
+        ]
+        with self.assertLogs(level="ERROR"):
+            failures = await self.process(
+                request_url="https://api.openai.com/v1/completions", concurrency=1
+            )
+        self.assertEqual(failures, 1)
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(
+            self.results(), [[row, ["Unexpected response."]], [row, reply]]
+        )
+
+    async def test_nonfinite_detail_does_not_hide_quota_error(self):
+        self.post.side_effect = [
+            response(429, raw='{"error":{"code":"insufficient_quota","limit":NaN}}')
+        ]
+        with self.assertRaisesRegex(ValueError, "HTTP 429"):
+            await self.process()
+        self.post.assert_called_once()
 
     async def test_no_retry_on_redirect_stop_header_or_bad_payload(self):
         self.input.write_text('{"model":"test","input":"sensitive"}\n' * 4)

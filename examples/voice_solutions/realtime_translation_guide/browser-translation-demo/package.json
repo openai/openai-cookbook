@@ -18,6 +18,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "playwright-core": "1.66.0"
+    "playwright-core": "1.66.1"
   }
 }

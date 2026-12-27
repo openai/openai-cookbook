@@ -19,7 +19,8 @@ from agents import (
     Runner,
     trace,
 )
-from daytona import AsyncDaytona, CreateSandboxFromSnapshotParams
+from daytona import AsyncDaytona
+from daytona.v0 import CreateSandboxFromSnapshotParams
 
 ROOT = Path(__file__).resolve().parent
 
@@ -222,14 +223,17 @@ async def fill_form(sandbox):
             print(f"Recording downloaded to: {local_recording_path}")
 
 
-async def run_desktop(daytona):
-    sandbox = await daytona.create(
-        CreateSandboxFromSnapshotParams(snapshot=_DESKTOP_SNAPSHOT)
-    )
-    try:
-        await fill_form(sandbox)
-    finally:
-        await daytona.delete(sandbox)
+async def run_desktop():
+    # The desktop snapshot and computer-use controls use Daytona's v0 API.
+    async with AsyncDaytona() as client:
+        daytona = client.v0
+        sandbox = await daytona.create(
+            CreateSandboxFromSnapshotParams(snapshot=_DESKTOP_SNAPSHOT)
+        )
+        try:
+            await fill_form(sandbox)
+        finally:
+            await daytona.delete(sandbox)
 
 
 def main():
@@ -251,7 +255,7 @@ def main():
         return
     if not all(os.environ.get(k) for k in ("DAYTONA_API_KEY", "OPENAI_API_KEY")):
         parser.error("Set DAYTONA_API_KEY and OPENAI_API_KEY.")
-    asyncio.run(run_desktop(AsyncDaytona()))
+    asyncio.run(run_desktop())
 
 
 if __name__ == "__main__":

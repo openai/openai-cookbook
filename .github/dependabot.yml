@@ -1,17 +1,29 @@
 version: 2
 updates:
-  # Limit routine PRs. Security updates have a separate GitHub-managed limit.
+  # Run weekly checks together. GitHub schedules security updates separately.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 1
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+
+  # Group compatible updates to the same dependency across example directories.
   - package-ecosystem: npm
     directories:
       - "/examples/**/*"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 1
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      npm-dependencies:
+        group-by: dependency-name
+
   - package-ecosystem: docker
     directories:
       - "/examples/**/*"
@@ -20,7 +32,14 @@ updates:
       - "**/*.py"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 1
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      docker-images:
+        group-by: dependency-name
+
   - package-ecosystem: uv
     directories:
       # GitHub rejects Dependabot PRs for uv manifests under .github/.
@@ -32,7 +51,14 @@ updates:
       - "**/*requirements*.in"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 1
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      uv-dependencies:
+        group-by: dependency-name
+
   - package-ecosystem: pip
     # Dependabot uses the pip ecosystem for standalone requirements files read by uv.
     directories:
@@ -42,4 +68,10 @@ updates:
       - "**/pyproject.toml"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 1
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      pip-dependencies:
+        group-by: dependency-name

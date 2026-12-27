@@ -1,0 +1,19 @@
+{
+  "name": "data-analyst-ui",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "devEngines": {
+    "runtime": { "name": "node", "version": "26.x" }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

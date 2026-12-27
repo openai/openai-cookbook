@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
+import shutil
+import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, nullcontext
@@ -26,7 +29,7 @@ from typing import Any, cast
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import BaseModel
 
@@ -39,6 +42,7 @@ from examples.agents_api.apps.data_analyst.agent import DataAnalyst
 from examples.agents_api.apps.data_analyst.warehouse import Warehouse
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
+UI_DIR = EXAMPLE_DIR / "dist"
 
 
 @asynccontextmanager
@@ -78,9 +82,54 @@ class Memory(BaseModel):
     scope: str = "personal"
 
 
+def build_ui() -> None:
+    if UI_DIR.is_symlink():
+        raise SystemExit("The web UI build needs a local dist directory.")
+    npm = shutil.which("npm")
+    if not npm:
+        raise SystemExit("Install Node.js 26 with npm to run the web UI.")
+
+    # Keep the analyst's credentials out of the build process.
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("OPENAI_") and key != "WAREHOUSE_URL"
+    }
+
+    def run_npm(*args: str) -> None:
+        subprocess.run([npm, *args], cwd=EXAMPLE_DIR, env=env, check=True)  # noqa: S603
+
+    try:
+        if not (EXAMPLE_DIR / "node_modules" / "vite").is_dir():
+            run_npm(
+                "ci", "--ignore-scripts", "--include=dev", "--no-audit", "--no-fund"
+            )
+        run_npm("run", "build")
+    except (OSError, subprocess.CalledProcessError):
+        raise SystemExit(
+            "Could not build the web UI. Use Node.js 26 and run "
+            f"`npm ci --ignore-scripts && npm run build` in {EXAMPLE_DIR}."
+        ) from None
+
+
+def ui_asset(name: str) -> Path:
+    path = UI_DIR / name
+    if UI_DIR.is_symlink() or path.is_symlink() or not path.is_file():
+        raise HTTPException(
+            status_code=503, detail="Web UI missing. Restart main.py to rebuild it."
+        )
+    return path
+
+
 @app.get("/", response_class=HTMLResponse)
-async def home() -> str:
-    return (EXAMPLE_DIR / "index.html").read_text()
+async def home() -> FileResponse:
+    ui_asset("app.js")
+    return FileResponse(ui_asset("index.html"), media_type="text/html")
+
+
+@app.get("/app.js", include_in_schema=False)
+async def javascript() -> FileResponse:
+    return FileResponse(ui_asset("app.js"), media_type="text/javascript")
 
 
 @app.get("/api/warehouse")
@@ -161,6 +210,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.prompt is not None and not args.prompt.strip():
         parser.error("Enter a non-empty question for --prompt.")
+    if args.prompt is None:
+        build_ui()
     if not args.demo:
         load_dotenv(EXAMPLE_DIR / ".env")
     with TemporaryDirectory() if args.demo else nullcontext() as directory:

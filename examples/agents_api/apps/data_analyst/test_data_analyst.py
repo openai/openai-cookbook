@@ -221,6 +221,34 @@ class AnalystTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def test_web_build_reuses_the_install_and_excludes_credentials(self):
+        folder = Path(self.enterContext(TemporaryDirectory()))
+        with (
+            patch.object(main, "EXAMPLE_DIR", folder),
+            patch.object(main.shutil, "which", return_value="npm"),
+            patch.object(main.subprocess, "run") as run,
+            patch.dict(os.environ, OPENAI_API_KEY="test", WAREHOUSE_URL="test"),
+        ):
+            main.build_ui()
+            (folder / "node_modules" / "vite").mkdir(parents=True)
+            main.build_ui()
+        install, first, repeat = run.call_args_list
+        self.assertEqual(install.args[0][:3], ["npm", "ci", "--ignore-scripts"])
+        self.assertEqual(first.args[0], ["npm", "run", "build"])
+        self.assertEqual(first.args, repeat.args)
+        for call in run.call_args_list:
+            self.assertEqual(call.kwargs["cwd"], folder)
+            self.assertNotIn("OPENAI_API_KEY", call.kwargs["env"])
+            self.assertNotIn("WAREHOUSE_URL", call.kwargs["env"])
+
+    def test_browser_setup_requires_npm(self):
+        with (
+            patch.object(sys, "argv", ["main.py", "--demo"]),
+            patch.object(main.shutil, "which", return_value=None),
+            self.assertRaisesRegex(SystemExit, "Node.js 26 with npm"),
+        ):
+            main.main()
+
     def test_cli_keeps_api_error_details_private(self):
         self.enterContext(
             patch.object(
@@ -230,8 +258,12 @@ class CommandTests(unittest.TestCase):
         run = self.enterContext(
             patch.object(main, "run_prompt", side_effect=OpenAIError("private detail"))
         )
-        with self.assertRaisesRegex(SystemExit, "OPENAI_API_KEY") as caught:
+        with (
+            patch.object(main, "build_ui") as build,
+            self.assertRaisesRegex(SystemExit, "OPENAI_API_KEY") as caught,
+        ):
             main.main()
+        build.assert_not_called()
         run.assert_awaited_once()
         self.assertNotIn("private detail", str(caught.exception))
 
@@ -249,6 +281,32 @@ class BrowserTests(unittest.TestCase):
         self.http = self.enterContext(
             TestClient(main.app, base_url="http://127.0.0.1:8000")
         )
+
+    def test_only_the_built_page_and_module_are_served(self):
+        ui = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(main, "UI_DIR", ui))
+        (ui / "index.html").write_text('<script type="module" src="/app.js"></script>')
+        (ui / "app.js").write_text("export {};")
+        (ui / "private.txt").write_text("private")
+        self.assertIn('src="/app.js"', self.http.get("/").text)
+        script = self.http.get("/app.js")
+        self.assertIn("text/javascript", script.headers["content-type"])
+        self.assertEqual(script.text, "export {};")
+        for path in ("/private.txt", "/main.ts", "/.env", "/memories.json", "/main.py"):
+            with self.subTest(path=path):
+                self.assertEqual(self.http.get(path).status_code, 404)
+        response = self.http.get("/app.js", headers={"Origin": "https://example.org"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_missing_ui_does_not_break_the_api(self):
+        ui = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(main, "UI_DIR", ui))
+        (ui / "index.html").write_text("incomplete build")
+        for path in ("/", "/app.js"):
+            response = self.http.get(path)
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("rebuild", response.text)
+        self.assertEqual(self.http.get("/api/warehouse").status_code, 200)
 
     def test_cross_origin_or_foreign_host_cannot_start_a_turn(self):
         for headers in [

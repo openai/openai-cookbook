@@ -8,7 +8,7 @@ The example draws on [OpenAI’s in-house data agent](https://openai.com/index/i
 
 ## Check the example offline
 
-Install Python 3.14 and [uv](https://docs.astral.sh/uv/). Run these commands from the repository root. Each script declares its dependencies inline. The tests use an in-memory SQLite database and a simulated Agents API stream. They require no API key or warehouse account.
+Install Python 3.14 and [uv](https://docs.astral.sh/uv/). Run these commands from the repository root. Each Python script declares its dependencies inline. The tests use an in-memory SQLite database and a simulated Agents API stream. They require no API key or warehouse account. The tests and the `--prompt` command work without Node.js.
 
 ```bash
 uv run --no-env-file examples/agents_api/apps/data_analyst/test_data_analyst.py -v
@@ -31,7 +31,7 @@ uv run --no-env-file examples/agents_api/apps/data_analyst/main.py --demo --prom
 
 Look for **5 paid signups** and the SQL that produced the count. The table contains eight rows. Five have `paid = 1`.
 
-To test a follow-up, start the local web application.
+To test a follow-up, install Node.js 26 with npm and start the local web application. The first launch runs `npm ci --ignore-scripts` to install the locked UI dependencies. Each launch type-checks the TypeScript and builds the UI with Vite. FastAPI serves the page and the API on the same port.
 
 ```bash
 uv run --no-env-file examples/agents_api/apps/data_analyst/main.py --demo
@@ -84,4 +84,14 @@ A session carries conversation history. [The memory store](https://github.com/op
 
 ## Maintenance
 
-This sample covers the Python implementation of the Agents API function tools guide. It doesn't include a TypeScript version. Check the offline tests and both live demo counts when the model or SDK changes. The [sample catalog](https://github.com/openai/openai-cookbook/blob/main/.github/sample-catalog.json) lists it as a candidate pending a confirmed maintainer and next review date.
+The agent and function tools use Python. Only the browser UI uses TypeScript. To check the UI separately or recover from a failed build, run these commands from the repository root with Node.js 26. They require no API key.
+
+```bash
+cd examples/agents_api/apps/data_analyst
+npm ci --ignore-scripts
+npm run build
+```
+
+Check that Vite writes `dist/index.html` and `dist/app.js`. Restart the Python application to rebuild missing assets.
+
+Check the offline tests and both live demo counts when the model or SDK changes. The [sample catalog](https://github.com/openai/openai-cookbook/blob/main/.github/sample-catalog.json) lists it as a candidate pending a confirmed maintainer and next review date.

@@ -29,6 +29,7 @@
     ],
     "dependencies": [
       "examples/agents_api/apps/data_analyst/main.py",
+      "examples/agents_api/apps/data_analyst/package.json",
       "examples/agents_api/apps/data_analyst/test_data_analyst.py"
     ],
     "tests": [

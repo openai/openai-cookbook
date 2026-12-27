@@ -42,10 +42,19 @@ production run.
 
 ## Validation
 
-From the demo directory, `npm run verify` runs the same offline tests,
-Biome lint checks, Next.js type generation, and strict TypeScript 7 checks as
-CI. Run `npm run lint` to check the TypeScript files with Biome alone.
+From the demo directory, `npm run verify` runs the React render and translation
+config tests, Biome lint checks, Next.js type generation, and strict TypeScript 7
+checks. Run `npm run lint` to check the TypeScript files with Biome alone.
 
 The OpenAI translation payload tests cover the translation client secret request,
 the translation WebRTC call endpoint, `session.audio.output.language`, optional
 input transcription, and optional near-field noise reduction.
+
+After building the app, run the offline browser test with an installed copy of
+Google Chrome. It starts its own local server and simulates device errors and
+LiveKit signaling to check theme contrast, joining, translation controls, and
+leaving. It needs no credentials or physical devices.
+
+```bash
+CHROME_CHANNEL=chrome npm run test:browser
+```

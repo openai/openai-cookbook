@@ -20,6 +20,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "start": "next start --hostname 127.0.0.1",
     "test": "node --test test/*.test.ts",
+    "test:browser": "node --test test/*.browser.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "verify": "npm test && npm run lint && npm run typecheck"
   },
@@ -44,6 +45,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "playwright-core": "1.66.1",
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.7.2",
     "tailwindcss": "^4.1.18",

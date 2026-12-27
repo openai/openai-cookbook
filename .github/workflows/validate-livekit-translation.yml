@@ -29,3 +29,6 @@ jobs:
       - run: npx --yes pnpm@10.34.10 install --frozen-lockfile --ignore-scripts
       - run: npm run verify
       - run: npm run build
+      - run: npm run test:browser
+        env:
+          CHROME_CHANNEL: chrome

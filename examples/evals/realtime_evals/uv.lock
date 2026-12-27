@@ -1714,16 +1714,16 @@ wheels = [
 
 [[package]]
 name = "types-seaborn"
-version = "0.13.2.20261204"
+version = "0.13.2.20261217"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pandas-stubs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2e/e9/c1d6f5ac7a059803c5c4ec06b8c863c131305319cfdd952dcc4e4e761279/types_seaborn-0.13.2.20261204.tar.gz", hash = "sha256:f8bd9abf412880c506eb96ef20245a588f1fa1879edb65b0a035396c478adf7a", size = 30452, upload-time = "2026-12-04T02:38:49.843Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7a/2c/2672d90cff137f14d02f76fa8467748aae7bc5545ab0a4d8d08ac9aff845/types_seaborn-0.13.2.20261217.tar.gz", hash = "sha256:11c82cb330e92c82430d3d7404867669551a6d742a0023d300f786f0510dbdcc", size = 30519, upload-time = "2026-12-17T07:53:19.352Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/b3/fe41733232e39a1c15c09ddd97099105f16b0a75a882d259eb4afb62b04d/types_seaborn-0.13.2.20261204-py3-none-any.whl", hash = "sha256:c2ace9462b246d0b63815d1d73d2eaa53b0ac2067e2d08b4cbc2aad9f3fc6630", size = 41200, upload-time = "2026-12-04T02:38:49.027Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/10/049aa5da20692f7cd722dbe1a51470f0ccfca0acb5e61a50ced0978b566b/types_seaborn-0.13.2.20261217-py3-none-any.whl", hash = "sha256:c3567517cc2b63aca530465a487b94294f64f982c4ecf4b8a46439dd39fd3ea5", size = 41213, upload-time = "2026-12-17T07:53:18.485Z" },
 ]
 
 [[package]]

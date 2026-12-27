@@ -12,7 +12,6 @@ from assistants.errors import LiveResponseError
 from assistants.runtime import ToolExecutor
 from shared.audio.conversation import ConversationRecorder, LiveMonitor
 from shared.audio.pcm import speech_intervals_pcm16
-from shared.metrics.latency import first_speech_offset_ms
 from shared.metrics.tokens import aggregate_backend_usage
 from shared.observability.timeline import Timeline, Turn
 
@@ -260,18 +259,17 @@ class ResponseCollector:
             self.recorder.add("assistant", audio_start_ms, pcm, start_sample=start_sample)
         if self.audio_monitor is not None:
             self.audio_monitor.push("assistant", pcm, start_ms=None if contiguous else audio_start_ms)
-        speech_intervals = speech_intervals_pcm16(pcm, audio_start_ms, self.sample_rate_hz, 220.0)
+        speech_intervals = speech_intervals_pcm16(
+            pcm, audio_start_ms, self.sample_rate_hz, 220.0, start_sample=start_sample
+        )
         if speech_intervals:
             self.last_meaningful_event_at = time.monotonic()
+            if self.first_speech_offset is None:
+                self.first_speech_offset = float(speech_intervals[0][0])
+                self.first_audio_ms = elapsed
         self.event_timeline.apply_event(
             local_event, assistant_speaking=bool(speech_intervals), speech_intervals=speech_intervals
         )
-        if self.first_speech_offset is None:
-            self.first_speech_offset = first_speech_offset_ms(
-                pcm, start_ms=audio_start_ms, sample_rate_hz=self.sample_rate_hz
-            )
-        if self.first_audio_ms is None and self.first_speech_offset is not None:
-            self.first_audio_ms = elapsed
 
     def _on_delegation_created(self, event: dict[str, Any], elapsed: float) -> bool | None:
         item = event.get("delegation", {})

@@ -44,10 +44,19 @@ def speech_intervals_pcm16(
     threshold: float,
     *,
     frame_ms: int = 20,
+    start_sample: int | None = None,
 ) -> list[tuple[int, int]]:
-    """Locate speech on the actual PCM clock instead of treating a whole tick as speech."""
+    """Locate voiced frames in milliseconds, using the exact start_sample when supplied."""
     if sample_rate <= 0 or frame_ms <= 0:
         raise ValueError("sample_rate and frame_ms must be positive")
+
+    def boundary_ms(byte_offset: int) -> int:
+        samples = byte_offset // 2
+        if start_sample is not None:
+            # Round only once so adjacent deltas share the same boundary.
+            return (start_sample + samples) * 1_000 // sample_rate
+        return start_ms + samples * 1_000 // sample_rate
+
     frame_bytes = max(2, sample_rate * frame_ms // 1_000 * 2)
     frame_bytes -= frame_bytes % 2
     valid_bytes = len(pcm) - len(pcm) % 2
@@ -56,8 +65,8 @@ def speech_intervals_pcm16(
         frame = pcm[offset : min(offset + frame_bytes, valid_bytes)]
         if rms_pcm16(frame) < threshold:
             continue
-        frame_start_ms = start_ms + offset * 1_000 // (sample_rate * 2)
-        frame_end_ms = start_ms + (offset + len(frame)) * 1_000 // (sample_rate * 2)
+        frame_start_ms = boundary_ms(offset)
+        frame_end_ms = boundary_ms(offset + len(frame))
         if frame_end_ms <= frame_start_ms:
             continue
         if intervals and intervals[-1][1] == frame_start_ms:

@@ -18,6 +18,30 @@
     ]
   },
   {
+    "entry": "examples/agents-api-openshell/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents-api/environments/self-hosted",
+    "source": "examples/agents-api-openshell/src/cli.ts",
+    "models": [
+      "gpt-6-astra"
+    ],
+    "dependencies": [
+      "examples/agents-api-openshell/package.json",
+      "examples/agents-api-openshell/package-lock.json",
+      "examples/agents-api-openshell/Dockerfile",
+      "examples/agents-api-openshell/entrypoint.sh",
+      "examples/agents-api-openshell/policy.yaml"
+    ],
+    "tests": [
+      "examples/agents-api-openshell/test/unit.test.ts",
+      "examples/agents-api-openshell/test/openshell.test.ts",
+      "examples/agents-api-openshell/test/session.test.ts",
+      "examples/agents-api-openshell/test/integration.test.ts"
+    ]
+  },
+  {
     "entry": "examples/agents_api/apps/data_analyst/README.md",
     "owner": null,
     "stage": "candidate",

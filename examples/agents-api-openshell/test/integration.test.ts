@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -10,7 +11,8 @@ import { readCredentials, SandboxSession } from "../src/session.js";
 
 test("Agents API executes in OpenShell, where denied egress is logged and artifacts can be downloaded", {
   skip: process.env.RUN_OPENAI_OPENSHELL_INTEGRATION !== "1",
-  timeout: 360_000,
+  // Include provisioning, the turn, transfer, log polling and cleanup retries.
+  timeout: 480_000,
 }, async (t) => {
   const credentials = readCredentials();
   const commands: Extract<EventUpdate, { kind: "command" }>[] = [];
@@ -48,13 +50,27 @@ test("Agents API executes in OpenShell, where denied egress is logged and artifa
     "Expected a nonzero exit for the unrelated HTTPS request");
 
   const downloaded = await session.sandbox.download(remoteFile, root);
-  assert.equal(await readFile(downloaded.path, "utf8"), nonce + "\n");
-  let denial: string | undefined;
-  for (let attempt = 0; attempt < 5 && !denial; attempt++) {
-    if (attempt > 0) await sleep(500);
-    const logs = await session.sandbox.logs(200);
-    denial = logs.split("\n").find((line) => line.includes("example.com") && /DENIED|denied/i.test(line));
+  // Never follow an artifact link or let an assertion print file contents.
+  const file = await open(downloaded.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const expected = Buffer.from(nonce + "\n");
+    const stat = await file.stat();
+    assert.ok(stat.isFile() && stat.nlink === 1 && stat.size === expected.length, "Unexpected artifact type or size");
+    const buffer = Buffer.alloc(expected.length);
+    const { bytesRead } = await file.read(buffer);
+    assert.ok(bytesRead === expected.length && buffer.equals(expected), "Unexpected artifact contents");
+  } finally {
+    await file.close();
   }
-  assert.ok(denial, "OpenShell must log that it denied the unrelated request");
-  t.diagnostic(redact(denial, session.sensitiveValues));
+
+  // Match an OpenShell network audit event, not a command mentioning a denial.
+  const denied = /\bNET:OPEN (?:\[[A-Z]+\] )?DENIED .*?-> example\.com:443(?:\s|$)/u;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt > 0) await sleep(500);
+    if (denied.test(await session.sandbox.logs(200))) {
+      t.diagnostic("OpenShell logged the expected network denial.");
+      return;
+    }
+  }
+  assert.fail("OpenShell must log that it denied the unrelated request");
 });

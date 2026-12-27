@@ -27,8 +27,8 @@ export function parseCommand(line: string): Command {
 
 async function main() {
   const credentials = readCredentials();
-  const print = (text: string) => { stdout.write(text + "\n"); };
   const safe = (text: string) => redact(text, session.sensitiveValues);
+  const print = (text: string) => { stdout.write(safe(text) + "\n"); };
   const output = new TextOutput(safe, (text) => { stdout.write(text); });
   const onEvent = (event: EventUpdate) => {
     if (event.kind === "text") {
@@ -36,11 +36,11 @@ async function main() {
       else output.done(event.part, event.text);
     }
     if (event.kind === "command") {
-      if (event.phase === "started") print(`\n[command] ${safe(event.command)}`);
+      if (event.phase === "started") print(`\n[command] ${event.command}`);
       else if (event.exitCode !== null) print(`\n[command exit ${event.exitCode}]`);
     }
   };
-  const session = new SandboxSession({ ...credentials, onEvent, onNotice: (text) => print(safe(text)) });
+  const session = new SandboxSession({ ...credentials, onEvent, onNotice: print });
   let readline: ReturnType<typeof createInterface> | undefined;
   let operatorBusy = false;
   let quitting = false;
@@ -56,7 +56,7 @@ async function main() {
       return;
     }
     print("\nRequesting turn cancellation. Press Ctrl-C again to quit.");
-    void session.cancelTurn().catch((error: Error) => print(safe(error.message)));
+    void session.cancelTurn().catch((error: Error) => print(error.message));
   }
 
   process.on("SIGINT", onInterrupt);
@@ -98,15 +98,11 @@ async function main() {
             break;
           }
           case "logs":
-            try {
-              print(safe(await session.sandbox.logs()).trimEnd() || "No sandbox logs yet.");
-            } catch {
-              print("Could not read sandbox logs.");
-            }
+            print((await session.sandbox.logs()).trimEnd() || "No sandbox logs yet.");
             break;
           case "download": {
             const artifact = await session.sandbox.download(command.path);
-            print(safe(`Downloaded to ${artifact.path}`));
+            print(`Downloaded to ${artifact.path}`);
             break;
           }
         }
@@ -118,19 +114,20 @@ async function main() {
     readline.on("line", (line) => {
       if (quitting) return;
       void handle(line).catch((error: Error) => {
-        if (!quitting) print(safe(error.message));
+        if (!quitting) print(error.message);
       }).finally(prompt);
     });
     prompt();
     const reason = await session.closing;
     if (reason) {
-      print(safe(`\n${reason}`));
+      print("\n" + reason);
       process.exitCode = 1;
     }
   } catch (error) {
     if (!quitting) {
+      void session.stop();
       const reason = await session.closing;
-      print(safe(reason ?? (error instanceof Error ? error.message : "Could not start session.")));
+      print(reason ?? (error instanceof Error ? error.message : "Could not start session."));
       process.exitCode = 1;
     }
   } finally {

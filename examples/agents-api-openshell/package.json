@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/src/cli.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test dist/test/unit.test.js",
+    "test": "npm run build && node --test dist/test/unit.test.js dist/test/openshell.test.js dist/test/session.test.js",
     "test:integration": "npm run build && node --test dist/test/integration.test.js"
   },
   "dependencies": { "openai": "7.57.0" },

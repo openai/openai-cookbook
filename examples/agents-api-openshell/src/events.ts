@@ -1,17 +1,25 @@
 import type { AgentSessionEvent } from "openai/resources/beta/agents/agents";
 
+// Remove terminal controls before matching. Removing them afterwards can
+// reassemble a key that was split by a control character.
+function plainText(text: string) {
+  return text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\p{Cf}]/gu, "");
+}
+
 export function redact(text: string, secrets: readonly string[]) {
-  let clean = text;
+  let clean = plainText(text);
   for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
     if (secret) clean = clean.replaceAll(secret, "[redacted]");
   }
-  // Also cover keys encountered in agent output that were never passed to this client.
-  return clean.replace(/sk-[A-Za-z0-9_-]{12,}/gu, "[redacted]")
-    .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/gu, "");
+  return clean.replace(/sk-[A-Za-z0-9_-]{12,}/gu, "[redacted]");
 }
 
 export class TextOutput {
-  readonly #parts = new Map<string, string>();
+  // Adjacent output parts share a terminal. A part boundary is not a safe
+  // place to emit a partial key or connection URL.
+  readonly #streamed = new Set<string>();
+  #pending = "";
+  #omitting = false;
 
   constructor(
     private readonly safe: (text: string) => string,
@@ -19,20 +27,39 @@ export class TextOutput {
   ) {}
 
   delta(part: string, text: string) {
-    const pending = (this.#parts.get(part) ?? "") + text;
-    // A credential can straddle deltas. Retain the final whitespace-delimited token.
-    const end = pending.search(/\S*$/u);
-    this.#parts.set(part, pending.slice(end));
-    if (end > 0) this.write(this.safe(pending.slice(0, end)));
+    if (!text) return;
+    this.#streamed.add(part);
+    this.#append(text);
   }
 
   done(part: string, fallback: string) {
-    this.write(this.safe(this.#parts.get(part) ?? fallback));
-    this.#parts.delete(part);
+    if (!this.#streamed.delete(part)) this.#append(fallback);
+  }
+
+  #append(text: string) {
+    // Scan only new characters. Bound memory even for unbroken binary data.
+    let ready = "";
+    for (const [chunk] of plainText(text).matchAll(/\s+|\S+/gu)) {
+      if (/^\s/u.test(chunk)) {
+        ready += this.#pending + chunk;
+        this.#pending = "";
+        this.#omitting = false;
+      } else if (!this.#omitting) {
+        this.#pending += chunk;
+        if (this.#pending.length > 8192) {
+          this.#pending = "[long token omitted]";
+          this.#omitting = true;
+        }
+      }
+    }
+    if (ready) this.write(this.safe(ready));
   }
 
   flush() {
-    for (const part of this.#parts.keys()) this.done(part, "");
+    if (this.#pending) this.write(this.safe(this.#pending));
+    this.#pending = "";
+    this.#omitting = false;
+    this.#streamed.clear();
   }
 }
 

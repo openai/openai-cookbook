@@ -167,10 +167,10 @@
     - agents
     - sandbox
 
-- title: Sandboxing Codex with NVIDIA OpenShell
+- title: Run shell commands with the Agents API and NVIDIA OpenShell
   path: examples/agents-api-openshell/README.md
   slug: agents-api-openshell
-  description: Build a terminal chat that runs shell commands in an OpenShell sandbox and downloads artifacts through OpenShell.
+  description: Connect a self-hosted executor to the Agents API, run shell commands across turns, and download a file before cleanup.
   date: 2026-11-22
   authors:
     - openai

@@ -59,8 +59,6 @@ export async function cleanupResources(
 }
 
 export class TurnState {
-  #rootStarted = false;
-  #idle = false;
   #outcome?: TurnOutcome;
 
   get finished() {
@@ -68,10 +66,9 @@ export class TurnState {
   }
 
   update(event: EventUpdate) {
-    if (event.kind === "turn-started") this.#rootStarted = true;
-    if (event.kind === "idle" && (this.#rootStarted || this.#outcome)) this.#idle = true;
+    // An idle notification from before the root outcome cannot finish this turn.
     if (event.kind === "turn") this.#outcome = event.outcome;
-    return this.#idle ? this.#outcome : undefined;
+    return event.kind === "idle" ? this.#outcome : undefined;
   }
 }
 
@@ -92,10 +89,11 @@ function statusOnly(error: unknown) {
 }
 
 export class SandboxSession {
-  readonly sandbox = new OpenShellSandbox(`agent-os-${randomUUID().replaceAll("-", "").slice(0, 10)}`);
+  readonly sandbox = new OpenShellSandbox(`agent-os-${randomUUID()}`);
   readonly #client: OpenAI;
   readonly #abort = new AbortController();
-  readonly #connected = Promise.withResolvers<boolean>();
+  #connected = Promise.withResolvers<void>();
+  #provisioned = false;
   readonly #closing = Promise.withResolvers<string | undefined>();
   readonly closing = this.#closing.promise;
   #sessionId?: string;
@@ -174,8 +172,14 @@ export class SandboxSession {
       await this.sandbox.create(session.environment.id, this.#remoteUrl, this.options.executorKey)
         .catch(() => { throw new Error("OpenShell could not start the executor. Check the local gateway and image."); });
       this.#abort.signal.throwIfAborted();
+      this.#provisioned = true;
       void this.#watchExecutor();
-      if (!await this.#connected.promise) throw new Error("Executor did not connect.");
+      // Provisioning and the event stream run concurrently. A connection
+      // observed during create() may already have dropped.
+      while (this.#environment !== "connected") {
+        await this.#connected.promise;
+        this.#abort.signal.throwIfAborted();
+      }
     } finally {
       clearTimeout(deadline);
     }
@@ -190,7 +194,7 @@ export class SandboxSession {
           if (this.#environment === "reconnecting") this.options.onNotice?.("Executor reconnected.");
           this.#environment = "connected";
           clearTimeout(this.#reconnectionDeadline);
-          this.#connected.resolve(true);
+          this.#connected.resolve();
         }
         if (update.kind === "fatal") {
           this.#close(update.message);
@@ -198,6 +202,7 @@ export class SandboxSession {
         }
         if (update.kind === "disconnected" && this.#environment === "connected") {
           this.#environment = "reconnecting";
+          this.#connected = Promise.withResolvers<void>();
           this.options.onNotice?.("Executor disconnected. Waiting for it to reconnect.");
           this.#reconnectionDeadline = setTimeout(
             () => this.#close("The OpenShell executor did not reconnect."), RECONNECTION_TIMEOUT_MS,
@@ -236,7 +241,9 @@ export class SandboxSession {
   async runTurn(text: string): Promise<TurnOutcome> {
     this.#abort.signal.throwIfAborted();
     const sessionId = this.#sessionId;
-    if (!sessionId || this.#environment !== "connected") throw new Error("Executor is unavailable.");
+    if (!sessionId || !this.#provisioned || this.#environment !== "connected") {
+      throw new Error("Executor is unavailable.");
+    }
     if (this.#active) throw new Error("A turn is already active.");
     const submitted = this.#client.beta.agents.sessions.events.create(sessionId, {
       "Idempotency-Key": randomUUID(),
@@ -300,7 +307,7 @@ export class SandboxSession {
     if (this.#abort.signal.aborted) return;
     this.#abort.abort(new Error("Session is closing."));
     clearTimeout(this.#reconnectionDeadline);
-    this.#connected.resolve(false);
+    this.#connected.resolve();
     this.#closingTurn = this.#active;
     this.#closingTurn?.result.resolve(undefined);
     this.#closing.resolve(reason);

@@ -22,7 +22,7 @@ test("reduces SDK events to terminal updates and ignores subagent completion", (
     { kind: "fatal", message: "The Agents API marked the session failed." });
 });
 
-test("turn waits for root outcome and idle, in either order", () => {
+test("turn requires idle after the root outcome", () => {
   const completed = { kind: "turn", outcome: "completed" } as const;
   const idle = { kind: "idle" } as const;
   const state = new TurnState();
@@ -34,7 +34,8 @@ test("turn waits for root outcome and idle, in either order", () => {
   const cancelled = new TurnState();
   assert.equal(cancelled.update({ kind: "turn-started" }), undefined);
   assert.equal(cancelled.update(idle), undefined);
-  assert.equal(cancelled.update({ kind: "turn", outcome: "cancelled" }), "cancelled");
+  assert.equal(cancelled.update({ kind: "turn", outcome: "cancelled" }), undefined);
+  assert.equal(cancelled.update(idle), "cancelled");
 });
 
 test("parses operator commands and rejects paths that leave the workspace", () => {
@@ -71,6 +72,7 @@ test("requires two different keys and redacts secrets split across text chunks",
   output.delta("1", "com/example-secret-path");
   output.done("1", "duplicate");
   output.done("2", " plain\x1b");
+  output.flush();
   assert.equal(chunks.join(""), "key=[redacted] link=[redacted] plain");
 });
 
@@ -117,81 +119,28 @@ test("shutdown is idempotent even before session creation", async () => {
   assert.throws(() => session.start(), /closing/);
 });
 
-test("opens the SDK event stream before provisioning and cleans up on EOF", { timeout: 5_000 }, async (t) => {
-  const calls: string[] = [];
-  const sessionId = "session-test";
-  const environmentId = "environment-test";
-  const remoteUrl = "https://api.openai.com/v1";
-  const applicationKey = "sk-example-application-only";
-  const executorKey = "sk-example-executor-only";
-  const turn = { subagent_id: null };
-  const encoder = new TextEncoder();
-  let submissions = 0;
-  let stream!: ReadableStreamDefaultController<Uint8Array>;
-  const emit = (type: string, data = {}) => {
-    stream.enqueue(encoder.encode(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`));
-  };
-  const session = new SandboxSession({ applicationKey, executorKey }, async (input, options) => {
-    const path = new URL(String(input)).pathname;
-    const method = options?.method;
-    assert.equal(new Headers(options?.headers).get("authorization"), "Bearer " + applicationKey);
-    if (method === "POST" && path === "/v1/agents/sessions") {
-      calls.push("create session");
-      return Response.json({
-        id: sessionId, status: "idle", environment: {
-          type: "self_hosted", id: environmentId, remote_url: remoteUrl,
-        },
-      });
+test("redacts keys and remote URLs across parts even when terminal controls split them", () => {
+  for (const value of ["sk-example-application-only", "https://api.openai.com/env/secret"]) {
+    for (let split = 0; split <= value.length; split++) {
+      let printed = "";
+      const output = new TextOutput((text) => redact(text, [value]), (text) => { printed += text; });
+      output.delta("1", "before " + value.slice(0, split));
+      output.done("1", "duplicate");
+      output.done("2", "\x1b\u200b" + value.slice(split));
+      output.flush();
+      assert.equal(printed, "before [redacted]");
     }
-    if (path === `/v1/agents/sessions/${sessionId}/events`) {
-      if (method === "GET") {
-        calls.push("subscribe");
-        return new Response(new ReadableStream({ start: (controller) => { stream = controller; } }), {
-          headers: { "Content-Type": "text/event-stream" },
-        });
-      }
-      assert.equal(method, "POST");
-      const { events } = JSON.parse(String(options?.body));
-      if (events[0].type === "agent.session.input.cancel") {
-        calls.push("cancel");
-        emit("agent.session.turn.cancelled", { turn });
-        emit("agent.session.idle");
-      } else {
-        assert.equal(events[0].type, "agent.session.input.message");
-        assert.ok(new Headers(options?.headers).get("idempotency-key"));
-        calls.push("submit");
-        emit("agent.session.turn.created", { turn });
-        if (++submissions === 1) {
-          emit("agent.session.turn.completed", { turn });
-          emit("agent.session.idle");
-        }
-      }
-      return new Response(null, { status: 202 });
-    }
-    assert.equal(method, "DELETE");
-    assert.equal(path, `/v1/agents/sessions/${sessionId}`);
-    calls.push("delete session");
-    return Response.json({ id: sessionId, deleted: true });
-  });
-  t.after(async () => { await session.stop(); });
-  t.mock.method(session.sandbox, "create", async (id: string, url: string, key: string) => {
-    assert.deepEqual([id, url, key], [environmentId, remoteUrl, executorKey]);
-    calls.push("create sandbox");
-    emit("agent.session.environment.connected");
-  });
-  t.mock.method(session.sandbox, "delete", async () => { calls.push("delete sandbox"); });
+  }
+});
 
-  await session.start();
-  assert.equal(await session.runTurn("test turn"), "completed");
-  const running = session.runTurn("test interruption");
-  await assert.rejects(session.runTurn("test overlapping input"), /already active/);
-  await session.cancelTurn();
-  assert.equal(await running, "cancelled");
-  stream.close();
-  assert.equal(await session.closing, "The Agents API event stream disconnected.");
-  assert.equal(await session.stop(), true);
-  assert.deepEqual(calls, [
-    "create session", "subscribe", "create sandbox", "submit", "submit", "cancel",
-    "delete sandbox", "delete session",
-  ]);
+test("bounds unbroken output and resumes at the next word", () => {
+  let printed = "";
+  const output = new TextOutput((text) => text, (text) => { printed += text; });
+  output.delta("1", "a".repeat(8192));
+  output.delta("1", "b");
+  output.done("1", "duplicate");
+  output.delta("2", "");
+  output.done("2", "still-omitted kept");
+  output.flush();
+  assert.equal(printed, "[long token omitted] kept");
 });

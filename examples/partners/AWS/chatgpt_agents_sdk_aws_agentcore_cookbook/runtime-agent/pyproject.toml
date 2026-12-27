@@ -6,7 +6,7 @@ license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
   "aws-opentelemetry-distro==0.24.0",
-  "bedrock-agentcore==1.21.0",
+  "bedrock-agentcore==1.30.0",
   # Let uv resolve the matching SDK and CRT dependencies when AgentCore changes.
   "boto3>=1.43.70,<2",
   "botocore[crt]>=1.43.70,<2",
@@ -17,7 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "pytest==9.0.3",
+  "pytest==9.2.0",
   "ruff==0.15.14",
   "ty==1.5.0",
 ]

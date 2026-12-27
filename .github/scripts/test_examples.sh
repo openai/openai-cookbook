@@ -29,6 +29,14 @@ run_ruff() {
   run_uv --isolated --locked --extra dev python -m pytest -q tests
 )
 
+(
+  cd examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/mcp-adapter
+  npm ci --ignore-scripts --no-audit --no-fund
+  npm run typecheck
+  npm run build
+  npm test
+)
+
 # The policy and commerce examples use Python 3.12. Isolate their SDK versions.
 (
   unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN

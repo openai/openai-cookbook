@@ -37,6 +37,7 @@ from .agentcore_session import (
 )
 from .errors import CommerceError
 
+_EXPECTED_AGENTCORE_SDK = "1.30.0"
 _MASTER_OPT_IN = "RUN_AGENTCORE_E2E"
 _REQUIRED_OPT_INS = (
     _MASTER_OPT_IN,
@@ -220,7 +221,7 @@ def readiness_report(
         and proxy_environment_clear
         and session_state_valid
         and not recorded_session_present
-        and sdk_version == "1.18.1"
+        and sdk_version == _EXPECTED_AGENTCORE_SDK
     )
     return {
         "result": "READY" if ready else "NOT_READY",
@@ -243,7 +244,7 @@ def readiness_report(
         "local_session_state_valid": session_state_valid,
         "recorded_session_present": recorded_session_present,
         "bedrock_agentcore_sdk": sdk_version or "missing",
-        "bedrock_agentcore_sdk_expected": "1.18.1",
+        "bedrock_agentcore_sdk_expected": _EXPECTED_AGENTCORE_SDK,
         "note": (
             "This check does not contact AWS, the model, the merchant, "
             "the wallet, or a blockchain."

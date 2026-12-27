@@ -266,9 +266,30 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(self.output.exists())
             await self.process(api_key=None)
             self.assertEqual(
-                self.client.call_args.kwargs["headers"],
+                self.post.call_args.kwargs["headers"],
                 {"Authorization": "Bearer other-project"},
             )
+
+    async def test_https_proxy_respects_no_proxy_and_keeps_api_key_on_post(self):
+        proxy = "http://proxy.example:3128"
+        url = "https://tenant.openai.azure.com/openai/deployments/demo/embeddings"
+        for bypass, expected in [("other.example", proxy), ("openai.azure.com", None)]:
+            with (
+                self.subTest(bypass=bypass),
+                patch.dict(
+                    os.environ, {"https_proxy": proxy, "no_proxy": bypass}, clear=True
+                ),
+            ):
+                await self.process(
+                    request_url=url, save_filepath=self.output.with_name(bypass)
+                )
+                options = self.client.call_args.kwargs
+                self.assertEqual(options.get("proxy"), expected)
+                self.assertFalse(options.get("trust_env"))
+                self.assertNotIn("headers", options)
+                self.assertEqual(
+                    self.post.call_args.kwargs["headers"], {"api-key": "test"}
+                )
 
     async def test_slow_chat_response_is_saved_without_replaying(self):
         row = {
@@ -371,7 +392,11 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         for call in self.post.call_args_list:
             self.assertEqual(
                 call.kwargs,
-                {"json": {"model": "test", "input": "café"}, "allow_redirects": False},
+                {
+                    "json": {"model": "test", "input": "café"},
+                    "headers": {"Authorization": "Bearer test"},
+                    "allow_redirects": False,
+                },
             )
         if os.name == "posix":
             self.assertFalse(self.output.stat().st_mode & 0o077)

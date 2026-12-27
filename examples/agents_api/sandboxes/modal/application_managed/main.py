@@ -23,8 +23,11 @@ from openai import AsyncOpenAI
 from openai.types.beta import AgentSession, AgentSessionEvent
 
 # Keep direct `uv run main.py` working from this directory.
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from modal_executor import WORKSPACE, exec_server_command, executor_image  # noqa: E402
+
+from examples.agents_api.executor_connection import wait_for_executor
 
 if TYPE_CHECKING:
     import modal
@@ -116,6 +119,7 @@ async def main() -> int:
                     )
 
                     print("\nagent output:\n")
+                    await wait_for_executor(client, session.id)
                     await stream_agent_output(client, session, sandbox, prompt)
 
                     final_session = await client.beta.agents.sessions.retrieve(

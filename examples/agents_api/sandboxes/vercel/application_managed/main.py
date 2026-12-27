@@ -11,9 +11,14 @@
 import asyncio
 import os
 import shlex
+import sys
+from pathlib import Path
 
 from openai import AsyncOpenAI
 from vercel.sandbox import create_sandbox
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+from examples.agents_api.executor_connection import wait_for_executor
 
 WORKSPACE = "/vercel/sandbox/workspace"
 BRIEF = "Migrate a synchronous Python service to async without changing its API.\n"
@@ -70,6 +75,7 @@ async def main() -> None:
                     kill_after=600,
                 )
 
+                await wait_for_executor(client, session.id)
                 async with client.beta.agents.sessions.stream(
                     session.id,
                     input="Read brief.txt and write a five-step migration plan to plan.md.",

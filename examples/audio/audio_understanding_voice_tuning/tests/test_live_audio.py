@@ -117,13 +117,47 @@ class ResponsesTests(unittest.TestCase):
         response_body = {"status": "completed", "output": [{"type": "message",
                          "content": [{"type": "output_text", "text": "Assessment."}]}]}
         for options, seconds in (({}, 600), ({"request_timeout": 240}, 240)):
-            with self.subTest(seconds=seconds), patch.dict(os.environ, {"OPENAI_API_KEY": "test"}), patch.object(live, "HTTPSConnection") as connection:
+            with (
+                self.subTest(seconds=seconds),
+                patch.dict(os.environ, {"OPENAI_API_KEY": "test"}),
+                patch.object(live, "build_opener") as opener,
+            ):
                 response = io.BytesIO(json.dumps(response_body).encode())
-                response.status = 200
-                connection.return_value.getresponse.return_value = response
+                opener.return_value.open.return_value = response
                 result = live.assess([("A", self.audio)], instructions="Listen", task="Assess", model="eval", **options)
                 self.assertEqual(result, "Assessment.")
-                connection.assert_called_once_with("api.openai.com", timeout=seconds)
+                request = opener.return_value.open.call_args.args[0]
+                self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+                self.assertEqual(request.get_method(), "POST")
+                self.assertEqual(request.get_header("Authorization"), "Bearer test")
+                self.assertEqual(opener.return_value.open.call_args.kwargs["timeout"], seconds)
+
+    def test_post_honors_https_proxy_and_bypass(self):
+        for bypass in ("", "api.openai.com"):
+            with (
+                self.subTest(bypass=bypass),
+                patch.dict(os.environ, {"HTTPS_PROXY": "http://proxy.example:3128", "NO_PROXY": bypass}, clear=True),
+                patch("http.client.HTTPSConnection.set_tunnel") as tunnel,
+                patch("http.client.HTTPSConnection.request", side_effect=OSError("stop before sending")),
+            ):
+                with self.assertRaisesRegex(OSError, "stop before sending"):
+                    live._post("/v1/responses", {"model": "eval"}, "test")
+                if bypass:
+                    tunnel.assert_not_called()
+                else:
+                    self.assertEqual(tunnel.call_args.args[0], "api.openai.com")
+
+    def test_post_rejects_redirect_without_forwarding_credentials(self):
+        response = MagicMock(status=302, code=302, reason="Found")
+        response.info.return_value = {"location": "https://other.example/", "x-request-id": "req_test"}
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("http.client.HTTPSConnection.request") as request,
+            patch("http.client.HTTPSConnection.getresponse", return_value=response),
+            self.assertRaisesRegex(RuntimeError, "HTTP 302 .*req_test"),
+        ):
+            live._post("/v1/responses", {}, "test")
+        request.assert_called_once()
 
     def test_invalid_grading_timeout_is_rejected_before_network_access(self):
         for value in (0, -1, float("inf"), "600"):

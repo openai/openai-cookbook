@@ -333,6 +333,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     crawl_harness/tests/test_artifact_safety.py \
     crawl_harness/tests/test_audio_cache.py::test_cached_caller_recordings_are_ignored_and_excluded_from_distributions \
     crawl_harness/tests/test_speech.py \
+    crawl_harness/tests/test_response_collector.py \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_argument_matching.py \
     crawl_harness/tests/test_grader_validation.py \

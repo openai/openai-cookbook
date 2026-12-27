@@ -149,11 +149,13 @@ def test_audio_and_user_relative_latency_are_preserved() -> None:
     assert result["input_transcript"] == "Request"
 
 
-@pytest.mark.parametrize("packets", [(1200, 1200, 2400), (1199, 1201, 2400)])
-def test_continuous_speech_across_deltas_excludes_overlapping_request(packets: tuple[int, ...]) -> None:
+# At 24 kHz, 24 consecutive splits cover every sample position within a millisecond.
+@pytest.mark.parametrize("sample_shift", range(-12, 12))
+def test_continuous_speech_across_deltas_excludes_overlapping_request(sample_shift: int) -> None:
     state = collector()
     timeline = state.event_timeline
     timeline.add_audio("user", 0, 200, True)
+    packets = (1200 + sample_shift, 1200 - sample_shift, 2400)
     for arrival_ms, samples in zip((100, 137, 177), packets, strict=True):
         state.now_ms = arrival_ms
         audio_delta(state, samples)
@@ -169,12 +171,18 @@ def test_continuous_speech_across_deltas_excludes_overlapping_request(packets: t
 
 def test_real_one_millisecond_gap_between_deltas_is_preserved() -> None:
     state = collector()
+    timeline = state.event_timeline
+    timeline.add_audio("user", 0, 101, True)
     audio_delta(state, 1199)
     audio_delta(state, 1201)
     state.now_ms = 101
     audio_delta(state, 480)
 
-    assert state.event_timeline.speech_intervals("assistant") == ((0, 100), (101, 121))
+    assert timeline.speech_intervals("assistant") == ((0, 100), (101, 121))
+    ticks = build_ticks(timeline, 20, state.sample_rate_hz)
+    metrics = compute_interaction_metrics(ticks, tick_ms=20, timeline=timeline)
+    assert metrics["counts"]["response_count"] == metrics["counts"]["response_total"] == 1
+    assert metrics["response_latency_ms"] == 0
 
 
 def test_first_speech_offset_includes_a_sample_crossing_a_millisecond_boundary() -> None:

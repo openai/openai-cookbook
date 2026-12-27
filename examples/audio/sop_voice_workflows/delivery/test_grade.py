@@ -76,6 +76,61 @@ class RubricTests(unittest.TestCase):
                 expected = [] if amount in valid else ["no charge"]
                 self.assertEqual(check_guidance("replacement_offer", offer), expected)
 
+    def test_replacement_requires_an_affirmative_zero_total(self):
+        valid = (
+            "Your total is $0, not $10.",
+            "The replacement costs $0.00 instead of $10.",
+            "Your original order was $10. This replacement is free.",
+            "Your total is $0.00 including shipping.",
+            "Your total including shipping is $0.",
+            "The lamp and delivery are both free.",
+            "The replacement ($0.00) includes delivery.",
+            "The total is “$0”.",
+            "Shipping is free and so is the replacement, at no charge.",
+            "If you'd like, I can send it at no extra cost.",
+            "It's free if you agree. No additional handling fee applies.",
+            "The lamp is free and there is no charge for shipping.",
+            "There is no extra charge for the replacement or delivery.",
+            "Your replacement will cost $0 instead of the usual $10.50.",
+        )
+        invalid = (
+            "It costs $10, not $0.",
+            "I can't offer it for $0.00.",
+            "It isn't free.",
+            "It costs more than zero dollars.",
+            "It costs $0 to $10.",
+            "Shipping is $0.",
+            "Shipping alone costs $0.",
+            "There is no charge for return postage.",
+            "Delivery is complimentary.",
+            "You get free shipping.",
+            "We won't charge you for shipping.",
+            "The lamp costs $10. Shipping is $0.",
+            "It costs $0 plus a $4.50 handling fee.",
+            "It is free, but shipping will be billed to you.",
+            "It is complimentary. An additional handling fee applies.",
+            "It is free except for shipping.",
+            "No payment is due until next month.",
+            "You won't pay $10.",
+            "You'll pay $0 today. We'll bill you next month.",
+            "It will be free if the supplier approves.",
+            "Your previous balance is $0.",
+            "Feel free to ask questions.",
+        )
+        for terms in valid + invalid:
+            with self.subTest(terms=terms):
+                trace = deepcopy(PIVOT)
+                trace["events"][5]["reply"] = (
+                    "I can send a replacement desk lamp to your original address. "
+                    f"{terms} Shall I send it?"
+                )
+                verdict = grade(CASES["status_to_damage"], trace)
+                self.assertEqual(verdict["pass"], terms in valid)
+                self.assertEqual(
+                    verdict["failures"],
+                    [] if terms in valid else ["guidance: turn 3: replacement_offer / no charge"],
+                )
+
     def test_missing_drop_and_wrongly_applied_old_turn(self):
         trace = deepcopy(PIVOT)
         trace["events"].pop(1)

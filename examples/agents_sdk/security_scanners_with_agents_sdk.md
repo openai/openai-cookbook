@@ -8,11 +8,11 @@ Use the [Agents SDK](https://developers.openai.com/api/docs/guides/agents/guardr
 
 ## Run both scanners offline
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/), and a local checkout of the [Cookbook](https://github.com/openai/openai-cookbook). On macOS or Linux, start at the root of the checkout. Keep the [runner](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/security_scanners/review.py), [evidence module](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/security_scanners/evidence.py) and [requirements](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/security_scanners/requirements.txt) together.
+Use Python 3.14, [uv](https://docs.astral.sh/uv/), and a local checkout of the [Cookbook](https://github.com/openai/openai-cookbook). On macOS or Linux, start at the root of the checkout. Keep the [runner](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/security_scanners/review.py), [evidence module](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/security_scanners/evidence.py), [project file](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/security_scanners/pyproject.toml) and [lockfile](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/security_scanners/uv.lock) together.
 
 ```bash
 cd examples/agents_sdk/security_scanners
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py
+uv run --no-env-file --python 3.14 --locked python review.py
 ```
 
 The first run installs dependencies. The default example needs no credentials. The two scanners read this line as text inside a fixture.
@@ -28,7 +28,7 @@ Both scanners flag a missing timeout and disabled certificate verification. The 
 Now run the same scanners against [OWASP crAPI](https://github.com/OWASP/crAPI/tree/700f03d12a392d9e408260b4beae72ed02a4a1a4), an intentionally vulnerable training application. The next command downloads three public Python files from the pinned commit. It makes no model calls.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --scan
+uv run --no-env-file --python 3.14 --locked python review.py --scan
 ```
 
 The evidence module checks each file's SHA-256 digest before scanning it. It passes the verified bytes to both tools through standard input, with fixed arguments and a clean environment. It rejects unexpected scanner errors, filenames, rule IDs, line numbers, and missing or duplicate results. Neither tool imports the target application.
@@ -50,7 +50,7 @@ These scanners have overlapping rules. Matching alerts don't represent independe
 Set `OPENAI_API_KEY` for a project with access to `gpt-6-luna`. The following command repeats the downloads and scans. It makes three paid requests using the four expressions, their file and line identifiers, review instructions and an output schema. The example disables SDK tracing and uses `store=False`. It prints the report to your terminal and removes the temporary scanner directories. If you redirect the report to a file, delete it when you're done.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --live
+uv run --no-env-file --python 3.14 --locked python review.py --live
 ```
 
 1. **Route by rule.** The program sends the three HTTP calls to an HTTP reviewer and the database call to a SQL reviewer. The source cannot choose a new tool or destination.

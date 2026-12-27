@@ -19,21 +19,21 @@
     "smoke": "node --experimental-strip-types scripts/smoke-realtime.ts --live"
   },
   "dependencies": {
-    "@fastify/send": "4.2.1",
-    "openai": "7.82.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "ws": "8.23.4"
+    "@fastify/send": "^4.2.1",
+    "openai": "^7.82.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
-    "@types/node": "22.20.8",
-    "@types/react": "19.3.4",
-    "@types/react-dom": "19.3.0",
-    "@types/ws": "8.18.2",
-    "@vitejs/plugin-react": "6.4.0",
-    "playwright-core": "1.66.1",
-    "typescript": "7.1.2",
-    "vite": "8.4.6"
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

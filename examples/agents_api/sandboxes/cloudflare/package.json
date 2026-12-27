@@ -12,7 +12,7 @@
     "openai": ">=7.15.0 <8"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": ">=4.20260702.1",
+    "@cloudflare/workers-types": ">=4.20260702.1 <6",
     "typescript": ">=5.9 <8",
     "wrangler": ">=4.90.0 <5"
   }

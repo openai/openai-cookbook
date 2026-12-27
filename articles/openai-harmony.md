@@ -34,9 +34,8 @@ From a Cookbook checkout, use [uv](https://docs.astral.sh/uv/getting-started/ins
 
 ```sh
 cd examples/harmony_response_format
-uv venv
+uv sync --locked
 source .venv/bin/activate
-uv pip install -r requirements.txt
 python weather.py
 ```
 

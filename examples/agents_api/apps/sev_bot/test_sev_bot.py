@@ -21,9 +21,10 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from fastapi import BackgroundTasks
+from fastapi import BackgroundTasks, HTTPException
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
@@ -56,7 +57,7 @@ class AlertTests(unittest.TestCase):
         # Supply the test bot directly so startup needs no Slack or OpenAI credentials.
         self.http = TestClient(main.app)
         self.addCleanup(self.http.close)
-        self.payload = {
+        self.payload: dict[str, list[dict[str, Any]]] = {
             "alerts": [
                 {
                     "fingerprint": "checkout",
@@ -112,7 +113,7 @@ class AlertTests(unittest.TestCase):
 
     def test_invalid_token_never_starts_a_session(self):
         self.assertEqual(self.send("wrong").status_code, 401)
-        for headers in ({}, {"Authorization": b"Bearer \xff"}):
+        for headers in ({}, {b"Authorization": b"Bearer \xff"}):
             with self.subTest(headers=headers):
                 response = self.http.post(
                     "/webhooks/alerts", content=b"invalid JSON", headers=headers
@@ -127,6 +128,108 @@ class AlertTests(unittest.TestCase):
         self.payload["alerts"][0]["labels"]["service"] = "unknown"
         self.assertEqual(self.send().status_code, 400)
         self.executor.assert_not_called()
+
+    def test_rejected_batch_can_be_corrected_and_retried(self):
+        first = self.payload["alerts"][0]
+        second = {**first, "fingerprint": "second"}
+        unknown = {**second, "labels": {"service": "unknown"}}
+        number = self.bot.next_incident_number
+        for batch in ([unknown, first], [first, unknown]):
+            with self.subTest(batch=batch):
+                self.payload["alerts"] = batch
+                response = self.send()
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["detail"], "Unknown service: unknown")
+                self.assertFalse(self.bot.incidents)
+                self.assertFalse(self.bot.fingerprints)
+                self.assertEqual(self.bot.next_incident_number, number)
+                self.sessions.create.assert_not_called()
+                self.slack.post.assert_not_called()
+                self.executor.assert_not_called()
+
+        self.payload["alerts"] = [first, second]
+        self.assertEqual(
+            self.send().json(),
+            {
+                "status": "accepted",
+                "incidents": [f"INC-{number}", f"INC-{number + 1}"],
+            },
+        )
+        self.assertEqual(self.send().json()["status"], "already_tracking")
+        self.assertEqual(self.sessions.create.await_count, 2)
+
+    def test_rejection_preserves_failed_incident_for_one_retry(self):
+        first = self.payload["alerts"][0]
+        incident = self.bot.start_incident(first)
+        incident.status = "failed"
+        unknown = {"fingerprint": "other", "labels": {"service": "unknown"}}
+        self.payload["alerts"] = [first, unknown]
+        self.assertEqual(self.send().status_code, 400)
+        self.assertEqual(incident.status, "failed")
+        self.assertEqual(list(self.bot.incidents), [incident.id])
+        self.sessions.create.assert_not_called()
+
+        self.payload["alerts"] = [first, first]
+        self.assertEqual(
+            self.send().json(), {"status": "accepted", "incidents": [incident.id]}
+        )
+        self.assertEqual(incident.status, "investigated")
+        self.sessions.create.assert_awaited_once()
+
+    def test_rejection_does_not_schedule_partial_work(self):
+        first = self.payload["alerts"][0]
+        incident = self.bot.start_incident(first)
+        batch = [
+            {**first, "status": "resolved"},
+            {**first, "fingerprint": "second"},
+            {"fingerprint": "other", "labels": {"service": "unknown"}},
+        ]
+        tasks = BackgroundTasks()
+        tasks.add_task(AsyncMock())
+        original = list(tasks.tasks)
+        with self.assertRaises(HTTPException) as error:
+            alerts.queue_alerts(self.bot, {"alerts": batch}, tasks)
+        self.assertEqual(error.exception.status_code, 400)
+        self.assertEqual(tasks.tasks, original)
+        self.assertEqual(list(self.bot.incidents), [incident.id])
+
+    def test_malformed_alert_does_not_strand_an_earlier_firing(self):
+        first = self.payload["alerts"][0]
+        for field in ("labels", "annotations"):
+            for invalid in (None, []):
+                with self.subTest(field=field, invalid=invalid):
+                    self.payload["alerts"] = [
+                        first,
+                        {**first, "fingerprint": "other", field: invalid},
+                    ]
+                    self.assertEqual(self.send().status_code, 400)
+                    self.assertFalse(self.bot.incidents)
+                    self.assertFalse(self.bot.fingerprints)
+                    self.sessions.create.assert_not_called()
+
+    def test_invalid_labels_cannot_supply_a_fallback_fingerprint(self):
+        self.payload["alerts"].append({"labels": None})
+        self.assertEqual(self.send().status_code, 400)
+        self.assertFalse(self.bot.incidents)
+        self.sessions.create.assert_not_called()
+
+    def test_duplicates_and_resolutions_skip_service_lookup(self):
+        first = self.payload["alerts"][0]
+        duplicate = {**first, "labels": {"service": "unknown"}}
+        resolved = {**duplicate, "status": "resolved", "annotations": None}
+        self.payload["alerts"] = [resolved, first, duplicate]
+        result = self.send().json()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(len(result["incidents"]), 1)
+        self.payload["alerts"] = [{**duplicate, "labels": None}]
+        self.assertEqual(self.send().json()["status"], "already_tracking")
+        self.sessions.create.assert_awaited_once()
+
+        self.payload["alerts"] = [resolved]
+        with patch.object(agent, "save_history"):
+            self.assertEqual(self.send().json(), result)
+        self.assertFalse(self.bot.fingerprints)
+        self.assertEqual(self.send().json(), {"status": "ignored", "incidents": []})
 
     def test_expired_session_drops_partial_investigation(self):
         self.events.__aiter__.return_value = [
@@ -146,6 +249,8 @@ class AlertTests(unittest.TestCase):
 
 
 class RollbackTests(unittest.IsolatedAsyncioTestCase):
+    retry: BackgroundTasks
+
     def setUp(self):
         client = AsyncMock()
         self.sessions = client.beta.agents.sessions
@@ -176,6 +281,11 @@ class RollbackTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(main, "verify_slack_request"))
         self.http = TestClient(main.app)
         self.addCleanup(self.http.close)
+
+    def assert_action_status(self, expected):
+        if self.incident.action is None:
+            self.fail("Expected a rollback proposal.")
+        self.assertEqual(self.incident.action["status"], expected)
 
     def approval_button(self):
         for post in reversed(self.slack.post.call_args_list):
@@ -248,14 +358,14 @@ class RollbackTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
             finish.set()
         self.assertEqual(self.incident.status, "failed")
-        self.assertEqual(self.incident.action["status"], "rejected")
+        self.assert_action_status("rejected")
         self.prepare_replacement()
         retry = self.queue_retry()
         await retry()
         self.assertFalse(
             self.sessions.events.create.call_args.kwargs["events"][0]["success"]
         )
-        self.assertEqual(self.incident.action["status"], "rejected")
+        self.assert_action_status("rejected")
 
     async def test_malformed_slack_approval_never_submits(self):
         await self.bot.request_approval("old")
@@ -292,7 +402,7 @@ class RollbackTests(unittest.IsolatedAsyncioTestCase):
         self.sessions.events.create.assert_not_awaited()
         self.assertEqual(self.click(new_button), 200)
         self.sessions.events.create.assert_awaited_once()
-        self.assertEqual(self.incident.action["status"], "approved")
+        self.assert_action_status("approved")
 
     async def test_follow_up_retries_deletion_before_replacing_session(self):
         await self.bot.request_approval("old")
@@ -305,12 +415,35 @@ class RollbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.incident.session_id, "new")
         self.assertEqual(self.incident.status, "awaiting_approval")
 
+    async def test_refire_during_resolution_post_starts_a_new_incident(self):
+        self.incident.slack_thread_ts = "1.0"
+        self.bot.slack_threads["1.0"] = self.incident.id
+
+        async def refire(*args, **kwargs):
+            self.assertEqual(self.incident.status, "resolved")
+            self.assertNotIn("1.0", self.bot.slack_threads)
+            self.retry = self.queue_retry()
+            return {"ts": "2.0"}
+
+        self.slack.post.side_effect = refire
+        await self.bot.resolve(self.incident.id)
+        replacement = self.bot.incident(
+            self.bot.fingerprints[self.incident.fingerprint]
+        )
+        self.assertNotEqual(replacement.id, self.incident.id)
+        with patch.object(self.bot, "_investigate") as investigate:
+            await self.retry()
+        investigate.assert_awaited_once_with(replacement, None)
+
     async def test_failed_history_write_releases_pending_request(self):
         await self.bot.request_approval("old")
         with patch.object(agent, "save_history", side_effect=OSError("disk full")):
             with self.assertRaises(OSError):
                 await self.bot.resolve(self.incident.id)
         self.assertIsNone(self.incident.action)
+        self.assertEqual(
+            self.bot.fingerprints[self.incident.fingerprint], self.incident.id
+        )
         self.prepare_replacement()
         retry = self.queue_retry()
         await retry()

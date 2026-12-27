@@ -1,0 +1,8 @@
+[project]
+name = "cookbook-multimodal-transparent-assets"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openai>=3.76.1,<4",
+    "pypng>=0.20220715.0,<0.20220716",
+]

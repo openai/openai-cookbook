@@ -7,8 +7,8 @@ Use [audio understanding](https://developers.openai.com/api/docs/guides/audio-un
 From `examples/audio/speaker_aware_meeting_intelligence/sample`, use Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the pinned packages. Choose a new output directory for each run.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python brief.py --out outputs/demo
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -v
+uv run --no-env-file --python 3.14 --locked python brief.py --out outputs/demo
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -v
 ```
 
 Check `outputs/demo/brief.json` for one action. The engineer (`S1`) promises a prototype in turn 5 of [demo.json](demo.json). The offline run uses fixed notes and tests the evidence lookup. The tests also cover a failed summary followed by a retry using the same file.
@@ -20,7 +20,7 @@ Set `OPENAI_API_KEY` in your environment for a project that can use `gpt-6.3-ast
 This command makes one paid Responses API request with the synthetic dialogue.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python brief.py --live demo.json --out outputs/prototype
+uv run --no-env-file --python 3.14 --locked python brief.py --live demo.json --out outputs/prototype
 ```
 
 Open `outputs/prototype/brief.json`. Check whether the action cites turn 5, and whether any other speaker received a task. The text can vary. For a larger evaluation, label each promise with its speaker and source turn. Count a match only once, and check that the wording agrees. Precision is the share of proposed actions that match. Recall is the share of labeled promises the brief captured.
@@ -31,14 +31,14 @@ Install [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`. With the same
 
 ```bash
 cd ../../diarization/sample
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --model gpt-6.3-astra --out outputs/meeting --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
+uv run --no-env-file --python 3.14 --locked python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --model gpt-6.3-astra --out outputs/meeting --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
 ```
 
 Review `outputs/meeting/transcript.json` for errors and sensitive content. Then run one paid text request.
 
 ```bash
 cd ../../speaker_aware_meeting_intelligence/sample
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python brief.py --live ../../diarization/sample/outputs/meeting/transcript.json --out outputs/ami
+uv run --no-env-file --python 3.14 --locked python brief.py --live ../../diarization/sample/outputs/meeting/transcript.json --out outputs/ami
 ```
 
 Check `outputs/ami/brief.json` for a discussion about remote controls. If summary extraction fails, retry the last command with a fresh output path and the saved transcript. This skips the audio calls.

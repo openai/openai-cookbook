@@ -1,12 +1,21 @@
-// Enhance the recorded examples without hiding the static fallback until ready.
+// The standalone pages load this file directly. Vite imports the same player as a module.
+'use strict';
 document.querySelectorAll('[data-listening-example]').forEach(example => {
   const tablist = example.querySelector('[role="tablist"]');
-  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
-  const panels = Array.from(example.querySelectorAll('[data-listening-panel]'));
+  if (!(tablist instanceof HTMLElement)) return;
+  const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'))
+    .filter(tab => tab instanceof HTMLButtonElement);
+  const panels = Array.from(example.querySelectorAll('[data-listening-panel]'))
+    .filter(panel => panel instanceof HTMLElement);
+  // Keep both recordings visible if a tab is missing or points at the wrong panel.
+  if (!tabs.length || tabs.length !== panels.length ||
+      tabs.some((tab, i) => tab.getAttribute('aria-controls') !== panels[i].id)) return;
+
   const scoreCells = example.querySelectorAll('.call-scores [data-call]');
+  /** @param {number} index */
   const select = index => {
     scoreCells.forEach(cell => {
-      const current = Number(cell.dataset.call) === index;
+      const current = Number(cell.getAttribute('data-call')) === index;
       cell.toggleAttribute('data-selected', current);
       cell.querySelector('button')?.setAttribute('aria-pressed', String(current));
     });
@@ -34,7 +43,8 @@ document.querySelectorAll('[data-listening-example]').forEach(example => {
     });
   });
   example.querySelectorAll('.call-scores th[data-call]').forEach(header => {
-    const index = Number(header.dataset.call);
+    const index = Number(header.getAttribute('data-call'));
+    if (!tabs[index]) return;
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('aria-controls', panels[index].id);
@@ -50,7 +60,7 @@ document.querySelectorAll('[data-listening-example]').forEach(example => {
   const reportHeight = () => {
     if (window.parent === window) return;
     window.parent.postMessage({
-      viewer: example.dataset.listeningExample + '-comparison',
+      viewer: example.getAttribute('data-listening-example') + '-comparison',
       type: 'audio-perception-viewer-resize',
       height: Math.ceil(example.getBoundingClientRect().height),
     }, '*');

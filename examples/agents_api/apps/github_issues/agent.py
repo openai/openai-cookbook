@@ -6,6 +6,7 @@ import asyncio
 import os
 import stat
 import sys
+from collections.abc import Coroutine
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -107,6 +108,51 @@ def read_report(report: Path) -> str:
         raise RuntimeError(f"Could not read {report_path}.") from error
 
 
+async def finish_before_cancelling(operation: Coroutine[Any, Any, None]) -> None:
+    """Wait for work that must finish before we can release the checkout."""
+    task = asyncio.create_task(operation)
+    cancellation = None
+    while not task.done():
+        try:
+            # Cancelling this wait leaves the task (and its thread) running.
+            await asyncio.wait({task})
+        except asyncio.CancelledError as error:
+            cancellation = error
+    if cancellation is not None and not task.cancelled():
+        raise cancellation from task.exception()
+    task.result()
+
+
+async def cleanup_investigation(
+    client: AsyncOpenAI,
+    session_id: str,
+    container: Container | None,
+    original_error: BaseException | None,
+) -> None:
+    cleanup_errors: list[Exception] = []
+    try:
+        if container is not None:
+            await asyncio.to_thread(container.remove, force=True)
+    except ContainerNotFound:
+        pass
+    except Exception as error:
+        cleanup_errors.append(error)
+    try:
+        await client.beta.agents.sessions.delete(session_id)
+    except NotFoundError:
+        pass
+    except Exception as error:
+        cleanup_errors.append(error)
+    if original_error is not None:
+        for error in cleanup_errors:
+            original_error.add_note(f"Cleanup for session {session_id}: {error}")
+    elif cleanup_errors:
+        raise ExceptionGroup(
+            f"Could not clean up session {session_id} and its sandbox",
+            cleanup_errors,
+        )
+
+
 async def investigate_issue(issue: dict[str, Any], workspace: Path) -> dict[str, Any]:
     report = new_report_path(workspace)
     report_path = f"{WORKSPACE}/{report.name}"
@@ -121,13 +167,18 @@ async def investigate_issue(issue: dict[str, Any], workspace: Path) -> dict[str,
             environment={"type": "self_hosted", "workspace_directory": WORKSPACE},
         )
 
-        try:
+        async def launch_executor() -> None:
+            nonlocal container
             environment = session.environment
             if environment.type != "self_hosted":
                 raise RuntimeError("Expected a self-hosted execution environment.")
             container = await asyncio.to_thread(
                 start_executor, workspace, environment.id, environment.remote_url
             )
+
+        try:
+            # Keep the container handle for cleanup if startup finishes late.
+            await finish_before_cancelling(launch_executor())
             await wait_for_executor(client, session.id)
             prompt = f"""\
 Investigate GitHub issue #{issue.get("number", "?")}: {issue["title"]}
@@ -166,31 +217,9 @@ Inspect {WORKSPACE}, run relevant tests, identify the root cause, and write
                     if event.type == "agent.session.turn.cancelled":
                         raise RuntimeError("Issue investigation was cancelled.")
         finally:
-            original_error = sys.exception()
-            cleanup_errors: list[Exception] = []
-            try:
-                if container is not None:
-                    await asyncio.to_thread(container.remove, force=True)
-            except ContainerNotFound:
-                pass
-            except Exception as error:
-                cleanup_errors.append(error)
-            try:
-                await client.beta.agents.sessions.delete(session.id)
-            except NotFoundError:
-                pass
-            except Exception as error:
-                cleanup_errors.append(error)
-            if original_error is not None:
-                for error in cleanup_errors:
-                    original_error.add_note(
-                        f"Cleanup for session {session.id}: {error}"
-                    )
-            elif cleanup_errors:
-                raise ExceptionGroup(
-                    f"Could not clean up session {session.id} and its sandbox",
-                    cleanup_errors,
-                )
+            await finish_before_cancelling(
+                cleanup_investigation(client, session.id, container, sys.exception())
+            )
 
     return {
         "issue_number": issue.get("number"),

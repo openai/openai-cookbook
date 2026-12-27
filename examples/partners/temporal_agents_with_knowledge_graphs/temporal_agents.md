@@ -8,11 +8,11 @@ In this example, you’ll build a small graph from six earnings call excerpts. Y
 
 ## Run the example
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run these commands. The first run installs the [Python dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/requirements.txt). The local example needs no API key.
+Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run these commands. The first run installs the [Python dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/pyproject.toml). The local example needs no API key.
 
 ```bash
 cd examples/partners/temporal_agents_with_knowledge_graphs
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python temporal_agents.py
+uv run --no-env-file --python 3.14 --locked python temporal_agents.py
 ```
 
 Read the source IDs beside the amounts. All figures are USD millions as reported in the selected [historical excerpts](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/excerpts.json).
@@ -68,7 +68,7 @@ The host fixes the [tool sequence](https://developers.openai.com/api/docs/guides
 **The live command incurs API charges.** It makes up to seven requests and sends the six public passages, metadata, questions and lookup results to OpenAI. Set `OPENAI_API_KEY` securely in your shell. Run this command in the same directory.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python temporal_agents.py --live
+uv run --no-env-file --python 3.14 --locked python temporal_agents.py --live
 ```
 
 The two answer lines should match the local run. If the comparison stops, see the [README](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/README.md) before retrying. Both paths use a fresh in-memory database.

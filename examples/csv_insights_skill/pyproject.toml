@@ -1,0 +1,8 @@
+[project]
+name = "cookbook-csv-insights-skill"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=3.1.2,<4",
+    "openai>=3.76.1,<4",
+]

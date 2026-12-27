@@ -1,0 +1,15 @@
+[project]
+name = "cookbook-gpt-oss"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+training = [
+    "torch>=2.16.0,<3",
+    "transformers>=5.27.1,<6",
+    "peft>=0.22.0,<0.23",
+    "trl>=1.20.0,<2",
+    "datasets>=5.2.0,<6",
+    "accelerate>=1.16.0,<2",
+]

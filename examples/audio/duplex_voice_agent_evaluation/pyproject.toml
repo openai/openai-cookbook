@@ -5,17 +5,18 @@ description = "Modular single-turn and full-duplex voice-agent evaluation toolki
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-  "aiohttp>=3.14.3",
-  "openai>=3.76.1",
-  "pydantic>=2.10",
-  "python-dotenv>=1.0",
+  "aiohttp>=3.14.3,<4",
+  "openai>=3.76.1,<4",
+  "pydantic>=2.10,<3",
+  "python-dotenv>=1.0,<2",
 ]
 
 [project.optional-dependencies]
-playback = ["sounddevice>=0.5"]
+playback = ["sounddevice>=0.5,<0.6"]
+viewer = ["fastapi>=0.138.0,<0.169", "uvicorn>=0.34,<0.59"]
 
 [dependency-groups]
-dev = ["httpx2>=2.18.2,<3", "pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.9"]
+dev = ["httpx2>=2.18.2,<3", "pytest>=8.3,<10", "pytest-asyncio>=0.25,<2", "ruff>=0.9,<0.16"]
 
 [project.scripts]
 crawl-eval = "crawl_harness.evaluate:main"

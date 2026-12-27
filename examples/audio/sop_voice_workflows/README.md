@@ -18,12 +18,17 @@ Look for `"pass": true`. Open `runs/blossom-reference/reference.json`. The custo
 
 ## Prepare for a live run
 
-Stay in the same directory. Install the dependencies and inspect each configuration offline.
+Stay in the same directory. You can inspect both configurations without installing packages or setting an API key.
 
 ```sh
-uv pip install -r requirements.txt
 python -m delivery_voice --describe
 python -m interview_app --describe
+```
+
+Look for the opening question and the two Decisions checks in the interview output. Before you start a voice call or run a live text case, install the dependencies.
+
+```sh
+uv sync --locked
 ```
 
 For paid runs, set `OPENAI_API_KEY` in the environment. Both voice apps use `gpt-live-1.2`. Blossom uses `gpt-6.1-terra` for store decisions and a separate consent check. The interviewer uses `gpt-6-luna` to interpret answers. For text cases with credit offers, `gpt-6.2-sol` grades the wording after the run. The recordings and [benchmark](delivery/REPORT.md) document earlier runs.
@@ -80,7 +85,7 @@ The [conditional interview notes](recordings/interview-conditional-clarification
 ## Run the offline checks
 
 ```sh
-uv pip install -r requirements-dev.txt
+uv sync --locked --group dev
 ruff check --select E4,E7,E9,F,UP --target-version py312 .
 python -m pytest -q
 ```

@@ -479,16 +479,16 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aws-opentelemetry-distro", specifier = "==0.24.0" },
-    { name = "bedrock-agentcore", specifier = "==1.30.0" },
+    { name = "aws-opentelemetry-distro", specifier = ">=0.24.0,<0.25" },
+    { name = "bedrock-agentcore", specifier = ">=1.30.0,<2" },
     { name = "boto3", specifier = ">=1.43.70,<2" },
     { name = "botocore", extras = ["crt"], specifier = ">=1.43.70,<2" },
-    { name = "openai-agents", specifier = "==0.29.0" },
-    { name = "opentelemetry-instrumentation-openai-agents-v2", specifier = "==0.1.0" },
-    { name = "pydantic", specifier = "==2.14.4" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = "==0.15.14" },
-    { name = "ty", marker = "extra == 'dev'", specifier = "==1.5.0" },
+    { name = "openai-agents", specifier = ">=0.30.0,<0.31" },
+    { name = "opentelemetry-instrumentation-openai-agents-v2", specifier = ">=0.1.0,<0.2" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.2.0,<10" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.14,<0.16" },
+    { name = "ty", marker = "extra == 'dev'", specifier = ">=1.5.0,<2" },
 ]
 provides-extras = ["dev"]
 
@@ -1146,7 +1146,7 @@ wheels = [
 
 [[package]]
 name = "openai-agents"
-version = "0.29.0"
+version = "0.30.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -1164,9 +1164,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a0/87/8d4bfdacd2c7c1f79ed55d0b72332c3ffd408472ca0177209566e029f378/openai_agents-0.29.0.tar.gz", hash = "sha256:34202404e5b3a9f337dbb9602b33a8d7839df0a07da15f7863586679570142fe", size = 7665388, upload-time = "2026-12-21T21:17:41.803Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/2d/80b705d2e932e3b66d83c829e0e05aa9e6484366fc01aeea619f9b4cdbb7/openai_agents-0.30.0.tar.gz", hash = "sha256:9070b0b252d378b6eabb878919dce19c544f2b51df22b11e7986d9bbc9840dde", size = 7987236, upload-time = "2026-12-24T08:37:04.805Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/17/76/0a4e205f4723801c451626c29257a951c91ad1f20af8822ea1bf31485dde/openai_agents-0.29.0-py3-none-any.whl", hash = "sha256:350076c05c347db3ce0c5a636e86d0745b110002cbff9a2907919c9f1643235b", size = 1362234, upload-time = "2026-12-21T21:17:40.1Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/e7/c6854f1c58ae95c521bb403c62a97e511c0a2e2db0fdd1a06fa859e63235/openai_agents-0.30.0-py3-none-any.whl", hash = "sha256:2f4fdc86959b1ead3ab3e01c5d7213c6067f883d3fad9da39ba8294c407f6d23", size = 1425227, upload-time = "2026-12-24T08:37:02.846Z" },
 ]
 
 [[package]]

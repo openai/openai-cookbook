@@ -1,3 +1,0 @@
-openai>=3.76.1
-boto3>=1.45.8
-httpx[socks]>=0.29.0

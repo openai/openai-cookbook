@@ -79,6 +79,25 @@ direct network environment; do not bypass a required corporate proxy.
 | AgentCore Payments | Payment-header generation inside a bounded session | Business authorization |
 | Testnet wallet provider | Delegated testnet signing | Model reasoning or approval policy |
 
+### Who approves a purchase?
+
+For amounts above `approval_threshold`, the policy engine denies the purchase
+unless you supply an `ApprovalGrant` that matches the request ID, resource URL,
+purpose, and currency. The grant must be valid at the time of authorization,
+and the price must be at most `maximum_amount`. Other spending limits still apply.
+
+The example uses unsigned grants. Anyone who can supply a matching grant can
+set `approved_by`. In production, verify the grant and the approver's authority
+through a trusted approval service before passing the grant to the policy
+engine. If you can't verify approval, withhold the grant. The engine has no
+unattended fallback. If each approval covers one charge, enforce single use
+in your application and keep the same idempotency key for retries.
+
+The managed testnet runner creates a five-minute grant locally after its
+checks pass. It trusts `APPROVE_AGENTCORE_TESTNET_PURCHASE=1` as the operator's
+confirmation. Leaving the gates enabled lets a later run create another grant
+without a new prompt. Enable them for one reviewed run and disable them afterward.
+
 ## Run the local example
 
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) with Python 3.11 through 3.13. This example has no committed lockfile. The first `uv run` resolves its dependencies and creates the project environment.

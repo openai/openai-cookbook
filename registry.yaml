@@ -4,6 +4,19 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Recover from timeouts and empty searches in an Agents SDK tool
+  path: examples/agents_sdk/tool_recovery/README.md
+  slug: testing-agent-recovery-from-tool-failures
+  description: Retry a timed-out order search, drop only a carrier the app guessed, and decide when an empty result needs human review.
+  date: '2026-12-27'
+  authors:
+    - saptob
+    - aijinggao
+    - the-OAI
+  tags:
+    - agents-sdk
+    - functions
+
 - title: Building Guardrails for GPT-Live Voice Agents
   path: examples/gpt_live_guardrails/gpt_live_guardrails.md
   slug: gpt-live-guardrails
@@ -30,7 +43,7 @@
 - title: Replay an agent evaluation
   path: examples/agents_sdk/agent_improvement/README.md
   slug: replay-an-agent-evaluation
-  description: Inspect a saved Promptfoo report offline and distinguish a failed evaluation from an incomplete grade.
+  description: Replay a saved Promptfoo report offline, then audit which agent edits a review rule advances or holds back.
   date: '2026-12-18'
   authors:
     - jbeckwith-oai
@@ -70,7 +83,7 @@
 - title: Evaluating and tuning GPT-Live voices with Audio Understanding
   path: examples/audio/audio_understanding_voice_tuning.md
   slug: audio-understanding-voice-tuning
-  description: Use Python to replay recordings in Hindi, Spanish, and Arabic, inspect evaluation scores, and compare changes to GPT-Live voices and prompts.
+  description: Listen to Hindi, Spanish, and Arabic recordings in your browser, then use Python to check saved scores and compare GPT-Live voices and prompts.
   date: '2026-12-11'
   authors:
     - marlene-oai

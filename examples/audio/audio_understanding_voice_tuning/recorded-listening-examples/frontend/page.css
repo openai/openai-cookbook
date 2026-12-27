@@ -1,0 +1,18 @@
+body {
+  margin: clamp(20px, 6vw, 64px) auto;
+  padding: 0 16px;
+  max-width: 800px;
+  color: #27252b;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+nav { display: flex; gap: 4px; border-bottom: 1px solid #dedce1; }
+nav a { padding: 13px 14px; color: #57535b; text-decoration: none; }
+nav a:focus-visible { outline: 3px solid #987cce; outline-offset: 1px; }
+nav a:hover { color: #6853a3; text-decoration: underline; }
+nav [aria-current] { color: #6853a3; border-bottom: 3px solid; font-weight: 600; }
+h1 { font-size: clamp(22px, 4vw, 32px); margin: 28px 0 20px; }
+
+.listening-target, .listening-example :lang(hi) {
+  font-family: Arial, Helvetica, "Noto Sans Devanagari", sans-serif;
+}

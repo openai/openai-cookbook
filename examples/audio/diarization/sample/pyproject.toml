@@ -1,0 +1,25 @@
+[project]
+name = "cookbook-audio-diarization-sample"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openai>=3.76.1,<4",
+]
+
+[dependency-groups]
+eval = [
+    "defusedxml>=0.7.1,<0.8",
+    "jiwer>=4.0.0,<5",
+    "pyannote.metrics>=4.3.0,<5",
+]
+tools = [
+    "numpy>=2.5.5,<3",
+    # Recheck Silero VAD and the TorchAudio alignment API before minor upgrades.
+    "torch>=2.16.0,<2.17",
+    "torchaudio==2.11.1",
+    "silero-vad[onnx-cpu]>=6.3,<7",
+    "speechbrain>=1.1.2,<2",
+    "huggingface-hub>=2.8.0,<3",
+    "num2words>=0.5.14,<0.6",
+    "soundfile>=0.14.0,<0.15",
+]

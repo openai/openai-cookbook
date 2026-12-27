@@ -10,9 +10,8 @@ Use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.1
 
 ```sh
 cd examples/harmony_response_format
-uv venv
+uv sync --locked
 source .venv/bin/activate
-uv pip install -r requirements.txt
 python weather.py
 ```
 

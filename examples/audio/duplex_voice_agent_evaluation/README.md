@@ -226,6 +226,8 @@ do. Pass either layout through the common `--data` argument.
 ### Requirements
 
 - Python 3.12 or later and `uv`.
+- Node.js 26 and npm to build the RUN viewer from source. Installed wheels
+  and exported HTML work without Node.js.
 - An OpenAI API key for a project with access to GPT Live and the
   configured supporting models.
 - Outbound HTTPS and WebSocket access to the configured OpenAI endpoint.
@@ -276,6 +278,22 @@ For optional `--listen` playback, run `uv sync --locked --extra playback`. A nor
 wheel installation is also supported. See [installation and path rules](#installed-package-and-paths)
 for writable output/cache defaults, explicit environment-file selection, and
 installed-package usage.
+
+### Build the RUN viewer
+
+From a source checkout, build the viewer before using `--visualize`, running
+`run-view`, or packaging a wheel. Repeat the build after frontend changes.
+
+```bash
+npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+npm --prefix frontend run build
+```
+
+Vite bundles the HTML, TypeScript, and CSS into
+`run_harness/visualization/dist/index.html`. You can skip this step for
+evaluations without a viewer.
+
+### Run offline and live examples
 
 First verify one example per module without an API key or model calls:
 
@@ -400,8 +418,9 @@ It is not a measurement of live model or semantic-judge quality.
 
 ### Installed package and paths
 
-README commands assume the harness directory. For an installed package,
-build with `uv build`, then install the wheel into a Python 3.12+ virtual
+README commands assume the harness directory. To include the frontend in
+the wheel, [build the RUN viewer](#build-the-run-viewer) before running
+`uv build`. Install the wheel into a Python 3.12+ virtual
 environment using `uv pip install /path/to/gpt_live_evals-0.1.0-py3-none-any.whl`.
 Obtain source or wheels through your approved distribution channel; this filename
 does not imply a public package release. The source lockfile uses public PyPI.
@@ -558,6 +577,7 @@ do not publish them anonymously. Ordinary deletion does not guarantee secure era
 
 ### Visualize a RUN conversation
 
+In a source checkout, [build the RUN viewer](#build-the-run-viewer) first.
 Add `--visualize` to a RUN evaluation to save detailed timing traces and create
 an interactive, standalone `viewer.html` beside `results.json`:
 
@@ -597,16 +617,29 @@ To visualize a historical RUN result, use:
 uv run run-view --results /path/to/run/results.json
 ```
 
+To inspect a saved report locally without writing another HTML file, use
+the optional FastAPI server. Replace the example path with your saved results.
+
+```bash
+uv run --locked --extra viewer run-view --results /path/to/run/results.json --serve
+```
+
+Open `http://127.0.0.1:8000/`. Use `--serve 8001` to select another port,
+or add `--scenario` with a scenario ID to limit the report. For an installed
+wheel, install its `[viewer]` extra and run `run-view` directly. FastAPI serves
+the Vite build and exposes the selected report at `/api/viewer`. Other local
+processes can read this unauthenticated endpoint. Use a trusted machine and
+stop the server with Ctrl+C when finished.
+
 Detailed debug traces are optional for historical results: when they are
 missing, the viewer reconstructs speaker timing from the saved stereo audio
 and loads turn summaries from the existing scenario result. Missing or deleted
-audio cannot be recovered. The exported HTML embeds conversation audio,
+audio cannot be recovered. Both viewer modes include conversation audio,
 transcripts, delegation targets, final backend response text, and tool
-names/statuses, but not delegated
-request contents, structured tool arguments, raw tool results, call
-identifiers, private session instructions, reasoning content, or raw event logs. Conversation
-content may still be sensitive, so share the HTML only with
-authorized recipients. Artifacts must remain inside their evaluation run
+names, statuses, and recorded application arguments. The viewer filters
+credential fields and excludes raw event logs, tool results, and private
+session instructions. Review reports for sensitive content and share them
+only with authorized recipients. Artifacts must remain inside their evaluation run
 directory. Offline fixtures are labeled and contain synthetic tones, not live
 speech.
 
@@ -998,6 +1031,8 @@ walk_harness/
 run_harness/
   evaluate.py       simulated full-duplex multi-turn evaluation
   simulation/       GPT Live caller, completion observer, and conversation relay
+  visualization/    RUN report export and optional FastAPI server
+frontend/           Vite and TypeScript conversation viewer
 assistants/
   config.py          assistant settings, prompt loading, and session selection
   resources.py       assistant-owned prompts, tools, fixtures, and application behavior
@@ -1052,14 +1087,22 @@ evaluation answers.
 
 Evaluation runs measure assistant behavior. The project tests verify the
 harness implementation; they are not additional model evaluations.
-Run these commands from a source checkout. Node.js is needed for the optional
-viewer DOM tests, but not for evaluation or viewing exported HTML.
+From a source checkout, [build the RUN viewer](#build-the-run-viewer) first.
+The build runs the TypeScript checks. Use the `viewer` extra for server tests.
 
 ```bash
 uv run --locked ruff format --check .
 uv run --locked ruff check .
-uv run --locked pytest -q
+uv run --locked --extra viewer pytest -q
 ```
+
+For just the viewer DOM and server tests, run `npm --prefix frontend test`.
+To edit the UI with live reload, start the [local viewer](#visualize-a-run-conversation)
+on an offline fixture and run `npm --prefix frontend run dev` in another
+terminal. Open the URL Vite prints. Its development proxy forwards
+`/api/viewer` to port 8000. Set `VIEWER_PORT` if you chose another port.
+Edit `frontend/index.html` and `frontend/src/`, then rebuild to update the
+served and exported viewers. Keep the generated `dist/` directory out of Git.
 
 For operational details, see the
 [CRAWL guide](crawl_harness/README.md),

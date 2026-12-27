@@ -149,6 +149,10 @@ checks: those attempts retain diagnostic artifacts.
 
 ### Interactive conversation viewer
 
+If you use a source checkout, [build the viewer](../README.md#build-the-run-viewer)
+first. The [local FastAPI server](../README.md#visualize-a-run-conversation)
+can also display a saved run with the optional `viewer` extra and `run-view --serve`.
+
 Add `--visualize` to any RUN evaluation to create an interactive,
 self-contained conversation timeline automatically:
 
@@ -224,14 +228,12 @@ protocol trace. If that trace or its correlation data is unavailable, the
 viewer keeps any recorded delegation markers and labels missing evidence;
 it does not guess which overlapping delegation produced an answer.
 
-The HTML embeds conversation audio, transcripts, delegation targets, final
-backend response text, tool names
-and statuses, and evaluation evidence. Delegated request contents, structured
-tool arguments, raw tool results, call identifiers, private session
-instructions, reasoning content, and raw protocol event logs are not copied into the viewer;
-spoken conversations and transcripts can still contain sensitive customer
-information. Treat the HTML as sensitive evaluation output
-and share it only with authorized recipients. Artifacts must be located inside
+Both viewer modes include conversation audio, transcripts, delegation targets,
+final backend responses, tool names and statuses, recorded application
+arguments, and evaluation evidence. The viewer filters credential fields
+and excludes raw tool results, private session instructions, and raw protocol
+event logs. Treat reports as sensitive evaluation output and share them only
+with authorized recipients. Artifacts must be located inside
 the evaluation's run directory. Offline fixture runs are labeled explicitly and
 contain synthetic audio tones rather than live model speech.
 

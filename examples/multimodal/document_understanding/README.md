@@ -8,7 +8,7 @@ From a Cookbook checkout, use Python 3.14 and [uv](https://docs.astral.sh/uv/). 
 
 ```bash
 cd examples/multimodal/document_understanding
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -v
 ```
 
 Expect `OK`. [test_documents.py](test_documents.py) also covers incomplete responses, invalid boxes, and cleanup when a request fails.
@@ -22,7 +22,7 @@ The command makes seven paid Responses requests, including one with a 1 GB Code 
 The script tries to delete the temporary container and uploaded crop even if extraction fails. It reports cleanup failures separately and exits without printing a result. If cleanup fails or you interrupt the run, check the project for leftover resources. The upload expires after an hour and the container expires after 20 minutes of inactivity. No output files are required.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python read_documents.py --live
+uv run --no-env-file --python 3.14 --locked python read_documents.py --live
 ```
 
 A successful run prints seven JSON objects inside one result. Look for `2005` in both `Property` and `Year`. The bedrooms measure 168 and 96 square feet. The two boxes and chart estimates can vary.

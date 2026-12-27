@@ -10,7 +10,7 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, 
 
 ```bash
 cd examples/partners/AWS
-uv run --python 3.12 --with-requirements aml-requirements.txt aml_review.py
+uv run --python 3.12 --locked --group aml aml_review.py
 ```
 
 The default run uses a synthetic case. Look for PASS messages for the rejected evidence, the review decision and the wrong-case draft. It needs no credentials.
@@ -26,7 +26,7 @@ The example keeps deterministic evidence, model proposals, application controls,
 With authorized AWS credentials, choose a region and model with `AWS_REGION` and `BEDROCK_MODEL`. The defaults are `us-east-2` and `openai.gpt-5.6-sol`. The script checks model visibility first. These options send the synthetic case to Bedrock and incur inference charges. Add either flag independently or use both.
 
 ```bash
-uv run --python 3.12 --with-requirements aml-requirements.txt aml_review.py --analysis --draft
+uv run --python 3.12 --locked --group aml aml_review.py --analysis --draft
 ```
 
 ## 1. Load the synthetic case

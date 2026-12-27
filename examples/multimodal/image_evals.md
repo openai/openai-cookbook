@@ -25,8 +25,8 @@ For a live run, set `OPENAI_API_KEY` in your shell with access to `gpt-image-2.6
 
 ```bash
 cd examples/evals/imagegen_evals
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python generation_harness/run_imagegen_evals.py --live --run-ocr
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python editing_harness/run_imagegen_evals.py --live
+uv run --no-env-file --python 3.14 --locked python generation_harness/run_imagegen_evals.py --live --run-ocr
+uv run --no-env-file --python 3.14 --locked python editing_harness/run_imagegen_evals.py --live
 ```
 
 Expect two graded images from each command. Open each run's `results.json` and compare the image under `artifact_paths` with the scores and explanation. A completed run can contain failed images.

@@ -6,11 +6,11 @@ Start with the bundled examples. The original GPT Image 2 assets and screenshots
 
 ## Open the local review page
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/), a browser and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run the commands below. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/requirements.txt). You don't need an API key for the bundled examples.
+Use Python 3.14, [uv](https://docs.astral.sh/uv/), a browser and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run the commands below. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/pyproject.toml). You don't need an API key for the bundled examples.
 
 ```bash
 cd examples/multimodal/transparent_assets
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python assets.py
+uv run --no-env-file --python 3.14 --locked python assets.py
 ```
 
 Open the `index.html` path that the command prints. The page shows the same print over two garments, followed by a light and dark comparison for each image. The [runner](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/assets.py) creates a new `png-review-*` directory for each run and keeps the original files intact.
@@ -22,7 +22,7 @@ To use the API, set `OPENAI_API_KEY` in your shell for a project with access to 
 It makes **four paid requests**, one for each name after `--generate`. You can reduce the cost by choosing just one name. Only the prompts and generation options go to the API. Remove the output directory when you finish comparing the images. If a request fails, check the partial output before trying again. A new run requests every selected asset again.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python assets.py --generate botanical-oil quarterly-revenue-growth design-sticker merchandise-design
+uv run --no-env-file --python 3.14 --locked python assets.py --generate botanical-oil quarterly-revenue-growth design-sticker merchandise-design
 ```
 
 If you run the command as shown, look for the model name on four cards in the new gallery. The other eight use the bundled PNGs. In [prompts.py](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/prompts.py), each name maps to a prompt and the dimensions for a new image. The request asks for a transparent background and a file format that preserves the alpha channel.

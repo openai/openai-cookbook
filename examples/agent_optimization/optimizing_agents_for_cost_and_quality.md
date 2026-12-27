@@ -10,7 +10,7 @@ Use Python 3.14 and [uv](https://docs.astral.sh/uv/). From an [OpenAI Cookbook c
 
 ```bash
 cd examples/agent_optimization
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python compare.py --out outputs/replay
+uv run --no-env-file --python 3.14 --locked python compare.py --out outputs/replay
 ```
 
 [compare.py](https://github.com/openai/openai-cookbook/blob/main/examples/agent_optimization/compare.py) reads a [recorded run](https://github.com/openai/openai-cookbook/blob/main/examples/agent_optimization/measurements.jsonl) from December 23, 2026. Compare the three configurations in `outputs/replay/summary.json`.
@@ -60,7 +60,7 @@ Set `OPENAI_API_KEY` for a project with access to both models. Confirm the [pric
 A complete run makes **60 paid requests**. It sends the fictional messages, policy, support records and draft replies to OpenAI. Requests use `store=False`. The script disables automatic retries. A failed run can incur charges and leave partial files. Keep local results private and remove the output directory after review. Retrying the whole experiment repeats the paid work.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python compare.py --live --out outputs/live
+uv run --no-env-file --python 3.14 --locked python compare.py --live --out outputs/live
 ```
 
 Open `outputs/live/summary.json`. Pick a ticket from `failed_tickets`, look up its label in `reviews.jsonl`, and compare the draft in `qa.jsonl` with the evidence. If every reply passed, inspect a sensitive case like `T-005` anyway. Confirm the reply asks for verification without claiming that the account has changed.

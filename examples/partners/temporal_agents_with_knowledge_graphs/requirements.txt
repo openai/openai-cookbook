@@ -1,2 +1,0 @@
-openai==3.76.1
-pydantic==2.14.4

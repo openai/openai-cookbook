@@ -5,21 +5,21 @@ description = "OpenAI Agents SDK sample using Amazon Bedrock with AWS-default tr
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
-  "aws-opentelemetry-distro==0.24.0",
-  "bedrock-agentcore==1.30.0",
+  "aws-opentelemetry-distro>=0.24.0,<0.25",
+  "bedrock-agentcore>=1.30.0,<2",
   # Let uv resolve the matching SDK and CRT dependencies when AgentCore changes.
   "boto3>=1.43.70,<2",
   "botocore[crt]>=1.43.70,<2",
-  "openai-agents==0.29.0",
-  "opentelemetry-instrumentation-openai-agents-v2==0.1.0",
-  "pydantic==2.14.4",
+  "openai-agents>=0.30.0,<0.31",
+  "opentelemetry-instrumentation-openai-agents-v2>=0.1.0,<0.2",
+  "pydantic>=2.14.4,<3",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "pytest==9.2.0",
-  "ruff==0.15.14",
-  "ty==1.5.0",
+  "pytest>=9.2.0,<10",
+  "ruff>=0.15.14,<0.16",
+  "ty>=1.5.0,<2",
 ]
 
 [tool.uv]

@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+import warnings
 import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -196,6 +197,133 @@ class MetricsTests(unittest.TestCase):
             c.save_wav(root / 'caller.wav', b'\x00\x20' * 2400)
             with self.assertRaisesRegex(ValueError, 'changed'):
                 c.load_callers(suite, root)
+
+
+class SavedScorecardTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.settings = {'model': 'eval', 'rubric': {}, 'instructions': 'Écoutez'}
+        record = run([spec(1)])
+        c.write_json(self.root / 'experiment.json', {
+            'configs': [{'version': 'baseline'}],
+            'suite': {'cases': [record['case']]},
+            'schedule': [{'config_index': 0, 'case_id': 'case', 'repeat': 0}],
+        })
+        self.path = self.root / 'config-0' / 'case-repeat-0'
+        self.path.mkdir(parents=True)
+        c.write_json(self.path / 'run.json', record)
+
+    def attempt(self, number, verdict='full_pass', **overrides):
+        folder = self.path / f'assessment-{number}'
+        folder.mkdir(exist_ok=True)
+        request = {**self.settings, 'schema': c.assessment_schema(), **overrides}
+        c.write_json(folder / 'request.json', request)
+        c.write_json(folder / 'result.json', {'turns': [grade(1, verdict)]})
+        return folder
+
+    def counts(self):
+        return c.saved_scorecards(self.root, **self.settings)['baseline']['language_all']
+
+    def test_unreadable_pair_with_and_without_an_older_grade(self):
+        for older in (False, True):
+            if older:
+                self.attempt(1, 'fail')
+            for name in ('request.json', 'result.json'):
+                for data in (None, b'{"truncated":', b'\xff'):
+                    with self.subTest(older=older, name=name, data=data):
+                        file = self.attempt(2) / name
+                        if data is None:
+                            file.unlink()
+                        else:
+                            file.write_bytes(data)
+                        with self.assertWarnsRegex(RuntimeWarning, f'assessment-2.*{name}'):
+                            counts = self.counts()
+                        self.assertEqual(counts['planned'], 1)
+                        self.assertEqual(counts['fail' if older else 'unknown'], 1)
+
+    def test_io_error_does_not_discard_an_earlier_grade(self):
+        self.attempt(1, 'fail')
+        file = self.attempt(2) / 'result.json'
+        file.unlink()
+        file.mkdir()
+        with self.assertWarnsRegex(RuntimeWarning, 'assessment-2.*result.json'):
+            self.assertEqual(self.counts()['fail'], 1)
+
+    def test_malformed_json_values_cannot_replace_a_valid_grade(self):
+        self.attempt(1, 'fail')
+        folder = self.attempt(2)
+        row = grade(1)
+        evidence = row['evidence']
+        invalid = {
+            'null': None, 'list': [], 'missing turns': {}, 'null turns': {'turns': None},
+            'null row': {'turns': [None]}, 'wrong turn': {'turns': [grade(2)]},
+        }
+        for key in ('input_valid', 'response_coverage', 'observed_language'):
+            invalid[f'missing {key}'] = {'turns': [{k: v for k, v in row.items() if k != key}]}
+        for key, value in [('input_valid', True), ('response_coverage', 'bad'), ('observed_language', ''),
+                           ('checks', None), ('quality', []), ('evidence', None), ('evidence', [None])]:
+            invalid[f'{key}={value}'] = {'turns': [{**row, key: value}]}
+        for key, value in [('rationale', None), ('heard_phrase', 3), ('start_s', False),
+                           ('end_s', 'later'), ('end_s', float('inf'))]:
+            items = [{**evidence[0], key: value}, *evidence[1:]]
+            invalid[f'{key}={value}'] = {'turns': [dict(row, evidence=items)]}
+        for fault, result in invalid.items():
+            with self.subTest(fault=fault):
+                c.write_json(folder / 'result.json', result)
+                with self.assertWarnsRegex(RuntimeWarning, 'assessment-2.*result.json'):
+                    self.assertEqual(self.counts()['fail'], 1)
+
+    def test_invalid_request_does_not_stop_the_search(self):
+        self.attempt(1, 'fail')
+        folder = self.attempt(2)
+        bad_model = {**self.settings, 'schema': c.assessment_schema(), 'model': []}
+        for request in (None, [], self.settings, bad_model):
+            with self.subTest(request=request):
+                c.write_json(folder / 'request.json', request)
+                with self.assertWarnsRegex(RuntimeWarning, 'assessment-2.*request.json'):
+                    self.assertEqual(self.counts()['fail'], 1)
+
+    def test_multiple_broken_attempts_warn_without_exposing_contents(self):
+        (self.attempt(1) / 'request.json').unlink()
+        (self.attempt(2) / 'result.json').write_text('private transcript', encoding='utf-8')
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter('always')
+            self.assertEqual(self.counts()['unknown'], 1)
+        self.assertEqual(len(seen), 2)
+        for warning, attempt in zip(seen, ('assessment-2', 'assessment-1'), strict=True):
+            self.assertIn(attempt, str(warning.message))
+            self.assertNotIn('private transcript', str(warning.message))
+            self.assertNotIn(self.settings['instructions'], str(warning.message))
+
+    def test_corrupt_run_or_schedule_still_fails(self):
+        for file in (self.path / 'run.json', self.root / 'experiment.json'):
+            with self.subTest(file=file.name):
+                original = file.read_bytes()
+                file.write_bytes(b'{')
+                with self.assertRaises(json.JSONDecodeError):
+                    self.counts()
+                file.write_bytes(original)
+
+    def test_newest_matching_grade_wins_without_reading_unrelated_results(self):
+        self.attempt(1, 'fail')
+        self.attempt(2, 'partial_pass')
+        self.attempt(3, model='other')
+        self.attempt(4, rubric={'version': 1})
+        self.attempt(5, instructions='Different')
+        self.attempt(6, schema={**c.assessment_schema(), 'additionalProperties': 0})
+        (self.attempt(7, model='other') / 'result.json').unlink()
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            self.assertEqual(self.counts()['partial_pass'], 1)
+
+    def test_valid_uncertainty_takes_precedence_over_an_older_pass(self):
+        self.attempt(1)
+        folder = self.attempt(2)
+        row = dict(grade(1), response_coverage='uncertain')
+        c.write_json(folder / 'result.json', {'turns': [row]})
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            self.assertEqual(self.counts()['unknown'], 1)
 
 
 class PersistenceTests(unittest.TestCase):

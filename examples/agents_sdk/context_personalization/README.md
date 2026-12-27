@@ -8,13 +8,13 @@ From the repository root, use [uv](https://docs.astral.sh/uv/) with Python 3.14.
 
 ```bash
 cd examples/agents_sdk/context_personalization
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_concierge.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_concierge.py -v
 ```
 
 To run [the demo](concierge.py) live, set `OPENAI_API_KEY` in your shell. Running with `--live` sends synthetic travel requests to `gpt-6.1-terra` and incurs API charges for three model runs. The demo makes no bookings and keeps preferences in process memory only.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python concierge.py --live
+uv run --no-env-file --python 3.14 --locked python concierge.py --live
 ```
 
 Expect these results. The demo exits with an error if a suggestion differs.

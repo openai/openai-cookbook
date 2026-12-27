@@ -19,7 +19,9 @@ The focus is spoken language, pronunciation, dialect and delivery. For evaluatio
 
 ## Code
 
-The [Audio Understanding example](https://developers.openai.com/cookbook/examples/audio/audio_understanding_voice_tuning) puts this process into practice with runnable examples for conversation evaluation, voice design and pronunciation correction. You can check the saved results offline. Generating and evaluating new audio requires API access. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#quick-start) explains installation, model access and credentials.
+The [Audio Understanding example](https://developers.openai.com/cookbook/examples/audio/audio_understanding_voice_tuning) puts this process into practice with runnable examples for conversation evaluation, voice design and pronunciation correction.
+
+You can listen in this guide or [open the three recorded examples offline](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#quick-start) without an API key. The optional [Vite player](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#run-the-local-listening-app) brings the Hindi and Arabic comparisons together without Python. To generate and evaluate new audio, follow the [live trial setup](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#run-one-live-trial).
 
 ## The audio evaluation loop
 

@@ -11,7 +11,8 @@
       "gpt-6-luna"
     ],
     "dependencies": [
-      "examples/agent_optimization/requirements.txt"
+      "examples/agent_optimization/pyproject.toml",
+      "examples/agent_optimization/uv.lock"
     ],
     "tests": [
       "examples/agent_optimization/test_support.py"
@@ -138,7 +139,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/agents_api/migrate-from-claude-managed-agents/requirements.txt"
+      "examples/agents_api/migrate-from-claude-managed-agents/pyproject.toml",
+      "examples/agents_api/migrate-from-claude-managed-agents/uv.lock"
     ],
     "tests": [
       "examples/agents_api/migrate-from-claude-managed-agents/test_orders.py"
@@ -342,11 +344,13 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/agents_sdk/agent_improvement/requirements.txt",
+      "examples/agents_sdk/agent_improvement/pyproject.toml",
+      "examples/agents_sdk/agent_improvement/uv.lock",
       "examples/agents_sdk/agent_improvement/package.json",
       "examples/agents_sdk/agent_improvement/package-lock.json"
     ],
     "tests": [
+      "examples/agents_sdk/agent_improvement/test_audit.py",
       "examples/agents_sdk/agent_improvement/test_loop.py",
       "examples/agents_sdk/test_agent_improvement_workspace.py"
     ]
@@ -362,7 +366,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/agents_sdk/evidence_review/requirements.txt"
+      "examples/agents_sdk/evidence_review/pyproject.toml",
+      "examples/agents_sdk/evidence_review/uv.lock"
     ],
     "tests": [
       "examples/agents_sdk/evidence_review/test_evidence_review.py"
@@ -379,7 +384,8 @@
       "gpt-6.1-terra"
     ],
     "dependencies": [
-      "examples/agents_sdk/context_personalization/requirements.txt"
+      "examples/agents_sdk/context_personalization/pyproject.toml",
+      "examples/agents_sdk/context_personalization/uv.lock"
     ],
     "tests": [
       "examples/agents_sdk/context_personalization/test_concierge.py"
@@ -396,7 +402,8 @@
       "gpt-6-luna"
     ],
     "dependencies": [
-      "examples/agents_sdk/migrate-from-claude-agent-sdk/requirements.txt"
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/pyproject.toml",
+      "examples/agents_sdk/migrate-from-claude-agent-sdk/uv.lock"
     ],
     "tests": [
       "examples/agents_sdk/migrate-from-claude-agent-sdk/test_flight_migration.py"
@@ -413,7 +420,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/agents_sdk/sandboxed-code-migration/requirements.txt"
+      "examples/agents_sdk/sandboxed-code-migration/pyproject.toml",
+      "examples/agents_sdk/sandboxed-code-migration/uv.lock"
     ],
     "tests": [
       "examples/agents_sdk/sandboxed-code-migration/tests/test_migration_fixture.py",
@@ -431,7 +439,8 @@
       "gpt-6-luna"
     ],
     "dependencies": [
-      "examples/agents_sdk/security_scanners/requirements.txt"
+      "examples/agents_sdk/security_scanners/pyproject.toml",
+      "examples/agents_sdk/security_scanners/uv.lock"
     ],
     "tests": [
       "examples/agents_sdk/security_scanners/test_review.py"
@@ -448,10 +457,29 @@
       "gpt-6.1-terra"
     ],
     "dependencies": [
-      "examples/agents_sdk/session_memory/requirements.txt"
+      "examples/agents_sdk/session_memory/pyproject.toml",
+      "examples/agents_sdk/session_memory/uv.lock"
     ],
     "tests": [
       "examples/agents_sdk/session_memory/test_session_memory.py"
+    ]
+  },
+  {
+    "entry": "examples/agents_sdk/tool_recovery/README.md",
+    "owner": "@saptob-oai-7777",
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
+    "source": "examples/agents_sdk/tool_recovery/order_search.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/tool_recovery/pyproject.toml",
+      "examples/agents_sdk/tool_recovery/uv.lock"
+    ],
+    "tests": [
+      "examples/agents_sdk/tool_recovery/test_order_search.py"
     ]
   },
   {
@@ -484,7 +512,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/audio/audio_understanding_voice_tuning/requirements.txt"
+      "examples/audio/audio_understanding_voice_tuning/pyproject.toml",
+      "examples/audio/audio_understanding_voice_tuning/uv.lock"
     ],
     "tests": [
       "examples/audio/audio_understanding_voice_tuning/tests/test_cli.py",
@@ -509,9 +538,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/audio/diarization/sample/requirements.txt",
-      "examples/audio/diarization/sample/requirements-eval.txt",
-      "examples/audio/diarization/sample/requirements-tools.txt"
+      "examples/audio/diarization/sample/pyproject.toml",
+      "examples/audio/diarization/sample/uv.lock"
     ],
     "tests": [
       "examples/audio/diarization/sample/test_sample.py",
@@ -529,7 +557,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/audio/speaker_aware_meeting_intelligence/sample/requirements.txt"
+      "examples/audio/speaker_aware_meeting_intelligence/sample/pyproject.toml",
+      "examples/audio/speaker_aware_meeting_intelligence/sample/uv.lock"
     ],
     "tests": [
       "examples/audio/speaker_aware_meeting_intelligence/sample/test_brief.py"
@@ -604,8 +633,8 @@
       "gpt-6.2-sol"
     ],
     "dependencies": [
-      "examples/audio/sop_voice_workflows/requirements.txt",
-      "examples/audio/sop_voice_workflows/requirements-dev.txt"
+      "examples/audio/sop_voice_workflows/pyproject.toml",
+      "examples/audio/sop_voice_workflows/uv.lock"
     ],
     "tests": [
       "examples/audio/sop_voice_workflows/delivery/test_consent.py",
@@ -630,7 +659,8 @@
       "gpt-live-transcribe"
     ],
     "dependencies": [
-      "examples/audio/transcription_migration/requirements.txt"
+      "examples/audio/transcription_migration/pyproject.toml",
+      "examples/audio/transcription_migration/uv.lock"
     ],
     "tests": [
       "examples/audio/transcription_migration/test_transcribe.py"
@@ -647,11 +677,15 @@
     "dependencies": [
       "examples/chatgpt/daily_usage_limits/package.json",
       "examples/chatgpt/daily_usage_limits/package-lock.json",
+      "examples/chatgpt/daily_usage_limits/release-explorer/package.json",
+      "examples/chatgpt/daily_usage_limits/release-explorer/package-lock.json",
+      "examples/chatgpt/daily_usage_limits/scripts/package.json",
+      "examples/chatgpt/daily_usage_limits/scripts/package-lock.json",
       "examples/chatgpt/daily_usage_limits/aws/package.json",
       "examples/chatgpt/daily_usage_limits/aws/package-lock.json"
     ],
     "tests": [
-      "examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py",
+      "examples/chatgpt/daily_usage_limits/scripts/package-starter.test.ts",
       "examples/chatgpt/daily_usage_limits/test/admin-api.test.mjs",
       "examples/chatgpt/daily_usage_limits/test/aws-control.test.mjs",
       "examples/chatgpt/daily_usage_limits/test/aws-handler.test.mjs",
@@ -670,7 +704,7 @@
       "examples/chatgpt/daily_usage_limits/test/local.test.mjs",
       "examples/chatgpt/daily_usage_limits/test/native-units.test.mjs",
       "examples/chatgpt/daily_usage_limits/test/package.test.mjs",
-      "examples/chatgpt/daily_usage_limits/test/release-explorer.test.mjs",
+      "examples/chatgpt/daily_usage_limits/release-explorer/test/release-explorer.test.ts",
       "examples/chatgpt/daily_usage_limits/test/renewal.test.mjs",
       "examples/chatgpt/daily_usage_limits/test/selection.test.mjs"
     ]
@@ -772,7 +806,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/codex/prompting/requirements.txt"
+      "examples/codex/prompting/pyproject.toml",
+      "examples/codex/prompting/uv.lock"
     ],
     "tests": [
       "examples/codex/prompting/test_prompting.py"
@@ -787,7 +822,8 @@
     "source": "examples/completions_usage_api/report.py",
     "models": null,
     "dependencies": [
-      "examples/completions_usage_api/requirements.txt"
+      "examples/completions_usage_api/pyproject.toml",
+      "examples/completions_usage_api/uv.lock"
     ],
     "tests": [
       "examples/completions_usage_api/tests/test_completions_usage_api.py"
@@ -819,7 +855,8 @@
       "gpt-6-luna"
     ],
     "dependencies": [
-      "examples/decisions/product_content_review/requirements.txt"
+      "examples/decisions/product_content_review/pyproject.toml",
+      "examples/decisions/product_content_review/uv.lock"
     ],
     "tests": [
       "examples/decisions/product_content_review/test_product_content_review.py"
@@ -836,14 +873,16 @@
       "gpt-6-luna"
     ],
     "dependencies": [
-      "examples/partners/schemaflow_design_guide/requirements.txt",
+      "examples/partners/schemaflow_design_guide/pyproject.toml",
+      "examples/partners/schemaflow_design_guide/uv.lock",
+      "examples/partners/schemaflow_design_guide/package.json",
       "examples/agents_sdk/agent_improvement/package.json",
       "examples/agents_sdk/agent_improvement/package-lock.json"
     ],
     "tests": [
       "examples/partners/schemaflow_design_guide/test_schemaflow.py",
       "examples/partners/schemaflow_design_guide/check_postgres.sh",
-      "examples/partners/schemaflow_design_guide/check_fields.sh"
+      "examples/partners/schemaflow_design_guide/check_fields.ts"
     ]
   },
   {
@@ -876,7 +915,8 @@
       "gpt-6.1-terra"
     ],
     "dependencies": [
-      "examples/evals/imagegen_evals/requirements.txt"
+      "examples/evals/imagegen_evals/pyproject.toml",
+      "examples/evals/imagegen_evals/uv.lock"
     ],
     "tests": [
       "examples/evals/imagegen_evals/test_image_evals.py"
@@ -922,7 +962,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/prompting/personalities/requirements.txt"
+      "examples/prompting/personalities/pyproject.toml",
+      "examples/prompting/personalities/uv.lock"
     ],
     "tests": [
       "examples/prompting/personalities/test_compare.py"
@@ -941,8 +982,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/gpt_live_guardrails/requirements.txt",
-      "examples/gpt_live_guardrails/requirements-mic.txt"
+      "examples/gpt_live_guardrails/pyproject.toml",
+      "examples/gpt_live_guardrails/uv.lock"
     ],
     "tests": [
       "examples/gpt_live_guardrails/test_cli.py",
@@ -962,7 +1003,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/multimodal/floorplan/requirements.txt"
+      "examples/multimodal/floorplan/pyproject.toml",
+      "examples/multimodal/floorplan/uv.lock"
     ],
     "tests": [
       "examples/multimodal/floorplan/test_evaluate.py"
@@ -979,7 +1021,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/multimodal/document_understanding/requirements.txt"
+      "examples/multimodal/document_understanding/pyproject.toml",
+      "examples/multimodal/document_understanding/uv.lock"
     ],
     "tests": [
       "examples/multimodal/document_understanding/test_documents.py"
@@ -996,7 +1039,8 @@
       "gpt-image-2.6-flare"
     ],
     "dependencies": [
-      "examples/multimodal/transparent_assets/requirements.txt"
+      "examples/multimodal/transparent_assets/pyproject.toml",
+      "examples/multimodal/transparent_assets/uv.lock"
     ],
     "tests": [
       "examples/multimodal/transparent_assets/test_assets.py"
@@ -1011,7 +1055,8 @@
     "source": "examples/harmony_response_format/weather.py",
     "models": [],
     "dependencies": [
-      "examples/harmony_response_format/requirements.txt"
+      "examples/harmony_response_format/pyproject.toml",
+      "examples/harmony_response_format/uv.lock"
     ],
     "tests": [
       "examples/harmony_response_format/test_weather.py"
@@ -1028,7 +1073,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/responses/run_budget/requirements.txt"
+      "examples/responses/run_budget/pyproject.toml",
+      "examples/responses/run_budget/uv.lock"
     ],
     "tests": [
       "examples/responses/run_budget/test_controller.py"
@@ -1045,7 +1091,8 @@
       "gpt-6-luna"
     ],
     "dependencies": [
-      "examples/partners/harness_aware_plugin_evals/requirements.txt"
+      "examples/partners/harness_aware_plugin_evals/pyproject.toml",
+      "examples/partners/harness_aware_plugin_evals/uv.lock"
     ],
     "tests": [
       "examples/partners/harness_aware_plugin_evals/tests/test_grading.py",
@@ -1063,7 +1110,8 @@
       "gpt-6-luna"
     ],
     "dependencies": [
-      "examples/partners/temporal_agents_with_knowledge_graphs/requirements.txt"
+      "examples/partners/temporal_agents_with_knowledge_graphs/pyproject.toml",
+      "examples/partners/temporal_agents_with_knowledge_graphs/uv.lock"
     ],
     "tests": [
       "examples/partners/temporal_agents_with_knowledge_graphs/test_temporal_agents.py"
@@ -1080,7 +1128,8 @@
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/csv_insights_skill/requirements.txt"
+      "examples/csv_insights_skill/pyproject.toml",
+      "examples/csv_insights_skill/uv.lock"
     ],
     "tests": [
       "examples/test_skills_in_api.py"
@@ -1097,7 +1146,8 @@
       "text-embedding-3-small"
     ],
     "dependencies": [
-      "examples/partners/macro_evals_for_agentic_systems/requirements.txt"
+      "examples/partners/macro_evals_for_agentic_systems/pyproject.toml",
+      "examples/partners/macro_evals_for_agentic_systems/uv.lock"
     ],
     "tests": [
       "examples/partners/macro_evals_for_agentic_systems/test_macro.py"
@@ -1157,7 +1207,8 @@
       "openai.gpt-5.6-sol"
     ],
     "dependencies": [
-      "examples/partners/AWS/prior_authorization_agentcore/requirements.txt"
+      "examples/partners/AWS/prior_authorization_agentcore/pyproject.toml",
+      "examples/partners/AWS/prior_authorization_agentcore/uv.lock"
     ],
     "tests": [
       "examples/partners/AWS/test_prior_authorization.py"
@@ -1174,7 +1225,8 @@
       "openai.gpt-5.6-sol"
     ],
     "dependencies": [
-      "examples/partners/AWS/aml-requirements.txt"
+      "examples/partners/AWS/pyproject.toml",
+      "examples/partners/AWS/uv.lock"
     ],
     "tests": [
       "examples/partners/AWS/test_aml_review.py"
@@ -1227,7 +1279,8 @@
       "text-embedding-3-small"
     ],
     "dependencies": [
-      "examples/vector_databases/oracle_db/research-requirements.txt"
+      "examples/vector_databases/oracle_db/pyproject.toml",
+      "examples/vector_databases/oracle_db/uv.lock"
     ],
     "tests": [
       "examples/vector_databases/oracle_db/test_research_memory.py"
@@ -1244,7 +1297,8 @@
       "openai.gpt-5.4"
     ],
     "dependencies": [
-      "examples/partners/AWS/bedrock-requirements.txt"
+      "examples/partners/AWS/pyproject.toml",
+      "examples/partners/AWS/uv.lock"
     ],
     "tests": [
       "examples/partners/AWS/test_bedrock_responses.py",
@@ -1262,7 +1316,8 @@
       "gpt-5.4"
     ],
     "dependencies": [
-      "examples/agents_sdk/computer_use_with_daytona/requirements.txt"
+      "examples/agents_sdk/computer_use_with_daytona/pyproject.toml",
+      "examples/agents_sdk/computer_use_with_daytona/uv.lock"
     ],
     "tests": [
       "examples/agents_sdk/computer_use_with_daytona/test_register.py"
@@ -1296,7 +1351,8 @@
       "gpt-oss-20b"
     ],
     "dependencies": [
-      "examples/gpt-oss/training-requirements.txt"
+      "examples/gpt-oss/pyproject.toml",
+      "examples/gpt-oss/uv.lock"
     ],
     "tests": [
       "examples/gpt-oss/test_examples.py"

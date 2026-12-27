@@ -2,7 +2,7 @@
 
 A transcript can spell *Lakshmi* correctly while the speaker pronounces the last syllable like “my.” To test a fix, keep the sentence and voice fixed, change one pronunciation instruction, and listen to the two readings in a random order.
 
-Start with three recorded examples. Then run a short live trial or use the same method to compare prompts over a conversation. The [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md) contains the recordings, prompts, grading rules and tests.
+Listen to the Hindi, Spanish and Arabic recordings below without an API key. You can also [open the HTML files offline](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#quick-start) or [run the local Vite player](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#run-the-local-listening-app) to switch between Hindi and Arabic in one window.
 
 ## Check the saved results
 
@@ -13,7 +13,7 @@ cd examples/audio/audio_understanding_voice_tuning
 python voice_tuning.py
 ```
 
-The command checks the recording hashes and saved evidence, then prints the original model judgments. Listen before you look at the scores. Try to identify a word, a timestamp and the change you hear.
+The command checks the recording hashes and saved evidence, then prints the original model judgments in the terminal. Use the players below to listen. Try to identify a word, a timestamp and the change you hear before checking the scores.
 
 ### Hindi pronunciation
 
@@ -57,11 +57,10 @@ The offline command also prints a **separate short test** of two assistant recor
 
 ## Try one live pronunciation change
 
-Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to install the Live client in a Python virtual environment. Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-live-1.2` for speech and `gpt-6.3-astra` for audio evaluation. The live command incurs API usage. It uses the stock voice `nira` and a single mention of *Lakshmi* in a short Hindi sentence. It generates at most two recordings.
+Run the next command from `examples/audio/audio_understanding_voice_tuning`. [uv](https://docs.astral.sh/uv/getting-started/installation/) installs the Live client in a Python virtual environment. Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-live-1.2` for speech and `gpt-6.3-astra` for audio evaluation. The live command incurs API usage. It uses the stock voice `nira` and a single mention of *Lakshmi* in a short Hindi sentence. It generates at most two recordings. Choose a new output directory for each run.
 
 ```sh
-uv pip install -r requirements.txt
-python voice_tuning.py --live --output local-runs/hindi-01
+uv run --locked python voice_tuning.py --live --output local-runs/hindi-01
 ```
 
 Open `local-runs/hindi-01/before.wav`. The example asks for a transcript without showing the expected sentence to the transcriber. It checks the surrounding words locally, then asks for pronunciation evidence against the reference.
@@ -78,7 +77,7 @@ Keep local audio, transcripts and prompts private. Use only recordings you have 
 
 A shopping assistant might pronounce every word well but answer in the wrong language after a product lookup. Turn that failure into a test with an expected language, an expected fact and an explicit switch point. The bundled English and Arabic scripts use fixed product facts so a change in the backend cannot explain a difference between two replies.
 
-Preview a comparison offline from the example directory. The following plan holds the stock voice fixed and varies only the behavioral prompt.
+From `examples/audio/audio_understanding_voice_tuning`, start `python` and paste the following code to preview a comparison offline. The plan holds the stock voice fixed and varies only the behavioral prompt.
 
 ```python
 from experiments import conversation_suite, matrix

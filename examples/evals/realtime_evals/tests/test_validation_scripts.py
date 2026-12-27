@@ -10,7 +10,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from run_harness.run_realtime_evals import compute_summary
+from run_harness.run_realtime_evals import compute_summary, load_simulation
 from shared.result_types import (
     EvalErrorInfo,
     ExpectedToolCall,
@@ -75,6 +75,73 @@ def run_index(tmp_path: Path) -> Path:
 
 def test_validate_input_accepts_valid_run_bundle(run_index: Path) -> None:
     validate_input("run", run_index)
+
+
+def test_grader_ids_can_repeat_across_simulations(run_index: Path) -> None:
+    path = run_index.with_name("sim_demo.json")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    case["simulation_id"] = "other"
+    case["graders"] = {"trace_level": case["graders"]["turn_level"]}
+    path.with_name("other.json").write_text(json.dumps(case), encoding="utf-8")
+    with run_index.open("a", encoding="utf-8") as index:
+        index.write("other,other.json\n")
+
+    validate_input("run", run_index)
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ("turn_level", "turn_level"),
+        ("trace_level", "trace_level"),
+        ("turn_level", "trace_level"),
+    ],
+)
+def test_reject_duplicate_grader_ids(run_index: Path, first: str, second: str) -> None:
+    path = run_index.with_name("sim_demo.json")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    graders = case["graders"]
+    grader_id = graders[first][0]["id"]
+    graders[second].append({"id": grader_id, "criteria": "Check accuracy."})
+    path.write_text(json.dumps(case), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Duplicate grader ID") as error:
+        validate_input("run", run_index)
+    message = str(error.value)
+    assert str(path) in message and grader_id in message
+    assert f"graders.{first}[1]" in message
+    assert f"graders.{second}[2]" in message
+
+
+@pytest.mark.parametrize(
+    "level,grader,default_id",
+    [
+        ("turn_level", {}, "turn_grader"),
+        ("trace_level", {"type": "  "}, "trace_grader"),
+        ("turn_level", {"type": " tool_call "}, "tool_call"),
+        ("turn_level", {"type": "tool_call_args"}, "tool_call_args"),
+    ],
+)
+def test_runner_checks_default_grader_ids(
+    tmp_path: Path, level: str, grader: dict, default_id: str
+) -> None:
+    path = tmp_path / "case.json"
+    graders = {"turn_level": [{"id": default_id}], "trace_level": []}
+    graders[level].append(grader)
+    path.write_text(json.dumps({"graders": graders}), encoding="utf-8")
+    with pytest.raises(ValueError, match=f"Duplicate grader ID.*{default_id}"):
+        load_simulation(path)
+
+
+def test_only_the_runner_supplies_missing_grader_ids(run_index: Path) -> None:
+    path = run_index.with_name("sim_demo.json")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    del case["graders"]["turn_level"][0]["id"]
+    path.write_text(json.dumps(case), encoding="utf-8")
+    simulation = load_simulation(path)
+    assert simulation["graders"]["turn_level"][0]["id"] == "turn_grader"
+    with pytest.raises(ValueError, match="id.*non-empty string"):
+        validate_input("run", run_index)
 
 
 @pytest.mark.parametrize("harness", ["crawl", "walk", "run"])

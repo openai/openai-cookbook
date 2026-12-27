@@ -16,17 +16,17 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fastify/formbody": "9.0.2",
-    "@fastify/websocket": "11.3.8",
-    "fastify": "5.12.10",
-    "openai": "7.82.1",
-    "ws": "8.23.4"
+    "@fastify/formbody": "^9.0.2",
+    "@fastify/websocket": "^11.3.8",
+    "fastify": "^5.12.10",
+    "openai": "^7.82.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.12",
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^26",
     "@types/ws": "^8",
-    "typescript": "7.1.2",
-    "vitest": "5.1.2"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

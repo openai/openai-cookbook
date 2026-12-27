@@ -2,13 +2,13 @@
 
 The tests cover 32 combinations of policy, interval, cohort, and unit and complete release sequences in native credits and US dollars. They use fictional data, simulated API responses, and injected AWS or credential transports. They make zero requests to ChatGPT workspaces or AWS services.
 
-The repository's **Validate usage-budget example** workflow checks Windows, macOS, and Linux with Node.js 24. It runs the tests and both unit demonstrations from both the source and the extracted starter download, verifies that the download matches the source, and builds the AWS package. Windows runs the portable checks and verifies that unsupported private-storage operations stop before writing; macOS and Linux also run the local journal and scheduler-script tests.
+The **Validate usage-budget example** workflow verifies the starter ZIP on Windows, macOS, and Linux with Node.js 26. It uses Node.js 24 to run the controller tests and both demonstrations from the source and the extracted starter, then builds the AWS package. Windows checks that unsupported private-storage operations stop before writing. macOS and Linux also run the local journal and scheduler-script tests.
 
 Run these commands from the extracted starter folder, or from `examples/chatgpt/daily_usage_limits` in the full repository:
 
 | Check | Reproduce it | What it establishes |
 | --- | --- | --- |
-| Complete automated suite | `npm test` | Policy arithmetic, native credit/USD handling, cadence and period guards, ID/email/group selection, cohort review, API parsing, durable state, retries, recovery, and restore behavior against test inputs. |
+| Controller and AWS tests | `npm test` | Policy arithmetic, native credit/USD handling, cadence and period guards, ID/email/group selection, cohort review, API parsing, durable state, retries, recovery, and restore behavior against test inputs. |
 | Credit demonstration | `node src/demo.mjs --unit credit` | Three fictional members with a 2,000-credit monthly target and 500-credit weekly releases: preview, partial success, reconciliation, the next slot, manual-edit conflict, and exact restoration. This simulation keeps its state in memory. |
 | Dollar demonstration | `node src/demo.mjs --unit usd` | The same lifecycle with a separate $200.00 monthly example and $50.00 weekly releases. Native USD tests also cover fractional usage, cent precision, all three policies, renewal, queued retries, and exact restoration. |
 | AWS runtime tests | `node --test test/aws*.test.mjs` | Connection checks, queued work, control-part integrity, progress records, lease fencing, same-stack renewal, and the shared controller work with injected service responses. |
@@ -21,7 +21,20 @@ Run these commands from the extracted starter folder, or from `examples/chatgpt/
 
 After packaging, test the extracted ZIP as well as the source directory. Verify the shared-module and AWS SDK imports, then run the handler probe with injected dependencies. Record the Node.js version and source revision with the result.
 
-The SVG assets have valid XML. The interactive illustration has linked form labels and unique element IDs. Its tests check whole-credit and cent arithmetic, invalid inputs, and independent plans in the Credits, US dollars, and Both views. All illustration assets are bundled for offline use. Local Markdown links and anchors were checked.
+## Verify the browser calculator
+
+You can open `assets/release-explorer.html` offline in a browser. To check the TypeScript sources, use Node.js 26 and Google Chrome. You can also set `CHROME_PATH` to a local Chromium executable. The Linux workflow runs these checks from the extracted starter.
+
+```bash
+cd release-explorer
+npm ci
+npm run typecheck
+npm test
+```
+
+The tests compare a fresh Vite build with the offline HTML and exercise both the local server and the standalone page. They check whole credits, cents, invalid inputs, keyboard navigation and the two independent plans in **Both examples**.
+
+After editing `index.html` or the TypeScript sources, run `npm run build` in `release-explorer` to update `../assets/release-explorer.html`. Run `npm test` again, then return to the starter folder with `cd ..` before rebuilding the ZIP.
 
 ## Verify the starter download
 
@@ -37,14 +50,17 @@ Extract that ZIP into a fresh directory. From the extracted starter's top-level 
 
 Use the workflow results for the source revision you plan to deploy. The portable demonstration runs on Windows, macOS, and Linux. Live local storage and scheduling use macOS or Linux; the AWS runtime uses Lambda and DynamoDB.
 
-When updating the example, rebuild the download after editing included files, then check that it matches the current source:
+### Rebuild the starter ZIP
+
+The packaging tools stay in the repository. From `examples/chatgpt/daily_usage_limits`, use Node.js 26 to rebuild and verify the download after editing an included file.
 
 ```bash
-uv run --no-env-file --python 3.12 scripts/package_starter.py
-uv run --no-env-file --python 3.12 scripts/package_starter.py --check
+npm ci --prefix scripts
+npm run package --prefix scripts
+npm run verify --prefix scripts
 ```
 
-Run these packaging commands from `examples/chatgpt/daily_usage_limits` in the repository. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to run the packaging scripts with Python 3.12. The browser example requires a browser, and the downloaded controller requires Node.js.
+To check an existing ZIP without modifying it, skip the `package` command. The `verify` command type-checks the packaging code, runs its tests, and compares a fresh build with the ZIP byte for byte.
 
 ## Complete live acceptance for the chosen path
 

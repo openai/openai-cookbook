@@ -4,10 +4,10 @@ version = "0.1.0"
 description = "Synthetic agentic-commerce Cookbook using the OpenAI Agents SDK and AgentCore Payments"
 requires-python = ">=3.11,<3.14"
 dependencies = [
-  "botocore[crt]>=1.40.0",
+  "botocore[crt]>=1.40.0,<2",
   "httpx>=0.28.0,<1",
   "openai[bedrock]>=2.46.0,<4",
-  "openai-agents>=0.18.2,<0.30",
+  "openai-agents>=0.18.2,<0.31",
   "pydantic>=2.13.0,<3",
 ]
 

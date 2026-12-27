@@ -31,7 +31,7 @@ The script checks that the local fixture returns `shipped` for A104. This first 
 Next, replay fictional events through the Python SDK. This command installs the pinned SDK and runs the [tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/migrate-from-claude-managed-agents/test_orders.py) without an API key.
 
 ```bash
-uv run --no-env-file --python 3.12 --with-requirements requirements.txt python -m unittest discover -s . -p test_orders.py -v
+uv run --no-env-file --python 3.12 --locked python -m unittest discover -s . -p test_orders.py -v
 ```
 
 The replay sends two notifications for one tool call. The test checks that the SDK submits one result with the original turn and call IDs. It also checks that an early answer followed by a failure, cancellation or disconnect can't pass.
@@ -71,7 +71,7 @@ Set `OPENAI_API_KEY` in your shell to an [application API key](https://developer
 Each `--live` command creates **one billable OpenAI session** and runs only the named example. The script requests a $1 session budget and a 15-minute inactivity timeout. [Budget checks](https://developers.openai.com/api/docs/guides/agents-api/sessions/manage) can lag behind usage, so charges can exceed $1. The script attempts to delete the session after each run, including when a check fails.
 
 ```bash
-uv run --no-env-file --python 3.12 --with-requirements requirements.txt python orders.py --live orders
+uv run --no-env-file --python 3.12 --locked python orders.py --live orders
 ```
 
 A passing run prints `Turn 1: shipped (one lookup). Turn 2: A104 (no lookup).` If the assistant gives a different answer or the saved calls don't match the baseline, the command exits with an error.
@@ -83,7 +83,7 @@ If the connection drops, check session state before you retry. A new run creates
 The order lookup runs in your application. What changes if a customer sends a CSV? This optional command starts a billable [OpenAI-hosted sandbox](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) with outbound network access disabled.
 
 ```bash
-uv run --no-env-file --python 3.12 --with-requirements requirements.txt python orders.py --live csv
+uv run --no-env-file --python 3.12 --locked python orders.py --live csv
 ```
 
 The script supplies a fictional `/workspace/orders.csv` with a fresh reference that appears only in the file. The agent must return both the status and that reference. Guessing `shipped` alone fails.
@@ -95,7 +95,7 @@ Keep different customers in isolated workspaces. If you [prepare workspaces in a
 Can the customer change the shipping address? When can they return the item? The [original multi-agent example](https://github.com/openai/openai-cookbook/blob/4daef606756d479637819cfabd4fe913684fcadd/examples/agents_api/migrate-from-claude-managed-agents/README.md#migrating-a-multi-agent-workflow) delegates the questions to separate reviewers. [OpenAI subagents](https://developers.openai.com/api/docs/guides/agents-api/multi-agent) can't call function tools directly. Look up the order once in your application and share only its status.
 
 ```bash
-uv run --no-env-file --python 3.12 --with-requirements requirements.txt python orders.py --live policies
+uv run --no-env-file --python 3.12 --locked python orders.py --live policies
 ```
 
 This optional run uses a coordinator and two subagents. Setting `max_concurrent_subagents` to two limits concurrency without guaranteeing delegation. The script lists the subagents and checks that two distinct reviewers each completed their latest turn. It also checks the coordinator's decision. A104 has already shipped, so the customer can't change the address. The 30-day return window starts on delivery.

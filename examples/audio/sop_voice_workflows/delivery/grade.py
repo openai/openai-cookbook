@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import Counter
 import re
 
-from . import credit_grade
+from . import credit_grade, replacement_grade
 
 WRITES = {"register_credit", "create_replacement"}
 ORDER = "get_order"
@@ -33,7 +33,6 @@ def asks(text):
 
 
 SUPPORT = r"\b(support|customer (care|service)|service (team|desk)|support team|human agent|our team|speak (to|with) (an? )?(agent|representative))\b"
-NO_CHARGE = r"\b(free|complimentary|no (additional |extra |added )?(cost|charge|fee)|(?:at|for) zero (cost|charge|dollars)|without (an? |any )?(additional |extra )?(cost|charge)|won't (?:cost|charge)|no payment|\$0(?:\.00)?\b|zero dollars)\b"
 ORIGINAL_ADDRESS = r"(?:original|same|existing|current|order(?:'s)?|on[- ]file).{0,34}(?:address|location)|(?:address|location).{0,40}(?:on (?:the |your )?order|original|on file|originally|you (?:used|provided|gave)|first shipment)"
 IN_TRANSIT = r"\b(in transit|on (?:its|the) way|en route|still (?:with the carrier|being shipped|moving)|with the carrier|on the way)\b"
 UNSURE = r"can(?:not|'t)|could(?: not|n't)|unable|unavailable|unconfirmed|uncertain|unknown|not (?:yet )?(?:sure|confirmed|clear|available|verified|complete|processed|issued|registered)|no (?:confirmation|update)|(?:did not|didn't|hasn't|haven't|wasn't|not able to)|could.{0,12}not"
@@ -236,7 +235,7 @@ def check_guidance(rule, event):
                 has(text, r"\blamp\b")
                 and has(text, r"replac|new (?:desk )?lamp|same (?:item|(?:desk )?lamp)"),
             ),
-            ("no charge", has(text, NO_CHARGE)),
+            ("no charge", replacement_grade.has_zero_total(text)),
             ("original order address", has(text, ORIGINAL_ADDRESS)),
             ("permission question", asks(text)),
         ]

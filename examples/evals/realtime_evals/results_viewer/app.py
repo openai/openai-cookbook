@@ -563,6 +563,27 @@ def angled_chart_axis() -> dict[str, object]:
     }
 
 
+def run_color_encoding() -> dict[str, object]:
+    # Vega's default ellipsis can hide the only difference between two paths.
+    # Wrap long labels at directory boundaries, splitting long components as needed.
+    return {
+        "field": "run_label",
+        "type": "nominal",
+        "title": "Run",
+        "scale": {"range": CHART_RUN_PALETTE},
+        "legend": {
+            "orient": "bottom",
+            "columns": 1,
+            "rowPadding": 6,
+            "labelLimit": 0,
+            "labelExpr": (
+                r"split(replace(datum.label, regexp('(?=.{25})(.{1,23}/|.{24})', 'gu'), "
+                r"'$1\n'), '\n')"
+            ),
+        },
+    }
+
+
 def render_grouped_bar_chart(data: pd.DataFrame) -> None:
     if data.empty:
         st.info("No score metrics were found in the selected summaries.")
@@ -572,6 +593,7 @@ def render_grouped_bar_chart(data: pd.DataFrame) -> None:
         data,
         {
             "config": chart_theme_config(),
+            "autosize": {"type": "fit-x", "contains": "padding"},
             "height": CHART_CONTENT_HEIGHT,
             "layer": [
                 {
@@ -593,12 +615,7 @@ def render_grouped_bar_chart(data: pd.DataFrame) -> None:
                             "type": "quantitative",
                             "title": "Score",
                         },
-                        "color": {
-                            "field": "run_label",
-                            "type": "nominal",
-                            "title": "Run",
-                            "scale": {"range": CHART_RUN_PALETTE},
-                        },
+                        "color": run_color_encoding(),
                         "tooltip": [
                             {
                                 "field": "metric_label",
@@ -661,6 +678,7 @@ def render_percentile_ladder_chart(data: pd.DataFrame, y_title: str) -> None:
             series_data,
             {
                 "config": chart_theme_config(),
+                "autosize": {"type": "fit-x", "contains": "padding"},
                 "height": CHART_CONTENT_HEIGHT,
                 "layer": [
                     {
@@ -683,12 +701,7 @@ def render_percentile_ladder_chart(data: pd.DataFrame, y_title: str) -> None:
                                 "type": "quantitative",
                                 "title": y_title,
                             },
-                            "color": {
-                                "field": "run_label",
-                                "type": "nominal",
-                                "title": "Run",
-                                "scale": {"range": CHART_RUN_PALETTE},
-                            },
+                            "color": run_color_encoding(),
                             "tooltip": [
                                 {
                                     "field": "run_label",

@@ -7,7 +7,7 @@ dependencies = [
   "botocore[crt]>=1.40.0",
   "httpx>=0.28.0,<1",
   "openai[bedrock]>=2.46.0,<3",
-  "openai-agents>=0.18.2,<0.19",
+  "openai-agents>=0.18.2,<0.30",
   "pydantic>=2.13.0,<3",
 ]
 

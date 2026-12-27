@@ -1,4 +1,3 @@
-import { Geist_Mono } from "next/font/google"
 import localFont from "next/font/local"
 
 import "./globals.css"
@@ -12,11 +11,6 @@ const openAISans = localFont({
   display: "swap",
 })
 
-const fontMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-})
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -26,11 +20,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn(
-        "font-sans antialiased",
-        fontMono.variable,
-        openAISans.variable
-      )}
+      className={cn("font-sans antialiased", openAISans.variable)}
     >
       <body className="font-sans antialiased">
         <ThemeProvider>

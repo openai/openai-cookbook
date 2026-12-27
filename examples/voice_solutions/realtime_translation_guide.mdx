@@ -469,12 +469,11 @@ For a two-person room, each participant translates the other participant's micro
 
 Browser-side translation is the simplest architecture: each listener creates translation sidecars for the remote speakers they want translated. For larger rooms in production, move the work into a LiveKit worker or server-side participant that subscribes to room audio, translates each source speaker once per target language, and republishes translated tracks back into the room.
 
-Run the complete demo:
+Use Node.js 26 and follow the [LiveKit demo setup](https://github.com/openai/openai-cookbook/tree/main/examples/voice_solutions/realtime_translation_guide/livekit-translation-demo#setup) to install dependencies, build the app, and configure your credentials. LiveKit and OpenAI usage charges may apply.
 
 ```bash
 cd examples/voice_solutions/realtime_translation_guide/livekit-translation-demo
-pnpm install
-pnpm dev
+npm start
 ```
 
 Use the same meeting code in two browser windows to join the same LiveKit room. Enable translation in one window, choose the language that listener wants to hear, and speak from the other window.

@@ -9,7 +9,7 @@ import {
   buildSessionUpdate,
   buildTranslationClientSecretRequest,
   normalizeTranslationLanguage,
-} from "../lib/realtime-translation-config.js"
+} from "../lib/realtime-translation-config.ts"
 
 describe("Realtime Translation config", () => {
   it("builds the client secret request shape", () => {
@@ -66,7 +66,25 @@ describe("Realtime Translation config", () => {
     })
   })
 
-  it("builds session.update without session.type", () => {
+  it("requires an API key and respects a server-supplied model", () => {
+    const options = {
+      language: "es",
+      inputTranscriptionEnabled: false,
+      noiseReductionEnabled: true,
+      model: "test-model",
+    }
+    assert.throws(
+      () => buildTranslationClientSecretRequest({ ...options, apiKey: "" }),
+      /OPENAI_API_KEY is required/
+    )
+    const request = buildTranslationClientSecretRequest({
+      ...options,
+      apiKey: "sk-test",
+    })
+    assert.equal(JSON.parse(request.init.body).session.model, options.model)
+  })
+
+  it("builds session.update without a model or session.type", () => {
     const update = buildSessionUpdate({
       language: "vi",
       inputTranscriptionEnabled: true,
@@ -93,6 +111,8 @@ describe("Realtime Translation config", () => {
 
   it("normalizes supported language codes", () => {
     assert.equal(normalizeTranslationLanguage("JA"), "ja")
+    assert.throws(() => normalizeTranslationLanguage(null), /required/)
+    assert.throws(() => normalizeTranslationLanguage("  "), /required/)
     assert.throws(() => normalizeTranslationLanguage("pt-br"), /Unsupported/)
     assert.throws(() => normalizeTranslationLanguage("<script>"), /Invalid/)
   })

@@ -3,15 +3,25 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
+  "engines": {
+    "node": "26.x"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.x",
+      "onFail": "error"
+    }
+  },
   "scripts": {
     "build": "next build",
     "dev": "next dev --turbopack",
-    "lint": "eslint --cache --cache-location .next/cache/eslint .",
+    "lint": "eslint --flag unstable_native_nodejs_ts_config --cache --cache-location .next/cache/eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "start": "next start",
-    "test": "node --test test/*.test.mjs",
+    "start": "next start --hostname 127.0.0.1",
+    "test": "node --test test/*.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
-    "verify": "pnpm test && pnpm lint && pnpm typecheck"
+    "verify": "npm test && npm run lint && npm run typecheck"
   },
   "dependencies": {
     "@next/env": "16.1.6",
@@ -32,7 +42,7 @@
     "@eslint/js": "^9.39.2",
     "@next/eslint-plugin-next": "16.1.6",
     "@tailwindcss/postcss": "^4.1.18",
-    "@types/node": "^25.1.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.3",
     "eslint": "^9.39.2",
@@ -42,7 +52,7 @@
     "prettier": "^3.8.1",
     "prettier-plugin-tailwindcss": "^0.7.2",
     "tailwindcss": "^4.1.18",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "typescript-eslint": "^8.76.0"
   },
   "packageManager": "pnpm@10.34.10",
@@ -52,6 +62,22 @@
     ],
     "onlyBuiltDependencies": [
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "typescript-eslint>typescript@<6.1.0": "-",
+      "@typescript-eslint/parser>typescript@<6.1.0": "-"
+    },
+    "packageExtensions": {
+      "typescript-eslint@8": {
+        "dependencies": {
+          "typescript": "npm:typescript@6.0.3"
+        }
+      },
+      "@typescript-eslint/parser@8": {
+        "dependencies": {
+          "typescript": "npm:typescript@6.0.3"
+        }
+      }
+    }
   }
 }

@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explore monthly budget releases</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #202123; background: #fff; --used: #a34731; --available: #0b7468; --later: #e6effa; --used-soft: #fbefea; --available-soft: #e9f5f1; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; padding: 28px 24px; }
+    main { max-width: 960px; margin: auto; }
+    h1, h2, p { margin-top: 0; }
+    h1 { font-size: clamp(1.4rem, 2.5vw, 1.75rem); font-weight: 600; line-height: 1.3; margin-bottom: 12px; letter-spacing: -.025em; }
+    p { line-height: 1.55; }
+    .intro { font-size: 1rem; max-width: 74ch; color: #505050; }
+    .eyebrow { font-size: .875rem; color: #626262; margin-bottom: 12px; }
+    .budget-input { display: grid; grid-template-columns: minmax(0, 1fr) 180px; column-gap: 24px; align-items: center; border-block: 1px solid #e3e3e3; padding: 16px 0; margin-bottom: 28px; }
+    .budget-input label { margin: 0; }
+    .unit-choice { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 24px; align-items: center; margin-bottom: 16px; }
+    .unit-choice label { margin: 0; }
+    .unit-choice .hint { margin: 5px 0 0; }
+    .comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+    .comparison-grid > section { min-width: 0; }
+    .comparison-grid > section + section { border-left: 1px solid #dedede; padding-left: 28px; }
+    .example-title { font-size: 1.15rem; margin: 10px 0 16px; }
+    .comparison-grid .grid, .comparison-grid .budget-input { grid-template-columns: 1fr; }
+    .comparison-grid .weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .comparison-grid .week:nth-child(2) { border-right: 0; }
+    .comparison-grid .week:nth-child(-n+2) { border-bottom: 1px solid #dedede; }
+    .week .number { overflow-wrap: anywhere; }
+    .week .number.long-amount { font-size: 1rem; white-space: nowrap; }
+    .budget-input { row-gap: 16px; }
+    .budget-input .hint { margin: 5px 0 0; }
+    .budget-input .error { grid-column: 1 / -1; margin: 8px 0 0; }
+    .allocation { font-size: .9rem; color: #626262; margin: 0 0 20px; }
+    .weeks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 24px; border-block: 1px solid #dedede; }
+    .week { min-width: 0; padding: 18px 16px; border-right: 1px solid #dedede; }
+    .week:last-child { border-right: 0; }
+    .week.problem { background: var(--used-soft); }
+    .week.problem .number { color: var(--used); }
+    .week h2 { font-size: 1rem; font-weight: 600; margin: 0 0 20px; }
+    .week .number { display: block; font-size: clamp(1.25rem, 3vw, 2rem); font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .week .label { display: block; font-size: .9rem; margin: 8px 0 18px; }
+    .track { background: #e7e7e7; height: 10px; overflow: hidden; }
+    .track .spent { background: var(--used); width: 100%; height: 100%; }
+    .question { font-size: 1rem; font-weight: 600; margin-bottom: 16px; }
+    button { border: 1px solid var(--available); border-radius: 6px; padding: 11px 16px; background: var(--available); color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
+    button.secondary { background: #fff; color: #202123; border-color: #8c8c8c; }
+    button:disabled { opacity: .45; cursor: default; }
+    :focus-visible { outline: 3px solid #2456a6; outline-offset: 3px; }
+    h1:focus { outline: none; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; margin-bottom: 20px; }
+    .panel { min-width: 0; border-top: 1px solid #dedede; padding-top: 20px; }
+    .panel h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: 18px; }
+    label { display: block; font-size: .95rem; font-weight: 500; margin: 20px 0 8px; }
+    select, input[type=number] { font: inherit; color: inherit; border: 1px solid #8c8c8c; border-radius: 5px; padding: 10px; background: #fff; width: 100%; min-height: 44px; }
+    input[type=range] { width: 100%; min-height: 32px; accent-color: var(--available); }
+    .hint { font-size: .875rem; color: #626262; margin: 10px 0 18px; }
+    .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #dedede; }
+    .figure { min-width: 0; padding: 16px 12px; }
+    .figure .number { display: block; font-size: clamp(1.35rem, 2.8vw, 2rem); line-height: 1.2; font-weight: 600; margin: 8px 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .figure .label { font-size: .85rem; }
+    .figure .number { color: var(--available); }
+    .figure.available { background: var(--available-soft); border-left: 1px solid #dedede; }
+    .meter { display: flex; height: 20px; overflow: hidden; background: var(--later); margin: 22px 0 10px; }
+    .used-color { background: var(--used); }.available-color { background: var(--available); }
+    .meter .used-color { box-shadow: inset -2px 0 #fff; }
+    .later-color { background: var(--later); border: 1px solid #7f9aba; }
+    .legend { display: flex; flex-wrap: wrap; gap: 13px; margin-bottom: 18px; font-size: .8rem; }
+    .dot { display: inline-block; width: 10px; height: 10px; margin-right: 5px; }
+    .equation { font-size: .95rem; font-weight: 600; margin-bottom: 12px; }
+    .callout { border-left: 3px solid var(--available); background: var(--available-soft); padding: 12px 16px; font-size: .95rem; }
+    .error { color: #a12323; font-weight: 500; }
+    details { margin: 20px 0; }
+    summary { font-weight: 500; cursor: pointer; padding: 10px 0; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #dedede; }
+    th { background: #eff4fb; font-weight: 500; }
+    .table-wrap { overflow-x: auto; }
+    .footer { font-size: .85rem; color: #626262; margin-top: 24px; padding-top: 16px; border-top: 1px solid #e3e3e3; }
+    a { color: var(--available); text-underline-offset: 3px; }
+    .footer a { display: inline-block; white-space: nowrap; min-height: 44px; padding-block: 12px; }
+    @media (max-width: 900px) { .comparison-grid { grid-template-columns: 1fr; } .comparison-grid > section + section { border-left: 0; border-top: 1px solid #dedede; padding: 24px 0 0; } }
+    @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } .weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .week:nth-child(2) { border-right: 0; } .week:nth-child(-n+2) { border-bottom: 1px solid #dedede; } body { padding: 20px 16px; } }
+    @media (max-width: 440px) { .unit-choice { grid-template-columns: 1fr; gap: 12px; } .budget-input { grid-template-columns: 1fr; gap: 12px; } .week { padding: 16px 12px; } .figures { grid-template-columns: 1fr; } .figure.available { border-left: 0; border-top: 1px solid #dedede; } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="unit-choice">
+      <div><label for="unit">Budget unit</label><p id="unit-hint" class="hint">Choose the unit in your workspace's billing agreement, or compare two separate examples.</p></div>
+      <select id="unit" aria-describedby="unit-hint"><option value="credit" selected>Credits</option><option value="usd">US dollars (USD)</option><option value="both">Both examples</option></select>
+    </div>
+    <div id="single-explorer">
+    <div class="budget-input">
+      <div><label id="monthly-label" for="monthly">Example monthly budget per person (credits)</label><p id="monthly-hint" class="hint">Start with this 2,000-credit example, or enter a budget your organization would use.</p></div>
+      <input id="monthly" type="number" min="1" max="1000000" step="1" value="2000" aria-describedby="monthly-hint monthly-error" required>
+      <p id="monthly-error" class="error" role="status" aria-live="polite" hidden></p>
+    </div>
+    <section id="problem" aria-labelledby="problem-title">
+      <div class="eyebrow">1 of 2 · The problem</div>
+      <h1 id="problem-title" tabindex="-1">A monthly allocation can run out in week one.</h1>
+      <p class="intro">One person gets <span id="problem-budget">2,000 credits</span> for the month and uses the full amount in the first week. That leaves no budget for the rest of the month.</p>
+      <div class="allocation">One person · one illustrative month</div>
+      <div class="weeks" aria-label="Example: the entire monthly budget is used in week one">
+        <div class="week problem"><h2>Week 1</h2><span id="problem-used" class="number">2,000</span><span id="problem-used-label" class="label">credits used</span><div class="track" aria-hidden="true"><div class="spent"></div></div></div>
+        <div class="week"><h2>Week 2</h2><span id="problem-zero-2" class="number">0</span><span class="label">available</span><div class="track" aria-hidden="true"></div></div>
+        <div class="week"><h2>Week 3</h2><span id="problem-zero-3" class="number">0</span><span class="label">available</span><div class="track" aria-hidden="true"></div></div>
+        <div class="week"><h2>Week 4</h2><span id="problem-zero-4" class="number">0</span><span class="label">available</span><div class="track" aria-hidden="true"></div></div>
+      </div>
+      <p class="question">Spread this budget across the month.</p>
+      <button id="show-plan" type="button" disabled>Next: choose a release plan →</button>
+      <noscript><p>For this 2,000-credit example, releasing 500 on days 1, 8, 15, and 22 spreads the same amount across the month. Enable JavaScript to explore other budgets.</p></noscript>
+    </section>
+    <section id="solution" aria-labelledby="solution-title" hidden>
+      <div class="eyebrow">2 of 2 · Set the release schedule</div>
+      <h1 id="solution-title" tabindex="-1">Choose when the budget becomes available.</h1>
+      <p class="intro">Release part of the budget each week, every two weeks, each day, or on your own schedule.</p>
+      <div class="allocation">One person · 30-day example month</div>
+      <div class="grid">
+        <section class="panel" aria-labelledby="plan-title">
+          <h2 id="plan-title">Choose a release plan</h2>
+          <label for="preset">Release schedule</label>
+          <select id="preset">
+            <option value="weekly" selected>Weekly · up to 4 releases</option>
+            <option value="fortnightly">Every two weeks · up to 2 releases</option>
+            <option value="daily">Daily · up to 30 releases</option>
+            <option value="custom">Custom amount and schedule</option>
+          </select>
+          <div id="custom-controls" hidden>
+            <label for="interval">Hours between releases</label>
+            <input id="interval" type="number" min="1" max="744" step="1" value="168" aria-describedby="equation" required>
+            <label id="start-label" for="start">Initial release in credits</label>
+            <input id="start" type="number" min="1" max="2000" step="1" value="500" aria-describedby="equation" required>
+            <label id="increment-label" for="increment">Credits per later release</label>
+            <input id="increment" type="number" min="1" max="2000" step="1" value="500" aria-describedby="equation" required>
+          </div>
+          <p id="plan-summary" class="hint">500 on days 1, 8, 15, and 22. Total: 2,000 credits.</p>
+          <label for="elapsed">Move through the month: <output id="day" for="elapsed">Day 1</output></label>
+          <input id="elapsed" type="range" min="0" max="719" step="1" value="0">
+          <div class="actions"><button id="advance" type="button">Next release</button><button id="reset" type="button" class="secondary">Back to day 1</button></div>
+        </section>
+        <section class="panel" aria-labelledby="budget-title">
+          <h2 id="budget-title">This person's budget today</h2>
+          <div class="figures">
+            <div class="figure"><span class="label">Released so far</span><span id="released" class="number">500</span><span id="budget-total" class="label">of 2,000 credits</span></div>
+            <div class="figure available"><span class="label">Available now</span><span id="available" class="number">500</span><span id="available-label" class="label">credits after usage</span></div>
+          </div>
+          <label id="used-label" for="used">Credits used so far this month</label>
+          <input id="used" type="number" min="0" max="500" step="1" value="0" aria-describedby="equation" required>
+          <div class="meter" aria-hidden="true"><span id="used-bar" class="used-color"></span><span id="available-bar" class="available-color"></span></div>
+          <div class="legend" aria-hidden="true"><span><span class="dot used-color"></span>Used</span><span><span class="dot available-color"></span>Available now</span><span><span class="dot later-color"></span>For later release</span></div>
+          <div role="status" aria-live="polite" aria-atomic="true"><p id="equation" class="equation">500 released − 0 used = 500 available</p><p id="next" class="hint">The next 500 credits become available on day 8.</p></div>
+        </section>
+      </div>
+      <p class="callout"><strong>Unused budget stays available during the month.</strong> Each release adds to the amount this person can use.</p>
+      <details>
+        <summary>See every release in this plan</summary>
+        <div class="table-wrap"><table><caption id="schedule-caption" class="hint">One person's illustrative 2,000-credit monthly budget</caption><thead><tr><th scope="col">When</th><th scope="col">Newly released</th><th scope="col">Released so far</th></tr></thead><tbody id="schedule"></tbody></table></div>
+      </details>
+      <div class="actions"><button id="show-problem" type="button" class="secondary">← Back to the problem</button></div>
+    </section>
+    <p class="footer">Illustrative budget examples · <a id="cookbook-link" href="../README.md">Read the Cookbook</a> · <a href="release-timeline.svg">View the weekly credit example</a></p>
+    </div>
+    <section id="comparison" aria-label="Separate credit and USD examples" hidden>
+      <p class="intro">Two independent budgets. Adjust each example to explore its own release plan.</p>
+      <div class="comparison-grid">
+        <section aria-labelledby="credit-example-title"><h2 id="credit-example-title" class="example-title">Credit example</h2><div id="credit-explorer"></div></section>
+        <section aria-labelledby="usd-example-title"><h2 id="usd-example-title" class="example-title">USD example</h2><div id="usd-explorer"></div></section>
+      </div>
+    </section>
+  </main>
+  <!-- Generated by npm run build in release-explorer. Edit index.html and the TypeScript sources there. -->
+  <script type="module">
+// plan.ts
+var presets = /* @__PURE__ */ new Map([
+	["weekly", [168, 4]],
+	["fortnightly", [336, 2]],
+	["daily", [24, 30]]
+]);
+function parseAmount(value, unit) {
+	if (unit === "credit") return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+	if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
+	const [whole, fraction = ""] = value.split(".");
+	const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+	return Number.isSafeInteger(cents) ? cents : null;
+}
+function presetPlan(budget, preset) {
+	const settings = presets.get(preset);
+	if (!settings) return null;
+	const [interval, portions] = settings;
+	const release = Math.ceil(budget / portions);
+	return {
+		budget,
+		interval,
+		start: release,
+		increment: release
+	};
+}
+function releases({ budget, interval, start, increment }) {
+	if (!Number.isSafeInteger(interval) || interval < 1) throw new RangeError("Expected a positive whole-hour interval");
+	const rows = [];
+	let total = 0;
+	for (let hour = 0; hour < 720 && total < budget; hour += interval) {
+		const amount = Math.min(budget - total, hour === 0 ? start : increment);
+		total += amount;
+		rows.push({
+			hour,
+			amount,
+			total
+		});
+	}
+	return rows;
+}
+// main.ts
+var maxBudget = 1e6;
+var dollars = new Intl.NumberFormat("en-US", {
+	style: "currency",
+	currency: "USD"
+});
+var cadence = {
+	1: "hour",
+	24: "day",
+	168: "week",
+	336: "two weeks"
+};
+var units = ["credit", "usd"];
+var savedInputs = {
+	credit: {
+		monthly: "2000",
+		preset: "weekly",
+		interval: "168",
+		start: "500",
+		increment: "500",
+		elapsed: "0",
+		used: "0"
+	},
+	usd: {
+		monthly: "200.00",
+		preset: "weekly",
+		interval: "168",
+		start: "50.00",
+		increment: "50.00",
+		elapsed: "0",
+		used: "0.00"
+	}
+};
+function atHour(hour) {
+	const time = hour % 24 ? ` at ${String(hour % 24).padStart(2, "0")}:00` : "";
+	return `day ${Math.floor(hour / 24) + 1}${time}`;
+}
+function required(scope, id, type) {
+	const node = scope.querySelector(`#${id}`);
+	if (!(node instanceof type)) throw new Error(`Expected ${type.name} #${id}`);
+	return node;
+}
+function createExplorer(scope, prefix = "") {
+	const element = (id) => required(scope, prefix + id, HTMLElement);
+	const input = (id) => required(scope, prefix + id, HTMLInputElement);
+	const monthly = input("monthly");
+	const preset = required(scope, prefix + "preset", HTMLSelectElement);
+	const interval = input("interval");
+	const start = input("start");
+	const increment = input("increment");
+	const elapsed = input("elapsed");
+	const usage = input("used");
+	const advance = required(scope, prefix + "advance", HTMLButtonElement);
+	const showPlan = required(scope, prefix + "show-plan", HTMLButtonElement);
+	let unit;
+	let nextHour;
+	if (window.location.pathname.startsWith("/cookbook/assets/")) element("cookbook-link").setAttribute("href", "/cookbook/examples/chatgpt/daily_usage_limits/readme");
+	const inputAmount = (value) => unit === "usd" ? (value / 100).toFixed(2) : String(value);
+	const amount = (value) => unit === "usd" ? dollars.format(value / 100) : value.toLocaleString("en-US");
+	const withUnit = (value) => unit === "usd" ? amount(value) : `${amount(value)} ${value === 1 ? "credit" : "credits"}`;
+	const precision = () => unit === "usd" ? "US dollars with no more than two decimal places" : "whole credits";
+	function readAmount(field) {
+		const value = parseAmount(field.value, unit);
+		const min = parseAmount(field.min, unit);
+		const max = parseAmount(field.max, unit);
+		return value !== null && min !== null && max !== null && value >= min && value <= max ? value : null;
+	}
+	function updatePlan(budget) {
+		const custom = preset.value === "custom";
+		element("custom-controls").hidden = !custom;
+		if (budget !== null) start.max = increment.max = inputAmount(budget);
+		if (!custom) {
+			for (const field of [
+				interval,
+				start,
+				increment
+			]) field.setAttribute("aria-invalid", "false");
+			const plan = budget === null ? null : presetPlan(budget, preset.value);
+			if (plan) {
+				interval.value = String(plan.interval);
+				start.value = inputAmount(plan.start);
+				increment.value = inputAmount(plan.increment);
+			}
+			return plan;
+		}
+		const initial = readAmount(start);
+		const later = readAmount(increment);
+		const validInterval = /^\d+$/.test(interval.value) && interval.checkValidity();
+		interval.setAttribute("aria-invalid", String(!validInterval));
+		start.setAttribute("aria-invalid", String(initial === null));
+		increment.setAttribute("aria-invalid", String(later === null));
+		if (budget === null || !validInterval || initial === null || later === null) return null;
+		return {
+			budget,
+			interval: interval.valueAsNumber,
+			start: initial,
+			increment: later
+		};
+	}
+	function updateUnitLabels() {
+		const usd = unit === "usd";
+		const suffix = usd ? "US dollars (USD)" : "credits";
+		element("monthly-label").textContent = `Example monthly budget per person (${suffix})`;
+		element("monthly-hint").textContent = usd ? "Start with this $200.00 example, or enter a budget your organization would use." : "Start with this 2,000-credit example, or enter a budget your organization would use.";
+		element("start-label").textContent = `Initial release in ${suffix}`;
+		element("increment-label").textContent = `Amount per later release (${suffix})`;
+		element("used-label").textContent = `Used so far this month (${suffix})`;
+		element("available-label").textContent = usd ? "USD after usage" : "credits after usage";
+		element("problem-used-label").textContent = usd ? "USD used" : "credits used";
+		for (const field of [
+			monthly,
+			start,
+			increment,
+			usage
+		]) {
+			field.step = usd ? "0.01" : "1";
+			field.min = field === usage ? "0" : field.step;
+			field.inputMode = usd ? "decimal" : "numeric";
+		}
+		monthly.max = String(maxBudget);
+		for (const week of [
+			2,
+			3,
+			4
+		]) element(`problem-zero-${week}`).textContent = amount(0);
+	}
+	function renderBudget(budget) {
+		const valid = budget !== null;
+		const total = valid ? withUnit(budget) + (unit === "usd" ? " USD" : "") : "";
+		element("monthly-error").hidden = valid;
+		element("monthly-error").textContent = valid ? "" : `Enter a monthly budget from ${withUnit(1)} to ${withUnit(maxBudget * (unit === "usd" ? 100 : 1))}, in ${precision()}.`;
+		monthly.setAttribute("aria-invalid", String(!valid));
+		showPlan.disabled = !valid;
+		element("problem-budget").textContent = valid ? withUnit(budget) : "N/A";
+		element("problem-used").textContent = valid ? amount(budget) : "N/A";
+		element("problem-used").classList.toggle("long-amount", valid && amount(budget).length > 10);
+		element("budget-total").textContent = valid ? `of ${total}` : "Monthly budget needed";
+		element("schedule-caption").textContent = valid ? `One person's illustrative monthly budget: ${total}` : "Choose a monthly budget to see its releases";
+	}
+	function render() {
+		const budget = readAmount(monthly);
+		renderBudget(budget);
+		const plan = updatePlan(budget);
+		const hour = elapsed.valueAsNumber;
+		const day = atHour(hour).replace("day", "Day");
+		element("day").textContent = day;
+		elapsed.setAttribute("aria-valuetext", day);
+		const rows = plan ? releases(plan) : [];
+		const next = rows.find((row) => row.hour > hour);
+		nextHour = next?.hour;
+		advance.disabled = !next;
+		element("schedule").replaceChildren(...rows.map((row) => {
+			const tr = document.createElement("tr");
+			for (const text of [
+				atHour(row.hour).replace("day", "Day"),
+				withUnit(row.amount),
+				withUnit(row.total)
+			]) {
+				const td = document.createElement("td");
+				td.textContent = text;
+				tr.append(td);
+			}
+			return tr;
+		}));
+		const equation = element("equation");
+		if (!plan || budget === null) {
+			element("released").textContent = "N/A";
+			element("available").textContent = "N/A";
+			equation.textContent = budget !== null ? `Enter release amounts in ${precision()}, from ${withUnit(1)} to ${withUnit(budget)}, and a whole-hour interval from 1 to 744.` : "Choose a valid monthly budget above.";
+			equation.classList.add("error");
+			element("next").textContent = "";
+			element("plan-summary").textContent = "";
+			element("used-bar").style.width = "0%";
+			element("available-bar").style.width = "0%";
+			return;
+		}
+		const released = rows.findLast((row) => row.hour <= hour)?.total ?? 0;
+		element("released").textContent = amount(released);
+		usage.max = inputAmount(released);
+		element("next").textContent = next ? `Next release: ${withUnit(next.amount)} on ${atHour(next.hour)}.` : released === budget ? `The monthly budget of ${withUnit(budget)} has now been released.` : `Unassigned by this month's release plan: ${withUnit(budget - released)}.`;
+		const every = cadence[plan.interval] ?? `${plan.interval} hours`;
+		const last = rows[rows.length - 1];
+		element("plan-summary").textContent = `${withUnit(plan.start)} on day 1, then ${withUnit(plan.increment)} every ${every}, up to ${withUnit(budget)} for the month.` + (rows.length > 1 && last.amount < plan.increment ? ` The final release is ${withUnit(last.amount)}.` : "");
+		const used = readAmount(usage);
+		equation.classList.toggle("error", used === null);
+		usage.setAttribute("aria-invalid", String(used === null));
+		if (used === null) {
+			element("available").textContent = "N/A";
+			equation.textContent = `Enter usage from ${withUnit(0)} to ${withUnit(released)}, in ${precision()}.`;
+			element("used-bar").style.width = "0%";
+			element("available-bar").style.width = "0%";
+		} else {
+			const available = released - used;
+			element("available").textContent = amount(available);
+			equation.textContent = `${withUnit(released)} released − ${withUnit(used)} used = ${withUnit(available)} available`;
+			element("used-bar").style.width = `${used / budget * 100}%`;
+			element("available-bar").style.width = `${available / budget * 100}%`;
+		}
+	}
+	function showFrame(solution) {
+		element("problem").hidden = solution;
+		element("solution").hidden = !solution;
+		element(solution ? "solution-title" : "problem-title").focus();
+	}
+	function reset() {
+		elapsed.value = "0";
+		usage.value = inputAmount(0);
+		render();
+	}
+	showPlan.addEventListener("click", () => showFrame(true));
+	element("show-problem").addEventListener("click", () => showFrame(false));
+	preset.addEventListener("change", reset);
+	monthly.addEventListener("input", reset);
+	for (const field of [
+		interval,
+		start,
+		increment,
+		elapsed,
+		usage
+	]) field.addEventListener("input", render);
+	advance.addEventListener("click", () => {
+		if (nextHour !== void 0) elapsed.value = String(nextHour);
+		render();
+	});
+	element("reset").addEventListener("click", reset);
+	return {
+		save() {
+			return {
+				monthly: monthly.value,
+				preset: preset.value,
+				interval: interval.value,
+				start: start.value,
+				increment: increment.value,
+				elapsed: elapsed.value,
+				used: usage.value
+			};
+		},
+		load(nextUnit, values) {
+			unit = nextUnit;
+			updateUnitLabels();
+			preset.value = values.preset;
+			monthly.value = values.monthly;
+			interval.value = values.interval;
+			start.value = values.start;
+			increment.value = values.increment;
+			elapsed.value = values.elapsed;
+			usage.value = values.used;
+			render();
+		}
+	};
+}
+var singleScope = required(document, "single-explorer", HTMLDivElement);
+var comparison = required(document, "comparison", HTMLElement);
+var selector = required(document, "unit", HTMLSelectElement);
+function comparisonScope(unit) {
+	const scope = required(document, `${unit}-explorer`, HTMLElement);
+	const template = singleScope.cloneNode(true);
+	const prefix = `${unit}-`;
+	template.removeAttribute("id");
+	for (const node of template.querySelectorAll("[id]")) node.id = prefix + node.id;
+	for (const name of [
+		"for",
+		"aria-labelledby",
+		"aria-describedby"
+	]) for (const node of template.querySelectorAll(`[${name}]`)) {
+		const ids = node.getAttribute(name).split(" ");
+		node.setAttribute(name, ids.map((id) => prefix + id).join(" "));
+	}
+	scope.append(template);
+	return createExplorer(scope, prefix);
+}
+var comparisons = {
+	credit: comparisonScope("credit"),
+	usd: comparisonScope("usd")
+};
+var single = createExplorer(singleScope);
+var mode = "credit";
+single.load(mode, savedInputs[mode]);
+selector.addEventListener("change", () => {
+	const selected = selector.value;
+	if (selected !== "credit" && selected !== "usd" && selected !== "both") return;
+	if (mode === "both") for (const unit of units) savedInputs[unit] = comparisons[unit].save();
+	else savedInputs[mode] = single.save();
+	mode = selected;
+	singleScope.hidden = mode === "both";
+	comparison.hidden = mode !== "both";
+	if (mode === "both") for (const unit of units) comparisons[unit].load(unit, savedInputs[unit]);
+	else single.load(mode, savedInputs[mode]);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+[project]
+name = "cookbook-multimodal-document-understanding"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openai==3.76.1",
+    "pydantic==2.14.4",
+    "pypng==0.20220715.0",
+]

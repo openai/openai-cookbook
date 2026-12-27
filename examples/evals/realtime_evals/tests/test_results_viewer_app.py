@@ -1,14 +1,16 @@
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pandas as pd
-
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from results_viewer import app
+from shared.realtime_harness_utils import create_run_dir
+from walk_harness.run_realtime_evals import resolve_audio_path
 
 
 def test_harness_results_roots_include_bootstrap_eval_results(
@@ -72,6 +74,42 @@ def test_discover_result_directories_uses_root_relative_labels(
         "billing_realtime_eval/results/smoke",
         "crawl_harness/results/run_a",
     ]
+
+
+def test_comparison_legends_keep_long_run_labels(monkeypatch) -> None:
+    labels = [
+        f"crawl_harness/results/release_candidate/{batch}/demo_run"
+        for batch in ("batch_a", "batch_b")
+    ]
+    summaries: list[dict[str, object]] = [
+        {
+            "run_label": label,
+            "run_display_label": label,
+            "grade_mean": grade,
+            "latency_response_done_ms_p95": latency,
+        }
+        for label, grade, latency in zip(labels, [0.25, 0.75], [500, 200], strict=True)
+    ]
+    chart = Mock()
+    monkeypatch.setattr(app.st, "vega_lite_chart", chart)
+    monkeypatch.setattr(app.st, "caption", Mock())
+
+    app.render_grouped_bar_chart(app.build_score_chart_frame(summaries, ["grade_mean"]))
+    app.render_percentile_ladder_chart(
+        app.build_percentile_chart_frame(
+            summaries, {"Response done": ["latency_response_done_ms_p95"]}
+        ),
+        "Latency (ms)",
+    )
+
+    assert chart.call_count == 2
+    for call in chart.call_args_list:
+        data, spec = call.args
+        assert data["run_label"].tolist() == labels
+        encoding = spec["layer"][0]["encoding"]
+        assert encoding["color"]["field"] == encoding["xOffset"]["field"] == "run_label"
+        assert encoding["color"]["legend"]["labelLimit"] == 0
+        assert spec["autosize"]["type"] == "fit-x"
 
 
 def test_row_text_value_returns_first_non_empty_candidate() -> None:
@@ -163,3 +201,52 @@ def test_run_viewer_table_matches_active_row_requires_single_checked_row() -> No
     table_data.loc[0, app.RUN_VIEWER_SELECTED_COLUMN] = True
 
     assert app.run_viewer_table_matches_active_row(table_data, 1) is False
+
+
+def test_literal_ids_select_their_own_recordings(tmp_path: Path) -> None:
+    (tmp_path / "results.csv").write_text(
+        "simulation_id,example_id,turn_index\n01,01,1\n1,1,1\n", encoding="utf-8"
+    )
+    (tmp_path / "conversations").mkdir()
+    for ident in ("01", "1"):
+        (tmp_path / "conversations" / f"{ident}.txt").write_text(
+            ident, encoding="utf-8"
+        )
+        folder = tmp_path / "audio" / ident
+        folder.mkdir(parents=True)
+        (folder / "turn_01_user.wav").touch()
+    rows, error = app.load_results_frame(tmp_path)
+    assert error is None and rows is not None
+    assert rows["example_id"].tolist() == ["01", "1"]
+    for position, ident in enumerate(("01", "1")):
+        row = rows.iloc[position]
+        assert (
+            app.simulation_transcript_path_for_row(tmp_path, row)
+            == tmp_path.resolve() / "conversations" / f"{ident}.txt"
+        )
+        assert app.simulation_audio_paths_for_row(tmp_path, row) == [
+            tmp_path.resolve() / "audio" / ident / "turn_01_user.wav"
+        ]
+
+
+def test_viewer_opens_outputs_from_repo_relative_commands(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    root = Path("examples/evals/realtime_evals")
+    monkeypatch.setattr(app, "ROOT_DIR", root.resolve())
+    data = root / "sample" / "data"
+    data.mkdir(parents=True)
+    (data / "call.wav").touch()
+    run = create_run_dir(root / "sample" / "results", "smoke")
+    (run / "events").mkdir()
+    log = run / "events" / "01.jsonl"
+    log.touch()
+    audio = resolve_audio_path("call.wav", data / "cases.csv")
+    row = pd.Series(
+        {"example_id": "01", "audio_path": str(audio), "event_log_path": str(log)}
+    )
+    expected_run, expected_log, expected_wav = run.resolve(), log.resolve(), audio.resolve()
+    monkeypatch.chdir(root)
+    assert app.event_log_path_for_row(expected_run, row) == expected_log
+    assert app.input_audio_path_for_row(expected_run, row) == expected_wav

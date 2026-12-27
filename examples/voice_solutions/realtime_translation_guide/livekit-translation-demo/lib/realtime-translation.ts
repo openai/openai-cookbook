@@ -28,6 +28,7 @@ type UseRemoteTranslationOptions = {
   language: string
   sourceTranscriptionEnabled: boolean
   noiseReductionEnabled: boolean
+  audioOutputDeviceId?: string
   translatedVolume: number
 }
 
@@ -59,6 +60,7 @@ export function useRemoteTranslation({
   language,
   sourceTranscriptionEnabled,
   noiseReductionEnabled,
+  audioOutputDeviceId,
   translatedVolume,
 }: UseRemoteTranslationOptions): UseRemoteTranslationResult {
   const [status, setStatus] = React.useState<TranslationStatus>("idle")
@@ -66,10 +68,10 @@ export function useRemoteTranslation({
   const [sourceTranscript, setSourceTranscript] = React.useState("")
   const [translatedTranscript, setTranslatedTranscript] = React.useState("")
   const [hasOutputAudio, setHasOutputAudio] = React.useState(false)
-  const peerConnectionRef = React.useRef<RTCPeerConnection | null>(null)
   const dataChannelRef = React.useRef<RTCDataChannel | null>(null)
   const translatedAudioRef = React.useRef<HTMLAudioElement | null>(null)
   const translatedVolumeRef = React.useRef(translatedVolume)
+  const outputDeviceRef = React.useRef(audioOutputDeviceId)
   const sessionConfigRef = React.useRef<TranslationSessionConfig>({
     language,
     sourceTranscriptionEnabled,
@@ -83,6 +85,18 @@ export function useRemoteTranslation({
       translatedAudioRef.current.volume = translatedVolume
     }
   }, [translatedVolume])
+
+  React.useEffect(() => {
+    outputDeviceRef.current = audioOutputDeviceId
+    const audio = translatedAudioRef.current
+    if (audio?.setSinkId) {
+      void audio.setSinkId(audioOutputDeviceId || "").catch(() => {
+        if (audio === translatedAudioRef.current) {
+          setError("Could not switch translation audio output.")
+        }
+      })
+    }
+  }, [audioOutputDeviceId])
 
   React.useEffect(() => {
     const nextConfig = {
@@ -106,7 +120,8 @@ export function useRemoteTranslation({
     }
 
     const activeSourceTrack = sourceTrack
-    let cancelled = false
+    const controller = new AbortController()
+    const { signal } = controller
     let peerConnection: RTCPeerConnection | null = null
     let dataChannel: RTCDataChannel | null = null
     let translatedAudio: HTMLAudioElement | null = null
@@ -121,6 +136,7 @@ export function useRemoteTranslation({
 
       try {
         const tokenResponse = await fetch("/api/realtime/translation-token", {
+          signal,
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -139,35 +155,41 @@ export function useRemoteTranslation({
 
         const token = (await tokenResponse.json()) as TranslationTokenResponse
 
-        if (cancelled) {
+        if (signal.aborted) {
           return
         }
 
         peerConnection = new RTCPeerConnection()
         dataChannel = peerConnection.createDataChannel("oai-events")
         translatedAudio = new Audio()
-        translatedAudio.autoplay = true
         translatedAudio.setAttribute("playsinline", "")
         translatedAudio.volume = translatedVolumeRef.current
 
-        peerConnectionRef.current = peerConnection
         dataChannelRef.current = dataChannel
         translatedAudioRef.current = translatedAudio
 
-        peerConnection.ontrack = ({ streams, track }) => {
-          if (!translatedAudio) {
+        peerConnection.ontrack = async ({ streams, track }) => {
+          if (!translatedAudio || signal.aborted) {
             return
           }
 
-          translatedAudio.srcObject = streams[0] ?? new MediaStream([track])
-          setHasOutputAudio(true)
-          void translatedAudio.play().catch((audioError) => {
+          const audio = translatedAudio
+          const output = outputDeviceRef.current
+          try {
+            if (output && audio.setSinkId) await audio.setSinkId(output)
+            if (signal.aborted) return
+            audio.srcObject = streams[0] ?? new MediaStream([track])
+            await audio.play()
+            if (!signal.aborted) setHasOutputAudio(true)
+          } catch (audioError) {
+            if (signal.aborted) return
             setError(getErrorMessage(audioError))
-          })
+            setStatus("error")
+          }
         }
 
         peerConnection.onconnectionstatechange = () => {
-          if (!peerConnection || cancelled) {
+          if (!peerConnection || signal.aborted) {
             return
           }
 
@@ -182,7 +204,7 @@ export function useRemoteTranslation({
         }
 
         dataChannel.onopen = () => {
-          if (!dataChannel || cancelled) {
+          if (!dataChannel || signal.aborted) {
             return
           }
 
@@ -193,19 +215,15 @@ export function useRemoteTranslation({
           )
         }
         dataChannel.onmessage = (event) => {
-          if (!cancelled) {
+          if (!signal.aborted) {
             void handleRealtimeEvent(event.data, {
               onSessionReady: () => setStatus("connected"),
+              // Deltas can split words or arrive in languages without spaces.
               onInputTranscript: (delta) => {
-                setSourceTranscript((current) =>
-                  appendTranscriptDelta(current, delta)
-                )
+                setSourceTranscript((current) => current + delta)
               },
-              onOutputAudio: () => setHasOutputAudio(true),
               onOutputTranscript: (delta) => {
-                setTranslatedTranscript((current) =>
-                  appendTranscriptDelta(current, delta)
-                )
+                setTranslatedTranscript((current) => current + delta)
               },
               onError: (message) => {
                 setError(message)
@@ -215,7 +233,7 @@ export function useRemoteTranslation({
           }
         }
         dataChannel.onerror = () => {
-          if (!cancelled) {
+          if (!signal.aborted) {
             setError("Translation data channel failed")
             setStatus("error")
           }
@@ -230,6 +248,7 @@ export function useRemoteTranslation({
         await peerConnection.setLocalDescription(offer)
 
         const sdpResponse = await fetch(REALTIME_TRANSLATION_CALL_URL, {
+          signal,
           method: "POST",
           headers: {
             Authorization: `Bearer ${token.clientSecret}`,
@@ -248,11 +267,11 @@ export function useRemoteTranslation({
           sdp: answerSdp,
         })
 
-        if (!cancelled) {
+        if (!signal.aborted) {
           setStatus("connected")
         }
       } catch (connectError) {
-        if (!cancelled) {
+        if (!signal.aborted) {
           setError(getErrorMessage(connectError))
           setStatus("error")
         }
@@ -262,7 +281,7 @@ export function useRemoteTranslation({
     void connect()
 
     return () => {
-      cancelled = true
+      controller.abort()
       dataChannel?.close()
       peerConnection?.close()
 
@@ -273,9 +292,6 @@ export function useRemoteTranslation({
 
       if (dataChannelRef.current === dataChannel) {
         dataChannelRef.current = null
-      }
-      if (peerConnectionRef.current === peerConnection) {
-        peerConnectionRef.current = null
       }
       if (translatedAudioRef.current === translatedAudio) {
         translatedAudioRef.current = null
@@ -290,7 +306,8 @@ export function useRemoteTranslation({
     translatedTranscript,
     sourceSubtitle: getSubtitle(sourceTranscript),
     translatedSubtitle: getSubtitle(translatedTranscript),
-    hasOutputAudio: active ? hasOutputAudio : false,
+    hasOutputAudio:
+      active && status === "connected" && !error && hasOutputAudio,
   }
 }
 
@@ -299,7 +316,6 @@ async function handleRealtimeEvent(
   handlers: {
     onSessionReady: () => void
     onInputTranscript: (delta: string) => void
-    onOutputAudio: () => void
     onOutputTranscript: (delta: string) => void
     onError: (message: string) => void
   }
@@ -322,6 +338,8 @@ async function handleRealtimeEvent(
     return
   }
 
+  if (!event || typeof event !== "object") return
+
   if (event.type === "session.updated") {
     handlers.onSessionReady()
     return
@@ -331,11 +349,6 @@ async function handleRealtimeEvent(
     if (typeof event.delta === "string") {
       handlers.onInputTranscript(event.delta)
     }
-    return
-  }
-
-  if (event.type === "session.output_audio.delta") {
-    handlers.onOutputAudio()
     return
   }
 
@@ -358,26 +371,6 @@ async function handleRealtimeEvent(
 
     handlers.onError("Translation error")
   }
-}
-
-function appendTranscriptDelta(current: string, delta: string) {
-  if (!delta) {
-    return current
-  }
-
-  if (!current) {
-    return delta.replace(/^\s+/, "")
-  }
-
-  if (
-    /\s$/.test(current) ||
-    /^\s/.test(delta) ||
-    /^[,.;:!?%)}\]]/.test(delta)
-  ) {
-    return `${current}${delta}`
-  }
-
-  return `${current} ${delta}`
 }
 
 function buildTranslationSessionUpdate(config: TranslationSessionConfig) {

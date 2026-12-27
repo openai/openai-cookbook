@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
@@ -12,35 +11,21 @@ DIAGRAMS = (
 )
 
 
-def _notebook_path() -> Path:
-    candidates = (
-        ROOT / "controlled_agentic_commerce.ipynb",
-        ROOT / "cookbook/controlled_agentic_commerce.ipynb",
-    )
-    return next(path for path in candidates if path.is_file())
+GUIDE = ROOT / "controlled_agentic_commerce.md"
+RUNNER = ROOT / "purchase.py"
 
 
 def test_documented_uv_commands_do_not_require_a_lockfile() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    notebook = _notebook_path().read_text(encoding="utf-8")
+    example = GUIDE.read_text(encoding="utf-8")
 
     assert "uv run" in readme
     assert "--frozen" not in readme
-    assert "--frozen" not in notebook
+    assert "--frozen" not in example
 
 
-def test_notebook_is_committed_without_outputs() -> None:
-    notebook = json.loads(_notebook_path().read_text(encoding="utf-8"))
-    code_cells = [cell for cell in notebook["cells"] if cell["cell_type"] == "code"]
-
-    assert code_cells
-    assert all(cell.get("execution_count") is None for cell in code_cells)
-    assert all(cell.get("outputs", []) == [] for cell in code_cells)
-
-
-def test_notebook_has_publishable_boundaries_and_diagrams() -> None:
-    notebook = json.loads(_notebook_path().read_text(encoding="utf-8"))
-    source = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+def test_guide_has_publishable_boundaries_and_diagrams() -> None:
+    source = GUIDE.read_text(encoding="utf-8") + RUNNER.read_text(encoding="utf-8")
 
     assert "Agentic commerce" in source
     assert "AgentCore Payments" in source
@@ -49,7 +34,7 @@ def test_notebook_has_publishable_boundaries_and_diagrams() -> None:
     assert "responses_client.responses.create" in source
     assert '"function_call_output"' in source
     assert "**Authors:** Deepak Jain and Sid Rampally" not in source
-    assert "AgentCore Runtime is not used by this notebook" in source
+    assert "AgentCore Runtime is not used by this example" in source
     assert "RUN_AGENTCORE_E2E" in source
     assert "run_managed_e2e" in source
     assert "settlement_verified=false" in source

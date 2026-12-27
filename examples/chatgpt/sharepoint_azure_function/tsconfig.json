@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "outDir": "dist",
+    "strict": true,
+    "types": ["node"],
+    "verbatimModuleSyntax": true,
+    "noEmitOnError": true
+  },
+  "include": ["*.ts"]
+}

@@ -1,5 +1,7 @@
 # Automating Code Quality and Security Fixes with Codex CLI in GitLab
 
+> **Update note — review the current guidance before using these examples.** The `--full-auto` flag used below is deprecated. Do not treat a failed Codex run or invalid output as an empty findings result. For general Codex automation, see [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode). For dedicated Codex Security scanning and remediation, use the maintained [GitLab CI/CD guide](https://learn.chatgpt.com/docs/security/cli/ci/gitlab). That workflow differs from this article's code-quality analysis and interpretation of existing SAST results; the examples below have not been migrated to it.
+
 ## Introduction
 
 When deploying production code, most teams rely on CI/CD pipelines to validate changes before merging. Reviewers typically look at unit test results, vulnerability scans, and code quality reports. Traditionally, these are produced by rule-based engines that catch known issues but often miss contextual or higher-order problems—while leaving developers with noisy results that are hard to prioritize or act on.
@@ -36,9 +38,9 @@ This repository is a deliberately vulnerable Node.js Express demo app based on [
 
 The code includes common pitfalls such as command injection, path traversal, unsafe `eval`, regex DoS, weak cryptography (MD5), and hardcoded secrets. It’s used to validate that Codex-powered analyzers produce GitLab-native reports (Code Quality and SAST) that render directly in merge requests.
 
-The CI runs on GitLab SaaS runners with `node:24` images and a few extras (`jq`, `curl`, `ca-certificates`, `ajv-cli`). Jobs are hardened with `set -euo pipefail`, schema validation, and strict JSON markers to keep parsing reliable even if Codex output varies.
+The GitLab CI jobs use the `node:26` image. Node.js 26 runs the inline TypeScript validator as an ES module without a build step. The validator checks JSON syntax and rejects empty output, placeholders, and leftover report markers.
 
-This pipeline pattern—prompt, JSON marker extraction, schema validation—can be adapted to other stacks, though prompt wording and schema rules may need tweaks. Since Codex runs in a sandbox, some system commands (like `awk` or `nl`) may be restricted.
+To adapt this pattern to another stack, adjust the prompt and validate the parsed JSON against your report schema. Since Codex runs in a sandbox, some system commands (like `awk` or `nl`) may be restricted.
 
 Your team wants to ensure that **code quality checks run automatically** before any merge. To surface findings directly in GitLab’s merge request widget, reports must follow the **CodeClimate JSON format**. [Reference: GitLab Docs](https://docs.gitlab.com/ci/testing/code_quality/#import-code-quality-results-from-a-cicd-job)
 
@@ -49,7 +51,9 @@ Here’s a drop-in GitLab CI job using **Codex CLI** to produce a compliant JSON
 stages: [codex]
 
 default:
-  image: node:24
+  image: node:26
+
+codex_review:
   variables:
     CODEX_QA_PATH: "gl-code-quality-report.json"
     CODEX_RAW_LOG: "artifacts/codex-raw.log"
@@ -76,7 +80,6 @@ default:
       - No trailing commas. No comments. No BOM.
       - Prefer concrete, de-duplicated findings. If uncertain, omit the finding.
 
-codex_review:
   stage: codex
   # Skip on forked MRs (no secrets available). Run only if OPENAI_API_KEY exists.
   rules:
@@ -121,7 +124,14 @@ codex_review:
             grab
           ' > "${TMP_OUT}"
       # If extracted content is empty/invalid or still contains placeholders, replace with []
-      if ! node -e 'const f=process.argv[1]; const s=require("fs").readFileSync(f,"utf8").trim(); if(!s || /(<JSON ARRAY HERE>|BEGIN_CODE_QUALITY_JSON|END_CODE_QUALITY_JSON)/.test(s)) process.exit(2); JSON.parse(s);' "${TMP_OUT}"; then
+      if ! node --input-type=module-typescript -e '
+        import { readFileSync } from "node:fs";
+
+        const report: string = readFileSync(process.argv[1], "utf8").trim();
+        const placeholderOrMarker = /<JSON ARRAY HERE>|BEGIN_CODE_QUALITY_JSON|END_CODE_QUALITY_JSON/;
+        if (!report || placeholderOrMarker.test(report)) process.exit(2);
+        JSON.parse(report);
+      ' "${TMP_OUT}"; then
         echo "WARNING: Extracted content empty/invalid; writing empty [] report."
         echo "[]" > "${TMP_OUT}"
       fi
@@ -191,7 +201,7 @@ stages:
  - remediation
 
 default:
- image: node:24
+ image: node:26
 
 variables:
  CODEX_SAST_PATH: "gl-sast-report.json"
@@ -372,11 +382,11 @@ Parsed `gl-sast-report.json` and merged overlapping issues.
 
 **Requirement**: This job depends on the previous stage output of the `security_priority.md` file to use as input to generate the patch file for creating an MR: 
 ```yaml
- stages:
+stages:
   - remediation
 
 default:
-  image: node:24
+  image: node:26
 
 variables:
   # Inputs/outputs
@@ -437,8 +447,11 @@ codex_resolution:
       fi
 
     # Pull High/Critical items
-    - jq -c '.vulnerabilities[]? | select((.severity|ascii_downcase)=="high" or (.severity|ascii_downcase)=="critical")' "$SAST_REPORT_PATH" \
-        | nl -ba > /tmp/hicrit.txt || true
+    - |
+      jq -c '
+        .vulnerabilities[]?
+        | select((.severity | ascii_downcase) == "high" or (.severity | ascii_downcase) == "critical")
+      ' "$SAST_REPORT_PATH" | nl -ba > /tmp/hicrit.txt || true
     - |
       if [ ! -s /tmp/hicrit.txt ]; then
         echo "No High/Critical vulnerabilities found. Nothing to fix."

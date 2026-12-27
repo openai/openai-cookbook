@@ -1,0 +1,56 @@
+version: 2
+updates:
+  # Run weekly checks together. GitHub schedules security updates separately.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+
+  # Group compatible updates to the same dependency across example directories.
+  - package-ecosystem: npm
+    directories:
+      - "/examples/**/*"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      npm-dependencies:
+        group-by: dependency-name
+
+  - package-ecosystem: docker
+    directories:
+      - "/examples/**/*"
+    # Dockerfile discovery also matches Python helpers such as dockerfile_writer.py.
+    exclude-paths:
+      - "**/*.py"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      docker-images:
+        group-by: dependency-name
+
+  - package-ecosystem: uv
+    directories:
+      # GitHub rejects Dependabot PRs for uv manifests under .github/.
+      - "/ci"
+      - "/examples/**/*"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      uv-dependencies:
+        group-by: dependency-name

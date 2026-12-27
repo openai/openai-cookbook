@@ -8,7 +8,21 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from shared.plotting_utils import build_realtime_eval_plots
+from shared.plotting_utils import _score_metric_rows, build_realtime_eval_plots
+
+
+def test_success_rate_counts_simulations_instead_of_turns() -> None:
+    multi_turn = {"total_rows": 3, "failed_simulations": 1}
+    assert not _score_metric_rows(multi_turn)  # Legacy summary with no case count.
+    assert _score_metric_rows({**multi_turn, "total_simulations": 1}) == [
+        ("simulation success rate", 0.0)
+    ]
+    assert _score_metric_rows({**multi_turn, "total_simulations": 2}) == [
+        ("simulation success rate", 0.5)
+    ]
+    assert _score_metric_rows({"total_examples": 4, "failed_examples": 1}) == [
+        ("success rate", 0.75)
+    ]
 
 
 def test_build_realtime_eval_plots_writes_expected_files(tmp_path: Path) -> None:

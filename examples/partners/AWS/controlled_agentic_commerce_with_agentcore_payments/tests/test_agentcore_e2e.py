@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -77,8 +78,31 @@ def sdk_available(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         agentcore_e2e.importlib.metadata,
         "version",
-        lambda _: "1.18.1",
+        lambda _: agentcore_e2e._EXPECTED_AGENTCORE_SDK,
     )
+
+
+def test_readiness_matches_the_agentcore_extra(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manifest = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    project = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]
+    requirements = project["optional-dependencies"]["agentcore"]
+    version = next(
+        item.removeprefix("bedrock-agentcore==")
+        for item in requirements
+        if item.startswith("bedrock-agentcore==")
+    )
+    values = environment(tmp_path)
+    monkeypatch.setattr(agentcore_e2e.importlib.metadata, "version", lambda _: version)
+    report = readiness_report(values)
+    assert report["result"] == "READY"
+    assert report["bedrock_agentcore_sdk_expected"] == version
+    assert report["live_calls"] == 0
+
+    monkeypatch.setattr(agentcore_e2e.importlib.metadata, "version", lambda _: "0.0.0")
+    assert readiness_report(values)["result"] == "NOT_READY"
 
 
 def test_readiness_requires_master_gate_before_any_live_call(

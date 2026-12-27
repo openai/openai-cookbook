@@ -32,7 +32,7 @@ npm run typecheck
 npm test
 ```
 
-The tests compare a fresh Vite build with the offline HTML and exercise both the local server and the standalone page. They check whole credits, cents, invalid inputs, keyboard navigation and the two independent plans in **Both**.
+The tests compare a fresh Vite build with the offline HTML and exercise both the local server and the standalone page. They check whole credits, cents, invalid inputs, keyboard navigation and the two independent plans in **Both examples**.
 
 After editing `index.html` or the TypeScript sources, run `npm run build` in `release-explorer` to update `../assets/release-explorer.html`. Run `npm test` again, then return to the starter folder with `cd ..` before rebuilding the ZIP.
 

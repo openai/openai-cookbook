@@ -407,6 +407,8 @@ run_if_present examples/agents_sdk/test_agent_improvement_workspace.py
 
 (
   cd examples/agents_sdk/agent_improvement
+  test -f test_audit.py
+  run_uv --no-project python -m unittest -v test_audit
   test -f test_loop.py
   run_uv --locked python -m unittest discover -s . -p test_loop.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 *.py ../test_agent_improvement_workspace.py

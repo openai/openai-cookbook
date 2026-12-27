@@ -72,4 +72,4 @@ The script never runs Codex or applies an edit. If you approve the edit, apply i
 
 Use `--out outputs/retest` for the new run. Replay its report with `python3 replay.py outputs/retest/report.json`. Compare the candidate results across both runs. Inspect any new failures and try the revised prompt on unseen records before adopting it.
 
-See the [replay guide and local tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/README.md) to inspect a saved report without installing Node.js.
+Which useful edits would you miss if you tested only the ones you advanced? Use the [offline replay guide](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/README.md) to audit two review rules on the same refund requests. You can run it without Node.js or an API key.

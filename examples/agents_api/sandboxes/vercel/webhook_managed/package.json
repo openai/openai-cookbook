@@ -12,7 +12,7 @@
     "openai": ">=7.82.1"
   },
   "devDependencies": {
-    "@types/node": "^24",
+    "@types/node": "^26",
     "typescript": "^7.1"
   },
   "overrides": {

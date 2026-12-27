@@ -70,7 +70,7 @@
 - title: Evaluating and tuning GPT-Live voices with Audio Understanding
   path: examples/audio/audio_understanding_voice_tuning.md
   slug: audio-understanding-voice-tuning
-  description: Use Python to replay recordings in Hindi, Spanish, and Arabic, inspect evaluation scores, and compare changes to GPT-Live voices and prompts.
+  description: Listen to Hindi, Spanish, and Arabic recordings in your browser, then use Python to check saved scores and compare GPT-Live voices and prompts.
   date: '2026-12-11'
   authors:
     - marlene-oai

@@ -473,6 +473,35 @@ def use_bundled_simulation(monkeypatch, tmp_path: Path) -> None:
     )
 
 
+def test_duplicate_grader_fails_before_connecting(monkeypatch, tmp_path: Path) -> None:
+    template = run.DEFAULT_DATA_CSV.with_name("sim_cs_order_status.json")
+    case = json.loads(template.read_text(encoding="utf-8"))
+    case["graders"]["trace_level"][0]["id"] = "status_response_quality"
+    (tmp_path / "case.json").write_text(json.dumps(case), encoding="utf-8")
+    index = tmp_path / "index.csv"
+    index.write_text(
+        "simulation_id,simulation_path\nsim_cs_order_status,case.json\n",
+        encoding="utf-8",
+    )
+    use_bundled_simulation(monkeypatch, tmp_path)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--data-csv", str(index)])
+    client = MagicMock()
+    monkeypatch.setattr(run, "AsyncOpenAI", lambda: nullcontext(client))
+    judge = MagicMock()
+    monkeypatch.setattr(run, "execute_grade_job", judge)
+
+    with pytest.raises(SystemExit, match="evaluation failed"):
+        run.main()
+    client.realtime.connect.assert_not_called()
+    judge.assert_not_called()
+    out = tmp_path / "demo"
+    validate_output("run", out)
+    with (out / "results.csv").open(newline="") as stream:
+        (row,) = csv.DictReader(stream)
+    assert row["status"] == "failed" and row["turn_index"] == "0"
+    assert "status_response_quality" in row["error_message"]
+
+
 def test_simulated_turn_survives_rejected_judge(monkeypatch, tmp_path: Path) -> None:
     use_bundled_simulation(monkeypatch, tmp_path)
     call = mock_turns(monkeypatch, last_caller="END_CALL")

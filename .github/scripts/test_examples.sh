@@ -310,8 +310,6 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 
 (
   cd examples/audio/duplex_voice_agent_evaluation
-  node --check run_harness/visualization/templates/viewer.js
-  node --check run_harness/tests/viewer_dom_test.cjs
   # Exercise deterministic contracts in each harness alongside the viewer.
   run_uv --locked pytest -q \
     assistants/tests/test_security_hardening.py::test_audio_trace_resolves_redaction_once_per_stream \

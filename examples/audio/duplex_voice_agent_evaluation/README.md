@@ -1052,14 +1052,30 @@ evaluation answers.
 
 Evaluation runs measure assistant behavior. The project tests verify the
 harness implementation; they are not additional model evaluations.
-Run these commands from a source checkout. Node.js is needed for the optional
-viewer DOM tests, but not for evaluation or viewing exported HTML.
+Run these commands from a source checkout. Evaluation, Python export, and
+offline viewing work without Node.js.
 
 ```bash
 uv run --locked ruff format --check .
 uv run --locked ruff check .
 uv run --locked pytest -q
 ```
+
+To change the RUN viewer, edit `run_harness/visualization/viewer.ts`.
+Use Node.js 26 to rebuild the browser module and run the DOM test against
+an HTML export from a local fixture.
+
+```bash
+cd run_harness
+npm ci --ignore-scripts --no-audit --no-fund
+npm run typecheck
+npm run build
+npm test
+```
+
+Commit the generated `visualization/templates/viewer.js` with any renderer
+changes. CI rebuilds it and checks for differences. Python embeds this module
+and the recording in each HTML file, so you can open it directly in a browser.
 
 For operational details, see the
 [CRAWL guide](crawl_harness/README.md),

@@ -615,7 +615,7 @@ def _render_html(data: dict[str, Any]) -> str:
   </div>
   <audio id="conversation-audio" preload="metadata"></audio>
   <script id="viewer-data" type="application/json">{payload}</script>
-  <script>{javascript}</script>
+  <script type="module">{javascript}</script>
 </body>
 </html>
 """

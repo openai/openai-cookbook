@@ -426,8 +426,8 @@ def test_build_view_data_shows_delegations_without_tool_calls_alongside_tool_mar
     assert "is-delegation" in html
     assert "Delegations · tools" in html
     assert "transform: translateX(-3.5px);" in html
-    assert "var left = center - 3.5 - 7;" in html
-    assert "var right = center - 3.5 + width + 7;" in html
+    assert "left = center - 3.5 - 7;" in html
+    assert "right = center - 3.5 + width + 7;" in html
 
 
 def test_viewer_deduplicates_repeated_delegations_in_tick_traces(tmp_path: Path) -> None:

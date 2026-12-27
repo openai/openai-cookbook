@@ -56,6 +56,30 @@ class InputTests(unittest.TestCase):
             )
         )
 
+    def test_cli_results_path(self):
+        for source, explicit, expected in [
+            ("requests.jsonl", None, "requests_results.jsonl"),
+            ("requests.ndjson", None, "requests_results.jsonl"),
+            ("requests", None, "requests_results.jsonl"),
+            ("dir.jsonl/batch.v2.jsonl", None, "dir.jsonl/batch.v2_results.jsonl"),
+            ("requests.ndjson", "custom/out.txt", "custom/out.txt"),
+        ]:
+            argv = ["processor", "--requests_filepath", source]
+            if explicit is not None:
+                argv.extend(["--save_filepath", explicit])
+            with (
+                self.subTest(source=source, explicit=explicit),
+                patch.object(sys, "argv", argv),
+                patch.object(
+                    processor, "process_api_requests_from_file", return_value=0
+                ) as process,
+            ):
+                processor.main()
+                process.assert_awaited_once()
+                options = process.await_args_list[0].kwargs
+                self.assertEqual(options["requests_filepath"], Path(source))
+                self.assertEqual(options["save_filepath"], Path(expected))
+
     def test_embeddings_and_token_id_batches(self):
         for value, expected in [
             ("abc", 3),

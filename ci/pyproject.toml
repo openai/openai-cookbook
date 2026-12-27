@@ -6,8 +6,8 @@ requires-python = ">=3.12"
 dependencies = [
     "jsonschema==4.26.0",
     "nbformat==5.11.1",
-    "packaging==26.3",
-    "pyyaml==6.0.3",
+    "packaging==26.4",
+    "pyyaml==6.0.5",
     "rfc3986-validator==0.1.1",
     "ruff==0.17.8",
     "ty==1.5.0",

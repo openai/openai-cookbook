@@ -24,6 +24,7 @@ import time
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.request import getproxies, proxy_bypass
 
 import aiohttp
 import tiktoken
@@ -252,14 +253,16 @@ def retry_delay(headers, attempt: int) -> float:
     return random.uniform(0.5, 1) * 2 ** min(attempt, 5)  # noqa: S311 - retry jitter
 
 
-async def send(session, url, body, cost, budget, attempts):
+async def send(session, url, body, cost, budget, attempts, api_headers):
     """Return a response object or sanitized errors in the original JSONL format."""
     errors = []
     for attempt in range(attempts):
         await budget.acquire(cost)
         status = data = None
         try:
-            async with session.post(url, json=body, allow_redirects=False) as response:
+            async with session.post(
+                url, json=body, headers=api_headers, allow_redirects=False
+            ) as response:
                 status = response.status
                 headers = response.headers
                 if status == 401:
@@ -364,7 +367,7 @@ async def process_api_requests_from_file(
         try:
             for line, body, metadata, cost in jobs:
                 result = await send(
-                    session, request_url, body, cost, budget, max_attempts
+                    session, request_url, body, cost, budget, max_attempts, headers
                 )
                 if budget.stop_reason:
                     return
@@ -399,7 +402,12 @@ async def process_api_requests_from_file(
             return 0
 
         headers = request_headers(request_url, api_key)
-        async with aiohttp.ClientSession(headers=headers) as session:
+        # Honor HTTPS proxies without letting aiohttp load API credentials from .netrc.
+        proxy = getproxies().get("https")
+        if proxy and proxy_bypass(urlsplit(request_url).netloc):
+            proxy = None
+        # Session defaults can also reach CONNECT. Only attach keys to the API POST.
+        async with aiohttp.ClientSession(proxy=proxy) as session:
             # Exclusive creation protects the input, aliases and previous runs.
             with open(
                 save_filepath,

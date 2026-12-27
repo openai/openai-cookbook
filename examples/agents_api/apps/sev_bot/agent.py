@@ -20,6 +20,7 @@ from openai import AsyncOpenAI, NotFoundError
 from openai.types.beta import AgentSessionEvent
 from openai.types.beta.agents.session_create_params import Agent
 
+from ...executor_connection import wait_for_executor
 from .memory import load_history, recall_incidents, save_history
 from .slack import SLACK_CHANNEL, SlackChannel, approval_blocks
 from .tools import PROGRESS, configured_tools, get_service, get_service_evidence
@@ -286,6 +287,7 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             incident.sandbox = await asyncio.to_thread(
                 start_executor, environment.id, environment.remote_url
             )
+            await wait_for_executor(self.client, session.id)
             incident.record("Started an incident sandbox with AWS skills.")
             logger.info(
                 "%s: sandbox %s, session %s",

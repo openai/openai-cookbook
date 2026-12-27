@@ -18,7 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@aws-sdk/client-bedrock-agentcore": "3.1109.0",
+    "@aws-sdk/client-bedrock-agentcore": "3.1197.0",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@modelcontextprotocol/sdk": "1.32.1",
     "zod": "4.6.7"

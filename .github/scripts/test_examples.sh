@@ -310,8 +310,11 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
 
 (
   cd examples/audio/duplex_voice_agent_evaluation
+  npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+  npm --prefix frontend run build
+  uv build --wheel --list | grep -F 'run_harness/visualization/dist/index.html'
   # Exercise deterministic contracts in each harness alongside the viewer.
-  run_uv --locked pytest -q \
+  run_uv --locked --extra viewer pytest -q \
     assistants/tests/test_security_hardening.py::test_audio_trace_resolves_redaction_once_per_stream \
     assistants/tests/test_security_hardening.py::test_audio_traces_reuse_environment_name_checks \
     assistants/tests/test_security_hardening.py::test_trace_redaction_tracks_environment_changes \
@@ -325,9 +328,10 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     walk_harness/tests/test_walk_harness.py::test_walk_dataset_reuses_crawl_restaurant_examples_and_explicit_recordings \
     run_harness/tests/test_result_schema.py \
     run_harness/tests/test_viewer_activity.py run_harness/tests/test_viewer_delegations.py \
-    run_harness/tests/test_run_visualization.py
-  run_uv --locked ruff check run_harness/tests/test_viewer_activity.py
-  run_uv --locked ruff format --check run_harness/tests/test_viewer_activity.py
+    run_harness/tests/test_run_visualization.py run_harness/tests/test_viewer_server.py
+  viewer_files=(run_harness/visualization/{export_viewer,server}.py run_harness/tests/test_viewer_{activity,server}.py)
+  run_uv --locked ruff check "${viewer_files[@]}"
+  run_uv --locked ruff format --check "${viewer_files[@]}"
 )
 
 (

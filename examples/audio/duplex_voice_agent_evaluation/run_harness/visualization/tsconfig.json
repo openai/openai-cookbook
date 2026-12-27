@@ -1,8 +1,0 @@
-{
-  "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "types": [],
-    "outDir": "templates"
-  },
-  "include": ["viewer.ts"]
-}

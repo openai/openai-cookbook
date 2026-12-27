@@ -1,69 +1,6 @@
-type Role = "caller" | "assistant";
-type Interval = { startMs: number; endMs: number };
-type Speech = Interval & { text: string; action?: string };
-type Turn = Speech & { role: Role; responseLatencyMs?: number };
+import type { Activity, Interval, Marker, ResponseEvent, Role, Scenario, Speech, Turn, ViewerData } from "./types.ts";
 
-interface Interaction {
-  type: string;
-  caller_end_ms?: number | null;
-  assistant_start_ms?: number | null;
-  latency_ms?: number | null;
-}
-
-type ResponseEvent = Interaction & { caller_end_ms: number; assistant_start_ms: number };
-type Marker = { timeMs: number; label: string; lane?: number } & (
-  | { kind: "tool"; toolIndex: number; status: string }
-  | { kind: "delegation"; delegationIndex: number }
-);
-
-interface ToolCall {
-  name: string;
-  status: string;
-  timeMs: number | null;
-  arguments: unknown;
-  delegationIndex?: number;
-}
-
-interface Delegation {
-  target: string;
-  status: string;
-  timeMs: number | null;
-  responseCount: number | null;
-  responses: string[];
-  toolCount: number | null;
-  tools: { name: string; status: string; toolIndex?: number }[];
-}
-
-type Activity = ({ kind: "tool" } & ToolCall) | ({ kind: "delegation" } & Delegation);
 type ActivityRow = { timeMs: number; rank: number; element: HTMLLIElement };
-
-interface Scenario {
-  id: string;
-  title: string;
-  status: string;
-  timelineProvenance: string;
-  audioData: string;
-  waveform: { durationMs: number; caller: number[]; assistant: number[] };
-  tracks: Record<Role, Speech[]>;
-  overlaps: Interval[];
-  turns: Turn[];
-  delegations?: Delegation[];
-  toolCalls?: ToolCall[];
-  eventAnnotations: Marker[];
-  interactionEvents: Interaction[];
-  interactionCounts: Record<string, number>;
-  finalMetrics: Record<string, unknown> & { audio?: Record<string, unknown> };
-  metrics: unknown;
-  task: unknown;
-  tools: { expected_count?: number; matched_count?: number };
-  completion: { rationale?: string };
-}
-
-// The Python exporter supplies this projection of the saved RUN artifacts.
-export interface ViewerData {
-  run: { audioProvenance: string; configuration: { tick_ms?: number } };
-  scenarios: Scenario[];
-}
 
 interface ViewerState {
   scenario: Scenario;
@@ -74,7 +11,6 @@ interface ViewerState {
   selectedBackend: string | null;
 }
 
-// @generated from run_harness/visualization/viewer.ts by npm run build. Do not edit.
 function element<K extends keyof HTMLElementTagNameMap>(id: string, tag: K): HTMLElementTagNameMap[K] {
   const node = document.getElementById(id);
   if (node?.tagName !== tag.toUpperCase()) throw new Error("Missing viewer " + tag + "#" + id);
@@ -862,4 +798,20 @@ function renderViewer(data: ViewerData) {
   renderScenario();
 }
 
-renderViewer(JSON.parse(element("viewer-data", "script").textContent));
+async function loadReport(): Promise<ViewerData> {
+  const embedded = element("viewer-data", "script").textContent;
+  if (embedded) return JSON.parse(embedded);
+
+  const response = await fetch("/api/viewer");
+  if (!response.ok) throw new Error("Report request failed: " + response.status);
+  return response.json();
+}
+
+try {
+  renderViewer(await loadReport());
+} catch (error) {
+  element("run-state", "span").textContent = "UNAVAILABLE";
+  element("scenario-heading", "h1").textContent = "Could not load the conversation report.";
+  element("play-button", "button").disabled = true;
+  throw error;
+}

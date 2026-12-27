@@ -13,6 +13,7 @@ dependencies = [
 
 [project.optional-dependencies]
 playback = ["sounddevice>=0.5"]
+viewer = ["fastapi>=0.138.0,<1", "uvicorn>=0.34,<1"]
 
 [dependency-groups]
 dev = ["httpx2>=2.18.2,<3", "pytest>=8.3", "pytest-asyncio>=0.25", "ruff>=0.9"]
@@ -46,12 +47,6 @@ source-exclude = [
   "*/**/.env.*",
   "**/.venv/**",
   "**/node_modules/**",
-  # Ship the generated viewer module without the Node.js development tools.
-  "run_harness/.npmrc",
-  "run_harness/package*.json",
-  "run_harness/tsconfig.json",
-  "run_harness/visualization/tsconfig.json",
-  "run_harness/visualization/viewer.ts",
   "*/**/.gitignore",
   "**/__pycache__",
   "**/__pycache__/**",

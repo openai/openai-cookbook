@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { resolveObjectURL } from "node:buffer";
 import { readFileSync } from "node:fs";
-import type { ViewerData } from "../visualization/viewer.js";
+import type { ViewerData } from "../src/types.ts";
 
 function readText(file: string | URL) {
   return readFileSync(file, "utf8").replaceAll("\r\n", "\n");
@@ -14,9 +14,9 @@ const start = html.indexOf(dataTag);
 const end = html.indexOf("</script>", start);
 assert.ok(start >= 0 && end > start, "missing exported report data");
 const payload: ViewerData = JSON.parse(html.slice(start + dataTag.length, end));
-const renderer = new URL("../visualization/templates/viewer.js", import.meta.url);
-const script = readText(renderer);
-assert.ok(html.includes('<script type="module">' + script + "</script>"), "missing embedded renderer");
+const build = readText(new URL("../../run_harness/visualization/dist/index.html", import.meta.url));
+const script = build.match(/<script type="module"[^>]*>([\s\S]+?)<\/script>/);
+assert.ok(script && html.includes(script[0]), "missing embedded renderer");
 
 class Element {
   readonly tagName: string;
@@ -144,7 +144,7 @@ Object.assign(globalThis, {
   cancelAnimationFrame() {}
 });
 // Load the checked local module, never execute arbitrary code from an input report.
-await import(renderer.href);
+await import("data:text/javascript;base64," + Buffer.from(script[1]).toString("base64"));
 
 const transcript = byId("transcript-list");
 assert.equal(transcript.querySelectorAll(".backend-row").length, 3);

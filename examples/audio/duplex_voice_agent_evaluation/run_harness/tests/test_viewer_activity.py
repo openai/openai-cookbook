@@ -13,7 +13,7 @@ import pytest
 from run_harness.tests.test_run_visualization import _run_fixture, _write_jsonl
 from run_harness.tests.test_viewer_delegations import created, response, write_trace
 from run_harness.visualization.activity import build_backend_activity, safe_arguments
-from run_harness.visualization.export_viewer import build_view_data, export_viewer
+from run_harness.visualization.export_viewer import build_view_data, export_viewer, viewer_index
 
 
 def test_call_ids_keep_repeated_tools_and_overlapping_delegations_separate(tmp_path: Path) -> None:
@@ -116,15 +116,20 @@ def test_viewer_exports_application_arguments_and_every_final_metric(tmp_path: P
     if node is None or not subprocess.check_output([node, "--version"], text=True).startswith("v26."):
         pytest.skip("The viewer DOM test requires Node.js 26")
     html = export_viewer(results)
-    subprocess.run([node, str(Path(__file__).with_name("viewer_dom_test.ts")), str(html)], check=True)
+    test = Path(__file__).resolve().parents[2] / "frontend/tests/viewer_dom_test.ts"
+    subprocess.run([node, str(test), str(html)], check=True)
 
 
 def test_export_embeds_the_packaged_viewer_module(tmp_path: Path) -> None:
-    harness = Path(__file__).resolve().parents[1]
-    script = (harness / "visualization/templates/viewer.js").read_text(encoding="utf-8")
+    shell = viewer_index().read_text(encoding="utf-8")
     html = export_viewer(_run_fixture(tmp_path)).read_text(encoding="utf-8")
-    assert f'<script type="module">{script}</script>' in html
-    assert "<script src=" not in html
+    start = html.index('<script id="viewer-data" type="application/json">')
+    end = html.index("</script>", start)
+    assert html[: html.index(">", start) + 1] + html[end:] == shell
+    assert '<script type="module"' in shell
+    assert "<style" in shell
+    assert " src=" not in shell
+    assert "<link " not in shell
 
 
 def test_recorded_example_keeps_its_original_audio_inline() -> None:

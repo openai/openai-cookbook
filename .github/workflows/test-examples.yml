@@ -169,20 +169,12 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
-      - name: Run offline suites
-        run: bash .github/scripts/test_examples.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
           package-manager-cache: false
-      - name: Verify the duplex conversation viewer
-        working-directory: examples/audio/duplex_voice_agent_evaluation/run_harness
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run typecheck
-          npm run build
-          git diff --exit-code -- visualization/templates/viewer.js
-          npm test
+      - name: Run offline suites
+        run: bash .github/scripts/test_examples.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'

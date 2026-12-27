@@ -259,6 +259,14 @@ run_script examples/test_skills_in_api.py
 )
 
 (
+  cd examples/agents_sdk/tool_recovery
+  test -f test_order_search.py
+  run_uv --locked python -m unittest discover -s . -p test_order_search.py -v
+  run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
+  run_ruff format --check .
+)
+
+(
   cd examples/agents_sdk/deployment_manager
   suites=(
     test_dockerfile_writer test_local_deploy test_ports test_project_inspector

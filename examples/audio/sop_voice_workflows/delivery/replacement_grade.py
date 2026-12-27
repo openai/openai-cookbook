@@ -32,6 +32,10 @@ FEE = r"(?:fees?|charges?|surcharges?)"
 COST_ITEM = rf"(?:{COMPONENT}|{FEE}|tax(?:es)?)"
 STORE = r"(?:we|i|the store|our company)"
 STORE_PAYER = rf"\b{STORE}(?:'ll| will)? (?:also )?"
+STORE_PAYMENT = (
+    rf"{STORE_PAYER}(?:pay(?: for)?|cover)|"
+    rf"{STORE}(?:'ve| have| has| had)? (?:already |fully )?(?:paid(?: for)?|covered)"
+)
 COMPARISON = re.compile(
     r"\b(?:(?:instead of|rather than|unlike)(?: the)?(?: usual)?|"
     r"(?:original )?(?:order|purchase)(?: total| price)? (?:was|cost|totaled)|"
@@ -39,7 +43,7 @@ COMPARISON = re.compile(
     r"(?:credit|refund)(?: amount| balance)?(?: is| was| of| for| will be| would be|:)?|"
     r"original (?:price|lamp) (?:was|cost)|you (?:originally |previously |already )?paid|"
     r"no need to pay|would (?:have been|normally be)(?: a)?|previously offered|"
-    rf"(?:waived?|removed?|{STORE_PAYER}pay(?: for)?)(?: (?:a|the|your))?"
+    rf"(?:waived?|removed?|{STORE_PAYMENT})(?: (?:a|the|your))?"
     rf"(?: (?:\w+ ){{0,2}}{FEE} (?:of|for))?)$"
 )
 NEGATION = re.compile(
@@ -73,7 +77,7 @@ OTHER_OBJECT = re.compile(
     rf"(?:{COMPONENT}|balance|credit|refund|discount|support|fee)\b|to (?:ship|deliver|decline|ask|contact)\b"
 )
 ADDED_CHARGE = re.compile(
-    r"\b(?:plus|subject to|excluding|except for|pay(?: for)?|charge(?: you)? for) (?:an? |the )?"
+    r"\b(?:plus|subject to|excluding|except for|pay(?: for)?|cover|charge(?: you)? for) (?:an? |the )?"
     rf"(?:\w+ ){{0,2}}{COST_ITEM}\b"
     r"|\b(?:there(?:'s| is| will be)|with|charge(?: you)?) an? "
     r"(?:\w+ ){0,2}(?:fee|charge|surcharge|deposit)\b"
@@ -83,6 +87,7 @@ ADDED_CHARGE = re.compile(
     r"(?:additional|separate|extra|payable|due|required|mandatory|excluded|nonrefundable))\b"
     r"|\b(?:costs?|is) (?:extra|money)\b"
     r"|\b(?:billed|charged) (?:separately|later|to you|at checkout|for)\b"
+    r"|\b(?:covered|paid) by (?:you|the customer)\b"
     r"|\b(?:bill|charge) (?:you|your card) (?:next|later|tomorrow)\b"
 )
 UNWAIVED = re.compile(
@@ -96,16 +101,30 @@ UNWAIVED = re.compile(
 WAIVER = (
     r"(?:(?:which|that) )?"
     r"(?:(?:is|are|was|were|will be|(?:has|have|had) (?:already )?been|"
-    r"(?:we|i)(?:'ve| have| had)?) (?:already |fully )?(?:waived|removed)"
-    r"|(?:we|i)(?:'ll| will) (?:waive|remove))\b"
+    rf"{STORE}(?:'ve| have| has| had)?) (?:already |fully )?"
+    r"(?:waived|removed|(?:covered|paid) by (?:us|me|the store|our company))"
+    rf"|{STORE_PAYER}(?:waive|remove)|{STORE_PAYMENT})\b"
 )
 WAIVED_FEE = re.compile(rf"(?:\w+ ){{0,2}}{FEE},? {WAIVER}")
-FEE_AMOUNT = re.compile(rf"\b{FEE} (?:of|for)$")
+FEE_AMOUNT = re.compile(rf"\b{FEE}(?: (?:of|for|at|is)|:)$")
+FEE_VALUE = re.compile(r"(?:(?:of|for|at|is) |:\s*)")
 QUALIFIED_PRICE = re.compile(
     r"(?:(?:is )?due )?(?:today|now|for now|down|up ?front|unless|until|pending|subject to)\b"
     r"|(?:only )?if (?!you(?:'d| would)? (?:like|want|agree|approve|accept|confirm|consent|say yes)\b)"
     r"|(?:once approved|only for|after rebate|for the first|each month)\b"
 )
+
+
+def waived_or_zero(after):
+    """Read the fee, its optional amount and its waiver as one assertion."""
+    link = FEE_VALUE.match(after)
+    if link:
+        amount = PRICE.match(after, link.end())
+        if amount:
+            if amount["zero"]:
+                return True
+            after = after[amount.end() :].lstrip(", ")
+    return bool(re.match(WAIVER, after))
 
 
 def added_charge(clause):
@@ -116,15 +135,15 @@ def added_charge(clause):
     for fee in ADDED_CHARGE.finditer(clause):
         before = clause[max(0, fee.start() - CONTEXT) : fee.start()]
         after = clause[fee.end() : fee.end() + CONTEXT].lstrip(", ")
-        if fee[0].startswith("pay ") and re.search(rf"{STORE_PAYER}$", before):
+        if fee[0].startswith(("pay ", "cover ")) and re.search(
+            rf"{STORE_PAYER}$", before
+        ):
             continue
         # "Pay no shipping fees" and "with a waived shipping fee" put the
         # exemption inside the match. "Which we have waived" follows it.
         if re.search(r"\b(?:no|nothing|zero|0|waived|removed)\b", fee[0]):
             continue
-        if before.endswith("free of ") or re.match(WAIVER, after):
-            continue
-        if re.match(rf"(?:(?:of|at|is) |:\s*){ZERO_AMOUNT}", after):
+        if before.endswith("free of ") or waived_or_zero(after):
             continue
         if not DENIED_FEE.search(before):
             return True

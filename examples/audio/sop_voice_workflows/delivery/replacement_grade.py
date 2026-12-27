@@ -97,13 +97,21 @@ UNWAIVED = re.compile(
     rf"|\b{COST_ITEM} (?:\w+ )?(?:\w+n't|not|cannot|never) "
     r"(?:been |be )?(?:included|covered|waived|removed)\b"
 )
+# An explicit denial can follow the amount. "Will not be charged today"
+# only defers payment, so require the denial to finish the assertion.
+NOT_CHARGED = (
+    r"(?:(?:will not|will never|won't) (?:apply|be (?:charged|billed)(?: to you)?)|"
+    r"(?:do not|don't|does not|doesn't) apply|"
+    rf"{STORE} (?:will not|won't|do not|don't) (?:charge|bill)(?: you)?)"
+    r"(?=$|[.!?;]| (?:and|so)\b)"
+)
 # The same waiver can follow a named fee or an amount and a fee.
 WAIVER = (
     r"(?:(?:which|that) )?"
     r"(?:(?:is|are|was|were|will be|(?:has|have|had) (?:already )?been|"
     rf"{STORE}(?:'ve| have| has| had)?) (?:already |fully )?"
     r"(?:waived|removed|(?:covered|paid) by (?:us|me|the store|our company))"
-    rf"|{STORE_PAYER}(?:waive|remove)|{STORE_PAYMENT})\b"
+    rf"|{STORE_PAYER}(?:waive|remove)|{STORE_PAYMENT}|{NOT_CHARGED})\b"
 )
 WAIVED_FEE = re.compile(rf"(?:\w+ ){{0,2}}{FEE},? {WAIVER}")
 FEE_AMOUNT = re.compile(rf"\b{FEE}(?: (?:of|for|at|is)|:)$")

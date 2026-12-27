@@ -28,8 +28,7 @@ const outputAudioDeltas = document.querySelector("#outputAudioDeltas");
 const transcriptDeltas = document.querySelector("#transcriptDeltas");
 const lastEventType = document.querySelector("#lastEventType");
 
-let peerConnection = null;
-let dataChannel = null;
+let run = null;
 let captureStream = null;
 let meterContext = null;
 let meterSource = null;
@@ -46,35 +45,44 @@ audioMix.addEventListener("input", () => {
 });
 
 startButton.addEventListener("click", async () => {
+  if (run) return;
+  run = new AbortController();
+  const { signal } = run;
   clearTranscript();
   resetDiagnostics();
   setControls({ running: true });
   setStatus("Pick a browser tab with audio", "idle");
 
   try {
-    captureStream = await captureTabAudio();
-    startSourceAudio(captureStream);
+    const stream = await captureTabAudio(signal);
+    if (signal.aborted) {
+      stopTracks(stream);
+      return;
+    }
+    captureStream = stream;
+    startSourceAudio(captureStream, signal);
     startInputMeter(captureStream);
 
     setStatus("Creating Realtime Translation session", "idle");
-    const session = await createSession(targetLanguage.value);
+    const session = await createSession(targetLanguage.value, signal);
+    signal.throwIfAborted();
 
     setStatus("Connecting WebRTC", "idle");
-    await connectRealtimeTranslation(session, captureStream);
-
-    setStatus("Translating tab audio", "live");
+    await connectRealtimeTranslation(session, stream, signal);
   } catch (error) {
+    if (signal.aborted) return;
     logEvent("error", error instanceof Error ? error.message : String(error));
-    await stop("Stopped after startup error", "error");
+    stop("Stopped after startup error", "error");
   }
 });
 
-stopButton.addEventListener("click", async () => {
-  await stop("Stopped", "idle");
+stopButton.addEventListener("click", () => {
+  stop("Stopped", "idle");
 });
 
-async function createSession(language) {
+async function createSession(language, signal) {
   const response = await fetch("/session", {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ targetLanguage: language }),
@@ -88,9 +96,10 @@ async function createSession(language) {
   return body;
 }
 
-async function connectRealtimeTranslation(session, stream) {
-  peerConnection = new RTCPeerConnection();
-  dataChannel = peerConnection.createDataChannel("oai-events");
+async function connectRealtimeTranslation(session, stream, signal) {
+  const peerConnection = new RTCPeerConnection();
+  signal.addEventListener("abort", () => peerConnection.close(), { once: true });
+  const dataChannel = peerConnection.createDataChannel("oai-events");
 
   translatedAudio = new Audio();
   translatedAudio.autoplay = true;
@@ -98,15 +107,23 @@ async function connectRealtimeTranslation(session, stream) {
   applyAudioMix();
 
   peerConnection.onconnectionstatechange = () => {
-    diagnostics.connectionState = peerConnection?.connectionState ?? "closed";
+    if (signal.aborted) return;
+    diagnostics.connectionState = peerConnection.connectionState;
+    if (diagnostics.connectionState === "failed" || diagnostics.connectionState === "closed") {
+      stop("WebRTC disconnected", "error");
+      return;
+    }
+    if (diagnostics.connectionState === "connected") {
+      setStatus("Translating tab audio", "live");
+    }
     chunksSent.textContent = diagnostics.connectionState;
     logEvent("webrtc.connection", diagnostics.connectionState);
     updateDiagnostics();
   };
 
   peerConnection.oniceconnectionstatechange = () => {
-    diagnostics.iceConnectionState =
-      peerConnection?.iceConnectionState ?? "closed";
+    if (signal.aborted) return;
+    diagnostics.iceConnectionState = peerConnection.iceConnectionState;
     queueProgress.value =
       diagnostics.iceConnectionState === "connected" ||
       diagnostics.iceConnectionState === "completed"
@@ -115,34 +132,33 @@ async function connectRealtimeTranslation(session, stream) {
     updateDiagnostics();
   };
 
-  peerConnection.ontrack = ({ streams }) => {
+  peerConnection.ontrack = ({ streams, track }) => {
+    if (signal.aborted) return;
     diagnostics.remoteAudioTracks += 1;
     outputAudioDeltas.textContent = String(diagnostics.remoteAudioTracks);
-    translatedAudio.srcObject = streams[0];
+    translatedAudio.srcObject = streams[0] ?? new MediaStream([track]);
     applyAudioMix();
-    void translatedAudio.play().catch((error) => {
-      logEvent("audio.play", error.message);
+    void translatedAudio.play().catch(() => {
+      if (!signal.aborted) stop("Allow audio playback and try again", "error");
     });
     logEvent("remote.audio", "track received");
     updateDiagnostics();
   };
 
   dataChannel.onopen = () => {
-    diagnostics.dataChannelState = dataChannel?.readyState ?? "open";
+    if (signal.aborted) return;
+    diagnostics.dataChannelState = dataChannel.readyState;
     activeInputFrames.textContent = diagnostics.dataChannelState;
     logEvent("datachannel.open", "ok");
     updateDiagnostics();
   };
   dataChannel.onclose = () => {
-    diagnostics.dataChannelState = "closed";
-    activeInputFrames.textContent = "closed";
-    logEvent("datachannel.close", "closed");
-    updateDiagnostics();
+    if (!signal.aborted) stop("Translation channel closed", "idle");
   };
   dataChannel.onerror = () => {
-    logEvent("datachannel.error", "error");
+    if (!signal.aborted) stop("Translation channel error", "error");
   };
-  dataChannel.onmessage = handleRealtimeEvent;
+  dataChannel.addEventListener("message", handleRealtimeEvent, { signal });
 
   for (const track of stream.getAudioTracks()) {
     peerConnection.addTrack(track, stream);
@@ -150,8 +166,11 @@ async function connectRealtimeTranslation(session, stream) {
 
   const offer = await peerConnection.createOffer();
   await peerConnection.setLocalDescription(offer);
+  signal.throwIfAborted();
 
   const sdpResponse = await fetch(TRANSLATION_CALL_URL, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+    redirect: "error",
     method: "POST",
     headers: {
       Authorization: `Bearer ${session.client_secret}`,
@@ -160,20 +179,21 @@ async function connectRealtimeTranslation(session, stream) {
     body: offer.sdp,
   });
 
-  const answerSdp = await sdpResponse.text();
   if (!sdpResponse.ok) {
-    throw new Error(answerSdp);
+    throw new Error(`Translation call failed (HTTP ${sdpResponse.status}).`);
   }
 
   await peerConnection.setRemoteDescription({
     type: "answer",
-    sdp: answerSdp,
+    sdp: await sdpResponse.text(),
   });
-
-  logEvent("webrtc.offer", `connected for ${session.targetLanguage}`);
 }
 
-async function captureTabAudio() {
+function stopTracks(stream) {
+  for (const track of stream.getTracks()) track.stop();
+}
+
+async function captureTabAudio(signal) {
   if (!navigator.mediaDevices?.getDisplayMedia) {
     throw new Error("This browser does not support tab audio capture.");
   }
@@ -183,12 +203,13 @@ async function captureTabAudio() {
   const stream = await navigator.mediaDevices.getDisplayMedia(
     buildDisplayMediaOptions(supportedConstraints),
   );
+  if (signal.aborted) return stream;
 
   const audioTracks = stream.getAudioTracks();
   const videoTracks = stream.getVideoTracks();
 
   if (audioTracks.length === 0) {
-    stream.getTracks().forEach((track) => track.stop());
+    stopTracks(stream);
     throw new Error("No tab audio was shared. Pick a Chrome tab and enable tab audio.");
   }
 
@@ -197,7 +218,7 @@ async function captureTabAudio() {
     () => {
       void stop("Tab audio sharing ended", "idle");
     },
-    { once: true },
+    { once: true, signal },
   );
 
   const audioSettings = audioTracks[0].getSettings?.() ?? {};
@@ -235,15 +256,15 @@ function startInputMeter(stream) {
   }, 100);
 }
 
-function startSourceAudio(stream) {
+function startSourceAudio(stream, signal) {
   sourceAudio = new Audio();
   sourceAudio.autoplay = true;
   sourceAudio.playsInline = true;
   sourceAudio.srcObject = stream;
   applyAudioMix();
 
-  void sourceAudio.play().catch((error) => {
-    logEvent("source.audio.play", error.message);
+  void sourceAudio.play().catch(() => {
+    if (!signal.aborted) logEvent("source.audio.play", "Original audio playback blocked.");
   });
 }
 
@@ -276,7 +297,11 @@ function handleRealtimeEvent(message) {
   lastEventType.textContent = event.type;
 
   if (event.type === "error") {
-    logEvent("error", JSON.stringify(event.error ?? event));
+    stop("Translation session failed", "error");
+    return;
+  }
+  if (event.type === "session.closed") {
+    stop("Translation session ended", "idle");
     return;
   }
 
@@ -303,7 +328,10 @@ function handleRealtimeEvent(message) {
   updateDiagnostics();
 }
 
-async function stop(message, state = "idle") {
+function stop(message, state = "idle") {
+  if (!run) return;
+  run.abort();
+  run = null;
   if (meterTimer) {
     window.clearInterval(meterTimer);
     meterTimer = null;
@@ -314,16 +342,10 @@ async function stop(message, state = "idle") {
   meterSource = null;
   meterAnalyser = null;
 
-  if (meterContext?.state !== "closed") {
-    await meterContext?.close();
+  if (meterContext && meterContext.state !== "closed") {
+    void meterContext.close();
   }
   meterContext = null;
-
-  dataChannel?.close();
-  dataChannel = null;
-
-  peerConnection?.close();
-  peerConnection = null;
 
   if (sourceAudio) {
     sourceAudio.pause();
@@ -331,7 +353,7 @@ async function stop(message, state = "idle") {
   }
   sourceAudio = null;
 
-  captureStream?.getTracks().forEach((track) => track.stop());
+  if (captureStream) stopTracks(captureStream);
   captureStream = null;
 
   if (translatedAudio) {
@@ -342,6 +364,10 @@ async function stop(message, state = "idle") {
 
   inputMeter.value = 0;
   queueProgress.value = 0;
+  captureState.textContent = "Stopped";
+  diagnostics.connectionState = "closed";
+  diagnostics.dataChannelState = "closed";
+  updateDiagnostics();
   setControls({ running: false });
   setStatus(message, state);
 }

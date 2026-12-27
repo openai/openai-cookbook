@@ -81,9 +81,10 @@ def _wait_for_state(workspace_client, name, target, *, timeout_s=180, poll_s=3):
     raise TimeoutError(f"sandbox {name} did not reach {target} within {timeout_s}s")
 
 
-def provision_sandbox(workspace_client, sandbox_id, *, inactivity_timeout_s=900):
+def provision_sandbox(workspace_client, sandbox_id, *, inactivity_timeout_s=900, keep_sandbox=False):
     """Create the sandbox (or reuse and start an existing one) and wait until RUNNING."""
     name = f"sandboxes/{sandbox_id}"
+    created = False
     try:
         sandbox = workspace_client.sandbox.get_sandbox(name)
     except NotFound:
@@ -97,12 +98,21 @@ def provision_sandbox(workspace_client, sandbox_id, *, inactivity_timeout_s=900)
             ),
             sandbox_id=sandbox_id,
         )
-    if sandbox.status.state in (
-        SandboxState.SANDBOX_STATE_STOPPED,
-        SandboxState.SANDBOX_STATE_STOPPING,
-    ):
-        workspace_client.sandbox.start_sandbox(name)
-    _wait_for_state(workspace_client, name, SandboxState.SANDBOX_STATE_RUNNING)
+        created = True
+    try:
+        if sandbox.status.state in (
+            SandboxState.SANDBOX_STATE_STOPPED,
+            SandboxState.SANDBOX_STATE_STOPPING,
+        ):
+            workspace_client.sandbox.start_sandbox(name)
+        _wait_for_state(workspace_client, name, SandboxState.SANDBOX_STATE_RUNNING)
+    except Exception as error:
+        if created and not keep_sandbox:
+            try:
+                delete_sandbox(workspace_client, name)
+            except Exception as cleanup_error:
+                error.add_note(f"Could not delete {name}: {cleanup_error}")
+        raise
     return name
 
 
@@ -184,6 +194,7 @@ def delete_sandbox(workspace_client, name):
 
 async def run_turn(client, session_id, prompt=PROMPT):
     """Submit input and stream the turn to completion, printing output text as it arrives."""
+    completed_turn_id = None
     async with asyncio.timeout(420):
         async with client.beta.agents.sessions.stream(session_id, input=prompt) as events:
             async for event in events:
@@ -198,15 +209,19 @@ async def run_turn(client, session_id, prompt=PROMPT):
                         continue
                     if event.type != "agent.session.turn.completed":
                         raise RuntimeError(f"Turn failed: {event.type}")
-                    print(f"\nCompleted turn: {event.turn.id}", flush=True)
-                    return
+                    # Keep reading until the session is idle or reports a failure.
+                    completed_turn_id = event.turn.id
                 elif event.type in {
                     "error",
                     "agent.session.failed",
+                    "agent.session.expired",
+                    "agent.session.environment.expired",
                     "agent.session.environment.failed",
                 }:
                     raise RuntimeError(f"Session failed: {event.type}")
-    raise RuntimeError("Stream ended without a completed turn")
+    if completed_turn_id is None:
+        raise RuntimeError("Stream ended without a completed turn")
+    print(f"\nCompleted turn: {completed_turn_id}", flush=True)
 
 
 async def delete_session(client, session_id):
@@ -218,7 +233,9 @@ async def delete_session(client, session_id):
             # 409 means a turn is still in progress; cancel it, let it settle, and retry.
             if error.status_code != 409 or attempt == 9:
                 raise
-            await client.beta.agents.sessions.cancel(session_id)
+            await client.beta.agents.sessions.events.create(
+                session_id, events=[{"type": "agent.session.input.cancel"}]
+            )
             await asyncio.sleep(2)
     try:
         await client.beta.agents.sessions.retrieve(session_id)

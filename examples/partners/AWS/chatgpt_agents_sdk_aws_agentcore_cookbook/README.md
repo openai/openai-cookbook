@@ -134,8 +134,10 @@ The keys are not interchangeable:
 
 Install:
 
-- [Git](https://git-scm.com/downloads)
-- Node.js 24 or newer, including npm
+- [Git](https://git-scm.com/install/)
+- Python 3.12 for the walkthrough.
+  The agent itself also supports Python 3.10.
+- Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, including npm
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 - AWS CLI v2
 - `curl`
@@ -837,19 +839,13 @@ ss -ltnp | grep -E ':(8787|8080)\b'
 
 Stop only a process you recognize.
 
-## Optional notebook and developer checks
+## Developer checks
 
-Launch the notebook from the repository root:
+Run the [flight walkthrough](notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md) from the project directory.
 
 ```bash
-uv run --project runtime-agent --locked --extra dev --env-file .env \
-  jupyter lab notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb
+uv run --project runtime-agent --locked --extra dev python runtime-agent/flight_demo.py
 ```
-
-The notebook introduces the agent configuration and request flow, then runs
-credential-free checks by default. Set the live-step flags before launching
-Jupyter and restart the kernel after configuration changes. Supporting process
-and report code lives in [notebook_helpers.py](runtime-agent/notebook_helpers.py).
 
 Run all credential-free checks:
 
@@ -859,10 +855,11 @@ npm test
 npm run eval:validate
 npm run eval:run
 npm run eval:agent:validate
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
-uv run pyright
+uv run --locked --extra dev pytest
+uv run --locked --extra dev ruff check .
+uv run --locked --extra dev ruff format --check .
+uv run --locked --extra dev ty check
+uv audit --locked
 
 cd ../mcp-adapter
 npm run build
@@ -892,6 +889,6 @@ the MCP server and tunnel client with `Ctrl+C` when you finish testing.
 - [Existing AgentCore Runtime](docs/existing-agentcore-runtime.md)
 - [AWS AgentCore Evaluations](docs/aws-evaluation.md)
 - [AWS IAM policy shapes](docs/aws-iam.md)
-- [Executable notebook](notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb)
+- [Flight walkthrough](notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md)
 - [OpenAI Secure MCP Tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
-- [OpenAI Platform project roles](https://help.openai.com/en/articles/9186755-managing-your-work-in-the-api-platform-with-projects)
+- [OpenAI Platform project roles](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)

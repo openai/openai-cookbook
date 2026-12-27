@@ -638,15 +638,45 @@
     elements.duration.textContent = formatClock(durationMs());
   }
 
+  function recordingUrl(source) {
+    var prefix = "data:audio/wav;base64,";
+    if (typeof source !== "string" || !source.startsWith(prefix)) return null;
+    var binary;
+    try {
+      binary = atob(source.slice(prefix.length));
+    } catch {
+      return null;
+    }
+    if (!binary.startsWith("RIFF") || binary.slice(8, 12) !== "WAVE") return null;
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  }
+
+  function recordingUnavailable() {
+    setPlaying(false);
+    elements.play.disabled = true;
+    elements.caption.textContent = "Recording unavailable. You can still inspect the transcript and events.";
+  }
+
   function renderScenario() {
     audio.pause();
     setPlaying(false);
     state.timeMs = 0;
     state.selectedResponse = null;
     state.selectedBackend = null;
-    audio.src = state.scenario.audioData;
-    audio.playbackRate = speeds[state.speedIndex];
     renderHeader();
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    var url = recordingUrl(state.scenario.audioData);
+    if (url) {
+      elements.play.disabled = false;
+      audio.src = url;
+    } else {
+      audio.removeAttribute("src");
+      audio.load();
+      recordingUnavailable();
+    }
+    audio.playbackRate = speeds[state.speedIndex];
     renderRuler();
     renderTrack(elements.caller, "caller");
     renderTrack(elements.assistant, "assistant");
@@ -666,6 +696,7 @@
   }
 
   function togglePlayback() {
+    if (elements.play.disabled) return;
     if (!audio.paused) {
       audio.pause();
       return;
@@ -712,6 +743,9 @@
     if (event.target.closest("select, input, textarea, button, summary")) return;
     event.preventDefault();
     togglePlayback();
+  });
+  audio.addEventListener("error", function () {
+    if (audio.error) recordingUnavailable();
   });
   audio.addEventListener("play", function () {
     setPlaying(true);

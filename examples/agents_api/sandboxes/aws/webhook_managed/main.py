@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["openai>=3.19.0", "boto3>=1.43.34", "httpx[socks]>=0.27"]
+# dependencies = ["openai>=3.72.0", "boto3>=1.44.22", "httpx[socks]>=0.29.0"]
 # ///
 """Run an Agents API task in a MicroVM started by a webhook."""
 
@@ -33,7 +33,7 @@ from common import (
 async def main(args):
     async with AsyncOpenAI(timeout=60) as client:
         if args.create_agent:
-            agent = await client.beta.agents.create(model="gpt-5.6-sol", name=args.create_agent)
+            agent = await client.beta.agents.create(model="gpt-6.2-sol", name=args.create_agent)
             print(f"Agent: {agent.id}")
             return
         state = json.loads(args.state.read_text())

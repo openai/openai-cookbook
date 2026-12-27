@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from openai import AsyncOpenAI, OpenAI
+from openai import APIStatusError, AsyncOpenAI, OpenAI
 
 from assistants.client.transport import bind_client_delegation
 from assistants.config import (
@@ -85,7 +85,8 @@ RESTAURANT_FACTS_PATH = ASSISTANTS_DIR / "responses" / "tools" / "restaurant_fac
 DEFAULT_SYSTEM_PROMPT_PATH = RESTAURANT_SYSTEM_PROMPT_PATH
 DEFAULT_BACKEND_SYSTEM_PROMPT_PATH = RESTAURANT_BACKEND_SYSTEM_PROMPT_PATH
 DEFAULT_TOOLS_PATH = RESTAURANT_TOOLS_PATH
-DEFAULT_TTS_MODEL = "gpt-4o-mini-tts"
+DEPRECATED_TTS_MODEL = "gpt-4o-mini-tts"
+DEFAULT_TTS_MODEL = DEPRECATED_TTS_MODEL
 DEFAULT_CHUNK_MS = 20
 DEFAULT_SAMPLE_RATE_HZ = 24_000
 DEFAULT_INPUT_AUDIO_FORMAT = "pcm16"
@@ -258,6 +259,57 @@ def tts_to_pcm_bytes(client: OpenAI, text: str, model: str, voice: str) -> bytes
         return b"".join(response.iter_bytes())
 
 
+class _CallerSpeech:
+    """Check access once per run using the first recording that needs synthesis."""
+
+    def __init__(self, client: AsyncOpenAI, model: str, voice: str) -> None:
+        self.client = client
+        self.model = model
+        self.voice = voice
+        self._first_done: asyncio.Event | None = None
+        self._denial: str | None = None
+
+    async def synthesize(self, text: str) -> bytes:
+        if self._first_done is None:
+            self._first_done = asyncio.Event()
+            try:
+                return await self._request(text)
+            finally:
+                # A transient or input-specific failure must also release the other scenarios.
+                self._first_done.set()
+
+        await self._first_done.wait()
+        if self._denial:
+            raise LiveResponseError(
+                f"No Speech request sent. An earlier request failed. {self._denial}",
+                failure_stage="audio_synthesis",
+            )
+        return await self._request(text)
+
+    async def _request(self, text: str) -> bytes:
+        try:
+            response = await self.client.audio.speech.create(
+                model=self.model, voice=self.voice, input=text, response_format="pcm"
+            )
+            return response.content
+        except APIStatusError as exc:
+            if exc.status_code not in (403, 404) or exc.code != "model_not_found":
+                raise
+            message = (
+                f"Speech returned HTTP {exc.status_code} (model_not_found) for {self.model!r}. "
+                "Check --tts-model and this project's model access."
+            )
+            if self.model == DEPRECATED_TTS_MODEL:
+                message += (
+                    " This model is scheduled to shut down on January 6, 2027."
+                    " Its replacement, gpt-realtime-2.1-mini, requires the Realtime API"
+                    " and cannot be used with /v1/audio/speech."
+                )
+            message += " See https://developers.openai.com/api/docs/guides/text-to-speech"
+            self._denial = message
+            raise LiveResponseError(message, failure_stage="audio_synthesis") from exc
+
+
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
     stage = str(getattr(exc, "failure_stage", default_stage))
     return EvalErrorInfo(
@@ -346,7 +398,7 @@ async def _prepare_input(
     run_audio_dir: Path,
     run_events_dir: Path,
     run_transcript_dir: Path,
-    tts_client: OpenAI | None,
+    tts_client: OpenAI | _CallerSpeech | None,
     audio_cache: CallerAudioCache | None,
 ) -> _PreparedInput:
     """Synthesize/cache caller audio and reserve CRAWL artifacts."""
@@ -361,17 +413,22 @@ async def _prepare_input(
     else:
         if tts_client is None:
             raise LiveResponseError("A TTS client is required for live evaluation", failure_stage="audio_synthesis")
+
+        async def synthesize() -> bytes:
+            if isinstance(tts_client, _CallerSpeech):
+                return await tts_client.synthesize(user_text)
+            return await asyncio.to_thread(tts_to_pcm_bytes, tts_client, user_text, config.tts_model, config.voice)
+
         if audio_cache is None:
-            input_pcm = await asyncio.to_thread(tts_to_pcm_bytes, tts_client, user_text, config.tts_model, config.voice)
+            input_pcm = await synthesize()
         else:
-            cached = await asyncio.to_thread(
-                audio_cache.load_or_create,
+            cached = await audio_cache.load_or_create_async(
                 example_id,
                 text=user_text,
                 model=config.tts_model,
                 voice=config.voice,
                 sample_rate_hz=config.sample_rate_hz,
-                synthesize=lambda: tts_to_pcm_bytes(tts_client, user_text, config.tts_model, config.voice),
+                synthesize=synthesize,
             )
             input_pcm = cached.pcm
             if config.verbose:
@@ -799,7 +856,7 @@ async def _grade_and_write_result(
 
 async def run_single_eval(
     *,
-    tts_client: OpenAI | None,
+    tts_client: OpenAI | _CallerSpeech | None,
     scenario: Scenario,
     system_prompt: str,
     backend_system_prompt: str,
@@ -986,9 +1043,9 @@ async def run_evals(args: argparse.Namespace | None = None) -> Path:
     run_audio_dir = ensure_dir(run_dir / "audio")
     run_events_dir = ensure_dir(run_dir / "events")
     run_transcript_dir = ensure_dir(run_dir / "transcripts")
-    tts_client = None if args.offline else OpenAI()
     audio_cache = None if args.offline else CallerAudioCache(args.audio_cache_dir, refresh=args.refresh_audio)
-    judge_client = AsyncOpenAI() if not args.offline else None
+    client = None if args.offline else AsyncOpenAI()
+    tts_client = _CallerSpeech(client, config.tts_model, config.voice) if client is not None else None
     audio_monitor = LiveMonitor(config.sample_rate_hz) if config.listen else None
     semaphore = asyncio.Semaphore(config.concurrency)
     console_lock = asyncio.Lock()
@@ -1017,7 +1074,7 @@ async def run_evals(args: argparse.Namespace | None = None) -> Path:
                     config=config,
                     resources=resources,
                     business_facts=facts,
-                    judge_client=judge_client,
+                    judge_client=client,
                     audio_monitor=audio_monitor,
                     audio_cache=audio_cache,
                 )
@@ -1046,8 +1103,8 @@ async def run_evals(args: argparse.Namespace | None = None) -> Path:
                 await asyncio.to_thread(audio_monitor.wait_until_drained, config.response_timeout_seconds)
             finally:
                 audio_monitor.close()
-        if judge_client is not None:
-            await judge_client.close()
+        if client is not None:
+            await client.close()
 
     rows = [item.to_result_row() for item in results]
     report = build_results_report(

@@ -56,8 +56,9 @@ class SlackBot:
         self.sessions: dict[str, str] = {}
         self.sandboxes: dict[str, Container] = {}
         self.connections = Connections(client)
-        self.model = os.environ.get("OPENAI_MODEL", "gpt-5.6-sol")
+        self.model = os.environ.get("OPENAI_MODEL", "gpt-6.2-sol")
         self.active: set[str] = set()
+        self.expired_threads: set[str] = set()
         self.seen_messages: set[str] = set()
         self.thread_locks: dict[str, asyncio.Lock] = {}
 
@@ -83,11 +84,20 @@ class SlackBot:
         channel_id: str,
         on_progress: ProgressCallback | None,
     ) -> str:
+        if thread_id in self.expired_threads and thread_id in self.sessions:
+            await self._close_threads([thread_id])
+        session = None
         if thread_id in self.sessions:
-            session = await self.client.beta.agents.sessions.retrieve(
-                self.sessions[thread_id]
-            )
-        else:
+            try:
+                session = await self.client.beta.agents.sessions.retrieve(
+                    self.sessions[thread_id]
+                )
+            except NotFoundError:
+                self.expired_threads.add(thread_id)
+            if session is None:
+                # Run outside the exception handler so cleanup failures propagate.
+                await self._close_threads([thread_id])
+        if session is None:
             vault_id, tools = await self.connections.get(team_id)
             agent: Agent = {
                 "model": self.model,
@@ -123,6 +133,7 @@ class SlackBot:
 
             self.sessions[thread_id] = session.id
             self.sandboxes[thread_id] = sandbox
+            self.expired_threads.discard(thread_id)
 
         async with self.client.beta.agents.sessions.stream(
             session.id,
@@ -172,6 +183,14 @@ class SlackBot:
                 elif event.type == "agent.session.turn.output_text.done" and not parts:
                     parts.append(event.text)
                 elif event.type in {
+                    "agent.session.expired",
+                    "agent.session.environment.expired",
+                }:
+                    self.active.discard(thread_id)
+                    self.expired_threads.add(thread_id)
+                    await self._close_threads([thread_id])
+                    raise RuntimeError(f"Agent session expired: {event.type}")
+                elif event.type in {
                     "agent.session.failed",
                     "agent.session.turn.failed",
                     "error",
@@ -206,9 +225,19 @@ class SlackBot:
         )
 
     async def close(self) -> None:
+        await self._close_threads(list(self.sessions))
+        self.expired_threads.clear()
+
+    async def _close_threads(self, thread_ids: list[str]) -> None:
         original_error = sys.exception()
         errors: list[Exception] = []
-        for thread_id, session_id in self.sessions.items():
+        runtimes = [
+            (thread_id, self.sessions.get(thread_id), self.sandboxes.get(thread_id))
+            for thread_id in thread_ids
+        ]
+        for thread_id, session_id, sandbox in runtimes:
+            if session_id is None or self.sessions.get(thread_id) != session_id:
+                continue
             try:
                 await self.client.beta.agents.sessions.delete(session_id)
             except NotFoundError:
@@ -220,7 +249,6 @@ class SlackBot:
                         f"Could not delete session {session_id}: {error}"
                     )
                 errors.append(error)
-            sandbox = self.sandboxes.get(thread_id)
             if sandbox is not None:
                 try:
                     await asyncio.to_thread(sandbox.remove, force=True)
@@ -238,5 +266,7 @@ class SlackBot:
         if errors and original_error is None:
             raise ExceptionGroup("Could not close all Slack runtimes", errors)
         if not errors:
-            self.sessions.clear()
-            self.sandboxes.clear()
+            for thread_id, session_id, _ in runtimes:
+                if self.sessions.get(thread_id) == session_id:
+                    self.sessions.pop(thread_id, None)
+                    self.sandboxes.pop(thread_id, None)

@@ -1,9 +1,9 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "openai>=3.13.0",
-#     "pydo[aio]>=0.41.0",
-#     "fastapi[standard]",
+#     "openai>=3.72.0",
+#     "pydo[aio]>=0.49.0",
+#     "fastapi[standard]>=0.167.0",
 # ]
 # ///
 

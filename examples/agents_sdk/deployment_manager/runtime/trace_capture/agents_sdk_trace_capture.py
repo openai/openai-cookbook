@@ -4,10 +4,11 @@ import json
 import os
 import queue
 import threading
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
-
 
 _INSTALLED = False
 _LOCK = threading.Lock()
@@ -102,11 +103,23 @@ class ManagerTraceProcessor:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        try:
-            with self._opener.open(request, timeout=1):
-                pass
-        except Exception:
-            return
+        # Retry the same terminal record in the worker so its clock stays fixed.
+        # Keep the other callbacks best-effort to avoid blocking the queue.
+        delays = (0, 0.1, 0.5) if record["event"] == "trace_end" else (0,)
+        for delay in delays:
+            if delay:
+                time.sleep(delay)
+            try:
+                with self._opener.open(request, timeout=1):
+                    return
+            except urllib.error.HTTPError as exc:
+                exc.close()
+                if exc.code not in {408, 500, 502, 503, 504}:
+                    return
+            except OSError:
+                continue
+            except Exception:
+                return
 
 
 def _export(item: Any) -> dict[str, Any] | None:

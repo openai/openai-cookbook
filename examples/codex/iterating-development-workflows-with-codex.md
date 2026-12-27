@@ -1,17 +1,65 @@
 # Iterating development workflows with Codex
 
-## Introduction
+You're planning a to-do list app. Codex proposes a file for every phase, from setting up the repository to verifying the demo. It misses the plan and the build log. It also proposes a record of a phase that hasn't started.
 
-While the vast capabilities Codex offers can be empowering, it can be difficult to know where to start integrating it into your workflows. This recipe shows a practical approach to incorporating Codex while making iterative improvements to continuously leverage its abilities more effectively.
+You could correct the list once. In this walkthrough, you'll turn that correction into a check you can run every time Codex proposes a plan.
 
-The `AGENTS.md` file is optional but recognized by Codex. The other files in this recipe are recommended workflow conventions, not files Codex requires. Adapt the structure to fit your project.
+## Check a proposal before writing files
 
-Below is the completed structure based on the design of a simple to-do list application. Files in the `context/` directory are generated during each phase of development and contain phase-specific context records.
+The [Python example](https://github.com/openai/openai-cookbook/tree/main/examples/codex/workflow_review) uses a small, fixed project. The team has agreed on four phases and two shared files. `PLANS.md` describes the order of work. `harness/build-log.md` records what actually happened. Each phase gets a plan under `harness/build/`. Phase-specific context waits until work starts.
+
+### Reproduce the mistake
+
+In a Cookbook checkout, run the following commands with Python 3.14. The [checker](https://github.com/openai/openai-cookbook/blob/main/examples/codex/workflow_review/review_plan.py) uses the standard library. No Codex account is needed for this step.
+
+```bash
+cd examples/codex/workflow_review
+python3 review_plan.py --check < proposal.txt
+```
+
+This first check should exit with status 1. Compare the output with [the proposal](https://github.com/openai/openai-cookbook/blob/main/examples/codex/workflow_review/proposal.txt). It lacks `PLANS.md` and `harness/build-log.md`. The extra file is a context record for phase 00. Adding the missing files alone would still leave the proposal outside the agreed scope.
+
+### Ask Codex to revise the list
+
+Run `python3 review_plan.py` to inspect the prompt. It includes the proposal and the team's rules. It asks for paths only, so you can pass the answer directly to the checker.
+
+Use Bash and a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli). This step uses your allowance or incurs API charges. Run it from the same example directory. [Non-interactive mode](https://developers.openai.com/codex/non-interactive-mode) sends the final answer to the checker and shows progress separately.
+
+```bash
+(
+  set -o pipefail
+  scratch=$(mktemp -d) || exit 1
+  trap 'rmdir "$scratch"' EXIT
+  python3 review_plan.py |
+    codex exec --ephemeral --sandbox read-only --ignore-user-config \
+      --cd "$scratch" --skip-git-repo-check -m gpt-6.3-astra - |
+    python3 review_plan.py --check
+)
+```
+
+The command runs Codex in an empty temporary directory with a read-only sandbox. The Git check is skipped because that directory is outside the repository. If your account lacks access to `gpt-6.3-astra`, select an available Codex model. See the [README](https://github.com/openai/openai-cookbook/blob/main/examples/codex/workflow_review/README.md) for setup and troubleshooting.
+
+The checker should print six paths. Their order can vary.
+
+```text
+PLANS.md
+harness/build-log.md
+harness/build/phase-00-repository-foundation.md
+harness/build/phase-01-create-list.md
+harness/build/phase-02-update-complete-delete.md
+harness/build/phase-03-demo-verification.md
+```
+
+The checker compares exact names and rejects duplicates or extra prose. It never executes a proposed path. Passing tells you the names match. You still need to review each phase's purpose, acceptance criteria, and dependencies before approving any writes.
+
+## Adapt the workflow to your repository
+
+For a small change, one plan and one test may be enough. Add a separate file when someone needs to review a decision or pick up work in a later session. The optional templates below show a larger project. Review their scope before you use them. Some ask Codex to write files.
 
 <details>
-<summary><strong>Example Directory Structure</strong></summary>
+<summary><strong>Example project layout after planning</strong></summary>
 
-``` text
+```text
 .
 ├── .gitignore
 ├── AGENTS.md
@@ -35,38 +83,15 @@ Below is the completed structure based on the design of a simple to-do list appl
 ```
 </details>
 
-## Create harness and build phase files
+### Separate standing instructions from the plan
 
-### Agents and plans
+Use [`AGENTS.md`](https://developers.openai.com/codex/agent-configuration/agents-md) for repository conventions, test commands and boundaries that apply across tasks. In the interactive Codex CLI, `/init` can draft a starting point. Check the generated commands against a clean checkout.
 
-For new projects, the best place to start is by populating the [`AGENTS.md`](https://learn.chatgpt.com/docs/agent-configuration/agents-md) file. When present, Codex reads this file as persistent repository guidance before performing work. It is an optional convention for work that benefits from durable execution. In general, agents files should contain items like:
+Keep task-specific phases and dependencies in `PLANS.md`. For example, verify that a user can create and list a task before planning the interaction for marking it complete. A file named `PLANS.md` is a project convention. Tell Codex when to read it.
 
-- The goal of the repository and a high-level summary
-- Coding conventions
-- Testing standards
-- Relevant context files
-- Project-specific behaviors
-- Scopes and boundaries
+### Define success and reusable prompts
 
-The `/init` command in Codex can generate the file and will attempt to populate it based on the context it gathers from the directory contents.
-
-> **💡 Tip: Tracking Institutional Knowledge**
->
-> The agents file is a great place to store institutional knowledge from your team.
-
-For plan execution, creating a [`PLANS.md`](https://developers.openai.com/cookbook/articles/codex_exec_plans#plansmd) file as a source of truth is considered a useful, optional convention. In addition to the purpose of the plan, this file should also contain a project roadmap. While these are not properties required by Codex, they can then be used to generate files for each individual build phase.
-
-> **💡 Tip: Build File Sizes**
->
-> For teams that prefer longer running tasks, the `PLANS.md` file can be larger
-> and contain extensive details on material decisions and acceptance criteria.
->
-> Creating smaller build files not only improves readability but supports
-> human gating to manually review code quality and other outputs.
-
-### Harness files
-
-In addition to the agents and plans files, it is also possible to create individual files to specify the desired outcomes, success conditions and boundaries (`GOALS.md`) and for the instructions to initiate planned work (`PROMPTS.md`). These can be either manually written or derived from the agents and plans file using a prompt like the one below:
+For a longer project, separate the outcomes and constraints in `GOALS.md` from the prompts you reuse in `PROMPTS.md`. Review the proposed edits before writing either file.
 
 <details>
 <summary><strong>Generate <code>GOALS.md</code> and <code>PROMPTS.md</code></strong></summary>
@@ -77,7 +102,8 @@ Read the applicable `AGENTS.md` files for this repository, starting at the
 repository root and including any instructions that apply to the current
 directory. If `PLANS.md` exists, read it as well.
 
-Using those sources, create or conservatively update only these files:
+Using those sources, propose changes to only these files. Wait for explicit
+approval before creating or updating either file.
 
 - `GOALS.md`
 - `PROMPTS.md`
@@ -156,21 +182,14 @@ After writing:
 ```
 </details>
 
-### Build phase files
+### Plan one phase at a time
 
-Once the files the harness will use for context have been generated, the next step is to break down the stages of each build into individual files to identify:
-
-- The purpose of each step
-- Any files needed for additional context
-- Acceptance criteria
-- Boundaries
-
-For discoverability, it is recommended to keep these files in a manually created `harness/build/` folder in the root project directory, typically in the format `<phase-number>-<phase-title>.md`. The corresponding file, along with the prompt and goal from the harness context files can then be provided to Codex at the beginning of each phase. This helps prevent agent drift and creates a clear, human-gated development history that, when combined with version control, creates an easy-to-read audit trail for future use including debugging.
+Put each phase in `harness/build/`. Give it a purpose, the inputs it needs, an observable acceptance test, and a stopping point. For the create-and-list phase, create one task, list the tasks, and verify that the same title appears exactly once. Leave editing and deleting for the next phase.
 
 <details>
 <summary><strong>Generate Build Phase Files</strong></summary>
 
-```
+```text
 Perform a read-only discovery pass of this repository.
 
 Read the applicable repository instructions and planning sources, including:
@@ -301,16 +320,14 @@ overwrite recorded decisions or evidence.
 ```
 </details>
 
-## Context files
+### Record decisions when they happen
 
-In addition to development framework files, capture the session-specific decisions made during each phase that materially affect the project.
-
-Adding a prompt like the one below to `AGENTS.md` instructs Codex to capture relevant context for later reuse. Store phase context as `harness/context/phase-<NN>-<phase-slug>-context.md`.
+A phase context file is useful when a decision changes later work. For example, a requirement to keep task IDs stable after deletion would affect both storage and tests. Wait until the phase starts to create its record under `harness/context/`.
 
 <details>
 <summary><strong>Capture Build Phase Context using <code>AGENTS.md</code></strong></summary>
 
-``` text
+```text
 ## Phase context requirements
 
 For each approved implementation phase, maintain one phase-specific context file:
@@ -399,16 +416,14 @@ it before closing the phase. Before handoff:
 ```
 </details>
 
-## Build log
+### Keep a build log
 
-A file named `harness/build-log.md` acts as the source of truth for project progress. While human-readable, it is primarily intended for Codex consumption and can also be used to generate user-facing changelogs and other documentation.
-
-A prompt like the following can be added to the agents file to ensure the build log is updated consistently after each phase is completed.
+A phase plan describes what you intend to do. In `harness/build-log.md`, record what ran, the result, and any checks that are still blocked. Keep credentials and private inputs out of the log.
 
 <details>
 <summary><strong>Tracking Progress using <code>build-log.md</code></strong></summary>
 
-``` text
+```text
 
 # Build Log Instructions
 At the end of each phase, prior to committing work, your task is to create or update only:
@@ -594,16 +609,16 @@ follow-up rather than modifying it.
 ```
 </details>
 
-## Automate with skills
+## Turn repeated corrections into a skill
 
-Given the size of each prompt and the number of files involved, it should seem obvious that such a manual process would become unwieldy, error-prone and unpredictable. To make such work reusable and more consistent, Codex provides [skills](https://learn.chatgpt.com/docs/build-skills) as a way of creating workflows that can be reused for projects of any scale.
+If the same mistake recurs across projects, package the review steps in a [Codex skill](https://developers.openai.com/codex/build-skills). Keep project-specific paths in the repository. A reusable skill can ask for the expected files and check the proposal against them.
 
-Use the [Skill Creator skill](https://github.com/openai/skills/blob/main/skills/.system/skill-creator/SKILL.md) with the prompt below to create a reusable harness-authoring skill.
+The optional prompt below asks the built-in `$skill-creator` to draft a skill for this workflow. Confirm the destination and inspect the proposed validator before installing or running it. Use the tooling available in your version of the skill creator. If a named helper is unavailable, report the missing check.
 
 <details>
 <summary><strong>Create the <code>$harness-author</code> Skill</strong></summary>
 
-``` text
+```text
 Use `$skill-creator` to create a reusable Codex skill named `harness-author`.
 
 The skill should help Codex create, review, and improve a right-sized
@@ -614,9 +629,9 @@ user explicitly requests and separately approves it.
 
 Before writing, determine where the skill should be installed.
 
-Default to:
-
-`${CODEX_HOME:-$HOME/.codex}/skills/harness-author`
+For a team project, propose `.agents/skills/harness-author` at the
+repository root. For a personal skill, propose `$HOME/.agents/skills/harness-author`.
+Confirm the destination with the user.
 
 If the destination is ambiguous or an existing `harness-author` skill is
 present, report the exact path and ask whether to update it or choose another
@@ -874,78 +889,29 @@ Finish by reporting:
 ```
 </details>
 
-> **💡 Tip: Identifying Repeatable Work**
->
-> A skill can be created for almost anything, but good skills are generally intended for frequent use. Some examples of potential skills you might run into in your day-to-day workflows might include:
->
-> - Committing code changes, pushing to remote and creating a pull request
-> - Watching for the latest change to merge in remote, then preparing the next feature branch
-> - Identifying the current phase from the build log, loading the goal and prompt for the phase, summarizing purpose and acceptance criteria, then waiting for a human gate.
+### Test the skill on the original failure
 
-### Skill tuning
+Give the skill the same [incomplete proposal](https://github.com/openai/openai-cookbook/blob/main/examples/codex/workflow_review/proposal.txt). Ask it to propose a correction without creating any files.
 
-Skills may not behave exactly as expected upon creation. For example, when asked to create harness context and build-phase files, the `$harness-author` skill proposed the following, omitting `PLANS.md` and `harness/build-log.md`:
-
-``` text
-...
- I propose creating the following files:
-
-  - harness/build/00_repository_foundation.md
-  - harness/build/01_sqlite_core.md
-  - harness/build/02_add_and_list_cli.md
-  - harness/build/03_interactive_completion.md
-  - harness/build/04_hardening_and_verification.md
-  - harness/build/05_documentation_and_handoff.md
-  - harness/context/README.md
-  - harness/context/00_repository_foundation_context.md
-  ...
-  ```
-
-  In cases like this, correct the proposed scope before approving any changes:
-
-  ``` text
-  Revise the proposed harness-only scope before writing.
-
-Include these missing artifacts:
-
-- PLANS.md: the ordered phase execution plan.
-- harness/build-log.md: observed implementation progress and verification evidence.
-
-Do not create a phase-specific context file until that phase begins and has
-received the required approval. Include harness/context/README.md only if it
-is explicitly approved as an exception to the standard harness-only allowlist.
-
-Check the proposed artifact list for both missing required files and
-unapproved additional files. Present the revised exact file list, explain
-the ownership of each artifact, and wait for approval before writing.
+```text
+Review this planning proposal before writing anything. Include PLANS.md,
+harness/build-log.md, and the four build files from the proposal. No phase
+has started. Remove any context records. Return only the corrected paths,
+one per line. Wait for approval before writing.
 ```
 
-After applying the correction, Codex proposes the expected harness files.
+Compare the answer with the six paths in the exercise. Then add a duplicate path and check that the validator rejects it. A skill that works for this example may still assume every project has four phases. Try a two-phase project with its own list before making the skill available to a team.
 
-``` text
- I propose creating the following files:
+## Review the workflow after delivery
 
-  - PLANS.md
-  - harness/build-log.md
-  - harness/build/00_repository_foundation.md
-  - harness/build/01_sqlite_core.md
-  - harness/build/02_add_and_list_cli.md
-  - harness/build/03_interactive_completion.md
-  - harness/build/04_hardening_and_verification.md
-  - harness/build/05_documentation_and_handoff.md
-  ...
-  ```
+Compare the plan with the build log and the actual changes. Which mistake caused rework? Where could you have caught it earlier? In this example, the missing plan and extra context record became one regression test. A different project may only need a clearer instruction.
 
-## Retrospective
-
-Now that the entire structure has been created to start development, it's important to remember that this is only a starting point. Once the project has been completed according to the criteria specified in the agents file and the changes checked into version control, it's time to look back, using Codex, to understand what was learned during the process and optimize for future improvement.
-
-Here's a prompt that can be used with Codex to produce a retrospective.
+Start with the read-only part of the template below. Approve any skill, repository or process changes separately.
 
 <details>
 <summary><strong>Generate a Retrospective</strong></summary>
 
-``` text
+```text
 Use `$skill-creator` to conduct an evidence-backed postmortem of the completed
 development workflow.
 
@@ -1318,7 +1284,3 @@ The postmortem cycle is complete only when:
 - No unapproved files, external systems, commits, or pushes were changed
 ```
 </details>
-
-## Conclusion
-
-An improved directory structure is omitted here because it is impossible to predict the outcome of each phase or project. The initial setup should capture only the context that materially affects decisions, verification, and future work. As you become more comfortable with the process, you can create longer-running tasks that benefit from previous development cycles and produce more consistent, reliable results within approved boundaries.

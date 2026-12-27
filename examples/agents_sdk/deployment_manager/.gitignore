@@ -6,5 +6,3 @@ dist/
 node_modules/
 state/
 *.log
-package-lock.json
-uv.lock

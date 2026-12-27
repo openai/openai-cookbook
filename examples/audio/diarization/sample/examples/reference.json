@@ -1,0 +1,10 @@
+{
+  "label": "Synthetic example — invented words and timestamps, not a model benchmark",
+  "duration_seconds": 8,
+  "source": {"kind": "synthetic test fixture"},
+  "segments": [
+    {"speaker": "A", "start": 0, "end": 2, "text": "Hello everyone."},
+    {"speaker": "B", "start": 2, "end": 4, "text": "Shall we begin?"},
+    {"speaker": "A", "start": 5, "end": 6, "text": "Yes please."}
+  ]
+}

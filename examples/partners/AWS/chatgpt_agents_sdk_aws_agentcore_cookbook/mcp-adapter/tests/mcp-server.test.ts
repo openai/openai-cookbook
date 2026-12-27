@@ -111,6 +111,7 @@ describe("Flight MCP server", () => {
       });
       expect(tool._meta).toMatchObject({
         ui: { resourceUri: FLIGHT_WIDGET_URI },
+        "ui/resourceUri": FLIGHT_WIDGET_URI,
         "openai/outputTemplate": FLIGHT_WIDGET_URI
       });
     }

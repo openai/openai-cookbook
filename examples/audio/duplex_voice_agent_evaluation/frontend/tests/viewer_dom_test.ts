@@ -27,6 +27,9 @@ class Element {
   attributes: Record<string, string> = {};
   listeners: Record<string, ((event: object) => void)[]> = {};
   className = "";
+  title = "";
+  hidden = false;
+  scrollTop = 0;
   ownText = "";
   id = "";
   value = "";
@@ -136,6 +139,14 @@ const invalid = ["missing.wav", "data:audio/wav;base64,!", "data:audio/wav;base6
 for (const audioData of invalid) {
   payload.scenarios.push({ ...scenario, id: "invalid-" + payload.scenarios.length, audioData });
 }
+// At 90 seconds each 40 ms interval is narrower than a pixel on a typical display.
+const shortOverlapIndex = payload.scenarios.length;
+payload.scenarios.push({
+  ...scenario, id: "short-overlaps", waveform: { ...scenario.waveform, durationMs: 90_000 },
+  overlaps: [{ startMs: 60_200, endMs: 60_240 }, { startMs: 60_300, endMs: 60_340 }]
+});
+const noOverlapIndex = payload.scenarios.length;
+payload.scenarios.push({ ...scenario, id: "no-overlap", overlaps: [] });
 byId("viewer-data").textContent = JSON.stringify(payload);
 Object.assign(globalThis, {
   document, Element,
@@ -177,6 +188,7 @@ assert.deepEqual(markers.map(marker => marker.dataset.timeMs), ["100", "250", "3
 assert.deepEqual(markers.map(marker => marker.dataset.lane), ["0", "1", "2"]);
 assert.equal(byId("caller-track").querySelector(".overlap-region")?.style.left, "50%");
 assert.equal(byId("assistant-track").querySelector(".overlap-region")?.style.width, "25%");
+assert.equal(byId("overlap-summary").textContent, "1 overlap · 200 ms total");
 byId("events-track").querySelector(".latency-span")?.dispatch("click");
 assert.equal(audio.currentTime, .2);
 assert.equal(transcript.querySelectorAll(".is-active").length, 2, "both speakers are active at 200 ms");
@@ -186,6 +198,51 @@ byId("speed-button").dispatch("click");
 assert.equal(audio.playbackRate, 1.25);
 byId("play-button").dispatch("click");
 assert.equal(audio.paused, true);
+
+function checkOverlaps() {
+  const select = byId("scenario-select");
+  const details = byId("overlap-details");
+  const list = byId("overlap-list");
+  const msPerPercent = payload.scenarios[shortOverlapIndex].waveform.durationMs / 100;
+  select.value = String(shortOverlapIndex);
+  select.dispatch("change");
+  for (const track of ["caller-track", "assistant-track"]) {
+    const regions = byId(track).querySelectorAll(".overlap-region");
+    assert.equal(regions.length, 2);
+    for (const [index, region] of regions.entries()) {
+      const start = Number.parseFloat(region.style.left) * msPerPercent;
+      const duration = Number.parseFloat(region.style.width) * msPerPercent;
+      assert.ok(region.style.left.endsWith("%") && region.style.width.endsWith("%"));
+      assert.ok(Math.abs(start - (60_200 + index * 100)) < 1e-6);
+      assert.ok(Math.abs(duration - 40) < 1e-6, "shading must not extend into the pause");
+      assert.equal(region.title, "Overlapping speech · 40 ms");
+    }
+  }
+  assert.equal(details.hidden, false);
+  assert.equal(details.open, false);
+  assert.equal(byId("overlap-summary").textContent, "2 overlaps · 80 ms total");
+  details.open = true;
+  const buttons = list.querySelectorAll("button");
+  assert.deepEqual(buttons.map(button => button.textContent),
+    ["1:00.200–1:00.240 · 40 ms", "1:00.300–1:00.340 · 40 ms"]);
+  assert.equal(buttons[1].attributes["aria-label"], "Seek to overlap " + buttons[1].textContent);
+  buttons[1].dispatch("click");
+  assert.equal(audio.currentTime, 60.3);
+  list.scrollTop = 72;
+  select.value = String(noOverlapIndex);
+  select.dispatch("change");
+  assert.equal(list.scrollTop, 0);
+  assert.equal(details.hidden, true);
+  assert.equal(details.open, false);
+  assert.equal(list.children.length, 0);
+  assert.equal(byId("caller-track").querySelector(".overlap-region"), null);
+  select.value = "0";
+  select.dispatch("change");
+  assert.equal(details.hidden, false);
+  assert.equal(list.children.length, 1);
+}
+
+checkOverlaps();
 
 const renderedPaths = new Set(byId("metric-list").querySelectorAll(".metric-row").map(row => row.dataset.metricPath));
 function checkMetrics(value: unknown, path: string[]) {

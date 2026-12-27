@@ -207,6 +207,7 @@ h1 {
 
 .scenario-picker select:focus,
 button:focus-visible,
+.overlap-details summary:focus-visible,
 .timeline-stage:focus-visible,
 .transcript-row:focus-visible {
   outline: 2px solid rgba(8, 127, 114, 0.62);
@@ -445,6 +446,9 @@ button:focus-visible,
   position: absolute;
   top: 0;
   bottom: 0;
+}
+
+.speech-region {
   border-left: 1px solid transparent;
 }
 
@@ -460,7 +464,8 @@ button:focus-visible,
 
 .overlap-region {
   z-index: 2;
-  border-left-color: rgba(148, 103, 24, 0.48);
+  /* A border would force even subpixel intervals to be at least one pixel wide. */
+  box-shadow: inset 1px 0 rgba(148, 103, 24, 0.48);
   background: repeating-linear-gradient(
     -55deg,
     rgba(148, 103, 24, 0.15),
@@ -468,6 +473,42 @@ button:focus-visible,
     rgba(148, 103, 24, 0.055) 4px,
     rgba(148, 103, 24, 0.055) 8px
   );
+}
+
+.overlap-details {
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+  color: var(--signal);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.overlap-details summary {
+  cursor: pointer;
+  line-height: 24px;
+}
+
+.overlap-details ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 10rem;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 6px;
+  list-style: none;
+}
+
+.overlap-details button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--signal-wash);
+}
+
+.overlap-details button:hover {
+  background: var(--surface-active);
 }
 
 .event-marker {

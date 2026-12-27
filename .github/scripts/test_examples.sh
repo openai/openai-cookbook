@@ -326,6 +326,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     crawl_harness/tests/test_speech.py \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_argument_matching.py \
+    crawl_harness/tests/test_grader_validation.py \
     crawl_harness/tests/test_required_tool_progress.py \
     walk_harness/tests/test_walk_harness.py::test_walk_dataset_reuses_crawl_restaurant_examples_and_explicit_recordings \
     run_harness/tests/test_result_schema.py \

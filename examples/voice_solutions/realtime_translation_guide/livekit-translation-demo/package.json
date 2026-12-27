@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "@tailwindcss/postcss": "^4.1.18",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

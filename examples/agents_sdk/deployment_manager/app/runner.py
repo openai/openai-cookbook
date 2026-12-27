@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Never
 
 from .dockerfile_writer import ensure_dockerfile
-from .models import Deployment, Project, now_iso
+from .models import DEPLOYMENT_ID, Deployment, DeploymentError, Project, now_iso
 
 RESERVED_CONTAINER_ENV = {
     "HOST",
@@ -38,6 +38,14 @@ STOP_GRACE = 1.0
 LOG_LIMIT = 12_000
 # Keep the launcher until poll() can reap it, including on a later Stop request.
 _processes: dict[int, subprocess.Popen] = {}
+
+
+class StartupError(RuntimeError):
+    """Keep diagnostics separate from the summary returned by the API."""
+
+    def __init__(self, summary: DeploymentError, details: str = "") -> None:
+        super().__init__(details or summary)
+        self.summary = summary
 
 
 def _group_exists(pid: int) -> bool:
@@ -101,12 +109,14 @@ def _wait_for_health(
         final_probe = time.monotonic() >= deadline
         ready = _healthy(deployment.port)
         if not alive():
+            summary = DeploymentError.EXITED
             reason = "exited before readiness"
             break
         if ready:
             deployment.status = "running"
             return deployment
         if final_probe:
+            summary = DeploymentError.TIMED_OUT
             reason = f"startup timed out after {STARTUP_TIMEOUT}s"
             break
         time.sleep(min(POLL_INTERVAL, max(0, deadline - time.monotonic())))
@@ -114,11 +124,18 @@ def _wait_for_health(
     _fail_startup(
         deployment,
         f"{deployment.target} {reason} (/health on port {deployment.port})",
+        summary=summary,
         log_start=log_start,
     )
 
 
-def _fail_startup(deployment: Deployment, message: str, *, log_start: int = 0) -> Never:
+def _fail_startup(
+    deployment: Deployment,
+    message: str,
+    *,
+    summary: DeploymentError = DeploymentError.RUN_FAILED,
+    log_start: int = 0,
+) -> Never:
     docker = deployment.target == "local-docker"
     # Capture verified container output before removal, even on early exit.
     logs = read_container_log(deployment, tail=100) if docker else None
@@ -127,8 +144,9 @@ def _fail_startup(deployment: Deployment, message: str, *, log_start: int = 0) -
             stop_local_docker(deployment)
         else:
             stop_local_process(deployment)
-    except RuntimeError as exc:
-        message += f". Cleanup failed: {exc}"
+    except RuntimeError:
+        summary = DeploymentError.CLEANUP_FAILED
+        message += f". {summary}"
     deployment.status = "failed"
     if not docker:
         logs = read_log(deployment.log_path, limit=LOG_LIMIT, start=log_start)
@@ -139,7 +157,7 @@ def _fail_startup(deployment: Deployment, message: str, *, log_start: int = 0) -
             Path(deployment.log_path).write_text(message, encoding="utf-8")
         except OSError:
             pass  # The API also stores the failure in deployment.error.
-    raise RuntimeError(message)
+    raise StartupError(summary, message)
 
 
 def _port_is_open(port: int) -> bool:
@@ -283,20 +301,20 @@ def _already_running(deployment: Deployment) -> bool:
     if deployment.status == "running":
         if _healthy(deployment.port):
             return True
-        raise RuntimeError("deployment is unhealthy. Stop it before restarting")
+        raise StartupError(DeploymentError.UNHEALTHY)
     if deployment.status == "stopped":
         # Earlier versions retained the PID after Stop. It may have been reused.
         deployment.process_pid = None
     if deployment.status == "failed" and (
         deployment.process_pid or deployment.container_id or deployment.container_name
     ):
-        raise RuntimeError(
-            "previous cleanup incomplete. Stop the deployment before retrying"
-        )
+        raise StartupError(DeploymentError.CLEANUP_INCOMPLETE)
     if not 1 <= deployment.port <= 65535:
         raise RuntimeError("deployment port must be between 1 and 65535")
     if _port_is_open(deployment.port):
-        raise RuntimeError(f"port {deployment.port} is already in use")
+        raise StartupError(
+            DeploymentError.PORT_IN_USE, f"port {deployment.port} is already in use"
+        )
     return False
 
 
@@ -308,7 +326,7 @@ def start_local_process(
     if _already_running(deployment):
         return deployment
     if not project.run_command:
-        raise RuntimeError("project does not have a runnable command")
+        raise StartupError(DeploymentError.NO_COMMAND)
 
     run_dir = _run_dir(state_root, deployment)
     data_dir = _data_dir(state_root, deployment)
@@ -380,13 +398,20 @@ def start_local_docker(
         ["build", "-t", image_tag, "-f", str(dockerfile_path), str(project.path)],
         timeout=180,
     )
-    log_path.write_text((build.stdout or "") + (build.stderr or ""), encoding="utf-8")
+    build_output = (build.stdout or "") + (build.stderr or "")
     if build.returncode != 0:
-        raise RuntimeError(
-            read_log(str(log_path), limit=LOG_LIMIT) or "docker build failed"
-        )
+        # Concurrent log requests may still have the previous run's log path.
+        (run_dir / "build.log").write_text(build_output, encoding="utf-8")
+        deployment.log_path = None
+        raise StartupError(DeploymentError.BUILD_FAILED)
+    log_path.write_text(build_output, encoding="utf-8")
 
-    _remove_managed_container(deployment, stale_name=container_name)
+    try:
+        _remove_managed_container(deployment, stale_name=container_name)
+    except RuntimeError as exc:
+        if deployment.container_id or deployment.container_name:
+            raise StartupError(DeploymentError.CLEANUP_FAILED) from exc
+        raise StartupError(DeploymentError.CONTAINER_CONFLICT) from exc
     deployment.container_id = None
 
     env_args = [
@@ -461,12 +486,17 @@ def start_local_docker(
     deployment.log_path = str(log_path)
     try:
         run = _docker_output(args, timeout=30)
-    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError) as exc:
+    except subprocess.TimeoutExpired:
         # The daemon may have created the container before the CLI timed out.
         # Do not include command arguments (which can contain credentials).
-        _fail_startup(deployment, f"docker run failed ({type(exc).__name__})")
+        _fail_startup(deployment, "docker run failed. Docker did not respond in time.")
+    except (OSError, UnicodeDecodeError):
+        _fail_startup(deployment, "docker run failed. Check the Docker CLI.")
     if run.returncode or not re.fullmatch(r"[0-9a-f]{64}", run.stdout.strip()):
-        _fail_startup(deployment, "docker run failed\n" + run.stderr[-LOG_LIMIT:])
+        _fail_startup(
+            deployment,
+            "docker run failed. Check the container name, port mapping and Docker daemon.",
+        )
 
     deployment.container_id = run.stdout.strip()
     deployment.image_tag = image_tag
@@ -556,8 +586,25 @@ def read_container_log(deployment: Deployment, *, tail: int = 200) -> str | None
     return completed.stdout + completed.stderr
 
 
-def read_deployment_log(deployment: Deployment, *, limit: int = 60000) -> str:
+def read_deployment_log(
+    state_root: Path, deployment: Deployment, *, limit: int = 60000
+) -> str:
     output = read_container_log(deployment, tail=max(1, limit // 120))
     if output:
         return output[-limit:]
-    return read_log(deployment.log_path, limit=limit)
+
+    # Only serve the log the runner creates for this deployment. A saved
+    # path or a symlink must not redirect the fallback to manager files.
+    if not deployment.log_path or not DEPLOYMENT_ID.fullmatch(deployment.id):
+        return ""
+    relative = Path("deployments") / deployment.id / "orchestrator.log"
+    path = state_root / relative
+    if Path(deployment.log_path) != path:
+        return ""
+    try:
+        resolved = path.resolve(strict=True)
+        if resolved != state_root.resolve() / relative:
+            return ""
+    except (OSError, RuntimeError, ValueError):
+        return ""
+    return read_log(str(resolved), limit=limit)

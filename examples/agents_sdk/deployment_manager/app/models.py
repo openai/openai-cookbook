@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -9,9 +11,11 @@ from pydantic import (
     ValidationInfo,
     ValidatorFunctionWrapHandler,
     WrapValidator,
+    model_validator,
 )
 
 DEFAULT_APP_PORT = 8421
+DEPLOYMENT_ID = re.compile(r"[\w-]+")
 TCP_PORT_MIN = 1
 TCP_PORT_MAX = 65535
 _STORED_RECORD = object()
@@ -81,6 +85,26 @@ class Project(_PortRecord):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class DeploymentError(StrEnum):
+    CHANGE_FAILED = "Could not update the deployment. Check the manager logs."
+    START_FAILED = "Could not start the deployment. Check the manager logs."
+    CLEANUP_FAILED = "Cleanup failed. Stop the deployment before retrying."
+    CLEANUP_INCOMPLETE = (
+        "The previous cleanup is incomplete. Stop the deployment before retrying."
+    )
+    UNHEALTHY = "The deployment is unhealthy. Stop it before restarting."
+    PORT_IN_USE = "The deployment port is already in use."
+    NO_COMMAND = "The project does not have a runnable command."
+    BUILD_FAILED = "Docker build failed. Check the deployment's build.log under state/deployments/."
+    CONTAINER_CONFLICT = (
+        "Could not prepare the container. Check Docker and whether another "
+        "container already uses this name."
+    )
+    RUN_FAILED = "Docker run failed. Check the deployment logs."
+    EXITED = "The deployment exited before readiness. Check the deployment logs."
+    TIMED_OUT = "Deployment startup timed out. Check the deployment logs."
+
+
 class Deployment(_PortRecord):
     id: str
     project_id: str
@@ -97,10 +121,24 @@ class Deployment(_PortRecord):
     dockerfile_path: str | None = None
     data_path: str | None = None
     app_url: str | None = None
-    error: str | None = None
+    error: DeploymentError | None = None
     created_at: str = Field(default_factory=now_iso)
     started_at: str | None = None
     stopped_at: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_legacy_error(cls, record: object, info: ValidationInfo) -> object:
+        if info.context is not _STORED_RECORD or not isinstance(record, dict):
+            return record
+        error = record.get("error")
+        if not isinstance(error, str) or error in DeploymentError:
+            return record
+        # Older Docker runners copied the same diagnostics into the log file.
+        record = {**record, "error": DeploymentError.CHANGE_FAILED}
+        if record.get("target") == "local-docker":
+            record["log_path"] = None
+        return record
 
 
 class TimelineEvent(BaseModel):

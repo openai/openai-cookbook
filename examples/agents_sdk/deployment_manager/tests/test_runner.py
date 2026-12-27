@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
 from app import runner
-from app.models import Deployment, Project
+from app.models import Deployment, DeploymentError, Project
 from app.project_inspector import inspect_project
 from app.store import Store
 
@@ -161,7 +161,7 @@ class StartupTests(unittest.TestCase):
         ):
             runner.start_local_process(self.root, self.project, self.dep)
         self.assertNotIn("old failure", str(error.exception))
-        self.assertEqual(runner.read_deployment_log(self.dep), "old failure")
+        self.assertEqual(runner.read_deployment_log(self.root, self.dep), "old failure")
 
     def test_dead_launcher_cannot_claim_a_healthy_port(self):
         self.process().poll.return_value = 2
@@ -190,7 +190,9 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.dep.status, "failed")
         self.assertIsNone(self.dep.container_id)
         self.assertIn("loading", str(error.exception))
-        self.assertEqual(runner.read_deployment_log(self.dep), str(error.exception))
+        self.assertEqual(
+            runner.read_deployment_log(self.root, self.dep), str(error.exception)
+        )
         self.assertNotIn("build succeeded", str(error.exception))
         self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
 
@@ -229,6 +231,18 @@ class StartupTests(unittest.TestCase):
             self.assertTrue(all(c.args[0][0] == "ps" for c in docker.call_args_list))
             self.assertEqual(self.dep.container_id, CID)
 
+    def test_failed_removal_before_start_requires_stop_on_the_first_failure(self):
+        self.dep.target = "local-docker"
+        results = [completed(), completed(CID), completed(CID), completed(returncode=1)]
+        with (
+            patch.object(runner, "_docker_output", side_effect=results) as docker,
+            self.assertRaises(runner.StartupError) as error,
+        ):
+            runner.start_local_docker(self.root, self.project, self.dep)
+        self.assertEqual(error.exception.summary, DeploymentError.CLEANUP_FAILED)
+        self.assertEqual(self.dep.container_id, CID)
+        self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
+
     def test_run_timeout_recovers_by_label_and_never_exposes_command(self):
         self.dep.target = "local-docker"
         with (
@@ -248,6 +262,9 @@ class StartupTests(unittest.TestCase):
         ):
             runner.start_local_docker(self.root, self.project, self.dep)
         self.assertNotIn("sensitive", str(error.exception))
+        self.assertNotIn(
+            "TimeoutExpired", runner.read_deployment_log(self.root, self.dep)
+        )
         self.assertIn("name=^/demo$", docker.call_args_list[3].args[0])
         self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
 
@@ -292,11 +309,13 @@ class StartupTests(unittest.TestCase):
             failure = client.post(url + "/start").json["deployment"]
             self.assertEqual(failure["status"], "failed")
             self.assertIn("Cleanup failed", failure["error"])
+            self.assertNotIn("busy", failure["error"])
             self.assertIn(
                 "previous cleanup",
                 client.post(url + "/start").json["deployment"]["error"],
             )
-            self.assertEqual(client.delete(url).status_code, 409)
+            with self.assertLogs(api["app"].logger, "ERROR"):
+                self.assertEqual(client.delete(url).status_code, 409)
             self.assertEqual(store.list_deployments()[0].process_pid, 1234)
         with patch.object(runner, "_terminate_group") as stop:
             self.assertEqual(

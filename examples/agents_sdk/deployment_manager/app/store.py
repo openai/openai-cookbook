@@ -7,7 +7,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .models import Deployment, Project
+from .models import DEPLOYMENT_ID, Deployment, Project
+
+
+def _stored_deployment(key: str, record: object) -> Deployment | None:
+    # The runner uses the stored ID as a directory name and a Docker label.
+    if (
+        not isinstance(record, dict)
+        or record.get("id") != key
+        or not DEPLOYMENT_ID.fullmatch(key)
+    ):
+        return None
+    return Deployment.from_store(record)
 
 
 class Store:
@@ -61,12 +72,16 @@ class Store:
 
     def list_deployments(self) -> list[Deployment]:
         data = self._read()
-        return [Deployment.from_store(value) for value in data["deployments"].values()]
+        return [
+            deployment
+            for key, record in data["deployments"].items()
+            if (deployment := _stored_deployment(key, record)) is not None
+        ]
 
     def get_deployment(self, deployment_id: str) -> Deployment | None:
         data = self._read()
         value = data["deployments"].get(deployment_id)
-        return Deployment.from_store(value) if value else None
+        return _stored_deployment(deployment_id, value)
 
     def upsert_deployment(self, deployment: Deployment) -> Deployment:
         with self._lock:

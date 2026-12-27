@@ -27,7 +27,9 @@ class DeploymentTimeoutTests(unittest.TestCase):
                     b'{"deployment":{"status":"failed","error":"startup timed out"}}',
                 ],
             ) as send,
-            self.assertRaisesRegex(SystemExit, "startup timed out"),
+            self.assertRaisesRegex(
+                SystemExit, r"Deployment d failed\. startup timed out"
+            ),
         ):
             main()
         self.assertEqual(send.call_args_list[0].kwargs["timeout"], 10)

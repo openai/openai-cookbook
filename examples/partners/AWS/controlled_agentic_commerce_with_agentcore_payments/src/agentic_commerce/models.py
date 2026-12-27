@@ -64,13 +64,11 @@ class PurchaseRequest(FrozenModel):
 
 
 class ApprovalGrant(FrozenModel):
-    """Application-level approval scoped to one purchase request.
+    """Record approval for a request ID, resource URL, and purpose.
 
-    This model records the approval data that the policy engine can validate:
-    request scope, maximum amount, currency, and expiry. It does not
-    authenticate ``approved_by`` or provide a cryptographic signature. A
-    production application must obtain and authenticate this grant through its
-    own identity or approval service before constructing the model.
+    The policy engine checks scope, amount, currency, and validity dates.
+    The grant is unsigned. The engine neither authenticates ``approved_by``
+    nor enforces single use. Verify approval before supplying the grant.
     """
 
     approval_id: str = Field(min_length=1)

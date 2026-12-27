@@ -8,13 +8,13 @@ The example draws on [OpenAI’s in-house data agent](https://openai.com/index/i
 
 ## Check the example offline
 
-Install Python 3.14 and [uv](https://docs.astral.sh/uv/). Run these commands from the repository root. Each script declares its dependencies inline. The tests use an in-memory SQLite database and a simulated Agents API stream. They require no API key or warehouse account.
+Install Python 3.14 and [uv](https://docs.astral.sh/uv/). Run these commands from the repository root. Each script declares its dependencies inline. The tests use SQLite databases in memory and in temporary files, a mock PostgreSQL cursor and a simulated Agents API stream. They require no API key or warehouse account.
 
 ```bash
 uv run --no-env-file examples/agents_api/apps/data_analyst/test_data_analyst.py -v
 ```
 
-The tests check the signup counts, read-only access, conversation ownership, overlapping requests, cross-origin requests, failed turns, session cleanup and who can save a correction.
+The tests check the signup counts, query result limits, read-only access, conversation ownership, overlapping requests, cross-origin requests, failed turns, session cleanup and who can save a correction.
 
 ## Try the live demo
 
@@ -73,8 +73,10 @@ uv run --no-env-file examples/agents_api/apps/data_analyst/main.py --prompt \
 | --- | --- |
 | `search_tables` | Finds matching tables and reads their column names and types. |
 | `search_context` | Looks up definitions, past queries, documents and saved corrections. |
-| `query_warehouse` | Runs one query, records the SQL and returns up to 100 rows. Use SQL aggregates to count the whole table. |
+| `query_warehouse` | Runs one query, records the SQL and returns up to 100 rows. The `truncated` flag tells the analyst whether the tool omitted any rows. |
 | `save_memory` | Saves a personal correction only when the current message begins with `Remember:`. The application takes the text directly from that message. |
+
+If a query returns 101 rows, the tool sends the first 100 to the analyst with `row_count: 100` and `truncated: true`. Adding `LIMIT 100` to that query gives the same count and `truncated: false` because the tool returns the entire SQL result. Use `COUNT(*)` with the relevant filters to count all matching rows.
 
 The first turn passes the question, the agent configuration and the function handlers to `sessions.create`. The session uses `environment={"type": "none"}` because the application runs the tools. Tool search makes the memory function available on demand. Programmatic tool calling lets the agent combine results.
 

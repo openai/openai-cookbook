@@ -28,11 +28,6 @@ export interface Deployment {
   dockerfile_path: string | null;
 }
 
-export interface DeploymentDetail {
-  deployment: Deployment;
-  project: Project | null;
-}
-
 export interface ContainerInfo {
   id: string;
   name: string;
@@ -101,8 +96,17 @@ async function request(path: string, options: RequestInit = {}) {
     ...options,
   });
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(text || response.statusText);
+    const type = response.headers.get("content-type") || "";
+    if (type.includes("application/json")) {
+      const body: unknown = await response.json().catch(() => null);
+      if (body && typeof body === "object" && "detail" in body && typeof body.detail === "string") {
+        throw new Error(body.detail);
+      }
+    } else if (!type.includes("text/html")) {
+      const message = await response.text();
+      if (message) throw new Error(message);
+    }
+    throw new Error(`HTTP ${response.status}`);
   }
   return response;
 }
@@ -115,10 +119,6 @@ export async function apiJson<T = unknown>(path: string, options?: RequestInit):
 export async function apiText(path: string) {
   const response = await request(path);
   return response.text();
-}
-
-export function getDeployment(id: string) {
-  return apiJson<DeploymentDetail>(`/api/deployments/${id}`);
 }
 
 export function getContainers(id: string) {

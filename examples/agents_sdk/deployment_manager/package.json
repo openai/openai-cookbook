@@ -9,7 +9,7 @@
   "scripts": {
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/runList.test.ts"
+    "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",

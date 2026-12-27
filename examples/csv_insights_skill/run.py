@@ -29,7 +29,9 @@ def write_report(df: pd.DataFrame, outpath: Path) -> None:
     if not numeric.empty:
         lines.append("\n## Numeric summary (describe)\n")
         if numeric.isna().sum().gt(missing[numeric.columns]).any():
-            lines.append("Infinite values are excluded from the summary and histogram.\n")
+            lines.append(
+                "Infinite values are excluded from the summary and histogram.\n"
+            )
         lines.append("```text\n" + numeric.describe().to_string() + "\n```")
 
     outpath.write_text("\n".join(lines), encoding="utf-8")

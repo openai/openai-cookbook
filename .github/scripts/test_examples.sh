@@ -170,6 +170,12 @@ done
   run_ruff format --check .
 )
 
+(
+  cd examples/agents_api/sandboxes/vercel/webhook_managed
+  npm ci --ignore-scripts --no-audit --no-fund
+  npm run check
+)
+
 for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b modal oci vercel; do
   run_script "examples/agents_api/sandboxes/$provider/application_managed/test_${provider}_lifecycle.py"
 done

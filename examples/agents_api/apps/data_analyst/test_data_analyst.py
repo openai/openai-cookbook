@@ -334,6 +334,17 @@ class SQLiteFileTests(unittest.TestCase):
                 result = warehouse.query({"sql": "SELECT label FROM marker"})
                 self.assertEqual(result["rows"], [{"label": name}])
 
+    @unittest.skipUnless(sys.platform == "linux", "Requires non-UTF-8 filenames")
+    def test_preserves_non_utf8_filename_bytes(self):
+        path = self.folder / os.fsdecode(b"sales\xff.db")
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE expected (id INTEGER)")
+        # Lossy UTF-8 decoding would select this other database.
+        (self.folder / "sales\ufffd.db").touch()
+        url = f"{sqlite_url(self.folder)}/sales%FF.db"
+        with closing(Warehouse(url, context={})) as warehouse:
+            self.assertEqual(warehouse.table_names(), ["expected"])
+
     def test_connection_is_read_only(self):
         for name in self.names:
             with (

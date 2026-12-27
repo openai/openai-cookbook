@@ -9,7 +9,7 @@ import re
 import sqlite3
 from pathlib import Path, PurePath
 from typing import Any, cast
-from urllib.parse import quote_from_bytes, unquote, urlparse
+from urllib.parse import quote_from_bytes, unquote_to_bytes, urlparse
 
 from .memory import MemoryStore, relevant
 
@@ -99,7 +99,8 @@ class Warehouse:
             )
         elif parsed.scheme == "sqlite":
             self.engine = "SQLite"
-            path = Path(unquote(parsed.path)).resolve()
+            # Preserve filename bytes that would be lost during UTF-8 replacement.
+            path = Path(os.fsdecode(unquote_to_bytes(parsed.path))).resolve()
             self.connection = sqlite3.connect(
                 _sqlite_uri(path), uri=True, check_same_thread=False
             )

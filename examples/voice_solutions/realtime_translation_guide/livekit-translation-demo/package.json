@@ -14,7 +14,7 @@
     "verify": "pnpm test && pnpm lint && pnpm typecheck"
   },
   "dependencies": {
-    "@next/env": "16.1.6",
+    "@next/env": "16.5.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "livekit-client": "2.26.3",

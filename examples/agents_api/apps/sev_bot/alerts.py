@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import BackgroundTasks, HTTPException
 
-from .agent import IncidentBot
+from .agent import Incident, IncidentBot, alert_fingerprint
 
 logger = logging.getLogger(__name__)
 
@@ -17,18 +17,24 @@ logger = logging.getLogger(__name__)
 def normalize_alerts(payload: dict[str, Any]) -> list[dict[str, Any]]:
     alerts = payload.get("alerts")
     if isinstance(alerts, list):
-        if not all(isinstance(alert, dict) for alert in alerts):
-            raise HTTPException(status_code=400, detail="Each alert must be an object.")
-        return [
-            {
-                **alert,
-                "status": alert.get("status", payload.get("status", "firing")),
-                "fingerprint": alert.get("fingerprint")
-                or f"{alert.get('labels', {}).get('service', '')}:"
-                f"{alert.get('labels', {}).get('alertname', '')}",
-            }
-            for alert in alerts
-        ]
+        normalized = []
+        for alert in alerts:
+            if not isinstance(alert, dict):
+                raise HTTPException(
+                    status_code=400, detail="Each alert must be an object."
+                )
+            try:
+                fingerprint = alert_fingerprint(alert)
+            except ValueError as error:
+                raise HTTPException(status_code=400, detail=str(error)) from error
+            normalized.append(
+                {
+                    **alert,
+                    "status": alert.get("status", payload.get("status", "firing")),
+                    "fingerprint": fingerprint,
+                }
+            )
+        return normalized
 
     event = payload.get("event")
     if isinstance(event, dict) and isinstance(event.get("data"), dict):
@@ -119,36 +125,50 @@ def queue_alerts(
     alerts = normalize_alerts(payload)
     incident_tasks = BackgroundTasks()
 
+    # Plan in delivery order. Keep new incidents and retries local until every
+    # alert succeeds, so a rejected batch cannot leave work marked as running.
+    new_incidents: dict[str, Incident] = {}
+    retries: dict[str, Incident] = {}
     accepted: list[str] = []
     duplicates: list[str] = []
     for alert in alerts:
-        fingerprint = str(alert.get("fingerprint", ""))
+        fingerprint = str(alert["fingerprint"])
         existing = bot.fingerprints.get(fingerprint)
+        incident = (
+            bot.incident(existing)
+            if existing is not None
+            else new_incidents.get(fingerprint)
+        )
+
         if alert.get("status") == "resolved":
-            if existing is not None:
-                incident_tasks.add_task(bot.resolve, existing)
-                accepted.append(existing)
+            if incident is not None:
+                incident_tasks.add_task(bot.resolve, incident.id)
+                accepted.append(incident.id)
             continue
 
-        if existing is not None:
-            incident = bot.incident(existing)
-            if incident.status == "failed":
-                incident.status = "investigating"
-                incident_tasks.add_task(bot.investigate, incident)
-                accepted.append(existing)
-            else:
-                duplicates.append(existing)
+        if incident is None:
+            try:
+                incident = bot.prepare_incident(
+                    alert, fingerprint, offset=len(new_incidents)
+                )
+            except ValueError as error:
+                raise HTTPException(status_code=400, detail=str(error)) from error
+            new_incidents[fingerprint] = incident
+        elif incident.status == "failed" and incident.id not in retries:
+            retries[incident.id] = incident
+        else:
+            duplicates.append(incident.id)
             continue
 
-        try:
-            incident = bot.start_incident(alert)
-        except ValueError as error:
-            raise HTTPException(status_code=400, detail=str(error)) from error
         accepted.append(incident.id)
         incident_tasks.add_task(bot.investigate, incident)
 
     if incident_tasks.tasks:
         tasks.add_task(run_incident_tasks, incident_tasks)
+    for incident in new_incidents.values():
+        bot.register_incident(incident)
+    for incident in retries.values():
+        incident.status = "investigating"
 
     return {
         "status": "accepted"

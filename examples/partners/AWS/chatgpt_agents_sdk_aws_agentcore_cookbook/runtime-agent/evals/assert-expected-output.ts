@@ -1,6 +1,7 @@
-const { isDeepStrictEqual } = require("node:util");
+import { isDeepStrictEqual } from "node:util";
+import type { AssertionValueFunctionContext, GradingResult } from "promptfoo";
 
-function parseObject(value, label) {
+function parseObject(value: unknown, label: string) {
   let parsed = value;
   if (typeof value === "string") {
     try {
@@ -15,7 +16,10 @@ function parseObject(value, label) {
   return { value: parsed };
 }
 
-module.exports = (rawOutput, context) => {
+export default function checkExpectedOutput(
+  rawOutput: unknown,
+  context: Pick<AssertionValueFunctionContext, "vars">,
+): GradingResult {
   const actual = parseObject(rawOutput, "Actual agent output");
   if (actual.error) {
     return { pass: false, score: 0, reason: actual.error };
@@ -33,4 +37,4 @@ module.exports = (rawOutput, context) => {
       ? "Actual agent output exactly matches the canonical expected behavior"
       : "Actual agent output differs from the canonical expected behavior",
   };
-};
+}

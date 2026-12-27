@@ -111,7 +111,7 @@ npm --prefix ../mcp-adapter run build
 
 ![Promptfoo scores fresh agent responses before release. AWS receives traces by default, with OpenAI Traces available in dual mode. An optional AWS evaluation path scores a dedicated Runtime's completed spans.](images/tracing-evaluation-paths.svg)
 
-[Promptfoo](../runtime-agent/promptfooconfig.agent.cjs) sends three flight scenarios through the local Agents SDK workflow, then checks each response's structure and expected behavior. **AWS Distro for OpenTelemetry (ADOT)** instruments the agent to record spans and export them to AWS. `COOKBOOK_TRACING_MODE=aws` is the default; `dual` also sends traces to OpenAI using a separate `OPENAI_TRACE_API_KEY`.
+[Promptfoo](../runtime-agent/promptfooconfig.agent.ts) sends three flight scenarios through the local Agents SDK workflow, then checks each response's structure and expected behavior. **AWS Distro for OpenTelemetry (ADOT)** instruments the agent to record spans and export them to AWS. `COOKBOOK_TRACING_MODE=aws` is the default; `dual` also sends traces to OpenAI using a separate `OPENAI_TRACE_API_KEY`.
 
 From the `notebooks` directory, validate the evaluation configuration and replay stored positive and negative examples through an echo provider. Neither command invokes an agent or requires credentials.
 

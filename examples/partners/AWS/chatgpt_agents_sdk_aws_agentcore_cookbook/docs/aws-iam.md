@@ -21,7 +21,7 @@ Official references checked for this package:
 Install these before running the example or sample checks:
 
 - `uv`
-- Node.js 26.x with npm for the MCP adapter
+- Node.js 26.x with npm for the MCP adapter and the Promptfoo evaluations
 - Python 3.12 for the walkthrough. The agent also supports Python 3.10.
 - AWS CLI v2 with SSO, environment credentials, or an assumed role
 

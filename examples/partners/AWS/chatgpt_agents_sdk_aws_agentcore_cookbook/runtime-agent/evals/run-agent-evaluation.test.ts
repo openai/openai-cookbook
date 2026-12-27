@@ -1,12 +1,12 @@
-const assert = require("node:assert/strict");
-const path = require("node:path");
-const test = require("node:test");
+import assert from "node:assert/strict";
+import path from "node:path";
+import test from "node:test";
 
-const {
+import {
   RESULTS_DIRECTORY,
   buildRunnerEnvironment,
   buildResultPath,
-} = require("./run-agent-evaluation.cjs");
+} from "./run-agent-evaluation.ts";
 
 test("uses a unique timestamped path inside the ignored results directory", () => {
   const resultPath = buildResultPath(

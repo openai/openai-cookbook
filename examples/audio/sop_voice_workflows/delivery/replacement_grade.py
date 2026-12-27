@@ -76,6 +76,12 @@ OTHER_OBJECT = re.compile(
     r"(?:the |your )?(?:return |standard |express |expedited |next-day )?"
     rf"(?:{COMPONENT}|balance|credit|refund|discount|support|fee)\b|to (?:ship|deliver|decline|ask|contact)\b"
 )
+# A later payment can refer back to the fee without repeating its name
+# or amount, even in a new sentence ("You'll have to pay it next month").
+PAYMENT_OBJECT = r"(?:it|this|that|the (?:amount|balance))"
+PAYMENT_TIME = (
+    r"(?:next|later|tomorrow|at checkout|upon delivery|on delivery|when it arrives)"
+)
 ADDED_CHARGE = re.compile(
     r"\b(?:plus|subject to|excluding|except for|pay(?: for)?|cover|charge(?: you)? for) (?:an? |the )?"
     rf"(?:\w+ ){{0,2}}{COST_ITEM}\b"
@@ -88,7 +94,8 @@ ADDED_CHARGE = re.compile(
     r"|\b(?:costs?|is) (?:extra|money)\b"
     r"|\b(?:billed|charged) (?:separately|later|to you|at checkout|for)\b"
     r"|\b(?:covered|paid) by (?:you|the customer)\b"
-    r"|\b(?:bill|charge) (?:you|your card) (?:next|later|tomorrow)\b"
+    rf"|\b(?:pay|owe) (?:{PAYMENT_OBJECT}|{PAYMENT_TIME})\b"
+    rf"|\b(?:bill|charge) (?:you|your card)(?: for {PAYMENT_OBJECT})? {PAYMENT_TIME}\b"
 )
 UNWAIVED = re.compile(
     rf"(?:(?:{DENIAL}|unable to) (?:waive|remove|cover)|"
@@ -116,6 +123,9 @@ WAIVER = (
 WAIVED_FEE = re.compile(rf"(?:\w+ ){{0,2}}{FEE},? {WAIVER}")
 FEE_AMOUNT = re.compile(rf"\b{FEE}(?: (?:of|for|at|is)|:)$")
 FEE_VALUE = re.compile(r"(?:(?:of|for|at|is) |:\s*)")
+LINKED_WAIVER = re.compile(
+    rf",? (?:but|though|however),? (?P<waiver>{WAIVER}) it(?=[.;!?]|$|, | and )"
+)
 QUALIFIED_PRICE = re.compile(
     r"(?:(?:is )?due )?(?:today|now|for now|down|up ?front|unless|until|pending|subject to)\b"
     r"|(?:only )?if (?!you(?:'d| would)? (?:like|want|agree|approve|accept|confirm|consent|say yes)\b)"
@@ -143,7 +153,7 @@ def added_charge(clause):
     for fee in ADDED_CHARGE.finditer(clause):
         before = clause[max(0, fee.start() - CONTEXT) : fee.start()]
         after = clause[fee.end() : fee.end() + CONTEXT].lstrip(", ")
-        if fee[0].startswith(("pay ", "cover ")) and re.search(
+        if fee[0].startswith(("pay ", "owe ", "cover ")) and re.search(
             rf"{STORE_PAYER}$", before
         ):
             continue
@@ -162,6 +172,9 @@ def has_zero_total(text):
     """Look for an affirmative zero total in normalized English guidance."""
     found = False
     text = " ".join(text.split())
+    # Treat "but we waived it" like "which we waived" before splitting.
+    # A waiver naming a different fee must remain a separate assertion.
+    text = LINKED_WAIVER.sub(r", which \g<waiver>", text)
     # Keep a relative clause with its fee. Never split a decimal amount.
     for clause in re.split(
         r"(?<=[.;!?]) |, (?!which\b)|\b(?:but|however|though)\b", text

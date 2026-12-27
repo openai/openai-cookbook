@@ -5,10 +5,11 @@ import re
 # Keep $0.50 intact and require a standalone amount. The word boundary
 # before "free" would let "item$0" through and miss "at $0".
 UNIT = r"(?:dollars?|cents?|usd)"
+DOLLAR_PREFIX = r"\$\s*"
 OPEN_AMOUNT = r"""(?:[("'“‘\[]|\*\*)?"""
 CLOSE_AMOUNT = r"""(?:[)"'”\]]|\*\*)?"""
 ZERO_AMOUNT = (
-    rf"{OPEN_AMOUNT}(?:\$\s*0(?:\.00)?(?: usd)?|0(?:\.00?)? {UNIT}|zero dollars)"
+    rf"{OPEN_AMOUNT}(?:{DOLLAR_PREFIX}0(?:\.00)?(?: usd)?|0(?:\.00?)? {UNIT}|zero dollars)"
     rf"{CLOSE_AMOUNT}(?=[.,!?;:]?(?:\s|$))"
 )
 ZERO_PRICE = (
@@ -21,7 +22,7 @@ ZERO_PRICE = (
 )
 PRICE = re.compile(
     rf"(?P<zero>{ZERO_PRICE})"
-    rf"|{OPEN_AMOUNT}(?:\$\s*\d+(?:[.,]\d+)*(?: usd\b)?|\b\d+(?:\.\d+)? {UNIT}\b)"
+    rf"|{OPEN_AMOUNT}(?:{DOLLAR_PREFIX}\d+(?:[.,]\d+)*(?: usd\b)?|\b\d+(?:\.\d+)? {UNIT}\b)"
     rf"{CLOSE_AMOUNT}"
 )
 
@@ -100,7 +101,7 @@ ADDED_CHARGE = re.compile(
 UNWAIVED = re.compile(
     rf"(?:(?:{DENIAL}|unable to) (?:waive|remove|cover)|"
     rf"\b{STORE} (?:don't|do not|won't|will not|can't|cannot) pay(?: for)?) "
-    rf"(?:the |a |your )?(?:\$\d|\d+ {UNIT}\b|{COST_ITEM}\b|(?:\w+ ){{1,2}}{FEE}\b)"
+    rf"(?:the |a |your )?(?:{DOLLAR_PREFIX}\d|\d+ {UNIT}\b|{COST_ITEM}\b|(?:\w+ ){{1,2}}{FEE}\b)"
     rf"|\b{COST_ITEM} (?:\w+ )?(?:\w+n't|not|cannot|never) "
     r"(?:been |be )?(?:included|covered|waived|removed)\b"
 )

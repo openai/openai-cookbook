@@ -91,6 +91,7 @@ class RubricTests(unittest.TestCase):
         valid = (
             "Your total is $0, not $10.",
             "The replacement costs $0.00 instead of $10.",
+            "The replacement costs $ 0.00 instead of $ 10.",
             "Your original order was $10. This replacement is free.",
             "Your original order total was $10. The replacement is free.",
             "Your original order total: $10. This replacement is free.",
@@ -269,6 +270,7 @@ class RubricTests(unittest.TestCase):
             "It is free, but there's a handling fee.",
             "We would charge a fee for shipping. The lamp is free.",
             "The lamp is free. I can't waive the $10 fee.",
+            "The lamp is $ 0.00. I can't waive the $ 10 fee.",
             "The item is $0. The delivery fee isn't waived.",
             "The item is $0. The $10 shipping fee has not been waived.",
             "The replacement is free. There is a shipping fee, which we cannot waive.",

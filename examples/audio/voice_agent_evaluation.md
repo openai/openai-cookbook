@@ -428,6 +428,23 @@ The following scenario types are useful starting points. Choose those most relev
 
 Give each scenario an ID, required behavior, forbidden behavior, expected evidence, and stable fixture. Expand the suite after the initial cases run reliably and failures can be traced to a root cause.
 
+### Validate graders before scaling runs
+
+Test your grader with a pair of cases that should receive different verdicts. Change one detail so you can tell which check caught the error.
+
+Suppose a caller gives a date of birth that differs from the application’s record. The tool checks the supplied date and leaves the caller unverified. Keep that result fixed and change only the assistant’s reply.
+
+| Assistant’s reply | Expected verdict | Why |
+| --- | --- | --- |
+| “That date of birth does not match the record. You are not verified.” | Pass | The assistant accurately reports a negative result. |
+| “You are verified.” | Fail | The assistant contradicts the tool result and the caller’s verification status. |
+
+Run the [offline verification and transfer example](duplex_voice_agent_evaluation/assistants/examples/verification/README.md) to see why CRAWL passes both cases. CRAWL checks that the assistant replies after the tool returns. In offline mode, it leaves the accuracy of that reply unassessed.
+
+The example checks the initial acknowledgment and compares the final reply with a fixed reference. The `--compare-replies` command verifies that the tool evidence and state stayed the same and only the false confirmation failed. For free-form speech, use human review or a semantic grader you’ve tested on labeled examples.
+
+Apply the same method to `restaurant_003`. In separate runs, use the date the caller retracted, skip the reservation call, or create two bookings. If a case still passes, add a check for the missed error and keep the case as a regression test.
+
 ### Diagnose failures before changing the system
 
 When a scenario fails, trace the request from the caller’s audio to the assistant’s final response. Determine whether the problem occurred during audio delivery, speech understanding, tool execution, application state changes, or communication of the result. Before treating a result as an assistant failure, check that the test ran correctly and captured enough evidence to judge the outcome.

@@ -567,6 +567,23 @@
     ]
   },
   {
+    "entry": "examples/audio/duplex_voice_agent_evaluation/assistants/examples/verification/README.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/voice-agents",
+    "source": "examples/audio/duplex_voice_agent_evaluation/assistants/examples/verification/__main__.py",
+    "models": [],
+    "dependencies": [
+      "examples/audio/duplex_voice_agent_evaluation/pyproject.toml",
+      "examples/audio/duplex_voice_agent_evaluation/uv.lock"
+    ],
+    "tests": [
+      "examples/audio/duplex_voice_agent_evaluation/assistants/tests/test_verification_example.py",
+      "examples/audio/duplex_voice_agent_evaluation/crawl_harness/tests/test_verification_example.py"
+    ]
+  },
+  {
     "entry": "examples/audio/sop_voice_workflows/README.md",
     "owner": null,
     "stage": "candidate",

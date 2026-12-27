@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 
-import { buildServer, getListenHost } from "../src/server.js";
+import { buildServer, getListenHost, loadEnvFiles } from "../src/server.ts";
 
-async function withServer(options, run) {
+async function withServer(
+  options: Parameters<typeof buildServer>[0],
+  run: (baseUrl: string) => Promise<void>,
+) {
   const server = buildServer(options);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  const { port } = server.address();
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
   try {
-    await run(`http://127.0.0.1:${port}`);
+    await run(`http://127.0.0.1:${address.port}`);
   } finally {
     server.closeAllConnections?.();
     server.close();
@@ -26,11 +33,8 @@ test("serves the browser app from the root route", async () => {
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/);
     assert.match(body, /In-browser Realtime Translation/);
-    assert.match(body, /Choose tab to start translating/);
-    assert.doesNotMatch(body, /Start translating</);
-    assert.doesNotMatch(body, /OpenAI Developers/);
-    assert.doesNotMatch(body, /class="topbar"/);
-    assert.doesNotMatch(body, /Open a tab that is already playing audio/);
+    assert.match(body, /id="root"/);
+    assert.match(body, /src="\/app.js"/);
   });
 });
 
@@ -39,24 +43,33 @@ test("uses localhost by default and allows the listen host to be configured", ()
   assert.equal(getListenHost({ HOST: "0.0.0.0" }), "0.0.0.0");
 });
 
-test("serves the source speech WAV as audio", async () => {
-  await withServer({ env: { OPENAI_API_KEY: "sk-test" } }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/source-speech.wav`, { method: "HEAD" });
-
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get("content-type") ?? "", /audio\/wav/);
-  });
+test("shell settings take precedence over local and parent env files", (t) => {
+  const parent = mkdtempSync(path.join(tmpdir(), "translation-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const demo = path.join(parent, "demo");
+  mkdirSync(demo);
+  writeFileSync(path.join(parent, ".env"), "OPENAI_API_KEY=parent\nPORT=5000");
+  writeFileSync(path.join(demo, ".env"), 'OPENAI_API_KEY="local"\nHOST=localhost');
+  const env = { HOST: "127.0.0.1" };
+  loadEnvFiles(env, demo);
+  assert.deepEqual(env, { HOST: "127.0.0.1", OPENAI_API_KEY: "local", PORT: "5000" });
 });
 
-test("serves browser app code that connects to translation over WebRTC", async () => {
-  await withServer({ env: { OPENAI_API_KEY: "sk-test" } }, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/app.js`);
-    const body = await response.text();
-
+test("serves the recording and handles partial playback requests", async () => {
+  await withServer({ env: {} }, async (baseUrl) => {
+    const url = `${baseUrl}/source-speech.wav`;
+    const response = await fetch(url, { method: "HEAD" });
     assert.equal(response.status, 200);
-    assert.match(body, /RTCPeerConnection/);
-    assert.match(body, /realtime\/translations\/calls/);
-    assert.doesNotMatch(body, /new WebSocket/);
+    assert.match(response.headers.get("content-type") ?? "", /audio\/wav/);
+    const size = Number(response.headers.get("content-length"));
+    const range = (bytes: string) => fetch(url, { headers: { Range: `bytes=${bytes}` } });
+    assert.equal((await range("500-1")).status, 416);
+    const first = await range("0-0");
+    assert.equal(first.status, 206);
+    assert.equal(await first.text(), "R"); // RIFF header
+    const last = await range("-4");
+    assert.equal(last.headers.get("content-range"), `bytes ${size - 4}-${size - 1}/${size}`);
+    assert.equal((await last.arrayBuffer()).byteLength, 4);
   });
 });
 
@@ -86,16 +99,16 @@ test("POST /session validates target language before calling OpenAI", async () =
 });
 
 test("POST /session returns a browser-safe client secret response", async () => {
-  const requests = [];
+  const requests: Request[] = [];
   await withServer(
     {
       env: { OPENAI_API_KEY: "sk-test" },
       fetchImpl: async (url, init) => {
-        requests.push({ url, init });
+        requests.push(new Request(url, init));
         return Response.json({
           value: "ek_test",
           expires_at: 123,
-          session: { id: "sess_test" },
+          session: { id: "sess_test", private: "do not forward" },
         });
       },
     },
@@ -108,34 +121,26 @@ test("POST /session returns a browser-safe client secret response", async () => 
       const body = await response.json();
 
       assert.equal(response.status, 200);
-      assert.deepEqual(body, {
-        client_secret: "ek_test",
-        expires_at: 123,
-        model: "gpt-realtime-translate",
-        session: { id: "sess_test" },
-        session_update: {
-          type: "session.update",
-          session: {
-            audio: {
-              input: {
-                transcription: { model: "gpt-realtime-whisper" },
-                noise_reduction: null,
-              },
-              output: { language: "es" },
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.deepEqual(body, { client_secret: "ek_test" });
+      assert.equal(requests.length, 1);
+      const [request] = requests;
+      assert.equal(request.url, "https://api.openai.com/v1/realtime/translations/client_secrets");
+      assert.equal(request.method, "POST");
+      assert.equal(request.headers.get("authorization"), "Bearer sk-test");
+      assert.equal(request.headers.get("content-type"), "application/json");
+      assert.equal(request.redirect, "error");
+      assert.deepEqual(await request.json(), {
+        session: {
+          model: "gpt-realtime-translate",
+          audio: {
+            input: {
+              transcription: { model: "gpt-realtime-whisper" },
+              noise_reduction: null,
             },
+            output: { language: "es" },
           },
         },
-        targetLanguage: "es",
-      });
-      assert.equal(requests.length, 1);
-      assert.ok(requests[0].init.signal instanceof AbortSignal);
-      assert.equal(requests[0].init.redirect, "error");
-      const requestBody = JSON.parse(requests[0].init.body);
-      assert.equal(requestBody.session.model, "gpt-realtime-translate");
-      assert.equal(requestBody.session.audio.output.language, "es");
-      assert.deepEqual(requestBody.session.audio.input, {
-        transcription: { model: "gpt-realtime-whisper" },
-        noise_reduction: null,
       });
     },
   );
@@ -145,13 +150,16 @@ test("rejects cross-origin and non-JSON submissions before requesting a session"
   let calls = 0;
   await withServer({
     env: { OPENAI_API_KEY: "fake" },
-    fetchImpl: () => { calls++; },
+    fetchImpl: async () => {
+      calls++;
+      throw new Error("Unexpected request.");
+    },
   }, async (baseUrl) => {
     for (const [type, origin, status] of [
       ["text/plain", baseUrl, 415],
       ["application/json", "https://example.org", 403],
       ["application/json", "null", 403],
-    ]) {
+    ] as const) {
       const response = await fetch(`${baseUrl}/session`, {
         method: "POST",
         headers: { "Content-Type": type, Origin: origin },
@@ -183,10 +191,12 @@ test("returns a safe error on a failed or invalid client secret response", async
 });
 
 test("cancels the upstream session request if the browser disconnects", { timeout: 5000 }, async () => {
-  const started = Promise.withResolvers();
+  const started = Promise.withResolvers<AbortSignal>();
   await withServer({
     env: { OPENAI_API_KEY: "fake" },
-    fetchImpl: async (_url, { signal }) => {
+    fetchImpl: async (_url, init) => {
+      const signal = init?.signal;
+      assert.ok(signal);
       started.resolve(signal);
       await once(signal, "abort");
       throw new Error("cancelled");
@@ -207,13 +217,16 @@ test("cancels the upstream session request if the browser disconnects", { timeou
   });
 });
 
-test("serves captions and treats directories as missing files", async () => {
+test("serves captions but keeps directories, sources and configuration private", async () => {
   await withServer({ env: {} }, async (baseUrl) => {
-    for (const path of ["/%2e%2f", "/%00", "/..%2fserver.js"]) {
-      assert.equal((await fetch(baseUrl + path)).status, 404);
+    assert.equal((await fetch(`${baseUrl}/%00`)).status, 400);
+    assert.equal((await fetch(`${baseUrl}/..%2fsrc/server.ts`)).status, 403);
+    const privatePaths = ["/%2e%2f", "/assets", "/src/session.ts", "/.env", "/app.ts", "/package.json"];
+    for (const url of privatePaths) {
+      assert.equal((await fetch(baseUrl + url)).status, 404);
     }
     const captions = await fetch(`${baseUrl}/source-speech.vtt`);
-    assert.match(captions.headers.get("content-type"), /^text\/vtt/);
+    assert.match(captions.headers.get("content-type") ?? "", /^text\/vtt/);
     assert.match(await captions.text(), /^WEBVTT/);
   });
 });

@@ -9,7 +9,6 @@
   --line: #e7e7e4;
   --line-strong: #d7d7d2;
   --accent: #c45f26;
-  --accent-strong: #9e4717;
   --success: #16824a;
   --danger: #b43224;
   --shadow: 0 24px 70px rgb(0 0 0 / 6%);
@@ -94,7 +93,6 @@ h2 {
 }
 
 .status-card,
-.callout,
 .control-dock,
 .dock-section,
 .meter-card,
@@ -135,43 +133,9 @@ article {
   background: var(--danger);
 }
 
-.status-note {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.45;
-}
-
-.callout {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 18px;
-  align-items: center;
-  margin-bottom: 22px;
-  padding: 18px 20px;
-  background: #fbfbfa;
-}
-
-.callout h2,
-.callout p {
-  margin-bottom: 0;
-}
-
-.callout p {
-  color: #464641;
-  line-height: 1.5;
-}
-
-.callout-rule {
-  width: 5px;
-  height: 64px;
-  border-radius: 999px;
-  background: var(--accent);
-}
-
 .control-dock {
   display: grid;
-  grid-template-columns: minmax(190px, 0.8fr) minmax(280px, 1fr) minmax(300px, 0.9fr);
+  grid-template-columns: minmax(190px, 0.75fr) minmax(280px, 1fr) minmax(330px, 1.1fr);
   gap: 12px;
   align-items: stretch;
   width: 100%;
@@ -213,23 +177,12 @@ select {
   outline: none;
 }
 
-.mix-control {
-  display: grid;
-  align-content: center;
-  gap: 12px;
-  min-width: 0;
-}
-
 .mix-heading,
 .mix-scale {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-.range-label {
-  display: inline;
 }
 
 #mixValue {
@@ -249,6 +202,7 @@ input[type="range"] {
   font-weight: 750;
 }
 
+.mix-control,
 .button-row {
   display: grid;
   align-content: center;
@@ -264,7 +218,7 @@ button {
   color: #ffffff;
   cursor: pointer;
   font-weight: 750;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 input[type="range"]:focus-visible,
@@ -274,7 +228,7 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-#startButton {
+.button-row button {
   width: 100%;
   min-width: 0;
 }
@@ -292,10 +246,6 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.button-row button {
-  width: 100%;
-}
-
 .meters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -310,7 +260,9 @@ button:disabled {
   background: #fbfbfa;
 }
 
-.meter-card span {
+.meter-card label {
+  text-transform: none;
+  letter-spacing: normal;
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 700;
@@ -366,6 +318,7 @@ ol {
 }
 
 .diagnostics dd {
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--ink);
   text-align: right;
@@ -373,23 +326,22 @@ ol {
 
 .transcript,
 .log {
+  min-height: 210px;
+  max-height: 360px;
   overflow: auto;
+  overflow-wrap: anywhere;
   border-radius: 8px;
   background: var(--panel-soft);
   line-height: 1.55;
 }
 
 .transcript {
-  min-height: 210px;
-  max-height: 360px;
   padding: 14px;
   color: #2f2f2a;
   font-size: 0.96rem;
 }
 
 .log {
-  min-height: 210px;
-  max-height: 360px;
   padding: 12px;
   color: #3d3d38;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -397,19 +349,11 @@ ol {
   white-space: pre-wrap;
 }
 
-.log-entry {
-  padding-bottom: 7px;
-}
-
 @media (max-width: 980px) {
   .hero,
   .control-dock,
   .workspace {
     grid-template-columns: 1fr;
-  }
-
-  .control-dock {
-    align-items: stretch;
   }
 
   .status-card {
@@ -427,13 +371,6 @@ ol {
     font-size: clamp(2rem, 10vw, 2.8rem);
   }
 
-  .button-row {
-    align-items: stretch;
-  }
-
-  #startButton,
-  select,
-  .mix-control,
   button {
     width: 100%;
   }

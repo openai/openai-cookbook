@@ -14,7 +14,7 @@ export const traceRangeOptions = [
 ] as const;
 export type RangeHours = typeof traceRangeOptions[number]["hours"];
 
-export interface UrlPatch extends RunLink {
+interface UrlPatch extends RunLink {
   view?: View;
   appId?: string | null;
   appTab?: AppTab | null;

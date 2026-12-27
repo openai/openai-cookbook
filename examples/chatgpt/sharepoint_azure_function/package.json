@@ -1,0 +1,26 @@
+{
+  "name": "sharepoint-azure-functions",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test dist/handlers.test.js",
+    "start": "npm run build && func start --typescript"
+  },
+  "dependencies": {
+    "@azure/functions": "4.17.1",
+    "@microsoft/microsoft-graph-client": "3.1.0",
+    "openai": "7.82.1",
+    "pdf-parse": "2.4.5"
+  },
+  "devDependencies": {
+    "@microsoft/microsoft-graph-types": "2.43.1",
+    "@types/node": "26.6.9",
+    "typescript": "7.1.2"
+  }
+}

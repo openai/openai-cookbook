@@ -15,7 +15,12 @@ from assistants.config import LiveAgentSettings, session_update, websocket_url
 from assistants.frontend.connection import DelegationController
 from assistants.frontend.events import TERMINAL_TYPES, EventQueue, transport_error
 from assistants.frontend.security import MAX_LIVE_MESSAGE_BYTES, live_trace_config
-from assistants.frontend.transport import build_context_append, build_live_headers, unwrap_response_event
+from assistants.frontend.transport import (
+    build_context_append,
+    build_live_headers,
+    live_websocket_proxy,
+    unwrap_response_event,
+)
 from assistants.runtime import ToolExecutor
 
 
@@ -54,6 +59,7 @@ class LiveFrontend:
             self.ws = await self.session.ws_connect(
                 websocket_url(self.config.endpoint, self.config.model),
                 headers=build_live_headers(self.api_key),
+                proxy=live_websocket_proxy(self.config.endpoint),
                 heartbeat=20,
                 max_msg_size=MAX_LIVE_MESSAGE_BYTES,
             )

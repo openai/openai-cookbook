@@ -949,7 +949,7 @@ def test_network_adapter_closes_and_writes_the_receipt(monkeypatch, tmp_path, ca
         async def close(self):
             pass
 
-    monkeypatch.setattr(live.aiohttp, "ClientSession", Http)
+    monkeypatch.setattr(aiohttp, "ClientSession", Http)
     path = tmp_path / "user.wav"
     Recorder.save_mono(path, LOUD)
     received = []

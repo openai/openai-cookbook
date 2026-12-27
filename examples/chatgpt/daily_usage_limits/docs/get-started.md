@@ -5,10 +5,10 @@ Try a weekly release plan with three fictional people, then choose the billing u
 ## Download the starter kit
 
 1. [Download the starter ZIP](https://raw.githubusercontent.com/openai/openai-cookbook/main/examples/chatgpt/daily_usage_limits/assets/chatgpt-usage-budget-starter.zip) and extract it.
-2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `src`, and `assets`.
+2. Open the `chatgpt-usage-budget-starter` folder. The controller is in `src` and the calculator source is in `release-explorer`.
 3. Choose one of the paths below.
 
-You can explore the amounts and schedules immediately by opening `assets/release-explorer.html` in your browser. Select **Credits** or **US dollars (USD)** to match the unit shown in your workspace's usage settings. **Both** displays independent credit and dollar examples for comparison.
+Open `assets/release-explorer.html` in your browser to explore the amounts and schedules offline. Select **Credits** or **US dollars (USD)** to match the unit shown in your workspace's usage settings. Select **Both examples** to compare independent credit and dollar plans.
 
 | What you want to do | Windows | macOS | Linux |
 | --- | --- | --- | --- |

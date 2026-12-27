@@ -1,17 +1,24 @@
 # Verify the usage budget starter
 
-Run these commands from `examples/chatgpt/daily_usage_limits` in the repository. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to run the standard-library packaging checks with Python 3.12, as CI does. The local simulations need Node.js 24 or later. They use fictional accounts and require no Admin API key or npm install.
+Run these commands with Node.js 26 from `examples/chatgpt/daily_usage_limits` in the repository. The packaging tools and their dependencies stay outside the download.
 
 ```sh
-uv run --no-env-file --python 3.12 scripts/test_package_starter.py
-uv run --no-env-file --python 3.12 scripts/package_starter.py --check
+npm ci --prefix scripts
+npm run verify --prefix scripts
+```
+
+The `verify` command type-checks the TypeScript code, runs the packaging tests, and checks the existing ZIP without writing to it. The tests verify file hashes, reproducible builds across time zones, and recovery from a failed replacement.
+
+If you changed the calculator, [build and verify the offline HTML](../docs/verification.md#verify-the-browser-calculator) before packaging. After editing any included file, run `npm run package --prefix scripts`, then `npm run verify --prefix scripts`. Include the rebuilt ZIP with the source changes.
+
+## Run the local simulations
+
+The controller tests and demos use fictional accounts and need Node.js 24 or later. They require no Admin API key or npm install.
+
+```sh
 node --test test/*.test.mjs
 node src/demo.mjs --unit credit
 node src/demo.mjs --unit usd
 ```
 
-Both demos should finish with `Demo complete. All simulated state stayed in memory.` The packaging tests build in a temporary directory. They check the file hashes, reject stale downloads, and verify that a failed build leaves the previous ZIP intact.
-
-After editing a file included in the starter, rebuild the ZIP once with `uv run --no-env-file --python 3.12 scripts/package_starter.py`. Run `--check` again and include the rebuilt ZIP with the source changes. The packaging scripts themselves stay outside the download.
-
-For the full release check, [verify the extracted starter](../docs/verification.md#verify-the-starter-download).
+Both demos should finish with `Demo complete. All simulated state stayed in memory.` For the full release check, [verify the extracted starter](../docs/verification.md#verify-the-starter-download).

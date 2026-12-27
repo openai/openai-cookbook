@@ -36,24 +36,39 @@ jobs:
           GIT_CONFIG_VALUE_0: 'false'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Verify starter packaging and contents
+        working-directory: examples/chatgpt/daily_usage_limits/scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run verify
+      - name: Extract starter download
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z x -o.private/download-check assets/chatgpt-usage-budget-starter.zip
+          else
+            mkdir -p .private/download-check
+            unzip -q assets/chatgpt-usage-budget-starter.zip -d .private/download-check
+          fi
+      - name: Check the downloaded release explorer in Chrome
+        if: runner.os == 'Linux'
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter/release-explorer
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
           node-version: '24'
           package-manager-cache: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: '0.14.0'
-          python-version: '3.12'
-          enable-cache: false
-          activate-environment: true
       - name: Test source
         run: node --test test/*.test.mjs
       - name: Run fictional demonstration
         run: node src/demo.mjs
       - name: Run dollar demonstration
         run: node src/demo.mjs --unit usd
-      - name: Verify starter contents
-        run: python scripts/package_starter.py --check
-      - name: Extract starter download
-        run: python -m zipfile -e assets/chatgpt-usage-budget-starter.zip .private/download-check
       - name: Test downloaded starter
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
         run: node --test test/*.test.mjs
@@ -68,4 +83,10 @@ jobs:
         run: npm run package --prefix aws
       - name: Verify AWS archive
         working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
-        run: python -m zipfile -t aws/dist/controller.zip
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z t aws/dist/controller.zip
+          else
+            unzip -tq aws/dist/controller.zip
+          fi

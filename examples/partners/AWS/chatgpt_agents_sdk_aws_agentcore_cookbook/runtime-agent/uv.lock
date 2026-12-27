@@ -175,7 +175,7 @@ wheels = [
 
 [[package]]
 name = "bedrock-agentcore"
-version = "1.21.0"
+version = "1.30.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -187,9 +187,9 @@ dependencies = [
     { name = "uvicorn" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6c/86/1923fb5c5249768d4bf70ecd145b68f7e5fc8c8ef5de524d05d9744f7a4a/bedrock_agentcore-1.21.0.tar.gz", hash = "sha256:429174e42e2ebd2b82c691862caf0a6f2ad9c3182f1f6c48912570691491b7ce", size = 1106118, upload-time = "2026-08-06T14:47:42.461Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9e/b3/7db564af9b48d653a4f18ec0cc6bdd307467b921d73097e29a323eea2952/bedrock_agentcore-1.30.0.tar.gz", hash = "sha256:56b54201f4602e0461aee99e150dfbb9ba418930a45dc17df5c42d5ea26ae673", size = 1412679, upload-time = "2026-12-01T17:41:37.926Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7d/11/e917fd7ef38a612f7f955d6abb47978d860531f24f9b702ea20d1fd28802/bedrock_agentcore-1.21.0-py3-none-any.whl", hash = "sha256:be1ce7440455b994e9c5bbbc6329cce8528512441590240aa1a6f25cadbe1dcf", size = 482831, upload-time = "2026-08-06T14:47:41.006Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/30/b78ca6d9b53082cb14c03f56f79196c0a766f6b50bd5ee7d126efa7b7d09/bedrock_agentcore-1.30.0-py3-none-any.whl", hash = "sha256:37e4084db93a3463f1809e4b7ae622536ecff1ec7394f224b6c0978ce5ac3a82", size = 594867, upload-time = "2026-12-01T17:41:36.471Z" },
 ]
 
 [[package]]
@@ -479,7 +479,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "aws-opentelemetry-distro", specifier = "==0.24.0" },
-    { name = "bedrock-agentcore", specifier = "==1.21.0" },
+    { name = "bedrock-agentcore", specifier = "==1.30.0" },
     { name = "boto3", specifier = ">=1.43.70,<2" },
     { name = "botocore", extras = ["crt"], specifier = ">=1.43.70,<2" },
     { name = "openai-agents", specifier = "==0.17.4" },

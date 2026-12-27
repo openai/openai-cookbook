@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { HttpRequest } from "@azure/functions";
-import { retrieveFiles } from "./solution_one_file_retrieval.mjs";
-import { preprocess } from "./solution_two_preprocessing.mjs";
+import { retrieveFiles } from "./solution_one_file_retrieval.js";
+import { preprocess } from "./solution_two_preprocessing.js";
 
 Object.assign(process.env, {
     TENANT_ID: "tenant",
@@ -165,7 +165,7 @@ test("keeps model failures in the affected file", async (t) => {
 test("all seven TypeScript excerpts match the source files", () => {
     const read = (file: string) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
     const guide = read("Using_Azure_Functions_and_Microsoft_Graph_to_Query_SharePoint.md");
-    const sources = ["search.mts", "solution_one_file_retrieval.mts", "solution_two_preprocessing.mts"].map(read);
+    const sources = ["search.ts", "solution_one_file_retrieval.ts", "solution_two_preprocessing.ts"].map(read);
     const blocks = [...guide.matchAll(/^```typescript\n([\s\S]*?)\n```$/gm)];
     assert.equal(blocks.length, 7);
     for (const [, block] of blocks) {

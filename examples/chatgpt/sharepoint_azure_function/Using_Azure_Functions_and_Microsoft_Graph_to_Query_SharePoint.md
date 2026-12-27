@@ -86,7 +86,7 @@ npm test
 
 The tests compile the app and exercise both handlers with synthetic files and mocked Microsoft Entra, Microsoft Graph, and OpenAI requests. They need no accounts, credentials, or deployed resources.
 
-To check HTTP routing, install [Azure Functions Core Tools v4](https://learn.microsoft.com/en-us/azure/azure-functions/functions-run-local) and run `npm start` in the same directory. The build emits ES modules in `dist/`. The Node.js worker loads `dist/index.mjs` through the `main` field in `package.json`. [index.mts](./index.mts) registers both HTTP triggers with the [v4 programming model](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node).
+To check HTTP routing, install [Azure Functions Core Tools v4](https://learn.microsoft.com/en-us/azure/azure-functions/functions-run-local) and run `npm start` in the same directory. TypeScript compiles the `.ts` files to `.js` in `dist/`. In `package.json`, `"type": "module"` tells Node.js to load these files as ES modules, and `main` points the Functions worker to `dist/index.js`. [index.ts](./index.ts) registers both HTTP triggers with the [v4 programming model](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node).
 
 In another terminal, use the port printed by Core Tools. Both requests should return HTTP 400 with `Authorization header is missing` before any external calls.
 
@@ -119,7 +119,7 @@ The deployment and live tests are optional. You need an Azure subscription, perm
 
 ### Publish the compiled app
 
-Sign in with the Azure CLI. Build on Linux with the same architecture as your target so that the native PDF dependencies match. In the sample directory, set `FUNCTION_APP_NAME` to the name of your dedicated app. Publishing replaces the app's deployed code. To deploy just one solution, remove the other route's registration and import from [index.mts](./index.mts) before building.
+Sign in with the Azure CLI. Build on Linux with the same architecture as your target so that the native PDF dependencies match. In the sample directory, set `FUNCTION_APP_NAME` to the name of your dedicated app. Publishing replaces the app's deployed code. To deploy just one solution, remove the other route's registration and import from [index.ts](./index.ts) before building.
 
 ```bash
 npm ci
@@ -171,11 +171,11 @@ Both solutions also accept query string parameters, which take precedence over t
 ## Solution 1 Detailed Walkthrough: Returning the File to GPT using the [Returning Files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) Pattern
 
 
-Follow along with the [Solution 1 source code](./solution_one_file_retrieval.mts). For text extraction, see the [Solution 2 overview](#solution-2-converting-the-file-to-text-in-the-azure-function) or jump to the [Solution 2 walkthrough](#solution-2-detailed-walkthrough-converting-the-file-to-text-in-the-azure-function).
+Follow along with the [Solution 1 source code](./solution_one_file_retrieval.ts). For text extraction, see the [Solution 2 overview](#solution-2-converting-the-file-to-text-in-the-azure-function) or jump to the [Solution 2 walkthrough](#solution-2-detailed-walkthrough-converting-the-file-to-text-in-the-azure-function).
 
 ### How the function works
 
-The [shared search handler](./search.mts) reads the bearer token, exchanges it for a Microsoft Graph token, and requests up to ten drive items. Both solutions use the same handler. The following excerpts come from the TypeScript source files.
+The [shared search handler](./search.ts) reads the bearer token, exchanges it for a Microsoft Graph token, and requests up to ten drive items. Both solutions use the same handler. The following excerpts come from the TypeScript source files.
 
 #### Initialize the Microsoft Graph client
 
@@ -217,7 +217,7 @@ async function getOboToken(userAccessToken: string): Promise<string> {
 
 #### Retrieve the file and metadata
 
-[Solution 1](./solution_one_file_retrieval.mts) downloads the original bytes and reads the name and MIME type from the drive item. Base64 encoding preserves binary data.
+[Solution 1](./solution_one_file_retrieval.ts) downloads the original bytes and reads the name and MIME type from the drive item. Base64 encoding preserves binary data.
 
 ```typescript
 async function getDriveItemContent(client: Client, path: string) {
@@ -364,11 +364,11 @@ paths:
 ## Solution 2 Detailed Walkthrough: Converting the file to text in the Azure Function
 
 
-The [preprocessing handler](./solution_two_preprocessing.mts) extracts text, selects relevant sentences and returns them with the file links.
+The [preprocessing handler](./solution_two_preprocessing.ts) extracts text, selects relevant sentences and returns them with the file links.
 
 ### How the function works
 
-[Solution 2](./solution_two_preprocessing.mts) uses the same [token exchange](#obtain-an-on-behalf-of-obo-token) and [search handler](./search.mts) as Solution 1.
+[Solution 2](./solution_two_preprocessing.ts) uses the same [token exchange](#obtain-an-on-behalf-of-obo-token) and [search handler](./search.ts) as Solution 1.
 
 #### Extract text from supported files
 
@@ -458,7 +458,7 @@ Below are some potential areas to customize. 
 
 - If you choose another [model](https://developers.openai.com/api/docs/models), check its context window and supported parameters. Test it against the action timeout.
 
-- Adjust the `size` field in [search.mts](./search.mts) to change how many results Microsoft Graph returns.
+- Adjust the `size` field in [search.ts](./search.ts) to change how many results Microsoft Graph returns.
 
 
 ### Considerations

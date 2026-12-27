@@ -16,6 +16,8 @@ Follow the [contributor guide](CONTRIBUTING.md#prepare-and-validate-your-change)
 
 Write Python to PEP 8 with four-space indentation, descriptive variable names, and concise docstrings that explain API usage choices. Pair each Markdown walkthrough with its runnable example, as in [the Workspace Agent trigger](examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md). Prefer numbered steps for multi-part workflows. Store secrets in environment variables such as `OPENAI_API_KEY`; never hard-code keys inside notebooks.
 
+For Node.js examples, use `.ts` files for TypeScript and set `"type": "module"` in the example's `package.json`. When compiling to JavaScript for Node.js, use `.js` extensions in relative imports so they resolve to the emitted files.
+
 ## Testing Guidelines
 
 For executable notebook changes, run the notebook top to bottom with live steps disabled and clear execution counts. Preserve code and outputs for editorial changes. Include repeatable offline tests for Python utilities. Mock external services or gate them behind explicit opt-in flags. Report what you ran and any checks you skipped.

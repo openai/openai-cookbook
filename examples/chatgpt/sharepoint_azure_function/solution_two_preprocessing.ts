@@ -2,7 +2,7 @@ import { extname } from "node:path";
 import { type Client, ResponseType } from "@microsoft/microsoft-graph-client";
 import OpenAI from "openai";
 import { PDFParse } from "pdf-parse";
-import { createSearchHandler } from "./search.mjs";
+import { createSearchHandler } from "./search.js";
 
 const convertToPdf = [
     ".doc", ".docx", ".odp", ".ods", ".odt", ".pot", ".potm", ".potx",

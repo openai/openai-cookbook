@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { type Client, ResponseType } from "@microsoft/microsoft-graph-client";
 import type { DriveItem } from "@microsoft/microsoft-graph-types";
-import { createSearchHandler } from "./search.mjs";
+import { createSearchHandler } from "./search.js";
 
 async function getDriveItemContent(client: Client, path: string) {
     const bytes: ArrayBuffer = await client.api(`${path}/content`).responseType(ResponseType.ARRAYBUFFER).get();

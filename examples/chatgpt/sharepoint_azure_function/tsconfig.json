@@ -8,5 +8,5 @@
     "verbatimModuleSyntax": true,
     "noEmitOnError": true
   },
-  "include": ["*.mts"]
+  "include": ["*.ts"]
 }

@@ -4,6 +4,6 @@
 .git*
 local.settings.json
 *.md
-*.mts
+*.ts
 tsconfig.json
-dist/*.test.mjs
+dist/*.test.js

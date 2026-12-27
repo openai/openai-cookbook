@@ -62,7 +62,9 @@ class InputTests(unittest.TestCase):
             ("requests.ndjson", None, "requests_results.jsonl"),
             ("requests", None, "requests_results.jsonl"),
             ("dir.jsonl/batch.v2.jsonl", None, "dir.jsonl/batch.v2_results.jsonl"),
+            ("archive.jsonl.jsonl", None, "archive.jsonl_results.jsonl"),
             ("requests.ndjson", "custom/out.txt", "custom/out.txt"),
+            ("requests.jsonl", "custom/out.jsonl", "custom/out.jsonl"),
         ]:
             argv = ["processor", "--requests_filepath", source]
             if explicit is not None:

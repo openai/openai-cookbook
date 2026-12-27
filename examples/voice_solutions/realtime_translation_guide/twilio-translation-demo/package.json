@@ -23,7 +23,7 @@
     "ws": "8.23.3"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@types/node": "^26",
     "@types/ws": "^8",
     "typescript": "7.1.2",

@@ -82,6 +82,7 @@ class RubricTests(unittest.TestCase):
             "The replacement costs $0.00 instead of $10.",
             "Your original order was $10. This replacement is free.",
             "Your original order total was $10. The replacement is free.",
+            "You originally paid $12.50. The replacement costs $0.",
             "You don't need to return the broken lamp and the replacement is free.",
             "You do not have to pay anything: your replacement is free.",
             "The replacement is free of charge including shipping.",

@@ -20,7 +20,8 @@ CONTEXT = 100
 COMPARISON = re.compile(
     r"\b(?:(?:instead of|rather than|unlike)(?: the)?(?: usual)?|"
     r"(?:original )?(?:order|purchase)(?: total| price)? (?:was|cost|totaled)|"
-    r"original (?:price|lamp) (?:was|cost)|you paid|no need to pay|"
+    r"original (?:price|lamp) (?:was|cost)|you (?:originally |previously |already )?paid|"
+    r"no need to pay|"
     r"would (?:have been|normally be)(?: a)?|previously offered|(?:waive|remove|waived) (?:a|the))$"
 )
 NEGATION = re.compile(

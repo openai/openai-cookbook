@@ -5,6 +5,6 @@
     "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "devDependencies": {
-    "promptfoo": "0.128.0"
+    "promptfoo": "^0.128.0"
   }
 }

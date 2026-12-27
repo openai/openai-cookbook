@@ -10,10 +10,10 @@
     "package": "node package.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-cloudwatch": "3.1197.0",
-    "@aws-sdk/client-dynamodb": "3.1197.0",
-    "@aws-sdk/client-secrets-manager": "3.1197.0",
-    "@aws-sdk/client-sqs": "3.1197.0",
-    "@aws-sdk/lib-dynamodb": "3.1197.0"
+    "@aws-sdk/client-cloudwatch": "^3.1197.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/client-secrets-manager": "^3.1197.0",
+    "@aws-sdk/client-sqs": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0"
   }
 }

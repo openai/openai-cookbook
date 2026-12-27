@@ -96,12 +96,12 @@ training = [
 
 [package.metadata.requires-dev]
 training = [
-    { name = "accelerate", specifier = "==1.16.0" },
-    { name = "datasets", specifier = "==5.2.0" },
-    { name = "peft", specifier = "==0.22.0" },
-    { name = "torch" },
-    { name = "transformers", specifier = "==5.27.1" },
-    { name = "trl", specifier = "==1.20.0" },
+    { name = "accelerate", specifier = ">=1.16.0,<2" },
+    { name = "datasets", specifier = ">=5.2.0,<6" },
+    { name = "peft", specifier = ">=0.22.0,<0.23" },
+    { name = "torch", specifier = ">=2.16.0,<3" },
+    { name = "transformers", specifier = ">=5.27.1,<6" },
+    { name = "trl", specifier = ">=1.20.0,<2" },
 ]
 
 [[package]]

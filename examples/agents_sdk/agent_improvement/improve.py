@@ -197,9 +197,8 @@ def run(out, live):
             "Check all five questions, source IDs and feedback in cases.json and documents.json."
         ) from exc
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    version = json.loads((HERE / "package.json").read_text(encoding="utf-8"))[
-        "devDependencies"
-    ]["promptfoo"]
+    lock = json.loads((HERE / "package-lock.json").read_text(encoding="utf-8"))
+    version = lock["packages"]["node_modules/promptfoo"]["version"]
     probe = promptfoo(["--version"], out)
     if probe.returncode or probe.stdout.strip() != version:
         raise SetupError("Install the locked Promptfoo version before starting.")

@@ -4,5 +4,5 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     # Offline replay and tests use only the Python standard library.
-    "websocket-client==1.9.2",
+    "websocket-client>=1.9.2,<2",
 ]

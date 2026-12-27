@@ -6,9 +6,9 @@ dependencies = []
 
 [dependency-groups]
 research = [
-    "oracleagentmemory==26.11.0",
-    "litellm==1.114.1",
-    "openai-agents==0.30.0",
-    "tavily-python==0.8.5",
-    "oracledb==26.2.0",
+    "oracleagentmemory>=26.11.0,<27",
+    "litellm>=1.114.1,<2",
+    "openai-agents>=0.30.0,<0.31",
+    "tavily-python>=0.8.5,<0.9",
+    "oracledb>=26.2.0,<27",
 ]

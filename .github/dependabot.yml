@@ -10,7 +10,8 @@ updates:
       timezone: America/Los_Angeles
     open-pull-requests-limit: 20
 
-  # Group compatible updates to the same dependency across example directories.
+  # Refresh lockfiles without raising compatible minimum versions.
+  # Batch routine updates and review each major upgrade across examples.
   - package-ecosystem: npm
     directories:
       - "/examples/**/*"
@@ -20,9 +21,16 @@ updates:
       time: "09:00"
       timezone: America/Los_Angeles
     open-pull-requests-limit: 20
+    versioning-strategy: increase-if-necessary
     groups:
-      npm-dependencies:
+      npm-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+        # The sandbox package and the Docker shim must match.
+        exclude-patterns: ["@cloudflare/sandbox"]
+      npm-major:
         group-by: dependency-name
+        update-types: ["major"]
 
   - package-ecosystem: docker
     directories:
@@ -51,6 +59,13 @@ updates:
       time: "09:00"
       timezone: America/Los_Angeles
     open-pull-requests-limit: 20
+    versioning-strategy: increase-if-necessary
     groups:
-      uv-dependencies:
+      uv-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+        # Check speech detection and forced alignment separately.
+        exclude-patterns: ["torch", "torchaudio"]
+      uv-major:
         group-by: dependency-name
+        update-types: ["major"]

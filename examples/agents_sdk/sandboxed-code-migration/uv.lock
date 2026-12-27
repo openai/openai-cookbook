@@ -577,11 +577,11 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "docker", specifier = "==7.2.0" },
-    { name = "openai-agents", extras = ["cloudflare", "docker"], specifier = "==0.30.0" },
-    { name = "pydantic", specifier = "==2.14.4" },
-    { name = "pytest", specifier = "==9.2.0" },
-    { name = "ruff", specifier = "==0.17.8" },
+    { name = "docker", specifier = ">=7.2.0,<8" },
+    { name = "openai-agents", extras = ["cloudflare", "docker"], specifier = ">=0.30.0,<0.31" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
+    { name = "pytest", specifier = ">=9.2.0,<10" },
+    { name = "ruff", specifier = ">=0.17.8,<0.18" },
 ]
 
 [[package]]

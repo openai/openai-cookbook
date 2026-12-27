@@ -479,16 +479,16 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aws-opentelemetry-distro", specifier = "==0.24.0" },
-    { name = "bedrock-agentcore", specifier = "==1.30.0" },
+    { name = "aws-opentelemetry-distro", specifier = ">=0.24.0,<0.25" },
+    { name = "bedrock-agentcore", specifier = ">=1.30.0,<2" },
     { name = "boto3", specifier = ">=1.43.70,<2" },
     { name = "botocore", extras = ["crt"], specifier = ">=1.43.70,<2" },
-    { name = "openai-agents", specifier = "==0.30.0" },
-    { name = "opentelemetry-instrumentation-openai-agents-v2", specifier = "==0.1.0" },
-    { name = "pydantic", specifier = "==2.14.4" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = "==0.15.14" },
-    { name = "ty", marker = "extra == 'dev'", specifier = "==1.5.0" },
+    { name = "openai-agents", specifier = ">=0.30.0,<0.31" },
+    { name = "opentelemetry-instrumentation-openai-agents-v2", specifier = ">=0.1.0,<0.2" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.2.0,<10" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.15.14,<0.16" },
+    { name = "ty", marker = "extra == 'dev'", specifier = ">=1.5.0,<2" },
 ]
 provides-extras = ["dev"]
 

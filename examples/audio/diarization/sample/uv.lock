@@ -310,22 +310,22 @@ tools = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "openai", specifier = "==3.76.1" }]
+requires-dist = [{ name = "openai", specifier = ">=3.76.1,<4" }]
 
 [package.metadata.requires-dev]
 eval = [
-    { name = "defusedxml", specifier = "==0.7.1" },
-    { name = "jiwer", specifier = "==4.0.0" },
-    { name = "pyannote-metrics", specifier = "==4.3.0" },
+    { name = "defusedxml", specifier = ">=0.7.1,<0.8" },
+    { name = "jiwer", specifier = ">=4.0.0,<5" },
+    { name = "pyannote-metrics", specifier = ">=4.3.0,<5" },
 ]
 tools = [
-    { name = "huggingface-hub", specifier = "==2.8.0" },
-    { name = "num2words", specifier = "==0.5.14" },
-    { name = "numpy", specifier = "==2.5.5" },
-    { name = "silero-vad", extras = ["onnx-cpu"], specifier = "==6.3" },
-    { name = "soundfile", specifier = "==0.14.0" },
-    { name = "speechbrain", specifier = "==1.1.2" },
-    { name = "torch", specifier = "==2.16.0" },
+    { name = "huggingface-hub", specifier = ">=2.8.0,<3" },
+    { name = "num2words", specifier = ">=0.5.14,<0.6" },
+    { name = "numpy", specifier = ">=2.5.5,<3" },
+    { name = "silero-vad", extras = ["onnx-cpu"], specifier = ">=6.3,<7" },
+    { name = "soundfile", specifier = ">=0.14.0,<0.15" },
+    { name = "speechbrain", specifier = ">=1.1.2,<2" },
+    { name = "torch", specifier = ">=2.16.0,<2.17" },
     { name = "torchaudio", specifier = "==2.11.1" },
 ]
 

@@ -45,9 +45,9 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "numpy", specifier = "==2.5.5" },
-    { name = "openai", specifier = "==3.76.1" },
-    { name = "scikit-learn", specifier = "==1.10.0" },
+    { name = "numpy", specifier = ">=2.5.5,<3" },
+    { name = "openai", specifier = ">=3.76.1,<4" },
+    { name = "scikit-learn", specifier = ">=1.10.0,<2" },
 ]
 
 [[package]]

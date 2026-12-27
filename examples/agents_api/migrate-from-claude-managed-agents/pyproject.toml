@@ -3,5 +3,5 @@ name = "cookbook-agents-api-migrate-from-claude-managed-agents"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "openai==3.76.1",
+    "openai>=3.76.1,<4",
 ]

@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "websocket-client", specifier = "==1.9.2" }]
+requires-dist = [{ name = "websocket-client", specifier = ">=1.9.2,<2" }]
 
 [[package]]
 name = "websocket-client"

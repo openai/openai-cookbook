@@ -4,14 +4,14 @@ version = "0.1.0"
 description = "Local deployment manager for Agents SDK demos"
 requires-python = ">=3.12"
 dependencies = [
-    "flask>=3.1.0",
-    "pydantic>=2.12.0",
-    "python-dotenv>=1.2.0",
+    "flask>=3.1.0,<4",
+    "pydantic>=2.12.0,<3",
+    "python-dotenv>=1.2.0,<2",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.15.6",
+    "ruff>=0.15.6,<0.18",
 ]
 
 [build-system]

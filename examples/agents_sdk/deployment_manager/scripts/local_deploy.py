@@ -69,14 +69,16 @@ def main() -> int:
         deployment_name=args.name,
     )
     if not args.no_start:
+        deployment_id = deployment["id"]
         deployment = post_json(
             manager_url,
-            f"/api/deployments/{deployment['id']}/start",
+            f"/api/deployments/{deployment_id}/start",
             {},
             timeout=START_REQUEST_TIMEOUT,
         )["deployment"]
         if deployment.get("status") == "failed":
-            raise SystemExit(deployment.get("error") or "deployment failed")
+            message = deployment.get("error") or "Check the manager logs."
+            raise SystemExit(f"Deployment {deployment_id} failed. {message}")
         wait_for_app(str(deployment.get("app_url") or ""))
 
     result = {

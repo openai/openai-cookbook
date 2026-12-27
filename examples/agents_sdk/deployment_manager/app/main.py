@@ -12,11 +12,18 @@ from typing import Any
 
 from flask import Flask, Response, jsonify, request, send_file
 from pydantic import ValidationError
+from werkzeug.security import safe_join
 
 from .dockerfile_writer import dockerfile_text, ensure_dockerfile
-from .models import CreateDeploymentRequest, Deployment, ImportProjectRequest
+from .models import (
+    CreateDeploymentRequest,
+    Deployment,
+    DeploymentError,
+    ImportProjectRequest,
+)
 from .project_inspector import inspect_project
 from .runner import (
+    StartupError,
     read_container_log,
     read_deployment_log,
     refresh_status,
@@ -68,11 +75,12 @@ def _exclusive_change(action: Callable):
                 return _json_error("deployment not found", 404)
             try:
                 return action(deployment)
-            except RuntimeError as exc:
+            except RuntimeError:
+                app.logger.exception("Could not update deployment %s", deployment.id)
                 deployment.status = "failed"
-                deployment.error = str(exc)
+                deployment.error = DeploymentError.CHANGE_FAILED
                 STORE.upsert_deployment(deployment)
-                return _json_error(str(exc), 409)
+                return _json_error(deployment.error, 409)
         finally:
             lock.release()
 
@@ -134,11 +142,12 @@ npm run build</pre>
 
 
 def _serve_frontend(frontend_path: str = "") -> Response:
-    if frontend_path.startswith("api/"):
+    # The manager's logs and deployment store live alongside dist.
+    dist_target = safe_join(str(DIST_DIR), frontend_path)
+    if dist_target is None or frontend_path.startswith("api/"):
         return Response("Not found", status=404, content_type="text/plain")
 
-    dist_target = DIST_DIR / frontend_path
-    if dist_target.exists() and dist_target.is_file():
+    if Path(dist_target).is_file():
         return send_file(dist_target)
 
     if INDEX_PATH.exists():
@@ -296,19 +305,21 @@ def start_deployment(deployment: Deployment) -> Response | tuple[Response, int]:
             deployment = start_local_docker(STATE_ROOT, project, deployment)
         else:
             deployment = start_local_process(STATE_ROOT, project, deployment)
+    except StartupError as exc:
+        deployment.status = "failed"
+        deployment.error = exc.summary
     except (
         RuntimeError,
         OSError,
         subprocess.TimeoutExpired,
         UnicodeDecodeError,
     ) as exc:
-        deployment.status = "failed"
         # A Docker command may include credentials in its arguments.
-        deployment.error = (
-            str(exc)
-            if isinstance(exc, RuntimeError)
-            else f"Could not start {deployment.target} ({type(exc).__name__})"
+        app.logger.error(
+            "Could not start deployment %s (%s)", deployment.id, type(exc).__name__
         )
+        deployment.status = "failed"
+        deployment.error = DeploymentError.START_FAILED
     STORE.upsert_deployment(deployment)
     return jsonify({"deployment": deployment.model_dump()})
 
@@ -350,7 +361,8 @@ def deployment_logs(deployment_id: str) -> Response | tuple[Response, int]:
     if deployment is None:
         return _json_error("deployment not found", 404)
     return Response(
-        read_deployment_log(deployment), content_type="text/plain; charset=utf-8"
+        read_deployment_log(STATE_ROOT, deployment),
+        content_type="text/plain; charset=utf-8",
     )
 
 

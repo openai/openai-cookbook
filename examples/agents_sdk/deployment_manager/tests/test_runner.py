@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import Mock, call, patch
 
 from app import runner
-from app.models import Deployment, Project
+from app.models import Deployment, DeploymentError, Project
 from app.project_inspector import inspect_project
 from app.store import Store
 
@@ -153,7 +153,7 @@ class StartupTests(unittest.TestCase):
 
     def test_silent_retry_preserves_history_without_reusing_old_errors(self):
         self.process()
-        path = runner._run_dir(self.root, self.dep) / "orchestrator.log"
+        path = runner._run_dir(self.root, self.dep) / runner.DEPLOYMENT_LOG
         path.write_text("old failure")
         with (
             patch.object(runner, "_terminate_group"),
@@ -161,7 +161,7 @@ class StartupTests(unittest.TestCase):
         ):
             runner.start_local_process(self.root, self.project, self.dep)
         self.assertNotIn("old failure", str(error.exception))
-        self.assertEqual(runner.read_deployment_log(self.dep), "old failure")
+        self.assertEqual(runner.read_deployment_log(self.root, self.dep), "old failure")
 
     def test_dead_launcher_cannot_claim_a_healthy_port(self):
         self.process().poll.return_value = 2
@@ -190,7 +190,9 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.dep.status, "failed")
         self.assertIsNone(self.dep.container_id)
         self.assertIn("loading", str(error.exception))
-        self.assertEqual(runner.read_deployment_log(self.dep), str(error.exception))
+        self.assertEqual(
+            runner.read_deployment_log(self.root, self.dep), str(error.exception)
+        )
         self.assertNotIn("build succeeded", str(error.exception))
         self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
 
@@ -229,6 +231,72 @@ class StartupTests(unittest.TestCase):
             self.assertTrue(all(c.args[0][0] == "ps" for c in docker.call_args_list))
             self.assertEqual(self.dep.container_id, CID)
 
+    def test_failed_removal_before_start_requires_stop_on_the_first_failure(self):
+        self.dep.target = "local-docker"
+        results = [completed(), completed(CID), completed(CID), completed(returncode=1)]
+        with (
+            patch.object(runner, "_docker_output", side_effect=results) as docker,
+            self.assertRaises(runner.StartupError) as error,
+        ):
+            runner.start_local_docker(self.root, self.project, self.dep)
+        self.assertEqual(error.exception.summary, DeploymentError.CLEANUP_FAILED)
+        self.assertEqual(self.dep.container_id, CID)
+        self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
+
+    def test_run_diagnostics_survive_invalid_utf8(self):
+        real_run = subprocess.run
+
+        def docker(args, **kwargs):
+            self.assertEqual(args, ["docker", "run"])
+            script = (
+                "import sys\n"
+                "sys.stderr.buffer.write(b'invalid mount: \\xff')\n"
+                "sys.exit(125)"
+            )
+            return real_run([sys.executable, "-c", script], **kwargs)
+
+        with patch.object(subprocess, "run", side_effect=docker):
+            result = runner._docker_output(["run"])
+        self.assertEqual(result.returncode, 125)
+        self.assertIn("invalid mount:", result.stderr)
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX file permissions")
+    def test_run_log_replaces_a_symlink_without_writing_to_its_target(self):
+        public = self.root / runner.DEPLOYMENT_LOG
+        public.write_text("app log")
+        private = self.root / "run.log"
+        private.symlink_to(public)
+        self.assertTrue(runner._save_run_log(self.root, completed("detail", 125)))
+        self.assertEqual(public.read_text(), "app log")
+        self.assertEqual(private.read_text(), "detail")
+        self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+
+    def test_run_log_write_failure_still_cleans_up_the_container(self):
+        self.dep.target = "local-docker"
+        (runner._run_dir(self.root, self.dep) / "run.log").mkdir()
+        failure = subprocess.CompletedProcess(["docker"], 125, "", "private error")
+        with (
+            patch.object(
+                runner,
+                "_docker_output",
+                side_effect=[
+                    completed(),
+                    completed(),
+                    failure,
+                    completed(CID),
+                    completed(CID),
+                    completed(),
+                ],
+            ) as docker,
+            self.assertRaises(runner.StartupError) as error,
+        ):
+            runner.start_local_docker(self.root, self.project, self.dep)
+        self.assertEqual(error.exception.summary, DeploymentError.RUN_FAILED)
+        self.assertNotIn(
+            "private error", runner.read_deployment_log(self.root, self.dep)
+        )
+        self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
+
     def test_run_timeout_recovers_by_label_and_never_exposes_command(self):
         self.dep.target = "local-docker"
         with (
@@ -248,6 +316,9 @@ class StartupTests(unittest.TestCase):
         ):
             runner.start_local_docker(self.root, self.project, self.dep)
         self.assertNotIn("sensitive", str(error.exception))
+        self.assertNotIn(
+            "TimeoutExpired", runner.read_deployment_log(self.root, self.dep)
+        )
         self.assertIn("name=^/demo$", docker.call_args_list[3].args[0])
         self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
 
@@ -292,11 +363,13 @@ class StartupTests(unittest.TestCase):
             failure = client.post(url + "/start").json["deployment"]
             self.assertEqual(failure["status"], "failed")
             self.assertIn("Cleanup failed", failure["error"])
+            self.assertNotIn("busy", failure["error"])
             self.assertIn(
                 "previous cleanup",
                 client.post(url + "/start").json["deployment"]["error"],
             )
-            self.assertEqual(client.delete(url).status_code, 409)
+            with self.assertLogs(api["app"].logger, "ERROR"):
+                self.assertEqual(client.delete(url).status_code, 409)
             self.assertEqual(store.list_deployments()[0].process_pid, 1234)
         with patch.object(runner, "_terminate_group") as stop:
             self.assertEqual(

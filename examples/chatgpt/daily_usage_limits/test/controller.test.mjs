@@ -239,6 +239,42 @@ test('billing-cycle period supported only with explicit counter-scope confirmati
   assert.equal((await s.run()).ok,true);
   s.config.period.counterScopeConfirmed=false;assert.throws(()=>validateConfig(s.config,START),{code:'COUNTER_PERIOD_SCOPE_CONFIRMATION_REQUIRED'});
 });
+test('fresh history cannot make an old usage snapshot valid for capture or apply', async () => {
+  const s = await setup({ pattern: 'observed_headroom' }, config => {
+    config.cohort.userIds = ['synthetic-user-a'];
+  });
+  const { config, enrollment, api, store } = s;
+  let now = START;
+  const clock = () => now;
+  const readHistory = api.readHistory;
+  api.readHistory = async (id, range) => {
+    now = new Date(Date.parse(now) + 60_001).toISOString();
+    s.setTime(now);
+    return readHistory(id, range);
+  };
+  await assert.rejects(captureEnrollment({ config, api, clock }), { code: 'SNAPSHOT_NOT_FRESH' });
+  const result = await execute({ config, enrollment, api, store, clock, apply: true });
+  assert.equal(result.results[0].code, 'SNAPSHOT_NOT_FRESH');
+  assert.equal(store.states.size, 0);
+  assert.equal(api.writes.length, 0);
+});
+
+test('a slow lock check can invalidate the final snapshot before a write', async () => {
+  const s = await setup({}, config => { config.cohort.userIds = ['synthetic-user-a']; });
+  let now = START;
+  const assertLock = s.store.assertLock.bind(s.store);
+  s.store.assertLock = async key => {
+    await assertLock(key);
+    if (s.store.states.has(key)) {
+      now = new Date(Date.parse(START) + 60_001).toISOString();
+      s.setTime(now);
+    }
+  };
+  const result = await s.run({ now: undefined, clock: () => now });
+  assert.equal(result.results[0].code, 'SNAPSHOT_NOT_FRESH');
+  assert.equal(s.api.writes.length, 0);
+});
+
 test('moving clock sampled after reads allows real-world response latency',async()=>{
   let clockTime=Date.parse(START);
   const clock=()=>new Date(clockTime).toISOString();

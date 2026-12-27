@@ -1,4 +1,4 @@
-FROM node:24-trixie-slim
+FROM node:26-trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates git python3 ripgrep util-linux \
     && npm install -g @openai/codex@alpha \

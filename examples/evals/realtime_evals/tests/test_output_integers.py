@@ -113,6 +113,64 @@ def test_reject_invalid_summary_integer(
         validate_output(harness, tmp_path)
 
 
+def assert_count_checked(
+    run_dir: Path, harness: str, summary: dict[str, object], field: str, wrong: int
+) -> None:
+    path = run_dir / "summary.json"
+    path.write_text(json.dumps(summary), encoding="utf-8")
+    validate_output(harness, run_dir)
+
+    path.write_text(json.dumps({**summary, field: wrong}), encoding="utf-8")
+    message = (
+        rf"`{field}`.*summary\.json.*\b{wrong}\b.*results\.csv.*\b{summary[field]}\b"
+    )
+    with pytest.raises(ValueError, match=message):
+        validate_output(harness, run_dir)
+
+
+@pytest.mark.parametrize("harness", ["crawl", "walk"])
+@pytest.mark.parametrize(
+    ("field", "wrong"), [("total_examples", 99), ("failed_examples", 0)]
+)
+def test_example_counts_match_results(
+    tmp_path: Path, harness: str, field: str, wrong: int
+) -> None:
+    summary = write_results(tmp_path, harness)
+    results_path = tmp_path / "results.csv"
+    results = pd.read_csv(results_path, dtype=str, keep_default_na=False)
+    failed = results.assign(example_id="02", status="failed")
+    pd.concat([results, failed, failed.assign(example_id="03")]).to_csv(
+        results_path, index=False
+    )
+    summary.update(total_examples=3, failed_examples=2)
+    assert_count_checked(tmp_path, harness, summary, field, wrong)
+
+
+@pytest.mark.parametrize(
+    ("field", "wrong", "legacy"),
+    [
+        ("total_rows", 99, False),
+        ("failed_simulations", 0, False),
+        ("failed_simulations", 3, True),
+        ("total_simulations", 99, False),
+    ],
+)
+def test_run_counts_match_distinct_simulations(
+    tmp_path: Path, field: str, wrong: int, legacy: bool
+) -> None:
+    summary = write_results(tmp_path, "run", ("1", "1", "2", "3", "4", "1"))
+    results_path = tmp_path / "results.csv"
+    results = pd.read_csv(results_path, dtype=str, keep_default_na=False)
+    # "01" and "1" are distinct. Two failed turns in "1" count only once.
+    results["simulation_id"] = ["01", "1", "1", "1", "1", "NA"]
+    results["status"] = ["failed", "ok", "failed", "failed", "ok", "ok"]
+    results.to_csv(results_path, index=False)
+    summary.update(total_rows="6", failed_simulations="2")
+    if not legacy:
+        summary["total_simulations"] = "3"
+    assert_count_checked(tmp_path, "run", summary, field, wrong)
+
+
 @pytest.mark.parametrize(
     ("turns", "row_number"),
     [

@@ -5,6 +5,7 @@ import csv
 import json
 import sys
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
@@ -209,7 +210,15 @@ def _validate_walk_results(results: pd.DataFrame, results_path: Path) -> None:
         )
 
 
-def _read_run_results(results_path: Path) -> tuple[int, set[str]]:
+@dataclass(frozen=True)
+class _RunResults:
+    total_rows: int
+    total_simulations: int
+    failed_simulations: int
+    scored_columns: set[str]
+
+
+def _read_run_results(results_path: Path) -> _RunResults:
     with results_path.open(encoding="utf-8-sig", newline="") as stream:
         # Transcripts and tool outputs can exceed the csv module's default limit.
         previous_limit = csv.field_size_limit()
@@ -225,7 +234,7 @@ def _read_run_results(results_path: Path) -> tuple[int, set[str]]:
 
 def _validate_run_results(
     records: Iterator[list[str]], results_path: Path
-) -> tuple[int, set[str]]:
+) -> _RunResults:
     # Pandas would rename duplicate graders and pad truncated rows with blanks.
     columns = next(records, [])
     seen: set[str] = set()
@@ -255,6 +264,8 @@ def _validate_run_results(
 
     grade_columns = [name for name in columns if name.endswith("_grade")]
     scored_columns: set[str] = set()
+    simulation_ids: set[str] = set()
+    failed_ids: set[str] = set()
     row_count = 0
     for row_count, fields in enumerate(records, start=1):
         row_number = row_count + 1
@@ -264,6 +275,9 @@ def _validate_run_results(
                 f"found {len(fields)}."
             )
         row = dict(zip(columns, fields, strict=True))
+        simulation_ids.add(row["simulation_id"])
+        if row["status"] == "failed":
+            failed_ids.add(row["simulation_id"])
         # Only empty fields represent missing scores. A zero still needs a mean.
         scored_columns.update(name for name in grade_columns if row[name] != "")
         row_status = row["status"].strip()
@@ -282,7 +296,12 @@ def _validate_run_results(
                 field_name=field,
                 row_number=row_number,
             )
-    return row_count, scored_columns
+    return _RunResults(
+        total_rows=row_count,
+        total_simulations=len(simulation_ids),
+        failed_simulations=len(failed_ids),
+        scored_columns=scored_columns,
+    )
 
 
 def _build_crawl_config(
@@ -361,35 +380,57 @@ def _build_run_config(summary: Mapping[str, object], summary_path: Path) -> RunE
     )
 
 
-def _validate_crawl_summary(summary: Mapping[str, object], summary_path: Path) -> None:
+def _validate_count(field: str, reported: int, actual: int, summary_path: Path) -> None:
+    if reported != actual:
+        raise ValueError(
+            f"`{field}` in {summary_path} is {reported}, "
+            f"but the count in results.csv is {actual}."
+        )
+
+
+def _validate_example_counts(
+    summary: CrawlEvalRunSummary | WalkEvalRunSummary,
+    results: pd.DataFrame,
+    summary_path: Path,
+) -> None:
+    _validate_count(
+        "total_examples", summary.total_examples, len(results), summary_path
+    )
+    _validate_count(
+        "failed_examples",
+        summary.failed_examples,
+        int((results["status"] == "failed").sum()),
+        summary_path,
+    )
+
+
+def _validate_crawl_summary(
+    summary: Mapping[str, object], summary_path: Path, results: pd.DataFrame
+) -> None:
     parsed_summary = CrawlEvalRunSummary.from_flat_summary(
         summary,
         _build_crawl_config(summary, summary_path),
         summary_path=summary_path,
     )
-    if parsed_summary.total_examples < parsed_summary.failed_examples:
-        raise ValueError(f"`failed_examples` cannot exceed `total_examples` in {summary_path}.")
+    _validate_example_counts(parsed_summary, results, summary_path)
     _validate_numeric_summary(summary, "latency_first_audio_ms", summary_path=summary_path)
 
 
-def _validate_walk_summary(summary: Mapping[str, object], summary_path: Path) -> None:
+def _validate_walk_summary(
+    summary: Mapping[str, object], summary_path: Path, results: pd.DataFrame
+) -> None:
     parsed_summary = WalkEvalRunSummary.from_flat_summary(
         summary,
         _build_walk_config(summary, summary_path),
         summary_path=summary_path,
     )
-    if parsed_summary.total_examples < parsed_summary.failed_examples:
-        raise ValueError(f"`failed_examples` cannot exceed `total_examples` in {summary_path}.")
+    _validate_example_counts(parsed_summary, results, summary_path)
     _validate_numeric_summary(summary, "latency_first_audio_ms", summary_path=summary_path)
 
 
 def _validate_simulation_settings(
     summary: Mapping[str, object], summary_path: Path
 ) -> None:
-    # Older runs predate per-simulation settings and the simulation count.
-    if "total_simulations" in summary:
-        required_summary_int(summary, "total_simulations", summary_path)
-
     settings = summary.get("simulation_settings", {})
     if not isinstance(settings, dict):
         raise ValueError(f"`simulation_settings` must be an object in {summary_path}.")
@@ -412,28 +453,37 @@ def _validate_simulation_settings(
 def _validate_run_summary(
     summary: Mapping[str, object],
     summary_path: Path,
-    row_count: int,
-    scored_columns: set[str],
+    results: _RunResults,
 ) -> None:
     parsed_summary = RunEvalRunSummary.from_flat_summary(
         summary,
         _build_run_config(summary, summary_path),
         summary_path=summary_path,
     )
-    if parsed_summary.total_rows != row_count:
-        raise ValueError(
-            f"`total_rows` in {summary_path} is {parsed_summary.total_rows}, "
-            f"but results.csv contains {row_count} rows."
+    _validate_count(
+        "total_rows", parsed_summary.total_rows, results.total_rows, summary_path
+    )
+    _validate_count(
+        "failed_simulations",
+        parsed_summary.failed_simulations,
+        results.failed_simulations,
+        summary_path,
+    )
+    # Older runs did not record the total number of simulations.
+    if "total_simulations" in summary:
+        _validate_count(
+            "total_simulations",
+            required_summary_int(summary, "total_simulations", summary_path),
+            results.total_simulations,
+            summary_path,
         )
-    for column in sorted(scored_columns):
+    for column in sorted(results.scored_columns):
         mean_key = f"{column}_mean"
         if mean_key not in parsed_summary.grade_means:
             raise ValueError(
                 f"Missing `{mean_key}` in {summary_path} for results column `{column}`."
             )
     _validate_simulation_settings(summary, summary_path)
-    if parsed_summary.total_rows < parsed_summary.failed_simulations:
-        raise ValueError(f"`failed_simulations` cannot exceed `total_rows` in {summary_path}.")
     _validate_numeric_summary(summary, "latency_response_done_ms", summary_path=summary_path)
 
 
@@ -456,14 +506,15 @@ def validate_output(harness: str, run_dir: Path) -> None:
     summary = _load_summary(summary_path)
 
     if harness == "crawl":
-        _validate_crawl_results(_load_results(results_path), results_path)
-        _validate_crawl_summary(summary, summary_path)
+        results = _load_results(results_path)
+        _validate_crawl_results(results, results_path)
+        _validate_crawl_summary(summary, summary_path, results)
     elif harness == "walk":
-        _validate_walk_results(_load_results(results_path), results_path)
-        _validate_walk_summary(summary, summary_path)
+        results = _load_results(results_path)
+        _validate_walk_results(results, results_path)
+        _validate_walk_summary(summary, summary_path, results)
     elif harness == "run":
-        row_count, scored_columns = _read_run_results(results_path)
-        _validate_run_summary(summary, summary_path, row_count, scored_columns)
+        _validate_run_summary(summary, summary_path, _read_run_results(results_path))
     else:
         raise ValueError(f"Unsupported harness: {harness}")
 

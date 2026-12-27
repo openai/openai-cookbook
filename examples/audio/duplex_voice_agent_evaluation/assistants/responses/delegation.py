@@ -4,14 +4,20 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from assistants.errors import LiveResponseError
 from assistants.frontend.connection import AssistantConnection
 from assistants.frontend.events import EventQueue
 from assistants.lifecycle import PendingWork
-from assistants.runtime import AsyncToolRuntime, ToolExecutionResult, ToolExecutor, build_tool_output_event
+from assistants.runtime import (
+    AsyncToolRuntime,
+    ToolExecutionResult,
+    ToolExecutor,
+    application_tool_arguments,
+    build_tool_output_event,
+)
 
 EventCallback = Callable[[dict[str, Any]], Awaitable[None]]
 
@@ -19,8 +25,16 @@ EventCallback = Callable[[dict[str, Any]], Awaitable[None]]
 class ResponsesDelegationController:
     """Execute completed application tools within the evaluated assistant."""
 
-    def __init__(self, *, executor: ToolExecutor, send_live: EventCallback, emit: EventCallback) -> None:
+    def __init__(
+        self,
+        *,
+        executor: ToolExecutor,
+        send_live: EventCallback,
+        emit: EventCallback,
+        tools: Sequence[dict[str, Any]] = (),
+    ) -> None:
         self.executor = executor
+        self.tools = tools
         self.send_live = send_live
         self.emit = emit
         self.runtime = AsyncToolRuntime(executor)
@@ -167,11 +181,12 @@ class ResponsesDelegationController:
         except json.JSONDecodeError:
             arguments = None
         arguments = arguments if isinstance(arguments, dict) else {}
-        arguments = {key: value for key, value in arguments.items() if value is not None}
+        name = str(item.get("name", ""))
+        arguments = application_tool_arguments(self.tools, name, arguments)
         response_id = self._response_id(event)
         self.responses[response_id]["calls"][call_id] = None
         correlation = {
-            "name": str(item.get("name", "")),
+            "name": name,
             "call_id": call_id,
             "response_id": response_id,
             "delegation_id": self.responses[response_id]["delegation_id"],
@@ -219,10 +234,14 @@ class ResponsesDelegationController:
             self._work.abort("Responses work abandoned during close")
 
 
-async def bind_responses_delegation(connection: Any, *, executor: ToolExecutor) -> AssistantConnection:
+async def bind_responses_delegation(
+    connection: Any, *, executor: ToolExecutor, tools: Sequence[dict[str, Any]] = ()
+) -> AssistantConnection:
     """Attach assistant-owned Responses tools to an existing voice connection."""
     events = EventQueue()
-    controller = ResponsesDelegationController(executor=executor, send_live=connection.send_json, emit=events.put)
+    controller = ResponsesDelegationController(
+        executor=executor, send_live=connection.send_json, emit=events.put, tools=tools
+    )
     wrapped = AssistantConnection(connection, controller, events=events)
     controller.send_live = wrapped.send_json
     await wrapped.start()

@@ -15,10 +15,11 @@ import sqlite3
 import sys
 import unittest
 from contextlib import closing
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from urllib.parse import quote, unquote, urlsplit
 
 from fastapi.testclient import TestClient
 from openai import OpenAIError
@@ -28,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from examples.agents_api.apps.data_analyst import main
 from examples.agents_api.apps.data_analyst.agent import DEFAULT_MODEL, DataAnalyst
 from examples.agents_api.apps.data_analyst.memory import MemoryStore
-from examples.agents_api.apps.data_analyst.warehouse import Warehouse
+from examples.agents_api.apps.data_analyst.warehouse import Warehouse, _sqlite_uri
 
 NOTE = "Monthly active user counts exclude internal accounts."
 
@@ -287,6 +288,87 @@ class BrowserTests(unittest.TestCase):
         self.assertNotIn("private detail", response.text)
 
 
+def sqlite_url(path: Path) -> str:
+    return "sqlite:" + quote(str(path))
+
+
+class SQLiteURITests(unittest.TestCase):
+    def test_windows_paths_round_trip_without_a_uri_host(self):
+        for name in (
+            r"C:\folder\sales#2026.db",
+            r"\\nas\share\sales.db",
+            r"\\localhost\share\sales%23.db",
+        ):
+            with self.subTest(name=name):
+                uri = urlsplit(_sqlite_uri(PureWindowsPath(name)))
+                self.assertEqual(uri.scheme, "file")
+                self.assertEqual(uri.netloc, "")
+                self.assertEqual(unquote(uri.path), name)
+                self.assertEqual(uri.query, "mode=ro")
+                self.assertEqual(uri.fragment, "")
+
+
+class SQLiteFileTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.names = ["sales.db", "café 2026.db", "sales#2026.db", "sales%232026.db"]
+        if os.name != "nt":
+            self.names.append("sales?2026.db")
+
+        # A truncated filename opens the decoy. A second decode opens sales#2026.db.
+        for name in ["sales", *self.names]:
+            with closing(sqlite3.connect(self.folder / name)) as db:
+                db.execute("CREATE TABLE marker (label TEXT)")
+                db.execute("INSERT INTO marker VALUES (?)", (name,))
+                db.commit()
+
+    def open_warehouse(self, name):
+        return Warehouse(sqlite_url(self.folder / name), context={})
+
+    def test_opens_requested_file(self):
+        for name in self.names:
+            with (
+                self.subTest(name=name),
+                closing(self.open_warehouse(name)) as warehouse,
+            ):
+                result = warehouse.query({"sql": "SELECT label FROM marker"})
+                self.assertEqual(result["rows"], [{"label": name}])
+
+    @unittest.skipUnless(sys.platform == "linux", "Requires non-UTF-8 filenames")
+    def test_preserves_non_utf8_filename_bytes(self):
+        path = self.folder / os.fsdecode(b"sales\xff.db")
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE expected (id INTEGER)")
+        # Lossy UTF-8 decoding would select this other database.
+        (self.folder / "sales\ufffd.db").touch()
+        url = f"{sqlite_url(self.folder)}/sales%FF.db"
+        with closing(Warehouse(url, context={})) as warehouse:
+            self.assertEqual(warehouse.table_names(), ["expected"])
+
+    def test_connection_is_read_only(self):
+        for name in self.names:
+            with (
+                self.subTest(name=name),
+                closing(self.open_warehouse(name)) as warehouse,
+            ):
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    warehouse.connection.execute("INSERT INTO marker VALUES ('write')")
+                self.assertEqual(
+                    caught.exception.sqlite_errorcode & 0xFF, sqlite3.SQLITE_READONLY
+                )
+
+    def test_missing_file_is_not_created(self):
+        for name in self.names:
+            with self.subTest(name=name):
+                before = set(self.folder.iterdir())
+                with self.assertRaises(sqlite3.OperationalError) as caught:
+                    self.open_warehouse("missing_" + name).close()
+                self.assertEqual(
+                    caught.exception.sqlite_errorcode & 0xFF, sqlite3.SQLITE_CANTOPEN
+                )
+                self.assertEqual(set(self.folder.iterdir()), before)
+
+
 class TableContextTests(unittest.TestCase):
     def postgres_warehouse(self, tables):
         warehouse = object.__new__(Warehouse)
@@ -351,7 +433,7 @@ class TableContextTests(unittest.TestCase):
         with closing(sqlite3.connect(path)) as connection:
             connection.execute("CREATE TABLE orders (id INTEGER)")
         warehouse = Warehouse(
-            f"sqlite://{path}",
+            sqlite_url(path),
             context={"tables": [{"name": "finance.orders", "owner": "Treasury"}]},
         )
         self.addCleanup(warehouse.close)

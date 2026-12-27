@@ -6,11 +6,41 @@ import asyncio
 import copy
 import inspect
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from assistants.lifecycle import PendingWork
+
+
+def application_tool_arguments(
+    tools: Sequence[dict[str, Any]],
+    name: str,
+    arguments: dict[str, Any],
+    *,
+    omit_blank_optional_strings: bool = False,
+) -> dict[str, Any]:
+    """Remove transport placeholders using the original application schema."""
+    tool = next((item for item in tools if item.get("name") == name), {})
+    parameters = tool.get("parameters") or {}
+    required = set(parameters.get("required", []))
+    properties = parameters.get("properties") or {}
+    result = {}
+    for key, value in arguments.items():
+        optional = key not in required
+        if optional and omit_blank_optional_strings and isinstance(value, str) and not value.strip():
+            continue
+        # Live adds null as an omission marker for optional parameters.
+        # Drop it only when the original type explicitly excludes null.
+        if optional and value is None:
+            schema = properties.get(key)
+            types = schema.get("type") if isinstance(schema, dict) else None
+            if isinstance(types, str):
+                types = [types]
+            if types and "null" not in types:
+                continue
+        result[key] = value
+    return result
 
 
 class ToolExecutor(Protocol):

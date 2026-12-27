@@ -12,7 +12,7 @@ from shared.scenarios import Scenario
 
 @pytest.mark.parametrize(
     ("wanted", "observed"),
-    [(None, "None"), ("Maya", ["Maya"]), ("", []), ("", {}), ("{'name': 'Maya'}", {"name": "Maya"})],
+    [(None, "None"), (2, [2]), ("Maya", ["Maya"]), ("", []), ("", {}), ("{'name': 'Maya'}", {"name": "Maya"})],
 )
 @pytest.mark.parametrize("reverse", [False, True])
 def test_mismatched_json_types_do_not_match(wanted: Any, observed: Any, reverse: bool) -> None:
@@ -27,6 +27,9 @@ def test_mismatched_json_types_do_not_match(wanted: Any, observed: Any, reverse:
     ("wanted", "observed"),
     [
         (None, None),
+        (-2, " -2 "),
+        ("2", 2),
+        (-1.5, "-1.5"),
         ("Maya Smith!", "maya smith"),
         ("window-seat", "Window seat"),
         (2, 2.0),
@@ -46,6 +49,20 @@ def test_missing_keys_and_boolean_number_mismatches_remain_rejected() -> None:
     assert not expected_arguments_match({"value": None}, {})
     assert not expected_arguments_match({"value": True}, {"value": 1})
     assert not expected_arguments_match({"value": 1}, {"value": True})
+
+
+@pytest.mark.parametrize(("wanted", "observed"), [([1, 2], [1]), ([1, 2], [2, 1]), (2, 3)])
+def test_short_or_reordered_lists_and_unequal_numbers_do_not_match(wanted: Any, observed: Any) -> None:
+    assert not expected_arguments_match({"value": wanted}, {"value": observed})
+
+
+@pytest.mark.parametrize(
+    ("number", "text"),
+    [(2, "-2"), (-2, "2"), (1.5, "-1.5"), (1.5, "1 5"), (1e-10, "1e+10"), (2, "[2]")],
+)
+def test_numeric_text_preserves_sign_and_decimal_point(number: int | float, text: str) -> None:
+    assert not expected_arguments_match({"value": number}, {"value": text})
+    assert not expected_arguments_match({"value": text}, {"value": number})
 
 
 @pytest.mark.parametrize("observed", [None, "None"])
@@ -83,5 +100,7 @@ def test_result_does_not_credit_text_for_a_required_null_argument(observed: Any)
     )
     satisfied = observed is None
     assert result.task_metrics["matched_tool_call_count"] == int(satisfied)
+    assert result.task_metrics["requirements_satisfied"] is satisfied
+    assert result.efficiency_metrics["matched_tool_call_count"] == int(satisfied)
     assert result.turn_metrics[0]["task"]["requirements_satisfied"] is satisfied
     assert result.efficiency_metrics["seconds_to_requirements"] == (0.1 if satisfied else None)

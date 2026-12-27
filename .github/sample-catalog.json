@@ -440,6 +440,24 @@
     ]
   },
   {
+    "entry": "examples/agents_sdk/tool_recovery/README.md",
+    "owner": "@saptob-oai-7777",
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/agents/running-agents",
+    "source": "examples/agents_sdk/tool_recovery/order_search.py",
+    "models": [
+      "gpt-6-luna"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/tool_recovery/pyproject.toml",
+      "examples/agents_sdk/tool_recovery/uv.lock"
+    ],
+    "tests": [
+      "examples/agents_sdk/tool_recovery/test_order_search.py"
+    ]
+  },
+  {
     "entry": "examples/api_request_parallel_processor.py",
     "owner": null,
     "stage": "candidate",

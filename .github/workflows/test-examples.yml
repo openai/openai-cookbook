@@ -37,6 +37,7 @@ on:
       - 'examples/agents_sdk/test_agent_improvement_workspace.py'
       - 'examples/agents_sdk/session_memory.md'
       - 'examples/agents_sdk/session_memory/**'
+      - 'examples/agents_sdk/tool_recovery/**'
       - 'examples/audio/audio_understanding_voice_tuning.md'
       - 'examples/audio/audio_understanding_voice_tuning_guide.md'
       - 'examples/audio/audio_understanding_voice_tuning/**'

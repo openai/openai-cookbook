@@ -36,10 +36,10 @@ jobs:
           python-version: '3.14'
           enable-cache: false
           activate-environment: true
-          venv-path: .github/.venv
+          venv-path: ci/.venv
       - name: Install audit tools
         id: tools
-        run: uv sync --project .github --locked --no-build --no-sources --no-install-project
+        run: uv sync --project ci --locked --no-build --no-sources --no-install-project
       - name: Test the inline check
         run: python -I -m unittest discover -s .github/scripts -p test_check_inline_dependencies.py
       - name: Check changed script requirements against the PR base

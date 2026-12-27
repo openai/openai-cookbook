@@ -111,5 +111,5 @@ Run the same offline checks as CI. The tests use synthetic fixtures and mocks. T
 
 ```sh
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s tests -v
-uv run --no-env-file --project ../../../.github --locked ruff check --select E4,E7,E9,F,B --target-version py311 .
+uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,B --target-version py311 .
 ```

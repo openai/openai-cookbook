@@ -46,9 +46,9 @@ jobs:
           python-version: '3.12'
           enable-cache: false
           activate-environment: true
-          venv-path: .github/.venv
+          venv-path: ci/.venv
 
-      - run: uv sync --project .github --locked --no-build --no-sources --no-install-project
+      - run: uv sync --project ci --locked --no-build --no-sources --no-install-project
 
       - name: Check the Cookbook registry and author profiles
         run: |

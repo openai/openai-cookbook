@@ -106,7 +106,9 @@ def _validate_run_simulation_file(
     *,
     expected_simulation_id: str,
 ) -> None:
-    simulation = load_simulation(simulation_path, expected_simulation_id)
+    simulation = load_simulation(
+        simulation_path, expected_simulation_id, require_grader_ids=True
+    )
 
     _require_non_empty_string(
         simulation.get("scenario", ""),
@@ -216,36 +218,17 @@ def _validate_run_simulation_file(
             f"`expected_tool_call.arguments` in {simulation_path} must be an object."
         )
 
-    graders = _coerce_mapping(
-        simulation.get("graders", {}),
-        field_name="graders",
-        source_path=simulation_path,
-    )
+    graders = simulation.get("graders", {})
     for level_name in ("turn_level", "trace_level"):
-        level_value = graders.get(level_name, [])
-        if not isinstance(level_value, list):
-            raise ValueError(
-                f"`graders.{level_name}` in {simulation_path} must be a list."
-            )
-        for grader_index, grader in enumerate(level_value, start=1):
-            grader_mapping = _coerce_mapping(
-                grader,
-                field_name=f"graders.{level_name}[{grader_index}]",
-                source_path=simulation_path,
-            )
-            _require_non_empty_string(
-                grader_mapping.get("id", ""),
-                field_name=f"graders.{level_name}[{grader_index}].id",
-                source_path=simulation_path,
-            )
+        for grader_index, grader in enumerate(graders.get(level_name, []), start=1):
             grader_type = _grader_type(
-                grader_mapping,
+                grader,
                 field_name=f"graders.{level_name}[{grader_index}].type",
                 source_path=simulation_path,
             )
             if grader_type == "llm_as_judge":
                 _require_non_empty_string(
-                    grader_mapping.get("criteria", ""),
+                    grader.get("criteria", ""),
                     field_name=f"graders.{level_name}[{grader_index}].criteria",
                     source_path=simulation_path,
                 )

@@ -447,8 +447,11 @@ codex_resolution:
       fi
 
     # Pull High/Critical items
-    - jq -c '.vulnerabilities[]? | select((.severity|ascii_downcase)=="high" or (.severity|ascii_downcase)=="critical")' "$SAST_REPORT_PATH" \
-        | nl -ba > /tmp/hicrit.txt || true
+    - |
+      jq -c '
+        .vulnerabilities[]?
+        | select((.severity | ascii_downcase) == "high" or (.severity | ascii_downcase) == "critical")
+      ' "$SAST_REPORT_PATH" | nl -ba > /tmp/hicrit.txt || true
     - |
       if [ ! -s /tmp/hicrit.txt ]; then
         echo "No High/Critical vulnerabilities found. Nothing to fix."

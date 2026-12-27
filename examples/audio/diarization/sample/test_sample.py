@@ -2,23 +2,28 @@
 
 import base64
 import copy
+import io
 import json
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from audio_tools import AudioTools
 from common import (
+    SAMPLE_RATE,
     clip_audio,
     digest,
     duration,
     next_anchors,
     normalize_audio,
+    offset_segment,
     validate_segments,
 )
 from diarize import run_recording
+from evaluate import check_document, load_run
 
 AMI_CLIP = Path(__file__).resolve().parent / "samples/ami/IS1009a-06m59s-07m15s.wav"
 
@@ -257,6 +262,119 @@ class HarnessTests(unittest.TestCase):
             self.assertAlmostEqual(result["segments"][1]["start"], 2.1)
             texts = [x.get("text", "") for x in api.requests[3]["input"][0]["content"]]
             self.assertTrue(any("Voice example for S1" in text for text in texts))
+
+    def test_fractional_windows_stop_at_the_last_audio_frame(self):
+        api = FakeAPI([response(ROWS), response(call=REPLAY), response(ROWS)] * 3)
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "run"
+            result = run_recording(api, excerpt(7.2), out, options(window_seconds=2.4))
+            saved = json.loads((out / "transcript.json").read_text())
+            self.assertEqual(saved["status"], "complete")
+            self.assertEqual([w["end"] for w in result["windows"]], [2.4, 4.8, 7.2])
+            self.assertEqual(len(api.requests), 9)
+            self.assertFalse((out / "window-003").exists())
+
+    def test_nonintegral_frame_windows_preserve_audio(self):
+        # A window spans 38,400.4 frames. Rounding the step would leave one extra frame.
+        audio = excerpt(115201 / SAMPLE_RATE)
+        api = FakeAPI([response(ROWS), response(call=REPLAY), response(ROWS)] * 3)
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "run"
+            result = run_recording(api, audio, out, options(window_seconds=2.400025))
+            self.assertEqual(result["status"], "complete")
+            boundaries = [0, 38400, 76801, 115201]
+            self.assertEqual(len(result["windows"]), 3)
+            for i, window in enumerate(result["windows"]):
+                left, right = boundaries[i : i + 2]
+                self.assertEqual(window["start"], left / SAMPLE_RATE)
+                self.assertEqual(window["end"], right / SAMPLE_RATE)
+                meta = json.loads((out / f"window-{i:03d}/input.json").read_text())
+                self.assertEqual(meta["duration_seconds"], (right - left) / SAMPLE_RATE)
+                target = api.requests[3 * i]["input"][0]["content"][-1]["audio_url"]
+                self.assertEqual(
+                    base64.b64decode(target.partition(",")[2]),
+                    clip_audio(audio, left / SAMPLE_RATE, right / SAMPLE_RATE),
+                )
+
+    def test_window_end_is_valid_for_scoring(self):
+        # The last local end is valid, but 4.23 + 1.41 is greater than 5.64.
+        rows = [{**ROWS[0], "end": 1.41}]
+        replay = {**REPLAY, "end": 1}
+        for status in ("complete", "partial"):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as folder:
+                turns = [response(rows), response(call=replay), response(rows)] * 4
+                if status == "partial":
+                    turns[-1] = response(rows, status="incomplete")
+                out = Path(folder) / "run"
+                run_recording(
+                    FakeAPI(turns), excerpt(5.64), out, options(window_seconds=1.41)
+                )
+                final, draft = load_run(out)
+                for document in (final, draft):
+                    self.assertEqual(document["status"], status)
+                    self.assertEqual(document["segments"][-1]["end"], 5.64)
+                    check_document(document, 5.64, allow_partial=True)
+
+    def test_out_of_range_segment_still_fails_scoring(self):
+        row = offset_segment({**ROWS[0], "end": 1.41 + 1 / SAMPLE_RATE}, 4.23, 5.64)
+        with self.assertRaisesRegex(ValueError, "reference duration"):
+            check_document({"segments": [row]}, 5.64)
+
+    def test_rejects_invalid_window_sizes_before_writing(self):
+        for seconds in (True, 0, 0.75 / SAMPLE_RATE, float("nan"), float("inf")):
+            with self.subTest(seconds=seconds), tempfile.TemporaryDirectory() as folder:
+                out = Path(folder) / "run"
+                with self.assertRaisesRegex(ValueError, "one audio frame"):
+                    run_recording(
+                        FakeAPI([]), excerpt(), out, options(window_seconds=seconds)
+                    )
+                self.assertFalse(out.exists())
+
+    def test_exactly_one_frame_is_a_valid_window(self):
+        # Multiplying 1 / 8001 by 8001 rounds just below one.
+        rate = 8001
+        audio = io.BytesIO()
+        with wave.open(audio, "wb") as wav:
+            wav.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\x00\x00" * 3)
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch("diarize.run_window", return_value=[]),
+        ):
+            result = run_recording(
+                None,
+                audio.getvalue(),
+                Path(folder) / "run",
+                options(window_seconds=1 / rate),
+            )
+            self.assertEqual(
+                [w["end"] for w in result["windows"]], [1 / rate, 2 / rate, 3 / rate]
+            )
+
+    def test_single_frame_tail_can_be_replayed(self):
+        frame = 1 / SAMPLE_RATE
+        api = FakeAPI(
+            [
+                response(ROWS),
+                response(call=REPLAY),
+                response(ROWS),
+                response([]),
+                response(call={**REPLAY, "start": 0, "end": frame}),
+                response([]),
+            ]
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "run"
+            result = run_recording(
+                api, excerpt(2 + frame), out, options(window_seconds=2)
+            )
+            self.assertEqual(result["status"], "complete")
+            self.assertEqual(len(result["windows"]), 2)
+            prompt = api.requests[3]["input"][0]["content"][-2]["text"]
+            self.assertIn("0.0000625 seconds", prompt)
+            self.assertEqual(
+                duration((out / "window-001/replays/001.wav").read_bytes()), frame
+            )
 
     def test_rejects_invalid_tool_arguments_and_preserves_overlap(self):
         with tempfile.TemporaryDirectory() as folder:

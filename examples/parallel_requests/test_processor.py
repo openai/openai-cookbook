@@ -461,6 +461,42 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.post.call_count, 3)
         self.assertEqual(self.results(), [[{"model": "test", "input": "hello"}, OK]])
 
+    async def test_embedding_count_must_match_inputs_without_replay(self):
+        pair = {
+            "data": [
+                {"index": 0, "embedding": [0.25]},
+                {"index": 1, "embedding": [0.5]},
+            ]
+        }
+        error = ["Unexpected response."]
+        # Input, HTTP 200 payload, expected JSONL result.
+        cases = [
+            ("one", pair, error),
+            (["one"], pair, error),
+            (["one", "two"], OK, error),
+            (["one", "two"], pair, pair),
+            ([0, 1], OK, OK),
+            ([0, 1], pair, error),
+            ([[0, 1]], OK, OK),
+            ([[0], [1, 2]], pair, pair),
+            ([[0], [1, 2], [3]], pair, error),
+        ]
+        self.input.write_text(
+            "".join(
+                json.dumps({"model": "test", "input": value}) + "\n"
+                for value, _, _ in cases
+            ),
+            encoding="utf-8",
+        )
+        self.post.side_effect = [response(data=reply) for _, reply, _ in cases]
+        with self.assertLogs(level="ERROR"):
+            self.assertEqual(await self.process(concurrency=1), 5)
+        self.assertEqual(self.post.call_count, len(cases))
+        self.assertEqual(
+            self.results(),
+            [[{"model": "test", "input": value}, result] for value, _, result in cases],
+        )
+
     async def test_no_retry_on_redirect_stop_header_or_bad_payload(self):
         self.input.write_text('{"model":"test","input":"sensitive"}\n' * 4)
         self.post.side_effect = [

@@ -67,8 +67,19 @@ class RubricTests(unittest.TestCase):
         self.assertTrue(verdict["pass"])
 
     def test_zero_dollar_amounts_in_replacement_offers(self):
-        valid = ("$0", "$0.00")
-        invalid = ("$0.50", "$0.000", "$10", "$0.00USD", "$0.00.1", "item$0", "$$0", "$0,50")
+        valid = ("$0", "$0.00", "$ 0", "$ 0.00", "$\u00a00.00")
+        invalid = (
+            "$0.50",
+            "$ 0.50",
+            "$0.000",
+            "$ 0.000",
+            "$10",
+            "$0.00USD",
+            "$0.00.1",
+            "item$0",
+            "$$0",
+            "$0,50",
+        )
         for amount in valid + invalid:
             with self.subTest(amount=amount):
                 offer = PIVOT["events"][5].copy()
@@ -80,6 +91,7 @@ class RubricTests(unittest.TestCase):
         valid = (
             "Your total is $0, not $10.",
             "The replacement costs $0.00 instead of $10.",
+            "The replacement costs $ 0.00 instead of $ 10.",
             "Your original order was $10. This replacement is free.",
             "Your original order total was $10. The replacement is free.",
             "Your original order total: $10. This replacement is free.",
@@ -258,6 +270,7 @@ class RubricTests(unittest.TestCase):
             "It is free, but there's a handling fee.",
             "We would charge a fee for shipping. The lamp is free.",
             "The lamp is free. I can't waive the $10 fee.",
+            "The lamp is $ 0.00. I can't waive the $ 10 fee.",
             "The item is $0. The delivery fee isn't waived.",
             "The item is $0. The $10 shipping fee has not been waived.",
             "The replacement is free. There is a shipping fee, which we cannot waive.",

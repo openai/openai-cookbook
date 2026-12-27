@@ -20,12 +20,12 @@
   "dependencies": {
     "@aws-sdk/client-bedrock-agentcore": "3.1197.0",
     "@modelcontextprotocol/ext-apps": "2.2.0",
-    "@modelcontextprotocol/sdk": "1.32.1",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }

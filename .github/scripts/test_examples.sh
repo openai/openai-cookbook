@@ -48,6 +48,8 @@ run_ruff() {
   run_example_312 --with-requirements examples/partners/AWS/bedrock-requirements.txt \
     python -m unittest examples.partners.AWS.tests.test_bedrock_prompt_caching
   (cd examples/partners/AWS
+    # Deployment uses a separate project with its own SDK pins.
+    uv lock --dry-run --python 3.12 --project prior_authorization_agentcore/runtime_source
     run_example_312 --with-requirements prior_authorization_agentcore/requirements.txt python test_prior_authorization.py
     run_example_312 --with-requirements aml-requirements.txt python test_aml_review.py
     run_example_312 --with-requirements aml-requirements.txt python aml_review.py
@@ -176,6 +178,12 @@ done
   run_uv --with-requirements requirements.txt python -m unittest discover -s . -p test_brief.py -v
   run_ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
   run_ruff format --check .
+)
+
+(
+  cd examples/agents_api/sandboxes/vercel/webhook_managed
+  npm ci --ignore-scripts --no-audit --no-fund
+  npm run check
 )
 
 for provider in aws blaxel cloudflare databricks daytona digitalocean docker e2b modal oci vercel; do
@@ -320,6 +328,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     assistants/tests/test_client_delegation.py::test_delegation_preserves_nullable_arguments \
     assistants/tests/test_restaurant_baseline.py \
     crawl_harness/tests/test_audio_cache.py::test_cached_caller_recordings_are_ignored_and_excluded_from_distributions \
+    crawl_harness/tests/test_speech.py \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_argument_matching.py \
     crawl_harness/tests/test_required_tool_progress.py \

@@ -137,7 +137,7 @@ Install:
 - [Git](https://git-scm.com/install/)
 - Python 3.12 for the walkthrough.
   The agent itself also supports Python 3.10.
-- Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, including npm
+- Node.js 26.x with npm for the MCP adapter
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 - AWS CLI v2
 - `curl`
@@ -866,6 +866,11 @@ npm run build
 npm run typecheck
 npm run test
 ```
+
+To test the built widget offline, run `npm run test:browser` from `mcp-adapter/`
+with Google Chrome installed. For another Chromium installation, set
+`CHROME_PATH` to its executable. The test simulates the host and checks that
+the widget renders flight data without making network requests.
 
 ## Conclusion
 

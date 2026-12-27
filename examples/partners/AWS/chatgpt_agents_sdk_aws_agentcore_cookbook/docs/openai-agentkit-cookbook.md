@@ -19,8 +19,10 @@ dual-mode opt-in, not a default destination.
   AWS ADOT instrumentation for each MCP tool invocation.
 - `mcp-adapter/server.ts` exposes three typed, read-only tools over Streamable
   HTTP at `/mcp`.
-- `mcp-adapter/public/flight-widget.html` is a self-contained, versioned Apps
-  SDK resource.
+- `npm run build` in `mcp-adapter/` bundles the HTML template and TypeScript
+  in `widget/` into one self-contained Apps SDK resource at
+  `public/flight-widget.html`. Set `FLIGHT_WIDGET_PATH` to serve a different
+  self-contained HTML file.
 - `runtime-agent/promptfooconfig.cjs` checks sample Runtime-response fixtures
   locally with Promptfoo's echo provider.
 - `runtime-agent/promptfooconfig.agent.cjs` runs the three canonical cases

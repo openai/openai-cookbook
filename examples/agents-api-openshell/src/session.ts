@@ -12,7 +12,9 @@ const DEFAULT_MODEL = "gpt-6-astra";
 export function readCredentials(env = process.env) {
   const applicationKey = env.OPENAI_API_KEY;
   const executorKey = env.OPENAI_EXECUTOR_API_KEY;
-  const keyPattern = /^sk-[A-Za-z0-9_-]{16,}$/u;
+  // A credential broker may supply an opaque token instead of a literal API key.
+  // Reject whitespace and control characters before using it in a header or environment.
+  const keyPattern = /^[!-~]{16,}$/u;
   if (!applicationKey || !keyPattern.test(applicationKey)) {
     throw new Error("Set OPENAI_API_KEY to the application key.");
   }
@@ -28,7 +30,7 @@ export async function retryTransient<T>(
   isTransient: (error: unknown) => boolean,
   delay = (ms: number) => sleep(ms),
 ): Promise<T> {
-  const delays = [250, 1_000];
+  const delays = [250, 1_000, 3_000];
   for (const ms of delays) {
     try {
       return await action();
@@ -59,6 +61,7 @@ export async function cleanupResources(
 }
 
 export class TurnState {
+  #turnId?: string;
   #outcome?: TurnOutcome;
 
   get finished() {
@@ -66,8 +69,11 @@ export class TurnState {
   }
 
   update(event: EventUpdate) {
-    // An idle notification from before the root outcome cannot finish this turn.
-    if (event.kind === "turn") this.#outcome = event.outcome;
+    // The stream spans multiple turns. Ignore late outcomes from a previous turn.
+    if (event.kind === "turn-started") this.#turnId ??= event.turnId;
+    if (event.kind === "turn" && this.#turnId && event.turnId === this.#turnId) {
+      this.#outcome ??= event.outcome;
+    }
     return event.kind === "idle" ? this.#outcome : undefined;
   }
 }
@@ -89,7 +95,7 @@ function statusOnly(error: unknown) {
 }
 
 export class SandboxSession {
-  readonly sandbox = new OpenShellSandbox(`agent-os-${randomUUID()}`);
+  readonly sandbox = new OpenShellSandbox();
   readonly #client: OpenAI;
   readonly #abort = new AbortController();
   #connected = Promise.withResolvers<void>();
@@ -118,7 +124,7 @@ export class SandboxSession {
   }
 
   get status() {
-    return `Session: ${this.#sessionId ?? "creating"} | Sandbox: ${this.sandbox.name} | Executor: ${this.#environment} | Turn: ${
+    return `Session: ${this.#sessionId ?? "creating"} | Sandbox: ${this.sandbox.name} | Label: ${this.sandbox.label} | Executor: ${this.#environment} | Turn: ${
       this.cancelling ? "cancelling" : this.#active ? "active" : "idle"
     }`;
   }
@@ -339,7 +345,7 @@ export class SandboxSession {
       },
     );
     if (!result.sandbox) {
-      this.options.onNotice?.(`Sandbox deletion could not be confirmed. Run openshell sandbox delete ${this.sandbox.name}.`);
+      this.options.onNotice?.(`Sandbox deletion could not be confirmed. Check openshell sandbox list --selector ${this.sandbox.label}.`);
     }
     if (!result.session) {
       this.options.onNotice?.(`Session ${sessionId} could not be deleted. Retry deletion or contact OpenAI support for server-side repair.`);

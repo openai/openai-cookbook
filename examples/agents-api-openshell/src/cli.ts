@@ -36,6 +36,7 @@ async function main() {
       else output.done(event.part, event.text);
     }
     if (event.kind === "command") {
+      output.endLine();
       if (event.phase === "started") print(`\n[command] ${event.command}`);
       else if (event.exitCode !== null) print(`\n[command exit ${event.exitCode}]`);
     }
@@ -143,8 +144,9 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error: Error) => {
-    console.error(redact(error.message, Object.values(process.env).filter((value): value is string =>
-      value !== undefined && value.startsWith("sk-"))));
+    console.error(redact(error.message, [
+      process.env.OPENAI_API_KEY ?? "", process.env.OPENAI_EXECUTOR_API_KEY ?? "",
+    ]));
     process.exitCode = 1;
   });
 }

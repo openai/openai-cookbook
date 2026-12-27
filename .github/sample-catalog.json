@@ -36,6 +36,7 @@
       "examples/agents-api-openshell/policy.yaml"
     ],
     "tests": [
+      "examples/agents-api-openshell/test/network.ts",
       "examples/agents-api-openshell/test/unit.test.ts",
       "examples/agents-api-openshell/test/openshell.test.ts",
       "examples/agents-api-openshell/test/session.test.ts",

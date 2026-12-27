@@ -8,6 +8,7 @@ import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { redact, type EventUpdate } from "../src/events.js";
 import { readCredentials, SandboxSession } from "../src/session.js";
+import { hasDenial, isProbe, probe } from "./network.js";
 
 test("Agents API executes in OpenShell, where denied egress is logged and artifacts can be downloaded", {
   skip: process.env.RUN_OPENAI_OPENSHELL_INTEGRATION !== "1",
@@ -40,14 +41,14 @@ test("Agents API executes in OpenShell, where denied egress is logged and artifa
   await session.start();
   assert.equal(await session.runTurn(
     `Run exactly two shell commands. First, use printf to write ${nonce} followed by one newline into ${remoteFile}. ` +
-    "Second, run /usr/bin/curl -sS --max-time 8 https://example.com/ and report its exit code. " +
+    `Second, run exactly ${probe} and report its exit code. ` +
     "Leave the curl exit code intact so it appears in tool activity. A denial is expected. Do not try another host.",
   ), "completed");
   assert.ok(commands.some((event) => event.phase === "finished" && event.exitCode === 0 &&
     event.command.includes(remoteFile)), "Expected a successful workspace write command");
-  assert.ok(commands.some((event) => event.phase === "finished" && event.exitCode !== null &&
-    event.exitCode !== 0 && event.command.includes("https://example.com/")),
-    "Expected a nonzero exit for the unrelated HTTPS request");
+  const attempts = commands.filter((event) => event.phase === "finished" && isProbe(event.command));
+  assert.equal(attempts.length, 1, "Expected exactly one curl probe");
+  assert.ok((attempts[0]?.exitCode ?? 0) > 0, "Expected a nonzero exit for the unrelated HTTPS request");
 
   const downloaded = await session.sandbox.download(remoteFile, root);
   // Never follow an artifact link or let an assertion print file contents.
@@ -63,11 +64,9 @@ test("Agents API executes in OpenShell, where denied egress is logged and artifa
     await file.close();
   }
 
-  // Match an OpenShell network audit event, not a command mentioning a denial.
-  const denied = /\bNET:OPEN (?:\[[A-Z]+\] )?DENIED .*?-> example\.com:443(?:\s|$)/u;
   for (let attempt = 0; attempt < 5; attempt++) {
     if (attempt > 0) await sleep(500);
-    if (denied.test(await session.sandbox.logs(200))) {
+    if (hasDenial(await session.sandbox.logs(200))) {
       t.diagnostic("OpenShell logged the expected network denial.");
       return;
     }

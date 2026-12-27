@@ -55,19 +55,26 @@ export class TextOutput {
     if (ready) this.write(this.safe(ready));
   }
 
-  flush() {
+  // A command is displayed on its own line. Finish the preceding word first,
+  // but keep track of streamed parts until their done events arrive.
+  endLine() {
     if (this.#pending) this.write(this.safe(this.#pending));
     this.#pending = "";
     this.#omitting = false;
+  }
+
+  flush() {
+    this.endLine();
     this.#streamed.clear();
   }
 }
 
 export type TurnOutcome = "completed" | "cancelled" | "failed";
 export type EventUpdate =
-  | { kind: "connected" | "disconnected" | "idle" | "turn-started" }
+  | { kind: "connected" | "disconnected" | "idle" }
+  | { kind: "turn-started"; turnId: string }
   | { kind: "fatal"; message: string }
-  | { kind: "turn"; outcome: TurnOutcome }
+  | { kind: "turn"; turnId: string; outcome: TurnOutcome }
   | { kind: "text"; phase: "delta" | "done"; part: string; text: string }
   | { kind: "command"; command: string; phase: "started" | "finished"; exitCode: number | null };
 
@@ -88,7 +95,7 @@ export function reduceEvent(event: AgentSessionEvent): EventUpdate | undefined {
     case "agent.session.idle":
       return { kind: "idle" };
     case "agent.session.turn.created":
-      if (event.turn.subagent_id == null) return { kind: "turn-started" };
+      if (event.turn.subagent_id == null) return { kind: "turn-started", turnId: event.turn_id };
       return;
     case "agent.session.turn.completed":
     case "agent.session.turn.cancelled":
@@ -96,6 +103,7 @@ export function reduceEvent(event: AgentSessionEvent): EventUpdate | undefined {
       if (event.turn.subagent_id != null) return;
       return {
         kind: "turn",
+        turnId: event.turn_id,
         outcome: event.type === "agent.session.turn.completed" ? "completed"
           : event.type === "agent.session.turn.cancelled" ? "cancelled" : "failed",
       };

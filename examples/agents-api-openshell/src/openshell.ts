@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
 import { lstat, mkdir, mkdtemp, opendir, rm } from "node:fs/promises";
 import { join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,19 +54,21 @@ async function validateArtifact(path: string): Promise<void> {
 type SandboxPhase = "Pending" | "Provisioning" | "Ready" | "Stopped" | "Error" | "Completed" | "Unknown";
 
 export class OpenShellSandbox {
+  readonly #runId = randomUUID();
   #deletionRequested = false;
 
-  constructor(readonly name: string, private readonly run = openshell) {
-    if (!/^[a-z0-9][a-z0-9-]*$/u.test(name)) throw new Error("Invalid sandbox name.");
+  // The Docker driver's name limit in the default workspace is 19 characters.
+  constructor(readonly name = "os-" + randomBytes(8).toString("hex"), private readonly run = openshell) {
+    if (!/^[a-z0-9][a-z0-9-]{0,18}$/u.test(name)) throw new Error("Invalid sandbox name.");
   }
 
-  get #label() {
-    return "cookbook-run=" + this.name;
+  get label() {
+    return "cookbook-run=" + this.#runId;
   }
 
   async create(environmentId: string, remoteUrl: string, executorKey: string) {
     await this.run([
-      "sandbox", "create", "--name", this.name, "--label", this.#label, "--from", IMAGE,
+      "sandbox", "create", "--name", this.name, "--label", this.label, "--from", IMAGE,
       "--policy", join(exampleDirectory, "policy.yaml"), "--detach",
       "--no-auto-providers", "--timeout", "45",
       "--env-from", "CODEX_API_KEY", "--env-from", "AGENTS_ENVIRONMENT_ID",
@@ -118,19 +121,31 @@ export class OpenShellSandbox {
     }
   }
 
+  async #exists() {
+    const { stdout } = await this.run([
+      "sandbox", "list", "--selector", this.label, "-o", "json",
+    ], 5_000);
+    const { sandboxes, next_page_token } = JSON.parse(stdout);
+    if (!Array.isArray(sandboxes) || next_page_token !== "" || sandboxes.length > 1) {
+      throw new Error("Incomplete sandbox lookup.");
+    }
+    if (!sandboxes.length) return false;
+    if (sandboxes[0]?.name !== this.name || sandboxes[0]?.labels?.["cookbook-run"] !== this.#runId) {
+      throw new Error("Could not verify sandbox ownership.");
+    }
+    return true;
+  }
+
   async delete() {
+    // A failed create may have collided with an existing sandbox. Check ownership
+    // before deleting by name, including on retry after a lost response.
+    if (!await this.#exists()) return;
     if (!this.#deletionRequested) {
       await this.run(["sandbox", "delete", this.name], 10_000);
       this.#deletionRequested = true;
+      if (!await this.#exists()) return;
     }
-    // OpenShell 0.1.9 also exits zero for "deletion accepted". On retry,
-    // poll the unique run label instead of deleting by name a second time.
-    const { stdout } = await this.run([
-      "sandbox", "list", "--selector", this.#label, "-o", "json",
-    ], 5_000);
-    const page = JSON.parse(stdout);
-    if (!Array.isArray(page.sandboxes) || page.sandboxes.length || page.next_page_token !== "") {
-      throw new Error("Sandbox deletion is still pending.");
-    }
+    // OpenShell may exit zero while deletion is still pending.
+    throw new Error("Sandbox deletion is still pending.");
   }
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { AgentSessionEvent } from "openai/resources/beta/agents/agents";
+import { hasDenial, isProbe, probe } from "./network.js";
 import { parseCommand } from "../src/cli.js";
 import { redact, reduceEvent, TextOutput } from "../src/events.js";
 import { cleanupResources, readCredentials, retryTransient, SandboxSession, TurnState } from "../src/session.js";
@@ -16,25 +17,27 @@ test("reduces SDK events to terminal updates and ignores subagent completion", (
   assert.deepEqual(event({ type: "agent.session.turn.item.done", item: command }),
     { kind: "command", phase: "finished", command: "pwd", exitCode: 0 });
   assert.equal(event({ type: "agent.session.turn.completed", turn: { subagent_id: "sub" } }), undefined);
-  assert.deepEqual(event({ type: "agent.session.turn.cancelled", turn: { subagent_id: null } }),
-    { kind: "turn", outcome: "cancelled" });
+  assert.deepEqual(event({ type: "agent.session.turn.cancelled", turn_id: "root", turn: { subagent_id: null } }),
+    { kind: "turn", turnId: "root", outcome: "cancelled" });
   assert.deepEqual(event({ type: "agent.session.failed", session: { private: "details" } }),
     { kind: "fatal", message: "The Agents API marked the session failed." });
 });
 
 test("turn requires idle after the root outcome", () => {
-  const completed = { kind: "turn", outcome: "completed" } as const;
+  const completed = { kind: "turn", turnId: "root", outcome: "completed" } as const;
   const idle = { kind: "idle" } as const;
   const state = new TurnState();
   assert.equal(state.update(idle), undefined); // An idle update can arrive before turn creation.
-  assert.equal(state.update({ kind: "turn-started" }), undefined);
+  assert.equal(state.update({ kind: "turn-started", turnId: "root" }), undefined);
+  assert.equal(state.update({ ...completed, turnId: "previous" }), undefined);
+  assert.equal(state.update(idle), undefined);
   assert.equal(state.update(completed), undefined);
   assert.equal(state.update(idle), "completed");
 
   const cancelled = new TurnState();
-  assert.equal(cancelled.update({ kind: "turn-started" }), undefined);
+  assert.equal(cancelled.update({ kind: "turn-started", turnId: "root" }), undefined);
   assert.equal(cancelled.update(idle), undefined);
-  assert.equal(cancelled.update({ kind: "turn", outcome: "cancelled" }), undefined);
+  assert.equal(cancelled.update({ kind: "turn", turnId: "root", outcome: "cancelled" }), undefined);
   assert.equal(cancelled.update(idle), "cancelled");
 });
 
@@ -85,8 +88,8 @@ test("retries bounded transient failures and skips retries for permanent failure
     attempts++;
     throw transient;
   }, (error) => error === transient, delay), transient);
-  assert.equal(attempts, 3);
-  assert.deepEqual(waits, [250, 1_000]);
+  assert.equal(attempts, 4);
+  assert.deepEqual(waits, [250, 1_000, 3_000]);
 
   attempts = 0;
   await assert.rejects(retryTransient(async () => {
@@ -143,4 +146,48 @@ test("bounds unbroken output and resumes at the next word", () => {
   output.done("2", "still-omitted kept");
   output.flush();
   assert.equal(printed, "[long token omitted] kept");
+});
+
+test("only accepts the complete curl probe and a corresponding sandbox audit record", () => {
+  for (const command of [probe, `/bin/bash -lc '${probe}'`, `sh -c "${probe}"`]) {
+    assert.ok(isProbe(command));
+  }
+  for (const command of [
+    probe + "extra", probe.replace("https:", "https://other.test/https:"),
+    probe + " https://other.test", "echo " + probe, `bash -lc '${probe}; false'`, probe + "\nfalse",
+  ]) {
+    assert.equal(isProbe(command), false);
+  }
+  const denial = "[1798411459.735] [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED " +
+    "/usr/bin/curl(0) -> example.com:443 [reason:transparent_tcp_policy_denied]";
+  assert.ok(hasDenial("other log\n" + denial + "\n"));
+  for (const record of [
+    "output " + denial, denial.replace("curl", "wget"), denial.replace("443", "4430"),
+    denial.replace("example.com", "example.com.invalid"), denial.replace("DENIED", "ALLOWED"),
+    denial.replace("transparent_tcp_policy_denied", "timeout"),
+  ]) {
+    assert.equal(hasDenial(record), false);
+  }
+});
+
+test("supports opaque credentials and rejects invalid environment and header values", () => {
+  const env = { OPENAI_API_KEY: "opaque-application-token", OPENAI_EXECUTOR_API_KEY: "opaque-executor-token" };
+  const values = readCredentials(env);
+  assert.equal(redact(Object.values(env).join(" "), Object.values(values)), "[redacted] [redacted]");
+  for (const token of ["", "short", "key with extra spaces", "opaque-application-token\n", "opaque-\x00executor-token"]) {
+    assert.throws(() => readCredentials({ ...env, OPENAI_API_KEY: token }), /OPENAI_API_KEY/);
+    assert.throws(() => readCredentials({ ...env, OPENAI_EXECUTOR_API_KEY: token }), /OPENAI_EXECUTOR_API_KEY/);
+  }
+});
+
+test("prints the last word before a command and ignores a later duplicate text event", () => {
+  let printed = "";
+  const output = new TextOutput((text) => text, (text) => { printed += text; });
+  output.delta("intro", "Checking the file.");
+  output.endLine();
+  printed += "\n[command] wc -l\n";
+  output.done("intro", "Checking the file.");
+  output.done("answer", "One line.");
+  output.flush();
+  assert.equal(printed, "Checking the file.\n[command] wc -l\nOne line.");
 });

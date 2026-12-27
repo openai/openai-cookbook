@@ -76,12 +76,8 @@ test("rejects deceptive workspace paths and symlinked download directories", asy
 
 test("passes credentials by environment and confirms deletion using the creation label", async () => {
   const actions: string[] = [];
-  const pages = [
-    { sandboxes: [{}], next_page_token: "" },
-    { sandboxes: [], next_page_token: "another-page" },
-    {},
-    { sandboxes: [], next_page_token: "" },
-  ];
+  let selector = "";
+  const pages: unknown[] = [];
   const sandbox = new OpenShellSandbox("agent-test", async (args, _timeout, injection) => {
     const action = args[1]!;
     actions.push(action);
@@ -90,18 +86,24 @@ test("passes credentials by environment and confirms deletion using the creation
         CODEX_API_KEY: "executor-secret", AGENTS_ENVIRONMENT_ID: "env", AGENTS_REMOTE_URL: "remote-secret",
       });
       assert.ok(!args.join(" ").includes("secret"));
-      assert.equal(args[args.indexOf("--label") + 1], "cookbook-run=agent-test");
+      selector = args[args.indexOf("--label") + 1]!;
+      assert.match(selector, /^cookbook-run=[0-9a-f-]{36}$/u);
+      const owned = { name: "agent-test", labels: { "cookbook-run": selector.split("=")[1] } };
+      const present = { sandboxes: [owned], next_page_token: "" };
+      pages.push(present, present, { sandboxes: [], next_page_token: "another-page" }, {},
+        { sandboxes: [], next_page_token: "" });
     }
     if (action === "list") {
-      assert.equal(args[args.indexOf("--selector") + 1], "cookbook-run=agent-test");
+      assert.equal(args[args.indexOf("--selector") + 1], selector);
       return { stdout: JSON.stringify(pages.shift()), stderr: "" };
     }
     return { stdout: "", stderr: "" };
   });
   await sandbox.create("env", "remote-secret", "executor-secret");
-  for (let i = 0; i < 3; i++) await assert.rejects(sandbox.delete(), /pending/);
+  await assert.rejects(sandbox.delete(), /pending/);
+  for (let i = 0; i < 2; i++) await assert.rejects(sandbox.delete(), /Incomplete/);
   await sandbox.delete();
-  assert.deepEqual(actions, ["create", "delete", "list", "list", "list", "list"]);
+  assert.deepEqual(actions, ["create", "list", "delete", "list", "list", "list", "list"]);
 });
 
 test("keeps raw gateway diagnostics out of failed log requests", async () => {
@@ -109,4 +111,26 @@ test("keeps raw gateway diagnostics out of failed log requests", async () => {
     throw new Error("sensitive diagnostic");
   });
   await assert.rejects(sandbox.logs(), { message: "Could not read sandbox logs." });
+});
+
+test("fits OpenShell's Docker name limit and keeps ownership independent of the name", () => {
+  const sandbox = new OpenShellSandbox();
+  assert.match(sandbox.name, /^os-[a-f0-9]{16}$/u);
+  assert.throws(() => new OpenShellSandbox("a".repeat(20)), /Invalid sandbox name/);
+  const other = new OpenShellSandbox(sandbox.name);
+  assert.notEqual(other.label, sandbox.label);
+});
+
+test("never deletes a sandbox with the wrong name or label after a failed create", async () => {
+  for (const entry of [
+    { name: "other", labels: {} }, { name: "agent-test", labels: { "cookbook-run": "other" } },
+  ]) {
+    const sandbox = new OpenShellSandbox("agent-test", async (args) => {
+      if (args[1] === "create") throw new Error("name already in use");
+      assert.equal(args[1], "list");
+      return { stdout: JSON.stringify({ sandboxes: [entry], next_page_token: "" }), stderr: "" };
+    });
+    await assert.rejects(sandbox.create("env", "remote", "key"), /already in use/);
+    await assert.rejects(sandbox.delete(), /ownership/);
+  }
 });

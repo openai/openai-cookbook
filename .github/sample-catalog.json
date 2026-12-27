@@ -625,11 +625,13 @@
       "examples/chatgpt/daily_usage_limits/package-lock.json",
       "examples/chatgpt/daily_usage_limits/release-explorer/package.json",
       "examples/chatgpt/daily_usage_limits/release-explorer/package-lock.json",
+      "examples/chatgpt/daily_usage_limits/scripts/package.json",
+      "examples/chatgpt/daily_usage_limits/scripts/package-lock.json",
       "examples/chatgpt/daily_usage_limits/aws/package.json",
       "examples/chatgpt/daily_usage_limits/aws/package-lock.json"
     ],
     "tests": [
-      "examples/chatgpt/daily_usage_limits/scripts/test_package_starter.py",
+      "examples/chatgpt/daily_usage_limits/scripts/package-starter.test.ts",
       "examples/chatgpt/daily_usage_limits/test/admin-api.test.mjs",
       "examples/chatgpt/daily_usage_limits/test/aws-control.test.mjs",
       "examples/chatgpt/daily_usage_limits/test/aws-handler.test.mjs",

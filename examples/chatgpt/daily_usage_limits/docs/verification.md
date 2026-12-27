@@ -2,7 +2,7 @@
 
 The tests cover 32 combinations of policy, interval, cohort, and unit and complete release sequences in native credits and US dollars. They use fictional data, simulated API responses, and injected AWS or credential transports. They make zero requests to ChatGPT workspaces or AWS services.
 
-The repository's **Validate usage-budget example** workflow checks Windows, macOS, and Linux with Node.js 24. It runs the tests and both unit demonstrations from both the source and the extracted starter download, verifies that the download matches the source, and builds the AWS package. Windows runs the portable checks and verifies that unsupported private-storage operations stop before writing; macOS and Linux also run the local journal and scheduler-script tests.
+The **Validate usage-budget example** workflow verifies the starter ZIP on Windows, macOS, and Linux with Node.js 26. It uses Node.js 24 to run the controller tests and both demonstrations from the source and the extracted starter, then builds the AWS package. Windows checks that unsupported private-storage operations stop before writing. macOS and Linux also run the local journal and scheduler-script tests.
 
 Run these commands from the extracted starter folder, or from `examples/chatgpt/daily_usage_limits` in the full repository:
 
@@ -50,14 +50,17 @@ Extract that ZIP into a fresh directory. From the extracted starter's top-level 
 
 Use the workflow results for the source revision you plan to deploy. The portable demonstration runs on Windows, macOS, and Linux. Live local storage and scheduling use macOS or Linux; the AWS runtime uses Lambda and DynamoDB.
 
-When updating the example, rebuild the download after editing included files, then check that it matches the current source:
+### Rebuild the starter ZIP
+
+The packaging tools stay in the repository. From `examples/chatgpt/daily_usage_limits`, use Node.js 26 to rebuild and verify the download after editing an included file.
 
 ```bash
-uv run --no-env-file --python 3.12 scripts/package_starter.py
-uv run --no-env-file --python 3.12 scripts/package_starter.py --check
+npm ci --prefix scripts
+npm run package --prefix scripts
+npm run verify --prefix scripts
 ```
 
-Run these packaging commands from `examples/chatgpt/daily_usage_limits` in the repository. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to run the packaging scripts with Python 3.12. The browser example requires a browser, and the downloaded controller requires Node.js.
+To check an existing ZIP without modifying it, skip the `package` command. The `verify` command type-checks the packaging code, runs its tests, and compares a fresh build with the ZIP byte for byte.
 
 ## Complete live acceptance for the chosen path
 

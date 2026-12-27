@@ -173,6 +173,15 @@ jobs:
         run: bash .github/scripts/test_examples.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Verify the ChatGPT usage budget download
+        working-directory: examples/chatgpt/daily_usage_limits/scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run verify
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
           node-version: '24'
           package-manager-cache: false
       - name: Build the Agents SDK Deployment Manager
@@ -183,8 +192,6 @@ jobs:
       - name: Check the ChatGPT usage budget starter
         working-directory: examples/chatgpt/daily_usage_limits
         run: |
-          uv run --no-project --no-env-file python scripts/package_starter.py --check
-          uv run --no-env-file --project "$GITHUB_WORKSPACE/ci" --locked ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py311 scripts
           for script in src/*.mjs; do node --check "$script"; done
           node --test test/*.test.mjs
       - name: Grade the agent improvement demo locally

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 
 from shared.private_files import private_directory
 
 MAX_ARTIFACT_ID_LENGTH = 100
 _IDENTIFIER = re.compile(rf"[A-Za-z0-9][A-Za-z0-9._-]{{0,{MAX_ARTIFACT_ID_LENGTH - 1}}}\Z")
-_RESERVED = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)", re.IGNORECASE)
+# Windows also ignores spaces before a device name's first extension (e.g. "NUL .wav").
+_RESERVED = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]|CONIN\$|CONOUT\$) *(?:\.|$)", re.IGNORECASE)
 
 
 def validate_artifact_id(value: str) -> str:
@@ -22,7 +23,7 @@ def validate_artifact_id(value: str) -> str:
     return value
 
 
-def artifact_path(root: Path, *parts: str | Path) -> Path:
+def artifact_path(root: Path, *parts: str | PurePath) -> Path:
     """Resolve a relative destination under a trusted root, refusing existing links.
 
     The root is chosen by the operator. Descendant symlinks (including links
@@ -33,8 +34,10 @@ def artifact_path(root: Path, *parts: str | Path) -> Path:
     base = root.expanduser().resolve()
     candidate = base
     for part in parts:
-        location = Path(part)
-        if location.is_absolute() or PureWindowsPath(str(part)).drive or "\\" in str(part) or ".." in location.parts:
+        # Only paths have parsed separators. Keep literal backslashes in strings and POSIX names invalid.
+        text = part.as_posix() if isinstance(part, PurePath) else part
+        location = Path(text)
+        if location.is_absolute() or PureWindowsPath(text).anchor or "\\" in text or ".." in location.parts:
             raise ValueError(f"Artifact destination must be relative to {base}: {part}")
         candidate /= location
     if candidate == base:

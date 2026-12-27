@@ -49,9 +49,11 @@ export async function captureEnrollment({ config, api, now: fixedNow, clock = ()
         const before = await api.readSnapshot(userId);
         validateSnapshot(before, config, userId, readNow());
         const history = config.policy.pattern === 'observed_headroom' ? await api.readHistory(userId, historyRange(config, now)) : undefined;
+        const plannedAt = readNow();
+        if (history) validateSnapshot(before, config, userId, plannedAt);
         const individual = config.policy.pattern === 'individual_staircase';
         const startCap = individual ? deriveStartingCap(config, before) : undefined;
-        const plan = planTarget(config, before, readNow(), history, { startCap });
+        const plan = planTarget(config, before, plannedAt, history, { startCap });
         requireThat(plan.slot === context.slot, 'CAPTURE_SLOT_CHANGED_RECAPTURE');
         members[index] = { userId, before, plan, ...(individual ? { startCap } : {}) };
       } catch (caught) { error ??= caught; }

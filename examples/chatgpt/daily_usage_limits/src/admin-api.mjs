@@ -1,4 +1,6 @@
 // Public ChatGPT Admin API only. No credentials, response bodies, or names are logged.
+import { validateSnapshotAge } from './policy.mjs';
+
 const BASE_URL = 'https://api.chatgpt.com/v1';
 const DAY_MS = 86400000;
 const HISTORY_MAX_AGE_MS = 60000;
@@ -271,6 +273,8 @@ export function createAdminApi({ apiKey, workspaceId, userIds = [], allowWrites 
 
   async function readSnapshot(userId) {
     const path = userPath(userId);
+    // The final settings check cannot refresh the earlier usage observation.
+    const observedAt = now();
     await verifyWorkspace();
     const user = await request(path);
     const monthly = await request(`${path}/monthly-usage`);
@@ -291,10 +295,10 @@ export function createAdminApi({ apiKey, workspaceId, userIds = [], allowWrites 
     verifyUser(latest, userId);
     if (!settingsEquivalent(settings, settingsFrom(latest), unit)) throw fail('SETTINGS_CHANGED_BETWEEN_READS');
     return { workspaceId, userId, unit, usage: decimal(monthly.current_month_usage, { usage: true }),
-      cap, settings, observedAt: now() };
+      cap, settings, observedAt };
   }
 
-  function writeBoundary(unit, periodEnd, notAfter) {
+  function writeBoundary(unit, periodEnd, notAfter, snapshot) {
     if (!allowWrites) throw fail('WRITES_DISABLED');
     if (!validUnit(unit)) throw fail('UNIT_UNAVAILABLE');
     const currentTime = Date.parse(now());
@@ -306,6 +310,7 @@ export function createAdminApi({ apiKey, workspaceId, userIds = [], allowWrites 
     if (!Number.isFinite(Date.parse(periodEnd)) || Date.parse(periodEnd) - currentTime < 30000) {
       throw fail('WRITE_PERIOD_EXPIRED');
     }
+    if (snapshot) validateSnapshotAge(Date.parse(snapshot.observedAt), currentTime);
   }
 
   async function listMemberDirectory() {
@@ -496,7 +501,7 @@ export function createAdminApi({ apiKey, workspaceId, userIds = [], allowWrites 
       if (expectedUsage !== undefined && decimal(expectedUsage, { usage: true }) !== before.usage) {
         throw fail('USAGE_CHANGED_BEFORE_WRITE');
       }
-      writeBoundary(unit, periodEnd, notAfter);
+      writeBoundary(unit, periodEnd, notAfter, before);
       // The engine owns authorization and the journal. The API sets the absolute
       // cap, computes its expiry, and provides no conditional-write parameter.
       await request(path, 'PATCH', { override_monthly_usage_limit: {
@@ -529,7 +534,7 @@ export function createAdminApi({ apiKey, workspaceId, userIds = [], allowWrites 
       if (expectedSettings && !settingsEquivalent(expectedSettings, before.settings, unit)) {
         throw fail('SETTINGS_CHANGED_BEFORE_WRITE');
       }
-      writeBoundary(unit, periodEnd, notAfter);
+      writeBoundary(unit, periodEnd, notAfter, before);
       await request(path, 'PATCH', { override_monthly_usage_limit: restoredRule });
     },
     async readHistory(userId, { start, end, unit }) {

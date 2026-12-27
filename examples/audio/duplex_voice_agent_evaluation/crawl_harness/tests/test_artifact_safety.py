@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 from copy import deepcopy
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from crawl_harness.audio_cache import CallerAudioCache
+from shared import private_files
 from shared.artifacts import artifact_path, create_run_directory, scenario_audio_directory, validate_artifact_id
-from shared.audio.pcm import write_mono_wav
+from shared.audio.pcm import read_mono_wav, write_mono_wav
 from shared.scenarios import ScenarioDataset, load_scenario_dataset
 from walk_harness.generate_audio import generate, parse_args
 
@@ -142,10 +144,42 @@ def test_destinations_reject_existing_links(tmp_path: Path, kind: str) -> None:
     assert victim.read_bytes() == b"untouched"
 
 
-@pytest.mark.parametrize("part", ["../escape", "/tmp/escape", "C:\\escape", "a\\b"])
-def test_destination_rejects_nonrelative_paths(tmp_path: Path, part: str) -> None:
+@pytest.mark.parametrize(
+    "part",
+    [
+        "../escape",
+        "/tmp/escape",
+        r"C:\escape",
+        r"a\b",
+        PurePosixPath(r"a\b"),
+        PureWindowsPath(r"C:escape"),
+        PureWindowsPath(r"C:\escape"),
+        PureWindowsPath(r"\\server\share\escape"),
+        PureWindowsPath(r"audio\..\escape"),
+    ],
+)
+def test_destination_rejects_nonrelative_paths(tmp_path: Path, part: str | PurePath) -> None:
     with pytest.raises(ValueError):
         artifact_path(tmp_path, part)
+
+
+def test_rooted_path_cannot_reset_an_earlier_directory(tmp_path: Path) -> None:
+    # On Windows this keeps the drive and lands inside the root, but outside audio/.
+    rooted = PureWindowsPath("/", *tmp_path.resolve().parts[1:], "sample.wav")
+    with pytest.raises(ValueError, match="must be relative"):
+        artifact_path(tmp_path, "audio", rooted)
+
+
+@pytest.mark.parametrize("part", [PurePosixPath("audio", "sample.wav"), PureWindowsPath("audio", "sample.wav")])
+def test_destination_accepts_relative_path_objects_on_any_platform(tmp_path: Path, part: PurePath) -> None:
+    assert artifact_path(tmp_path, part) == tmp_path.resolve() / "audio" / "sample.wav"
+
+
+def test_destination_preserves_mixed_relative_parts(tmp_path: Path) -> None:
+    subdir = PureWindowsPath("conditioned", "clean")
+    assert artifact_path(tmp_path, "audio", subdir, Path("COM10.wav")) == (
+        tmp_path.resolve() / "audio/conditioned/clean/COM10.wav"
+    )
 
 
 def test_run_directory_is_never_reused(tmp_path: Path) -> None:
@@ -196,8 +230,11 @@ def test_cache_checks_destination_before_synthesis(tmp_path: Path) -> None:
         "../victim.wav",
         "/tmp/victim.wav",
         "audio/../victim.wav",
-        "audio\\victim.wav",
         "audio/NUL.wav",
+        "audio/nul .wav",
+        "audio/LpT1  .wav",
+        "audio/CONIN$.wav",
+        "audio/conout$/victim.wav",
         "audio/dir./victim.wav",
         "audio/victim:stream.wav",
     ],
@@ -210,6 +247,39 @@ async def test_generator_preflights_every_recording(tmp_path: Path, bad_path: st
         await generate(parse_args(["--data", str(source), "--force"]), client=client)
     client.audio.speech.create.assert_not_called()
     assert not (tmp_path / "audio").exists()
+
+
+async def test_generator_interprets_backslashes_using_the_native_filesystem(tmp_path: Path) -> None:
+    source = _dataset(tmp_path / "data.json", [_scenario("sample", r"audio\sample.wav")])
+    client = _client()
+    args = parse_args(["--data", str(source)])
+    if os.name == "nt":
+        assert await generate(args, client) == 1
+        assert (tmp_path / "audio/sample.wav").is_file()
+    else:
+        with pytest.raises(ValueError):
+            await generate(args, client)
+        client.audio.speech.create.assert_not_called()
+
+
+async def test_generator_writes_wav_and_dataset_without_windows_fchmod(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Model Python 3.12 on Windows without changing the OS seen by pathlib.
+    windows_os = SimpleNamespace(**vars(os))
+    windows_os.name = "nt"
+    monkeypatch.delattr(windows_os, "fchmod", raising=False)
+    monkeypatch.setattr(private_files, "os", windows_os)
+    source = _dataset(tmp_path / "data.json", [_scenario("sample")])
+    output = tmp_path / "derived/scenarios.json"
+    args = parse_args(["--data", str(source), "--output-data", str(output)])
+    client = _client()
+
+    assert await generate(args, client) == 1
+    recording = load_scenario_dataset(output).scenarios[0].input.recordings[0]
+    assert read_mono_wav(output.parent / recording.path, sample_rate_hz=24_000) == b"\x01\x00" * 480
+    assert await generate(args, client) == 0
+    client.audio.speech.create.assert_awaited_once()
 
 
 @pytest.mark.parametrize("force", [False, True])

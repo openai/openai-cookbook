@@ -100,7 +100,12 @@ test("recorded listening examples", { timeout: 60000 }, async t => {
     });
     assert.equal(response.status, 206);
     assert.equal(await response.text(), "RIFF");
-    for (const path of ["/fixtures/audio/spanish-baseline.wav", "/server.py", "/.env", "/local-runs/"]) {
+    for (const path of [
+      "/fixtures/audio/spanish-baseline.wav",
+      "/fixtures/audio/..%2F..%2Frecorded-listening-examples%2Fserver.py",
+      "/fixtures/audio/..%5C..%5Crecorded-listening-examples%5Cserver.py",
+      "/server.py", "/.env", "/local-runs/"
+    ]) {
       assert.equal((await fetch(origin + path)).status, 404);
     }
   });

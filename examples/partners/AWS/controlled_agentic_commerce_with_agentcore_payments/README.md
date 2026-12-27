@@ -79,21 +79,24 @@ direct network environment; do not bypass a required corporate proxy.
 | AgentCore Payments | Payment-header generation inside a bounded session | Business authorization |
 | Testnet wallet provider | Delegated testnet signing | Model reasoning or approval policy |
 
-### Approval authenticity and unattended operation
+### Who approves a purchase?
 
-`ApprovalGrant` is an application-level contract, not proof of who approved a
-request. The policy engine validates the grant's request binding, amount,
-currency, and expiry, but this example does not authenticate `approved_by` or
-attach a digital signature. A production application must obtain the grant
-from an authenticated approval or identity service before passing it to the
-policy engine.
+For amounts above `approval_threshold`, the policy engine denies the purchase
+unless you supply an `ApprovalGrant` that matches the request ID, resource URL,
+purpose, and currency. The grant must be valid at the time of authorization,
+and the price must be at most `maximum_amount`. Other spending limits still apply.
 
-Requests above `approval_threshold` fail closed when no valid grant is
-available. A missing, expired, scope-mismatched, currency-mismatched, or
-over-limit grant is denied; there is no unattended fallback that silently
-authorizes the purchase. This is intentional for the example's safety model:
-when the external approval or identity service has not authenticated a grant,
-the application must withhold it, so the request remains denied.
+The example uses unsigned grants. Anyone who can supply a matching grant can
+set `approved_by`. In production, verify the grant and the approver's authority
+through a trusted approval service before passing the grant to the policy
+engine. If you can't verify approval, withhold the grant. The engine has no
+unattended fallback. If each approval covers one charge, enforce single use
+in your application and keep the same idempotency key for retries.
+
+The managed testnet runner creates a five-minute grant locally after its
+checks pass. It trusts `APPROVE_AGENTCORE_TESTNET_PURCHASE=1` as the operator's
+confirmation. Leaving the gates enabled lets a later run create another grant
+without a new prompt. Enable them for one reviewed run and disable them afterward.
 
 ## Run the local example
 

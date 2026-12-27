@@ -4,6 +4,12 @@ from pathlib import Path
 import pandas as pd
 
 
+def finite_numeric(df: pd.DataFrame) -> pd.DataFrame:
+    """Exclude infinities without changing the input's missing-value counts."""
+    numeric = df.select_dtypes(include="number")
+    return numeric.replace([float("inf"), float("-inf")], float("nan"))
+
+
 def write_report(df: pd.DataFrame, outpath: Path) -> None:
     lines = []
     lines.append("# CSV Insights Report\n")
@@ -19,16 +25,18 @@ def write_report(df: pd.DataFrame, outpath: Path) -> None:
     else:
         lines.append("\n## Missing values\nNo missing values detected.\n")
 
-    numeric = df.select_dtypes(include="number")
+    numeric = finite_numeric(df)
     if not numeric.empty:
         lines.append("\n## Numeric summary (describe)\n")
+        if numeric.isna().sum().gt(missing[numeric.columns]).any():
+            lines.append("Infinite values are excluded from the summary and histogram.\n")
         lines.append("```text\n" + numeric.describe().to_string() + "\n```")
 
     outpath.write_text("\n".join(lines), encoding="utf-8")
 
 
 def write_histogram(df: pd.DataFrame, outpath: Path) -> None:
-    numeric = df.select_dtypes(include="number").dropna(axis="columns", how="all")
+    numeric = finite_numeric(df).dropna(axis="columns", how="all")
     if numeric.empty:
         return
 

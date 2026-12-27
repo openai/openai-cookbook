@@ -57,8 +57,33 @@ class CsvSkillTests(unittest.TestCase):
         self.run_skill(b"quantity,price\n,12\n,15\n")
         self.assertTrue((self.output / "histogram.txt").is_file())
 
+    def test_histogram_skips_infinite_values_and_columns(self):
+        self.run_skill(b"quantity,price\ninf,12\n-inf,inf\n,18\n")
+        report = (self.output / "report.md").read_text(encoding="utf-8")
+        self.assertIn("Infinite values are excluded", report)
+        self.assertIn("- `quantity`: 1", report)
+        self.assertNotIn("- `price`:", report)
+        self.assertIn("15.0", report)
+        self.assertEqual(
+            (self.output / "histogram.txt").read_text().splitlines(),
+            ["price", "12 | # (1)", "18 | # (1)"],
+        )
+
+    def test_histogram_keeps_first_column_with_finite_values(self):
+        self.run_skill(b"quantity,price\n0,12\n-inf,inf\n4,18\n")
+        self.assertEqual(
+            (self.output / "histogram.txt").read_text().splitlines(),
+            ["quantity", "0 | # (1)", "4 | # (1)"],
+        )
+
+    def test_no_histogram_without_finite_values(self):
+        self.run_skill(b"quantity,category\ninf,books\n-inf,games\n")
+        self.assertTrue((self.output / "report.md").is_file())
+        self.assertFalse((self.output / "histogram.txt").exists())
+
     def test_groups_more_than_ten_values(self):
-        self.run_skill(b"quantity\n" + b"".join(f"{i}\n".encode() for i in range(11)))
+        rows = b"".join(f"{i}\n".encode() for i in range(11))
+        self.run_skill(b"quantity\ninf\n-inf\n" + rows)
         lines = (self.output / "histogram.txt").read_text().splitlines()
         self.assertEqual(len(lines), 11)
         self.assertEqual(

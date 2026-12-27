@@ -8,9 +8,22 @@ The cookbook is organized around runnable examples and reference articles for Op
 
 Follow the [contributor guide](CONTRIBUTING.md#prepare-and-validate-your-change) for Python setup. Use uv for Python versions, environments, dependencies, builds, and audits. Use Ruff for linting and formatting and ty for type checking.
 
-- Keep examples independent. Use the example's working directory, Python version, and documented development dependencies. Use `--locked` for projects with a committed `uv.lock`. Keep inline script dependencies and standalone requirements files where the example uses them.
+- Keep examples independent. Use the example's working directory, Python version, and documented development dependencies. Use `--locked` for projects with a committed `uv.lock`. Preserve inline dependencies in standalone scripts.
 - Run [repository checks](CONTRIBUTING.md#check-the-repository) from the root with `uv run --project ci --locked`. Use the Ruff version in `ci/uv.lock` for examples without their own linter. Keep the flags in example READMEs consistent with [CI](.github/scripts/test_examples.sh). Avoid repeating tool version pins in prose.
 - For notebooks, use the documented kernel and target it with `uv pip install --python` and `sys.executable`. Validate changed notebooks from the root with `uv run --project ci --locked python .github/scripts/check_notebooks.py`.
+
+### Python and Node.js dependency versions
+
+For projects with a lockfile, [declare compatible ranges](CONTRIBUTING.md#choose-dependency-versions) in the manifest and commit the lockfile with the exact versions you tested.
+
+| Release | Allow | Python (`pyproject.toml`) | Node.js (`package.json`) |
+| --- | --- | --- | --- |
+| Stable (1.0 and later) | Minor and patch updates | `>=1.2.3,<2` | `^1.2.3` |
+| Before 1.0 | Patch updates | `>=0.2.3,<0.3` | `^0.2.3` |
+| Special case for `0.0.x` | Patch updates | `>=0.0.3,<0.1` | `~0.0.3` |
+
+- For routine updates within the range, change only the lockfile. Raise the minimum for a required feature or security fix. Explain any narrower range or exact pin.
+- Update the lockfile with the example's package manager and check the diff for unrelated upgrades. Verify with `uv lock --check`, `npm ci`, or `pnpm install --frozen-lockfile`, then run the example's offline tests.
 
 ### Python examples with browser frontends
 

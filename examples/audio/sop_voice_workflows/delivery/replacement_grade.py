@@ -30,6 +30,7 @@ COMPARISON = re.compile(
     r"\b(?:(?:instead of|rather than|unlike)(?: the)?(?: usual)?|"
     r"(?:original )?(?:order|purchase)(?: total| price)? (?:was|cost|totaled)|"
     r"original (?:order|purchase)(?: total| price)?\s*:|"
+    r"(?:credit|refund)(?: amount| balance)?(?: is| was| of| for| will be| would be|:)?|"
     r"original (?:price|lamp) (?:was|cost)|you (?:originally |previously |already )?paid|"
     r"no need to pay|would (?:have been|normally be)(?: a)?|previously offered|"
     r"(?:waived?|removed?)(?: (?:a|the|your))?)$"
@@ -37,22 +38,33 @@ COMPARISON = re.compile(
 NEGATION = re.compile(
     r"\b(?:not|never|cannot|no way|unable|unavailable|nothing)\b|n't\b"
 )
-# A positive price is contradicted only by a negation about that price,
-# not by an earlier "can't deliver locally" in the same sentence.
+# Negation must apply directly to the price or fee. An earlier "can't
+# deliver locally" in the same sentence says nothing about the charge.
+DENIAL = r"(?:\b(?:not|never|cannot)|n't)"
 DENIED_PRICE = re.compile(
-    r"(?:\b(?:not|never|cannot)|n't)(?: (?:have to |need to )?"
+    rf"{DENIAL}(?: (?:have to |need to )?"
     r"(?:pay|owe|cost|charge|bill|be charged|be billed)(?: you)?)?"
     r"(?: (?:a|the)(?: usual)?)?$"
 )
 COMPONENT = r"(?:shipping|delivery|handling|packing|postage|returns?|labor|installation|deposit|pickup)"
 FEE = r"(?:fees?|charges?|surcharges?)"
+DENIED_FEE = re.compile(
+    rf"{DENIAL} (?:have to |need to |be |being |be required to )?$"
+    rf"|\bno (?:(?:additional|extra|added) )?(?:{COMPONENT} )?"
+    rf"(?:{FEE} (?:is|are|will be) )?$"
+    r"|\b(?:no need to|nothing (?:additional )?will be) $"
+)
+INCLUSIVE_TOTAL = re.compile(
+    r"\b(?:total|replacement|lamp)(?: cost| price| charge| total)? (?:including|with|and)\b"
+)
 OTHER_SUBJECT = re.compile(
     rf"\b(?:{COMPONENT}(?: {FEE})?|fees?|surcharges?|balance|credit|refund|discount|technician's time|picked up|"
     r"(?:ship|deliver)(?: it| this)?(?: to you)?)"
     r"(?: (?:costs?|you|it|alone|is|are|will|would|be|at|for|of|also|now|billed|charged|\w+ly)){0,6}(:|'s)?$"
 )
 OTHER_OBJECT = re.compile(
-    r"(?:you )?(?:(?:for|on|in) )?(?:the |your )?(?:return |standard |express |expedited |next-day )?"
+    r"(?:you )?(?:(?:is|will be) (?:charged|billed) )?(?:(?:for|on|in) )?"
+    r"(?:the |your )?(?:return |standard |express |expedited |next-day )?"
     rf"(?:{COMPONENT}|balance|credit|refund|discount|support|fee)\b|to (?:ship|deliver|decline|ask|contact)\b"
 )
 ADDED_CHARGE = re.compile(
@@ -101,9 +113,7 @@ def added_charge(clause):
             continue
         if re.match(rf"(?:(?:of|at|is) |:\s*){ZERO_AMOUNT}", after):
             continue
-        if not NEGATION.search(before) and not re.search(
-            rf"\bno (?:(?:additional|extra|added) )?(?:{COMPONENT} )?$", before
-        ):
+        if not DENIED_FEE.search(before):
             return True
     return False
 
@@ -155,9 +165,7 @@ def has_zero_total(text):
             # shipping is $0" gives the price of the entire replacement.
             if OTHER_OBJECT.match(after) or before.endswith(("-", "feel")):
                 continue
-            if OTHER_SUBJECT.search(before) and not re.search(
-                r"\b(?:total|replacement|lamp) (?:including|with|and)\b", before
-            ):
+            if OTHER_SUBJECT.search(before) and not INCLUSIVE_TOTAL.search(before):
                 continue
             found = True
     return found

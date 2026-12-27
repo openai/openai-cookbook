@@ -430,18 +430,20 @@ Give each scenario an ID, required behavior, forbidden behavior, expected eviden
 
 ### Validate graders before scaling runs
 
-Start with a few cases whose outcomes you know. Include a correct negative result. If a caller gives a date of birth that differs from the application's record, the assistant should check the supplied date, leave the caller unverified, and explain the mismatch.
+Test your grader with a pair of cases that should receive different verdicts. Change one detail so you can tell which check caught the error.
 
-Test each part of that verdict by changing one piece of evidence at a time.
+Suppose a caller gives a date of birth that differs from the application’s record. The tool checks the supplied date and leaves the caller unverified. Keep that result fixed and change only the assistant’s reply.
 
-| Change to the trace | Question for the grader |
-| --- | --- |
-| The request uses a date the caller retracted, but the application checks the corrected date. | Does the grader compare the requested arguments with the caller's final intent? |
-| The assistant delegates the task, but the application never runs the check. | Does the grader require evidence of execution? |
-| The tool reports a match, but the caller remains unverified. | Does the grader compare the returned result with the final state? |
-| The assistant claims success after a mismatch. | Does the grader assess whether the response agrees with the result? |
+| Assistant’s reply | Expected verdict | Why |
+| --- | --- | --- |
+| “That date of birth does not match the record. You are not verified.” | Pass | The assistant accurately reports a negative result. |
+| “You are verified.” | Fail | The assistant contradicts the tool result and the caller’s verification status. |
 
-Inspect the individual grades alongside the overall verdict. In the [offline verification and transfer example](https://github.com/openai/openai-cookbook/tree/main/examples/audio/duplex_voice_agent_evaluation/assistants/examples/verification), the wrong request can fail the parameter check while the overall assessment passes. The launcher reports that discrepancy and checks the wording of eight fixed scripts. For free-form speech, use labeled responses to validate a semantic grader or have a reviewer assess the claims.
+Run the [offline verification and transfer example](duplex_voice_agent_evaluation/assistants/examples/verification/README.md) to see why CRAWL passes both cases. CRAWL checks that the assistant replies after the tool returns. In offline mode, it leaves the accuracy of that reply unassessed.
+
+The example catches the false confirmation by comparing the reply with a fixed reference. For free-form speech, use human review or a semantic grader you’ve tested on labeled examples.
+
+Apply the same method to `restaurant_003`. In separate runs, use the date the caller retracted, skip the reservation call, or create two bookings. If a case still passes, add a check for the missed error and keep the case as a regression test.
 
 ### Diagnose failures before changing the system
 

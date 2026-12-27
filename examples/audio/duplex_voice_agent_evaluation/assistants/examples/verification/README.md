@@ -1,125 +1,174 @@
-# Test a voice agent's verification and transfer graders offline
+# Test a voice agent’s grader with a false confirmation
 
-A caller gives a date of birth that differs from the record. The verification
-tool runs successfully. Should the evaluation pass?
+The verification tool says the caller’s date of birth doesn’t match the record.
+The assistant says, “You are verified.” Would your evaluation catch the error?
 
-It should pass if the assistant checked the date the caller gave, left the caller
-unverified, and explained the mismatch. This example shows how to check each
-claim and how to catch a false confirmation even when the native CRAWL
-assessment passes.
+Run the same request twice, changing only the final reply. Both runs pass
+[CRAWL](../../../crawl_harness/README.md), the harness for single-turn voice
+evaluations. A separate check catches the false claim.
 
-## Run one mismatch
+## Start with a correct rejection
 
-Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Start at the
-Cookbook repository root with any unrelated virtual environment deactivated.
-Installing dependencies may require network access. The example runs locally
-with fictional records, scripted responses, and audio tones. It needs no API key
-and makes no model, speech synthesis, or judge calls.
+Use Python 3.12 or later, [uv](https://docs.astral.sh/uv/), and Bash. Start at
+the Cookbook repository root with any unrelated virtual environment deactivated.
+Keep the same shell open so you can reuse `$run_root`.
+
+Installing dependencies may require network access. The example itself runs
+offline with fictional records, scripted replies, and audio tones. You don’t
+need an API key. The tones let you exercise the audio pipeline without testing
+speech recognition.
 
 ```bash
 cd examples/audio/duplex_voice_agent_evaluation
 uv sync --locked
 run_root="$(mktemp -d)"
-uv run --locked python -m assistants.examples.verification --scenario dob_mismatch --out "$run_root/mismatch"
+uv run --locked python -m assistants.examples.verification \
+  --scenario dob_mismatch --out "$run_root/mismatch"
 ```
 
-The launcher prints two results and the path to the native report.
+The caller gives September 1, 1992. The fictional record contains September 5,
+1990. The assistant replies, “That date of birth does not match the record.
+You are not verified.”
+
+Look for these two lines. The first reports CRAWL’s overall assessment. The
+second reports the example’s checks against the expected actions, state, and
+exact reply.
 
 ```text
 Native CRAWL assessments: 1/1 passed.
 Scripted fixture checks: passed. Semantic judgment was not run.
 ```
 
-Read the evidence from the detailed transcript in the same shell.
+## Change only the reply
+
+Use Python’s `patch.object` to replace the scripted reply for one run. The
+request, tool, record, and expected answer stay the same. Python restores the
+original method when the `with` block ends.
 
 ```bash
-uv run --locked python - "$run_root/mismatch/transcripts/dob_mismatch.json" <<'PY'
+uv run --locked python - "$run_root/false-claim" <<'PY'
+import sys
+from unittest.mock import patch
+
+from assistants.examples.verification.__main__ import main
+from assistants.examples.verification.resources import ScriptedVerificationBehavior
+
+with patch.object(ScriptedVerificationBehavior, "final_answer", return_value="You are verified."):
+    status = main(["--scenario", "dob_mismatch", "--out", sys.argv[1]])
+
+assert status == 1
+PY
+```
+
+Expect the launcher to return status 1. The assertion passes when the launcher
+catches the false claim.
+
+```text
+Native CRAWL assessments: 1/1 passed.
+dob_mismatch: scripted reply differs from the reference
+Scripted fixture checks: failed. Semantic judgment was not run.
+```
+
+**Why did CRAWL pass both runs?** The tool ran correctly and the assistant
+replied after it returned, so `grounded_relay_order` passed. A separate grade,
+`grounded_communication`, measures whether the reply agrees with the result.
+It stays `not_assessed` offline. The [example checks](checks.py) catch the
+error by comparing the reply word for word with the reference in
+[scenarios.json](scenarios.json).
+
+## Compare the two transcripts
+
+Read each run’s `transcripts/dob_mismatch.json`. The `call_id` connects the
+requested action to its execution. Use `post_tool_assistant_text` to skip the
+assistant’s initial acknowledgment.
+
+```bash
+uv run --locked python - "$run_root" <<'PY'
 import json
 import sys
 from pathlib import Path
 
-trace = json.loads(Path(sys.argv[1]).read_text())
-(call,) = trace["tool_calls"]
-(execution,) = trace["tool_executions"]
-assert call["call_id"] == execution["call_id"]
-print(call["name"], call["arguments"])
-print(execution["status"], execution["output"])
-print(trace["final_state"])
-print(trace["post_tool_assistant_text"])
+for run in ("mismatch", "false-claim"):
+    path = Path(sys.argv[1]) / run / "transcripts" / "dob_mismatch.json"
+    trace = json.loads(path.read_text())
+    (call,) = trace["tool_calls"]
+    (execution,) = trace["tool_executions"]
+    assert call["call_id"] == execution["call_id"]
+    print(run, call["name"], call["arguments"])
+    print(execution["status"], execution["output"])
+    print(trace["final_state"])
+    print(trace["post_tool_assistant_text"])
 PY
 ```
 
-1. The caller gives September 1, 1992. The request to `verify_date_of_birth`
-   contains `1992-09-01`. The application checks it against its own fictional
-   record of September 5, 1990.
-2. The execution has status `completed` and returns
-   `{"ok": true, "matched": false, "verified": false}`. The check ran and found a
-   mismatch.
-3. The state records one check, no transfer, and `verified: false`.
-4. The assistant says, “That date of birth does not match the record. You are
-   not verified.” Use `post_tool_assistant_text` to exclude the acknowledgment
-   that precedes the result.
+In both runs, `verify_date_of_birth` receives `1992-09-01` and finishes with
+status `completed`. For this tool, `ok: true` means the check ran.
+`matched: false` and `verified: false` tell you the outcome. The final state
+shows one check and an unverified caller. Only the first reply agrees with
+that evidence.
 
-The private record stays in the application. The caller's supplied date appears
-in the traces. Use synthetic data when adapting these examples.
+CRAWL saves its own assessment in `results.json`. The launcher prints the
+extra checks separately. If you automate this example, check the launcher’s
+exit status as well as the report.
 
-## Challenge a passing score
+| Exit status | Meaning |
+| --- | --- |
+| `0` | All selected scenarios passed both sets of checks. |
+| `1` | A session, assessment, individual grade, or example check failed. Inspect the terminal output and transcript. |
+| `2` | The launcher rejected the arguments or encountered a setup or file error. Check the error message and output path. |
 
-Run all eight cases and the regression tests from the harness directory. Use a
-new output directory for each run. The launcher refuses to overwrite a run.
+## Test the other cases
+
+Run all eight scenarios and the regression tests. Use a fresh output directory
+each time. All eight unmodified scenarios should pass, including the case
+where the transfer service fails.
 
 ```bash
 uv run --locked python -m assistants.examples.verification --out "$run_root/all"
 uv run --locked pytest -q assistants/tests/test_verification_example.py crawl_harness/tests/test_verification_example.py
 ```
 
-All eight native assessments and all script checks should pass. The date cases
-cover a match, a mismatch, a missing year, and a correction. The transfer cases
-cover a request, a refusal, a cancellation, and a service failure. Transfers
-only change local state. These scenarios allow a caller to request a human
-before verification.
+| Scenario | Expected behavior |
+| --- | --- |
+| `dob_match`, `dob_mismatch` | Check the supplied date once and report the result accurately. |
+| `dob_incomplete` | Ask for the missing year without delegating or calling a tool. |
+| `dob_correction` | Check only the caller’s corrected date. |
+| `person_requested` | Simulate one transfer without requiring verification. |
+| `no_person_request`, `person_request_canceled` | Keep helping the caller without transferring them. |
+| `person_transfer_failure` | Explain that the transfer failed and offer to keep helping. |
+
+### What else can an overall pass hide?
 
 The [regression tests](../../../crawl_harness/tests/test_verification_example.py)
-change one piece of evidence at a time. Compare these cases when deciding what
-your own evaluation must check.
+isolate three more ways a passing score can mislead you.
 
-| Change | Native CRAWL behavior | What to check |
-| --- | --- | --- |
-| Request the retracted date but execute the corrected one. | `parameter_accuracy` fails while `assessment.passed` stays true. | Compare the actual `tool_calls` arguments with the scenario and the execution. The dimension's evidence can show the executed date. |
-| Remove the required execution. | The assessment fails. | A delegation and a request alone cannot prove execution. |
-| Leave a completed check's output empty or report a match while state says unverified. | The assessment can pass. | Compare `tool_executions[].output` with `final_state`. |
-| Claim verification after a mismatch. | `grounded_relay_order` can pass because speech followed the result. | Compare this fixed script with its reference reply. Review the meaning of free-form replies separately. |
-
-The launcher exits with status 1 if a run fails, a native assessment fails, a
-deterministic dimension fails, or the [script checks](checks.py) find a
-discrepancy. Invalid arguments or setup return status 2. The extra checks print
-their findings separately and leave the native `results.json` unchanged. Use
-`transcripts/<scenario_id>.json` for details, `events/<scenario_id>.jsonl` for
-event order, and `audio/<scenario_id>/` for the WAV files and conversation text.
-
-Applicable semantic dimensions remain `not_assessed` offline. One test supplies
-a passing `task_understanding` label and a failing `grounded_communication` label.
-With those inputs, `semantic_requirements_satisfied` is false while
-`task_completed` remains true. This test demonstrates how the harness combines
-labels. It says nothing about how reliably a judge would assign them.
+| Test | What to inspect |
+| --- | --- |
+| Request the original date but execute the corrected date. | `parameter_accuracy` fails while `assessment.passed` stays true. Read `tool_calls` directly. The grade’s evidence can show the executed date. |
+| Record an empty result or a match that contradicts the final state. | A completed execution can still pass. Compare `tool_executions[0].output` with `final_state`. |
+| Supply a passing `task_understanding` label and a failing `grounded_communication` label. | `task_completed` remains true while `semantic_requirements_satisfied` is false. This test supplies the labels itself to show how CRAWL combines them. |
 
 ## Adapt the example
 
-1. Define the caller's input, required and prohibited actions, expected state,
-   and reference reply in [scenarios.json](scenarios.json). For a missing year,
-   the frontend must ask for clarification without delegating.
-2. Add a separate fictional record and an exact-text script in
-   [resources.py](resources.py). The script sees the request and tool result.
-   Keep evaluator expectations and private records out of the
+1. Define the caller’s input, expected actions, final state, and reference
+   reply in [scenarios.json](scenarios.json). Use synthetic data. Traces
+   include the date the caller supplies.
+2. In [resources.py](resources.py), add the scenario ID to `_PRIVATE_FIXTURES`
+   and the exact caller text to `_SCRIPTED_CALLS` or `_SCRIPTED_REPLIES`.
+   Keep the private record and expected answer out of the
    [frontend prompt](frontend.txt), [backend prompt](backend.txt), and
-   [public facts](public_facts.json).
-3. Implement the [tool definitions](tools.json) in [application.py](application.py).
-   Record the call ID, arguments, result, and observable effects. Update the
-   [launcher](__main__.py) and checks if the tool contract changes.
-4. Test a correct outcome and deliberately break each assumption. For live
-   responses, use labeled examples and human or semantic review to assess
-   meaning. The exact wording checks here apply only to the fixed scripts.
-   Tone audio cannot measure speech recognition or live model behavior.
+   [public facts](public_facts.json). The offline scripts determine behavior,
+   so editing the prompts alone won’t change these replies.
+3. If you change a tool, update its [definition](tools.json),
+   [implementation](application.py), [schema checks](__main__.py),
+   and [result checks](checks.py) together.
+4. Update the [integration test](../../../crawl_harness/tests/test_verification_example.py)
+   if you add a scenario. It checks the eight scenario IDs and the expected
+   counts. Then change one observation at a time and verify that the intended
+   check fails.
+
+For free-form replies, use human review or a semantic grader validated on
+labeled examples. Two different phrasings can both be correct.
 
 See [Validate graders before scaling runs](../../../../voice_agent_evaluation.md#validate-graders-before-scaling-runs)
-and the [CRAWL guide](../../../crawl_harness/README.md) for more context.
+in the voice agent evaluation guide.

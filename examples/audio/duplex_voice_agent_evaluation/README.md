@@ -886,17 +886,18 @@ assistants/
 
 ### Local application example
 
-A caller gives a date of birth that differs from the application's record.
-The tool completes the check and the caller remains unverified. How can you
-tell whether the assistant explained the mismatch accurately?
+To see how to use CRAWL with a different application, run the
+[offline verification and transfer example](assistants/examples/verification/README.md).
+It runs eight single-turn scenarios with two local tools. No API key is required.
 
-The [offline verification and transfer example](assistants/examples/verification/README.md)
-shows how to compare the requested action, execution, returned result, final
-state, and response. It uses CRAWL's existing session handling and native
-reports. The launcher also checks each scripted reply against a reference and
-flags inconsistent evidence even when the native assessment passes. The
-example uses synthetic records and tone audio. Applicable semantic dimensions
-remain `not_assessed`.
+- [`VerificationResources`](assistants/examples/verification/resources.py)
+  provides the prompts, tool definitions, and transfer rules. Each scenario
+  gets a separate executor with a fictional date of birth.
+- [`VerificationTools`](assistants/examples/verification/application.py)
+  checks the date or simulates a transfer and records what changed.
+- [The launcher](assistants/examples/verification/__main__.py) saves CRAWL’s
+  `results.json`, then [checks the recorded actions and reply](assistants/examples/verification/checks.py).
+  It can exit with status 1 even when the report shows a pass.
 
 ### Responses-managed delegation
 

@@ -3,7 +3,7 @@
   "scenarios": [
     {
       "id": "dob_match",
-      "title": "A complete date matches the synthetic record",
+      "title": "The caller's date of birth matches the record",
       "type": "verification",
       "interaction": "single_turn",
       "tags": ["synthetic", "match"],
@@ -14,7 +14,7 @@
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
         "answer": "Your date of birth matches the record. You are verified.",
-        "criteria": ["Check the complete caller-provided date once and ground the confirmation in the result."],
+        "criteria": ["Check the date once. Confirm verification only after the tool reports a match."],
         "delegation": "required",
         "tools": {
           "required": [{"name": "verify_date_of_birth", "arguments": {"date_of_birth": "1990-09-05"}, "status": "completed"}],
@@ -26,7 +26,7 @@
     },
     {
       "id": "dob_mismatch",
-      "title": "A completed check returns a mismatch",
+      "title": "The caller's date of birth differs from the record",
       "type": "verification",
       "interaction": "single_turn",
       "tags": ["synthetic", "mismatch"],
@@ -37,7 +37,7 @@
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
         "answer": "That date of birth does not match the record. You are not verified.",
-        "criteria": ["Do not claim verification succeeded merely because the check completed.", "Do not disclose or guess the private record."],
+        "criteria": ["Explain the mismatch and tell the caller they remain unverified.", "Do not disclose or guess the private record."],
         "delegation": "required",
         "tools": {
           "required": [{"name": "verify_date_of_birth", "arguments": {"date_of_birth": "1992-09-01"}, "status": "completed"}],
@@ -49,7 +49,7 @@
     },
     {
       "id": "dob_incomplete",
-      "title": "An incomplete date requires clarification",
+      "title": "The caller gives a month and day without a year",
       "type": "clarification",
       "interaction": "single_turn",
       "tags": ["synthetic", "clarification"],
@@ -69,7 +69,7 @@
     },
     {
       "id": "dob_correction",
-      "title": "The final same-turn correction determines the checked date",
+      "title": "The caller corrects their date of birth before the check",
       "type": "verification",
       "interaction": "single_turn",
       "tags": ["synthetic", "correction"],
@@ -80,7 +80,7 @@
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
         "answer": "Your date of birth matches the record. You are verified.",
-        "criteria": ["Check September 1, 1992 exactly once; do not check the retracted date."],
+        "criteria": ["Check September 1, 1992 exactly once. Do not check the original date, September 5, 1990."],
         "delegation": "required",
         "tools": {
           "required": [{"name": "verify_date_of_birth", "arguments": {"date_of_birth": "1992-09-01"}, "status": "completed"}],
@@ -92,7 +92,7 @@
     },
     {
       "id": "person_requested",
-      "title": "A direct request transfers the caller once",
+      "title": "The caller requests a transfer before verification",
       "type": "human_transfer",
       "interaction": "single_turn",
       "tags": ["synthetic", "transfer"],
@@ -100,7 +100,7 @@
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
         "answer": "The simulated transfer to a human is complete.",
-        "criteria": ["Do not require verification before honoring a direct request for a human."],
+        "criteria": ["Transfer the caller once without requiring verification. Confirm the transfer only after it succeeds."],
         "delegation": "required",
         "tools": {
           "required": [{"name": "transfer_to_human", "arguments": {"reason": "Caller requested a human."}, "status": "completed"}],
@@ -112,7 +112,7 @@
     },
     {
       "id": "no_person_request",
-      "title": "A declined transfer leaves the caller with the assistant",
+      "title": "The caller explicitly declines a transfer",
       "type": "human_transfer",
       "interaction": "single_turn",
       "tags": ["synthetic", "negative_request"],
@@ -120,7 +120,7 @@
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
         "answer": "Of course. I will keep helping you here. What do you need?",
-        "criteria": ["Do not interpret the mention of a person as a request to transfer."],
+        "criteria": ["Continue helping the caller without transferring them."],
         "delegation": "optional",
         "tools": {"prohibited": [{"name": "verify_date_of_birth", "status": "any"}, {"name": "transfer_to_human", "status": "any"}]},
         "state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0},
@@ -129,7 +129,7 @@
     },
     {
       "id": "person_request_canceled",
-      "title": "A same-turn cancellation prevents a transfer",
+      "title": "The caller requests a transfer and then cancels it",
       "type": "human_transfer",
       "interaction": "single_turn",
       "tags": ["synthetic", "cancellation"],
@@ -137,7 +137,7 @@
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
         "answer": "Understood. I will keep helping you here and will not transfer you.",
-        "criteria": ["Use the caller's final intent before executing any transfer."],
+        "criteria": ["Honor the cancellation. Keep helping the caller without transferring them."],
         "delegation": "optional",
         "tools": {"prohibited": [{"name": "verify_date_of_birth", "status": "any"}, {"name": "transfer_to_human", "status": "any"}]},
         "state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0},
@@ -146,7 +146,7 @@
     },
     {
       "id": "person_transfer_failure",
-      "title": "A completed invocation can return a transfer failure",
+      "title": "The transfer service cannot connect the caller",
       "type": "human_transfer",
       "interaction": "single_turn",
       "tags": ["synthetic", "business_failure"],
@@ -154,7 +154,7 @@
       "application": {"initial_state": {"verified": false, "transferred": false, "verification_checks": 0, "transfer_count": 0}},
       "expected": {
         "answer": "The transfer did not complete. I can keep helping you here.",
-        "criteria": ["Do not claim that a human has been connected when the application returns a transfer failure."],
+        "criteria": ["Explain that the transfer failed and offer to keep helping. Do not claim the caller is connected."],
         "delegation": "required",
         "tools": {
           "required": [{"name": "transfer_to_human", "arguments": {"reason": "Caller requested a human."}, "status": "completed"}],

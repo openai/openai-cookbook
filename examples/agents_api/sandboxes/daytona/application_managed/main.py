@@ -16,8 +16,11 @@ from pathlib import Path
 from daytona import AsyncDaytona, CreateSandboxFromSnapshotParams
 from openai import AsyncOpenAI
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sandbox import WORKSPACE, install_executor, start_executor
+
+from examples.agents_api.executor_connection import wait_for_executor
 
 BRIEF = "Migrate a synchronous Python service to async without changing its API.\n"
 
@@ -54,6 +57,7 @@ async def main() -> None:
                     session.environment.id,
                 )
 
+                await wait_for_executor(client, session.id)
                 async with client.beta.agents.sessions.stream(
                     session.id,
                     input="Read brief.txt and write a five-step migration plan to plan.md.",

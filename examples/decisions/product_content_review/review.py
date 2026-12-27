@@ -108,16 +108,24 @@ def request(data, case, hashes):
         image_part(reference, hashes),
     ]
     candidate = image_part(case["candidate_image"], hashes)
+    if case["stage"] == "listing":
+        # Repeating the full listing photo in both questions exceeds 10 MiB.
+        shared.extend(
+            [{"type": "input_text", "text": "Submitted candidate image."}, candidate]
+        )
+        focus = "Judge only the second image (the candidate). "
+        attachments = []
+    else:
+        focus = "Judge the attached candidate only. "
+        attachments = [candidate]
+
     questions = [
         {
             "type": "choice",
             "name": name,
             "instructions": [
-                {
-                    "type": "input_text",
-                    "text": "Judge the attached candidate only. " + instruction,
-                },
-                candidate,
+                {"type": "input_text", "text": focus + instruction},
+                *attachments,
             ],
             "choices": CHOICES,
         }

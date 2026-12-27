@@ -8,7 +8,9 @@ Use the [Decisions API](https://developers.openai.com/api/docs/guides/decisions)
 
 ![Approved navy backpack with a single front pocket](images/backpack_reference.png)
 
-The [catalog and cases](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/cases.json) specify the product color, front pocket configuration, approved images, and allowed campaign changes. In [review.py](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/review.py), each request puts the reference image and the relevant record in the shared `input`. Each question includes the submitted image and one criterion in `instructions`.
+The [catalog and cases](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/cases.json) specify the product color, front pocket configuration, approved images, and allowed campaign changes. In [review.py](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/review.py), the shared `input` contains the relevant record and the approved reference image.
+
+For listings, the submitted photo follows the reference in `input`. Both questions judge the second image without attaching another copy to each question. For campaigns, each question includes the submitted creative in its `instructions` alongside the criterion to check.
 
 The model sees the approved reference separately from the submission. It never receives the case title or expected answers. For a listing, the two checks are `listing_color` and `listing_detail`. Each accepts three choices.
 

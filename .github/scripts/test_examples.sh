@@ -277,7 +277,6 @@ run_script examples/test_skills_in_api.py
   )
   run_uv --isolated --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py312 "${files[@]}"
   run_uv --isolated --locked ruff format --check "${files[@]}"
-  node --test tests/runList.test.js
 )
 
 # Discovery puts the example's own modules on the import path. Guard against
@@ -326,12 +325,16 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     assistants/tests/test_security_hardening.py::test_audio_trace_resolves_redaction_once_per_stream \
     assistants/tests/test_security_hardening.py::test_audio_traces_reuse_environment_name_checks \
     assistants/tests/test_security_hardening.py::test_trace_redaction_tracks_environment_changes \
+    assistants/tests/test_security_hardening.py::test_artifact_writers_create_private_files_and_directories \
+    assistants/tests/test_security_hardening.py::test_private_writes_tighten_existing_file_and_refuse_links \
     assistants/tests/test_client_delegation.py::test_delegation_preserves_nullable_arguments \
     assistants/tests/test_restaurant_baseline.py \
+    crawl_harness/tests/test_artifact_safety.py \
     crawl_harness/tests/test_audio_cache.py::test_cached_caller_recordings_are_ignored_and_excluded_from_distributions \
     crawl_harness/tests/test_speech.py \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_argument_matching.py \
+    crawl_harness/tests/test_grader_validation.py \
     crawl_harness/tests/test_required_tool_progress.py \
     walk_harness/tests/test_walk_harness.py::test_walk_dataset_reuses_crawl_restaurant_examples_and_explicit_recordings \
     run_harness/tests/test_result_schema.py \

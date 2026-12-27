@@ -173,13 +173,18 @@ jobs:
         run: bash .github/scripts/test_examples.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           package-manager-cache: false
-      - name: Build the Agents SDK Deployment Manager
+      - name: Build and test the Agents SDK Deployment Manager
         working-directory: examples/agents_sdk/deployment_manager
         run: |
           make -j2 build
           test -s dist/index.html
+          npm test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Check the ChatGPT usage budget starter
         working-directory: examples/chatgpt/daily_usage_limits
         run: |
@@ -199,9 +204,13 @@ jobs:
         run: |
           uv run --no-project --no-env-file python verify.py > replay.txt
           grep -Fx 'Replay matched all 3 saved grades (2 passed).' replay.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
       - name: Rehearse the SchemaFlow example in a disposable database
         run: |
           example=examples/partners/schemaflow_design_guide
           (cd "$example" && uv run --no-env-file --python 3.14 --locked python schemaflow.py --out out-ci)
-          bash "$example/check_fields.sh" "$example/out-ci/review.json"
+          npm --prefix "$example" run check:fields -- "$example/out-ci/review.json"
           bash "$example/check_postgres.sh" "$example/out-ci/review.sql"

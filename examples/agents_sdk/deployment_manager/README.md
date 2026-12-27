@@ -7,7 +7,7 @@ in a browser.
 ## Prerequisites
 
 - Python 3.12 or later and [uv](https://docs.astral.sh/uv/)
-- Node.js 24 with npm
+- Node.js 26 with npm
 - Make
 - Docker, when using the default `local-docker` target
 
@@ -24,8 +24,9 @@ Ctrl+C. Only import projects you trust. Deployed apps can run code on your
 machine and use credentials from your environment.
 
 `make run` installs the versions in `package-lock.json` and `uv.lock`. Each
-build replaces `node_modules/`. Vite builds the React UI from `frontend/`
-into `dist/`, and Flask serves `dist/` and `/api/*`.
+build replaces `node_modules/` and checks the frontend with TypeScript. Vite
+builds the React UI from `frontend/` into `dist/`, and Flask serves `dist/`
+and `/api/*`.
 
 You can also check the build and request validation without deploying an app.
 
@@ -174,7 +175,7 @@ Run the offline tests from this directory:
 
 ```bash
 uv run --locked python -m unittest tests.test_run_errors
-node --test tests/runList.test.js
+npm test
 ```
 
 ## Make Targets

@@ -18,7 +18,7 @@ agentic-commerce-agentcore-session = "agentic_commerce.agentcore_session:main"
 
 [project.optional-dependencies]
 agentcore = [
-  "bedrock-agentcore==1.18.1",
+  "bedrock-agentcore==1.30.0",
 ]
 
 [build-system]

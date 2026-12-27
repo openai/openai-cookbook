@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from unittest.mock import AsyncMock
 
-import httpx
+import httpx2
 import pytest
 from openai import APIStatusError, AsyncOpenAI
 
@@ -20,16 +20,16 @@ from crawl_harness.audio_cache import CallerAudioCache
 PCM = b"\x01\x00" * 480
 
 
-def _client(handler: Callable[[httpx.Request], Awaitable[httpx.Response]]) -> AsyncOpenAI:
+def _client(handler: Callable[[httpx2.Request], Awaitable[httpx2.Response]]) -> AsyncOpenAI:
     return AsyncOpenAI(
         api_key="test-key",
         max_retries=0,
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler), trust_env=False),
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler), trust_env=False),
     )
 
 
-def _error(status: int, code: str | None) -> httpx.Response:
-    return httpx.Response(status, json={"error": {"code": code, "message": "Speech error"}})
+def _error(status: int, code: str | None) -> httpx2.Response:
+    return httpx2.Response(status, json={"error": {"code": code, "message": "Speech error"}})
 
 
 @pytest.fixture
@@ -69,9 +69,9 @@ async def test_denial_skips_only_cache_misses_in_this_run(
     sent = []
     denied = True
 
-    async def respond(request: httpx.Request) -> httpx.Response:
+    async def respond(request: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(request.content))
-        return _error(status, "model_not_found") if denied else httpx.Response(200, content=PCM)
+        return _error(status, "model_not_found") if denied else httpx2.Response(200, content=PCM)
 
     monkeypatch.setattr(evaluate, "AsyncOpenAI", lambda: _client(respond))
     path = await evaluate.run_evals(batch)
@@ -111,11 +111,11 @@ async def test_cancelling_the_batch_does_not_start_waiting_requests(
             all_entered.set()
         return await synthesize(self, text)
 
-    async def hold(request: httpx.Request) -> httpx.Response:
+    async def hold(request: httpx2.Request) -> httpx2.Response:
         sent.append(request)
         started.set()
         try:
-            return await asyncio.Future[httpx.Response]()
+            return await asyncio.Future[httpx2.Response]()
         finally:
             finished.set()
 
@@ -139,7 +139,7 @@ async def test_cancelling_the_batch_does_not_start_waiting_requests(
 async def test_other_errors_release_parallel_requests(status: int, code: str | None) -> None:
     parallel = asyncio.Barrier(2)
 
-    async def fail(request: httpx.Request) -> httpx.Response:
+    async def fail(request: httpx2.Request) -> httpx2.Response:
         if json.loads(request.content)["input"] != "first":
             await parallel.wait()
         return _error(status, code)
@@ -157,7 +157,7 @@ async def test_late_denial_preserves_in_flight_audio_and_stops_new_requests() ->
     release = asyncio.Event()
     sent = []
 
-    async def respond(request: httpx.Request) -> httpx.Response:
+    async def respond(request: httpx2.Request) -> httpx2.Response:
         text = json.loads(request.content)["input"]
         sent.append(text)
         if text == "in flight":
@@ -165,7 +165,7 @@ async def test_late_denial_preserves_in_flight_audio_and_stops_new_requests() ->
             await release.wait()
         if text == "denied":
             return _error(404, "model_not_found")
-        return httpx.Response(200, content=PCM)
+        return httpx2.Response(200, content=PCM)
 
     async with _client(respond) as client, asyncio.timeout(5), asyncio.TaskGroup() as tasks:
         speech = evaluate._CallerSpeech(client, "model", "marin")

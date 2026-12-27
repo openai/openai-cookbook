@@ -29,6 +29,14 @@ run_ruff() {
   run_uv --isolated --locked --extra dev python -m pytest -q tests
 )
 
+(
+  cd examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/mcp-adapter
+  npm ci --ignore-scripts --no-audit --no-fund
+  npm run typecheck
+  npm run build
+  npm test
+)
+
 # The policy and commerce examples use Python 3.12. Isolate their SDK versions.
 (
   unset AWS_PROFILE AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
@@ -314,6 +322,7 @@ run_uv python -m unittest discover -s examples/decisions -p test_customer_reques
     assistants/tests/test_client_delegation.py::test_delegation_preserves_nullable_arguments \
     assistants/tests/test_restaurant_baseline.py \
     crawl_harness/tests/test_audio_cache.py::test_cached_caller_recordings_are_ignored_and_excluded_from_distributions \
+    crawl_harness/tests/test_speech.py \
     crawl_harness/tests/test_harness_config.py \
     crawl_harness/tests/test_argument_matching.py \
     crawl_harness/tests/test_required_tool_progress.py \

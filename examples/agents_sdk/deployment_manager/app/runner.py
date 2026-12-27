@@ -234,6 +234,8 @@ def _docker_output(
         ["docker", *args],
         capture_output=True,
         text=True,
+        # A malformed byte in a run diagnostic should not discard the whole message.
+        errors="replace" if args[0] == "run" else "strict",
         check=False,
         timeout=timeout,
     )

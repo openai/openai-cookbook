@@ -243,6 +243,23 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.dep.container_id, CID)
         self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
 
+    def test_run_diagnostics_survive_invalid_utf8(self):
+        real_run = subprocess.run
+
+        def docker(args, **kwargs):
+            self.assertEqual(args, ["docker", "run"])
+            script = (
+                "import sys\n"
+                "sys.stderr.buffer.write(b'invalid mount: \\xff')\n"
+                "sys.exit(125)"
+            )
+            return real_run([sys.executable, "-c", script], **kwargs)
+
+        with patch.object(subprocess, "run", side_effect=docker):
+            result = runner._docker_output(["run"])
+        self.assertEqual(result.returncode, 125)
+        self.assertIn("invalid mount:", result.stderr)
+
     @unittest.skipUnless(os.name == "posix", "requires POSIX file permissions")
     def test_run_log_replaces_a_symlink_without_writing_to_its_target(self):
         public = self.root / runner.DEPLOYMENT_LOG

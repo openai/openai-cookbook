@@ -149,8 +149,10 @@ the manager sends `SIGKILL` to any remaining group members.
 
 If Docker reports an error, use the deployment ID from the CLI to find
 `state/deployments/<deployment-id>/` on the manager host. Check `build.log`
-for a failed build or `run.log` for output from a failed `docker run`.
-These files can contain sensitive details. Review them before sharing.
+for a failed build. When the error message points to `run.log`, that file
+contains output from the failed `docker run`. Otherwise it may still hold
+output from a previous attempt. Review both files for sensitive details
+before sharing them.
 
 Older `orchestrator.log` files in that directory are available only on the host.
 After an upgrade, restart a local process when you're ready to see new

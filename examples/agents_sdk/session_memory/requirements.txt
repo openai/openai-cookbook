@@ -1,2 +1,2 @@
-openai-agents==0.27.0
+openai-agents==0.29.0
 pydantic==2.14.4

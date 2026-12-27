@@ -10,11 +10,12 @@ from typing import Any, cast
 from uuid import uuid4
 
 
-def relevant(record: dict[str, Any], query: str) -> bool:
+def relevant(record: dict[str, Any] | str, query: str) -> bool:
     terms = {word for word in re.findall(r"[a-z0-9_]+", query.lower()) if len(word) > 2}
     if not terms:
         return True
-    text = json.dumps(record, default=str).lower()
+    text = record if isinstance(record, str) else json.dumps(record, default=str)
+    text = text.lower()
     return any(term in text for term in terms)
 
 
@@ -45,7 +46,7 @@ class MemoryStore:
             "memories": [
                 memory
                 for memory in self.list(user_id=user_id)
-                if relevant(memory, query)
+                if relevant(str(memory.get("note", "")), query)
             ][:10]
         }
 

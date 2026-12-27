@@ -1,0 +1,5 @@
+harness/build/phase-00-repository-foundation.md
+harness/build/phase-01-create-list.md
+harness/build/phase-02-update-complete-delete.md
+harness/build/phase-03-demo-verification.md
+harness/context/phase-00-repository-foundation-context.md

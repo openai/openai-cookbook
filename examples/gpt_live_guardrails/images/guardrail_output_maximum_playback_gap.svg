@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="370" viewBox="20 45 1280 370" role="img" aria-labelledby="title desc">
+  <title id="title">Maximum playback gap for output guardrails</title>
+  <desc id="desc">The checks for six output deltas take different amounts of time. The longest check can create a gap in audio playback.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .fill-blue-bar { fill: #253a5a; }
+      .fill-green-bar { fill: #294b31; }
+      .fill-green-line { fill: #a8d7ae; }
+      .fill-muted { fill: #b8ada4; }
+      .fill-orange-bar { fill: #4d3923; }
+      .fill-orange-line { fill: #efc68e; }
+      .fill-orange-text { fill: #ffe3bc; }
+      .fill-paper { fill: #050505; }
+      .fill-red-soft { fill: #351d1c; }
+      .fill-red-text { fill: #f0aaa0; }
+      .fill-text { fill: #f2f0eb; }
+      .stroke-blue-line { stroke: #a1c6ff; }
+      .stroke-edge { stroke: #a8b1a5; }
+      .stroke-green-line { stroke: #a8d7ae; }
+      .stroke-line { stroke: #4c504b; }
+      .stroke-orange-line { stroke: #efc68e; }
+      .stroke-paper { stroke: #050505; }
+      .stroke-red-text { stroke: #f0aaa0; }
+    }
+  </style>
+  <rect x="20" y="45" width="1280" height="370" fill="#f8f9f5" class="fill-paper"/>
+  <g font-family="'OpenAI Sans', 'OpenAI Sans Variable', Arial, Helvetica, sans-serif">
+    <text x="45" y="101" font-size="18" fill="#20251d" text-anchor="start" font-weight="400" class="fill-text">
+      <tspan x="45">Output deltas</tspan>
+      <tspan x="45" dy="22" font-size="16">(audio and transcript)</tspan>
+    </text>
+    <text x="45" y="203" font-size="18" fill="#20251d" text-anchor="start" font-weight="400" class="fill-text">Check</text>
+    <text x="45" y="309" font-size="18" fill="#20251d" text-anchor="start" font-weight="400" class="fill-text">Audio playback</text>
+    <rect x="282" y="87" width="42" height="30" rx="3" fill="#d2e1f6" stroke="#000944" stroke-width="1" class="fill-blue-bar stroke-blue-line"/>
+    <text x="303" y="108" font-size="16" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D1</text>
+    <line x1="282" y1="117" x2="282" y2="150" stroke="#cdd5c6" stroke-width="1.3" stroke-dasharray="3 4" class="stroke-line"/>
+    <rect x="282" y="150" width="2" height="28" rx="3" fill="#f6e4cd" stroke="#805d33" stroke-width="1" class="fill-orange-bar stroke-orange-line"/>
+    <text x="303" y="169" font-size="15" fill="#401e00" text-anchor="middle" font-weight="600" class="fill-orange-text">D1</text>
+    <circle cx="282" cy="164" r="4" fill="#326143" class="fill-green-line"/>
+    <rect x="404" y="87" width="42" height="30" rx="3" fill="#d2e1f6" stroke="#000944" stroke-width="1" class="fill-blue-bar stroke-blue-line"/>
+    <text x="425" y="108" font-size="16" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D2</text>
+    <line x1="404" y1="117" x2="404" y2="188" stroke="#cdd5c6" stroke-width="1.3" stroke-dasharray="3 4" class="stroke-line"/>
+    <rect x="404" y="188" width="2" height="28" rx="3" fill="#f6e4cd" stroke="#805d33" stroke-width="1" class="fill-orange-bar stroke-orange-line"/>
+    <text x="425" y="207" font-size="15" fill="#401e00" text-anchor="middle" font-weight="600" class="fill-orange-text">D2</text>
+    <circle cx="404" cy="202" r="4" fill="#326143" class="fill-green-line"/>
+    <rect x="526" y="87" width="42" height="30" rx="3" fill="#d2e1f6" stroke="#000944" stroke-width="1" class="fill-blue-bar stroke-blue-line"/>
+    <text x="547" y="108" font-size="16" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D3</text>
+    <line x1="568" y1="117" x2="568" y2="150" stroke="#cdd5c6" stroke-width="1.3" stroke-dasharray="3 4" class="stroke-line"/>
+    <rect x="568" y="150" width="146.4" height="28" rx="3" fill="#f6e4cd" stroke="#805d33" stroke-width="1" class="fill-orange-bar stroke-orange-line"/>
+    <text x="641.2" y="169" font-size="15" fill="#401e00" text-anchor="middle" font-weight="600" class="fill-orange-text">D3</text>
+    <circle cx="714.4" cy="164" r="4" fill="#326143" class="fill-green-line"/>
+    <rect x="648" y="87" width="42" height="30" rx="3" fill="#d2e1f6" stroke="#000944" stroke-width="1" class="fill-blue-bar stroke-blue-line"/>
+    <text x="669" y="108" font-size="16" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D4</text>
+    <line x1="669.0" y1="117" x2="669.0" y2="188" stroke="#cdd5c6" stroke-width="1.3" stroke-dasharray="3 4" class="stroke-line"/>
+    <rect x="669.0" y="188" width="54.9" height="28" rx="3" fill="#f6e4cd" stroke="#805d33" stroke-width="1" class="fill-orange-bar stroke-orange-line"/>
+    <text x="696.45" y="207" font-size="15" fill="#401e00" text-anchor="middle" font-weight="600" class="fill-orange-text">D4</text>
+    <circle cx="723.9" cy="202" r="4" fill="#326143" class="fill-green-line"/>
+    <rect x="770" y="87" width="42" height="30" rx="3" fill="#d2e1f6" stroke="#000944" stroke-width="1" class="fill-blue-bar stroke-blue-line"/>
+    <text x="791" y="108" font-size="16" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D5</text>
+    <line x1="791.0" y1="117" x2="791.0" y2="150" stroke="#cdd5c6" stroke-width="1.3" stroke-dasharray="3 4" class="stroke-line"/>
+    <rect x="791.0" y="150" width="36.6" height="28" rx="3" fill="#f6e4cd" stroke="#805d33" stroke-width="1" class="fill-orange-bar stroke-orange-line"/>
+    <text x="809.3" y="169" font-size="15" fill="#401e00" text-anchor="middle" font-weight="600" class="fill-orange-text">D5</text>
+    <circle cx="827.6" cy="164" r="4" fill="#326143" class="fill-green-line"/>
+    <rect x="892" y="87" width="42" height="30" rx="3" fill="#d2e1f6" stroke="#000944" stroke-width="1" class="fill-blue-bar stroke-blue-line"/>
+    <text x="913" y="108" font-size="16" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D6</text>
+    <line x1="913.0" y1="117" x2="913.0" y2="188" stroke="#cdd5c6" stroke-width="1.3" stroke-dasharray="3 4" class="stroke-line"/>
+    <rect x="913.0" y="188" width="48.8" height="28" rx="3" fill="#f6e4cd" stroke="#805d33" stroke-width="1" class="fill-orange-bar stroke-orange-line"/>
+    <text x="937.4" y="207" font-size="15" fill="#401e00" text-anchor="middle" font-weight="600" class="fill-orange-text">D6</text>
+    <circle cx="961.8" cy="202" r="4" fill="#326143" class="fill-green-line"/>
+    <rect x="282" y="286" width="122" height="34" rx="3" fill="#cee4c8" stroke="#f8f9f5" stroke-width="1.5" class="fill-green-bar stroke-paper"/>
+    <text x="343" y="309" font-size="17" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D1</text>
+    <rect x="404" y="286" width="122" height="34" rx="3" fill="#cee4c8" stroke="#f8f9f5" stroke-width="1.5" class="fill-green-bar stroke-paper"/>
+    <text x="465" y="309" font-size="17" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D2</text>
+    <rect x="526" y="286" width="188.4" height="34" rx="3" fill="#f9e7e4" stroke="#7d433b" stroke-width="1.5" stroke-dasharray="5 4" class="fill-red-soft stroke-red-text"/>
+    <text x="620.2" y="343" font-size="16" fill="#7d433b" text-anchor="middle" font-weight="600" class="fill-red-text">Maximum playback gap</text>
+    <rect x="714.4" y="286" width="122" height="34" rx="3" fill="#cee4c8" stroke="#f8f9f5" stroke-width="1.5" class="fill-green-bar stroke-paper"/>
+    <text x="775.4" y="309" font-size="17" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D3</text>
+    <rect x="836.4" y="286" width="122" height="34" rx="3" fill="#cee4c8" stroke="#f8f9f5" stroke-width="1.5" class="fill-green-bar stroke-paper"/>
+    <text x="897.4" y="309" font-size="17" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D4</text>
+    <rect x="958.4" y="286" width="122" height="34" rx="3" fill="#cee4c8" stroke="#f8f9f5" stroke-width="1.5" class="fill-green-bar stroke-paper"/>
+    <text x="1019.4" y="309" font-size="17" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D5</text>
+    <rect x="1080.4" y="286" width="122" height="34" rx="3" fill="#cee4c8" stroke="#f8f9f5" stroke-width="1.5" class="fill-green-bar stroke-paper"/>
+    <text x="1141.4" y="309" font-size="17" fill="#20251d" text-anchor="middle" font-weight="600" class="fill-text">D6</text>
+    <line x1="714.4" y1="178" x2="714.4" y2="286" stroke="#326143" stroke-width="1.3" stroke-dasharray="4 4" class="stroke-green-line"/>
+    <text x="641.2" y="137" font-size="15" fill="#805d33" text-anchor="middle" font-weight="600" class="fill-orange-line">Longest check</text>
+    <path d="M282 371 H1270 l-9 -5 m9 5 l-9 5" fill="none" stroke="#616c60" stroke-width="1.5" class="stroke-edge"/>
+    <text x="1270" y="391" font-size="15" fill="#5f665b" text-anchor="end" font-weight="400" class="fill-muted">Time</text>
+    <text x="522" y="69" text-anchor="end" font-size="13" fill="#5f665b" class="fill-muted">Audio arrives</text>
+    <line x1="526" y1="72" x2="526" y2="87" stroke="#000944" stroke-width="1.2" class="stroke-blue-line"/>
+    <text x="574" y="69" text-anchor="start" font-size="13" fill="#5f665b" class="fill-muted">Transcript arrives</text>
+    <line x1="568" y1="72" x2="568" y2="87" stroke="#000944" stroke-width="1.2" class="stroke-blue-line"/>
+    <circle cx="1030" cy="164" r="4" fill="#326143" class="fill-green-line"/>
+    <text x="1043" y="169" font-size="16" fill="#326143" class="fill-green-line">Check complete:<tspan x="1043" dy="20">audio is playable</tspan>
+    </text>
+  </g>
+</svg>

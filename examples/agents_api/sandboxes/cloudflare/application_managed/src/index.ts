@@ -1,11 +1,9 @@
-import { getSandbox, type Sandbox as SandboxType } from "@cloudflare/sandbox";
-import { startExecutor } from "../../executor";
+import type { Sandbox } from "../../executor";
 
-export { Sandbox } from "@cloudflare/sandbox";
+export { Capacity, Sandbox } from "../../executor";
 
 interface Env {
-  Sandbox: DurableObjectNamespace<SandboxType>;
-  OPENAI_EXECUTOR_API_KEY: string;
+  Sandbox: DurableObjectNamespace<Sandbox>;
   SANDBOX_CONTROL_TOKEN: string;
 }
 
@@ -22,18 +20,13 @@ export default {
     );
     if (!match) return new Response("Not found", { status: 404 });
 
-    const sandbox = getSandbox(env.Sandbox, match[1], {
-      sleepAfter: "10m",
-    });
+    const sandbox = env.Sandbox.getByName(match[1]);
     if (request.method === "DELETE" && !match[2]) {
       await sandbox.destroy();
       return Response.json({ deleted: true });
     }
     if (request.method === "GET" && match[2]) {
-      const file = await sandbox.readFile("/workspace/plan.md");
-      return new Response(file.content, {
-        headers: { "content-type": "text/plain; charset=utf-8" },
-      });
+      return sandbox.readPlan();
     }
     if (request.method !== "POST" || match[2]) {
       return new Response("Method not allowed", { status: 405 });
@@ -48,14 +41,9 @@ export default {
     if (!remote_url || !/^https:\/\/api\.openai\.com\/[A-Za-z0-9/_-]+$/.test(remote_url)) {
       return new Response("Invalid remote_url", { status: 400 });
     }
-    await sandbox.writeFile(
-      "/workspace/brief.txt",
-      "Migrate a synchronous Python service to async without changing its API.\n",
-    );
-    await startExecutor(
-      sandbox,
+    await sandbox.start(
       { id: environment_id, remote_url },
-      env.OPENAI_EXECUTOR_API_KEY,
+      "Migrate a synchronous Python service to async without changing its API.\n",
     );
     return Response.json({ started: match[1] });
   },

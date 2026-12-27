@@ -1,0 +1,27 @@
+{
+  "results": {
+    "results": [
+      {
+        "testCase": {
+          "description": "Group revenue by parent account",
+          "metadata": {"eval_id": "concentration"},
+          "vars": {"trace_id": "demo-1", "trace_label": "Revenue"}
+        },
+        "success": true,
+        "score": 1
+      },
+      {
+        "testCase": {
+          "description": "Distinguish Type I and Type II",
+          "metadata": {"eval_id": "audit-status"},
+          "vars": {"trace_id": "demo-2", "trace_label": "Audit"}
+        },
+        "success": false,
+        "score": 0,
+        "gradingResult": {
+          "componentResults": [{"pass": false, "reason": "The answer described an ongoing Type II audit as complete."}]
+        }
+      }
+    ]
+  }
+}

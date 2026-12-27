@@ -7,14 +7,22 @@ import json
 import os
 import re
 import sqlite3
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, cast
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote_from_bytes, unquote_to_bytes, urlparse
 
 from .memory import MemoryStore, relevant
 
 EXAMPLE_DIR = Path(__file__).resolve().parent
 MAX_ROWS = 100
+DEMO_MAX_VALUE_BYTES = 64 * 1024
+DEMO_MAX_STEPS = 100_000
+
+
+def _sqlite_uri(path: PurePath) -> str:
+    # Encode the native filename so Windows network shares stay in the path.
+    # Path.as_uri() would turn the server name into a URI host that SQLite rejects.
+    return f"file:{quote_from_bytes(os.fsencode(path))}?mode=ro"
 
 
 class Warehouse:
@@ -27,7 +35,36 @@ class Warehouse:
         context: dict[str, Any] | None = None,
         context_path: Path | None = None,
         memory_path: Path | None = None,
+        demo_directory: Path | None = None,
     ) -> None:
+        self.connection: Any
+        if demo_directory is not None:
+            # Ignore local credentials, business context and saved corrections.
+            self.url = ":memory:"
+            self.engine = "SQLite"
+            self.context = {
+                "metrics": [
+                    {"name": "paid signups", "definition": "Count rows with paid = 1."}
+                ]
+            }
+            self.memory = MemoryStore(demo_directory / "memories.json")
+            self.connection = sqlite3.connect(":memory:", check_same_thread=False)
+            self.connection.row_factory = sqlite3.Row
+            self.connection.executescript("""
+                CREATE TABLE signups (segment TEXT, channel TEXT, paid INTEGER);
+                INSERT INTO signups VALUES
+                    ('enterprise', 'web', 1), ('enterprise', 'mobile', 1),
+                    ('enterprise', 'web', 1), ('enterprise', 'mobile', 0),
+                    ('standard', 'web', 1), ('standard', 'mobile', 0),
+                    ('standard', 'mobile', 1), ('standard', 'web', 0);
+                PRAGMA query_only = ON;
+            """)
+            # A row cap cannot stop a recursive aggregate before its first result.
+            # Limit individual values and the work per SQLite step on this demo connection.
+            self.connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, DEMO_MAX_VALUE_BYTES)
+            self.connection.set_progress_handler(lambda: 1, DEMO_MAX_STEPS)
+            return
+
         self.url = url or os.environ.get("WAREHOUSE_URL")
         if not self.url:
             raise ValueError("Set WAREHOUSE_URL to a read-only PostgreSQL connection.")
@@ -44,7 +81,6 @@ class Warehouse:
         self.memory = MemoryStore(memory_path or EXAMPLE_DIR / "memories.json")
 
         parsed = urlparse(self.url)
-        self.connection: Any
         if parsed.scheme in {"postgres", "postgresql"}:
             self.engine = "PostgreSQL"
             try:
@@ -63,9 +99,10 @@ class Warehouse:
             )
         elif parsed.scheme == "sqlite":
             self.engine = "SQLite"
-            path = Path(unquote(parsed.path)).resolve()
+            # Preserve filename bytes that would be lost during UTF-8 replacement.
+            path = Path(os.fsdecode(unquote_to_bytes(parsed.path))).resolve()
             self.connection = sqlite3.connect(
-                f"file:{path}?mode=ro", uri=True, check_same_thread=False
+                _sqlite_uri(path), uri=True, check_same_thread=False
             )
             self.connection.row_factory = sqlite3.Row
         else:
@@ -110,9 +147,9 @@ class Warehouse:
         table_name = name.rsplit(".", maxsplit=1)[-1]
         return next(
             (
-                record
+                {**record, "name": name}
                 for record in records
-                if str(record.get("name", "")).rsplit(".", maxsplit=1)[-1] == table_name
+                if record.get("name") == table_name
             ),
             {"name": name},
         )

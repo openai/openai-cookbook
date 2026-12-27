@@ -11,12 +11,12 @@ This solution enables a GPT action to answer a user’s question with the contex
 
 There are two solutions below, with code for each in the repository. 
 
-The first solution **Solution 1** uses the ability to[ retrieve files in Actions](https://platform.openai.com/docs/actions/sending-files) and use them as if you had uploaded them directly to a conversation. The Azure Function returns a base64 string that ChatGPT converts into a file, treated the same way as if you uploaded the file directly to the conversation. This solution can handle more types of files than the other solution below, but does have size volume limitations (see docs [here](https://platform.openai.com/docs/actions/sending-files))
+**Solution 1** returns a base64 string from the Azure Function. ChatGPT converts it into a file and treats it like a file you uploaded to the conversation. This solution supports more file types than Solution 2, subject to the [file size and count limits for GPT Actions](https://developers.openai.com/api/docs/actions/sending-files#returning-files).
 
-The second solution **Solution 2** pre-processes the file within the Azure Function. The Azure Function returns text, instead of the base64 encoded file. Due to the pre-processing and the conversion to text, this solution is best used for large, unstructured documents, and for when you want to analyze more than the amount of files supported in the first solution (see documentation [here](https://platform.openai.com/docs/actions/sending-files)).
+**Solution 2** extracts text in the Azure Function and returns it to ChatGPT. Use it for large, unstructured documents or to analyze more files than Solution 1 can return in a single request.
 
 
-### Solution 1: Returning the file to GPT using the [Returning Files](https://platform.openai.com/docs/actions/sending-files) pattern
+### Solution 1: Returning the file to GPT using the [Returning Files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) pattern
 
 ![](../../../images/solution_1.gif)
 
@@ -26,7 +26,7 @@ This solution uses a Node.js Azure Function to, based on the logged in user:
 
 2. For each file that is found, convert it to a base64 string.
 
-3. Format the data in the structure ChatGPT is expecting [here](https://platform.openai.com/docs/actions/sending-files/inline-option).
+3. Format the data using the [inline file response format](https://developers.openai.com/api/docs/actions/sending-files#inline-option).
 
 4. Return that to ChatGPT. The GPT then can use those files as if you had uploaded it to the conversation.
 
@@ -46,11 +46,11 @@ This solution uses a Node.js Azure Function to, based on the logged in user:
 
 2. For each file that is found, convert it to a consistent readable format and retrieve all the text.
 
-3. Use GPT 3.5-turbo (gpt-3.5-turbo-0125) to extract the relevant text from the files based on the initial user’s question. Note the pricing of GPT 3.5 turbo [here](https://openai.com/pricing#language-models) - since we are dealing with small token chunks, the cost of this step is nominal.  
+3. Send the extracted text and question to `gpt-6-luna` to select relevant sentences. Before you run the example, check that you can send the documents to OpenAI and review [API pricing](https://developers.openai.com/api/docs/pricing).
 
-4. Returns that data to ChatGPT. The GPT then uses that information to respond to the user's initial question.
+4. Return that data to ChatGPT. The GPT then uses that information to respond to the user's initial question.
 
-As you can see from the below architecture diagram, the first three steps are the same as Solution 1. The main difference is that this solution converts the file to text instead of a base64 string, and then summarizes that text using GPT 3.5 Turbo.
+Solution 2 converts each file to text and returns relevant passages to ChatGPT. Solution 1 returns the file encoded in Base64.
 
 
 ![](../../../images/solution_2_architecture.png)
@@ -58,19 +58,19 @@ As you can see from the below architecture diagram, the first three steps are th
 
 ### Why is this necessary instead of interacting with the Microsoft API directly?
 
-- Following the guide [here](https://learn.microsoft.com/en-us/graph/search-concept-files), the [Microsoft Graph Search API](https://learn.microsoft.com/en-us/graph/search-concept-files) returns references to files that fit the criteria, but not the file contents themselves. So, we need have two options, corresponding to the two solutions above:
+- The [Microsoft Graph Search API](https://learn.microsoft.com/en-us/graph/search-concept-files) returns references to matching files. To retrieve and process the contents, you have two options.
 
   - **Solution 1: restructure the response for compatibility:** 
 
-    1. We need to restructure the response from that API so that it matches the expected structure in `openaiFileResponse` outlined [here](https://platform.openai.com/docs/actions/getting-started/inline-option).
+    1. Restructure the response to match the [`openaiFileResponse` inline format](https://developers.openai.com/api/docs/actions/sending-files#inline-option).
 
   - **Solution 2: extract the text from the files directly:**
 
-    1. loop through the returned files and download the files using the [Download File endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0\&tabs=http) or [Convert File endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0\&tabs=http)
+    1. Download each file using the [Download File endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0\&tabs=http) or [Convert File endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0\&tabs=http)
 
-    2. convert that Binary stream to human readable text using [pdf-parse](https://www.npmjs.com/package/pdf-parse)
+    2. Use [pdf-parse](https://www.npmjs.com/package/pdf-parse) to extract text from PDFs. Read text and CSV files directly.
 
-    3. Then, we can optimize further by summarizing using gpt-3.5-turbo in the function to help with the 100,000 character limit we impose on Actions today. 
+    3. Extract relevant passages to help keep the response under the 100,000-character limit for GPT Actions.
 
 
 ## Prerequisites
@@ -79,7 +79,7 @@ As you can see from the below architecture diagram, the first three steps are th
 
 - Postman (and knowledge of APIs and OAuth)
 
-- _Solution 2 Only:_ An OpenAI API Key from platform.openai.com
+- For Solution 2, use an OpenAI API key and Node.js 22.3 or later for `pdf-parse` 2.x.
 
 
 ## Solution 1 + Solution 2 Installation Instructions
@@ -161,7 +161,7 @@ See the documentation [here](https://learn.microsoft.com/en-us/azure/azure-funct
 
    1. Under the **Web** section, you’ll notice one callback URI was added automatically. Add the Postman redirect URI (<https://oauth.pstmn.io/v1/callback>) for testing.
 
-7) On the left-hand side, go to **Overview**. Copy the **application (client) ID** and and the **directory (tenant) ID** and **save for later as** `CLIENT_ID` **and** `TENANT_ID`**.**
+7) On the left-hand side, go to **Overview**. Copy the **application (client) ID** and the **directory (tenant) ID** and **save for later as** `CLIENT_ID` **and** `TENANT_ID`**.**
 
 
 ##### Part 3: Set up Test Function
@@ -192,13 +192,13 @@ At this point, you should have a test function created, and you should have save
 
     1. **Grant Type:** Authorization Code
 
-    2. **Auth URL**: [https://login.microsoftonline.com/](about:blank)`TENANT_ID`[/oauth2/v2.0/authorize](about:blank)
+    2. **Auth URL**: `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/authorize`
 
-    3. **Auth Token URL**: [https://login.microsoftonline.com/`TENANT_ID`/oauth2/v2.0/token](about:blank)
+    3. **Auth Token URL**: `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/token`
 
     4. **Client ID:** `CLIENT_ID` from step 7 above
 
-    5. **Client secret:** `MICROSOFT_PROVIDER_AUTHENTICATION_SECRET `from step 11 above
+    5. **Client secret:** `MICROSOFT_PROVIDER_AUTHENTICATION_SECRET` from step 11 above
 
     6. **Scope**: `SCOPE` from step 5 above
 
@@ -225,7 +225,7 @@ Now that you have an authenticated Azure Function, we can update the function to
 
     3. _Solution 2 only:_
 
-       1. `OPENAI_API_KEY:` spin up an OpenAI API key on platform.openai.com.
+       1. Set `OPENAI_API_KEY` to your OpenAI API key.
 
 16. Go to the **Console** tab under the **Development Tools**
 
@@ -237,7 +237,7 @@ Now that you have an authenticated Azure Function, we can update the function to
 
        3. _Solution 2 only:_
 
-          1. `npm install pdf-parse`
+          1. `npm install pdf-parse@2`
 
           2. `npm install openai`
 
@@ -278,10 +278,10 @@ Now that you have an authenticated Azure Function, we can update the function to
 26. Test out the GPT and it should work as expected.
 
 
-## Solution 1 Detailed Walkthrough: Returning the File to GPT using the [Returning Files](https://platform.openai.com/docs/actions/sending-files) Pattern
+## Solution 1 Detailed Walkthrough: Returning the File to GPT using the [Returning Files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) Pattern
 
 
-The below walks through setup instructions and walkthrough unique to this solution. You can find the entire code [here](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_one_file_retrieval.js). If you are interested in Solution 2 instead, you can jump [here](#solution-2-converting-the-file-to-text-in-the-azure-function-1). 
+Follow along with the [Solution 1 source code](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_one_file_retrieval.js). For text extraction, see the [Solution 2 overview](#solution-2-converting-the-file-to-text-in-the-azure-function) or jump to the [Solution 2 walkthrough](#solution-2-detailed-walkthrough-converting-the-file-to-text-in-the-azure-function).
 
 ### Code Walkthrough
 
@@ -321,19 +321,19 @@ async function getOboToken(userAccessToken) {
     const { TENANT_ID, CLIENT_ID, MICROSOFT_PROVIDER_AUTHENTICATION_SECRET } = process.env;
     const params = {
         client_id: CLIENT_ID,
-        client_secret: MICROSOFT\_PROVIDER\_AUTHENTICATION\_SECRET,
+        client_secret: MICROSOFT_PROVIDER_AUTHENTICATION_SECRET,
         grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
         assertion: userAccessToken,
         requested_token_use: 'on_behalf_of',
         scope: 'https://graph.microsoft.com/.default'
     };
 
-    const url = `https\://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`;
+    const url = `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`;
     try {
         const response = await axios.post(url, qs.stringify(params), {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
         });
-        return response.data.access\_token;
+        return response.data.access_token;
     } catch (error) {
         console.error('Error obtaining OBO token:', error.response?.data || error.message);
         throw error;
@@ -346,7 +346,7 @@ async function getOboToken(userAccessToken) {
 This function fetches the content of drive items, converts it to a base64 string, and restructures to match the `openaiFileResponse` format.
 ```javascript
 const getDriveItemContent = async (client, driveId, itemId, name) => {
-   try
+   try {
        const filePath = `/drives/${driveId}/items/${itemId}`;
        const downloadPath = filePath + `/content`
        // this is where we get the contents and convert to base64
@@ -364,7 +364,8 @@ const getDriveItemContent = async (client, driveId, itemId, name) => {
    } catch (error) {
        console.error('Error fetching drive content:', error);
        throw new Error(`Failed to fetch content for ${name}: ${error.message}`);
-   }
+   }
+};
 ```
 
 #### Creating the Azure Function to Handle Requests
@@ -411,7 +412,7 @@ module.exports = async function (context, req) {
    }
    // Initialize the Graph Client using the initGraphClient function defined above
    let client = initGraphClient(accessToken);
-   // this is the search body to be used in the Microsft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
+   // this is the search body to be used in the Microsoft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
    const requestBody = {
        requests: [
            {
@@ -420,7 +421,7 @@ module.exports = async function (context, req) {
                    queryString: searchTerm
                },
                from: 0,
-               // the below is set to summarize the top 10 search results from the Graph API, but can configure based on your documents.
+               // Request up to 10 matching files.
                size: 10
            }
        ]
@@ -431,7 +432,7 @@ module.exports = async function (context, req) {
        // This is where we are doing the search
        const list = await client.api('/search/query').post(requestBody);
        const processList = async () => {
-           // This will go through and for each search response, grab the contents of the file and summarize with gpt-3.5-turbo
+           // Return the matching files to ChatGPT.
            const results = [];
            await Promise.all(list.value[0].hitsContainers.map(async (container) => {
                for (const hit of container.hits) {
@@ -442,6 +443,7 @@ module.exports = async function (context, req) {
                        // we use the helper function we defined above to get the contents, convert to base64, and restructure it
                        const contents = await getDriveItemContent(client, driveId, id, name);
                        results.push(contents)
+                   }
                }
            }));
            return results;
@@ -478,13 +480,13 @@ Below are some potential areas to customize. 
 
 - You can update the code to only return certain types of files. For example, only return structured data / CSVs. 
 
-- You can customize the amount of files it searches through within the call to Microsoft Graph. Note that you should only put a maximum of 10 files based on the documentation [here](https://platform.openai.com/docs/actions/getting-started). 
+- Adjust the number of files you search through Microsoft Graph. An action can [return up to 10 files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) per request.
 
 ### Considerations
 
-Note that all the same limitations of Actions apply here, with regards to returning 100K characters or less and the [45 second timeout](https://platform.openai.com/docs/actions/production/timeouts).
+GPT Actions have a [45-second timeout](https://developers.openai.com/api/docs/actions/production#timeouts). Keep each request and response [under 100,000 characters](https://developers.openai.com/api/docs/actions/production#additional-limitations).
 
-- Make sure you read the documentation here around [returning files](https://platform.openai.com/docs/actions/sending-files) and [file uploads](https://help.openai.com/en/articles/8555545-file-uploads-faq), as those limitations apply here.
+- Review the limits for [returning files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) and [uploading files to ChatGPT](https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt).
 
 ### Sample GPT Instructions
 
@@ -522,7 +524,7 @@ Be sure to be explicit about what you are searching for at each step.
 In either scenario, try to answer the user's question. If you cannot answer the user's question based on the knowledge you find, let the user know and ask them to go check the HR Docs in SharePoint. 
 ```
 ### Sample OpenAPI Spec
-This expects a response that matches the file retrieval structure in our doc [here](https://platform.openai.com/docs/actions/sending-files) and passes in a `searchTerm` parameter to inform the search.
+The action passes a `searchTerm` parameter and expects the [file response format](https://developers.openai.com/api/docs/actions/sending-files#returning-files).
 >Make sure to switch the function app name, function name and code based on link copied in screenshot [here](#part-3-set-up-test-function)
 
 ```yaml
@@ -583,7 +585,7 @@ paths:
 ## Solution 2 Detailed Walkthrough: Converting the file to text in the Azure Function
 
 
-The below walks through setup instructions and walkthrough unique to this solution of pre-processing the files and extracting summaries in the Azure Function. You can find the entire code [here](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_two_preprocessing.js).
+The [complete Azure Function](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_two_preprocessing.js) extracts text, selects relevant sentences and returns them with the file links.
 
 ### Code Walkthrough
 
@@ -596,30 +598,36 @@ This solution follows the same authentication steps as solution 1 above - see [I
 
 This function fetches the content of drive items, handling different file types and converting files to PDF when necessary for text extraction. This uses the [download endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0\&tabs=http) for PDFs and the [convert endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0\&tabs=http) for other supported file types.
 ```javascript
+const path = require('node:path');
+const { PDFParse } = require('pdf-parse');
+
 const getDriveItemContent = async (client, driveId, itemId, name) => {
     try {
         const fileType = path.extname(name).toLowerCase();
-        // the below files types are the ones that are able to be converted to PDF to extract the text. See https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0&tabs=http
+        // Graph can return these file types as PDFs. See https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0&tabs=http
         const allowedFileTypes = ['.pdf', '.doc', '.docx', '.odp', '.ods', '.odt', '.pot', '.potm', '.potx', '.pps', '.ppsx', '.ppsxm', '.ppt', '.pptm', '.pptx', '.rtf'];
         // filePath changes based on file type, adding ?format=pdf to convert non-pdf types to pdf for text extraction, so all files in allowedFileTypes above are converted to pdf
         const filePath = `/drives/${driveId}/items/${itemId}/content` + ((fileType === '.pdf' || fileType === '.txt' || fileType === '.csv') ? '' : '?format=pdf');
         if (allowedFileTypes.includes(fileType)) {
-            response = await client.api(filePath).getStream();
+            const response = await client.api(filePath).getStream();
             // The below takes the chunks in response and combines
             let chunks = [];
             for await (let chunk of response) {
                 chunks.push(chunk);
             }
-            let buffer = Buffer.concat(chunks);
-            // the below extracts the text from the PDF.
-            const pdfContents = await pdfParse(buffer);
-            return pdfContents.text;
+            const parser = new PDFParse({ data: Buffer.concat(chunks) });
+            try {
+                const pdfContents = await parser.getText();
+                return pdfContents.text;
+            } finally {
+                await parser.destroy();
+            }
         } else if (fileType === '.txt') {
             // If the type is txt, it does not need to create a stream and instead just grabs the content
-            response = await client.api(filePath).get();
+            const response = await client.api(filePath).get();
             return response;
         }  else if (fileType === '.csv') {
-            response = await client.api(filePath).getStream();
+            const response = await client.api(filePath).getStream();
             let chunks = [];
             for await (let chunk of response) {
                 chunks.push(chunk);
@@ -639,11 +647,13 @@ const getDriveItemContent = async (client, driveId, itemId, name) => {
 };
 ```
 
-#### Integrating GPT 3.5-Turbo for Text Analysis
+#### Extract relevant text with the Chat Completions API
 
-This function utilizes the OpenAI SDK to analyze text extracted from documents and find relevant information based on a user query. This helps to ensure only relevant text to the user’s question is returned to the GPT. 
+The function sends each window of text and the question to the Chat Completions API. It asks for up to ten relevant sentences per window. Each request incurs API charges.
 
 ```javascript
+const { OpenAI } = require("openai");
+
 const getRelevantParts = async (text, query) => {
     try {
         // We use your OpenAI key to initialize the OpenAI client
@@ -652,16 +662,13 @@ const getRelevantParts = async (text, query) => {
             apiKey: openAIKey,
         });
         const response = await openai.chat.completions.create({
-            // Using gpt-3.5-turbo due to speed to prevent timeouts. You can tweak this prompt as needed
-            model: "gpt-3.5-turbo-0125",
+            model: "gpt-6-luna",
             messages: [
                 {"role": "system", "content": "You are a helpful assistant that finds relevant content in text based on a query. You only return the relevant sentences, and you return a maximum of 10 sentences"},
                 {"role": "user", "content": `Based on this question: **"${query}"**, get the relevant parts from the following text:*****\n\n${text}*****. If you cannot answer the question based on the text, respond with 'No information provided'`}
             ],
-            // using temperature of 0 since we want to just extract the relevant content
-            temperature: 0,
-            // using max_tokens of 1000, but you can customize this based on the number of documents you are searching. 
-            max_tokens: 1000
+            reasoning_effort: "none",
+            max_completion_tokens: 1000
         });
         return response.choices[0].message.content;
     } catch (error) {
@@ -718,7 +725,7 @@ module.exports = async function (context, req) {
     }
     // Initialize the Graph Client using the initGraphClient function defined above
     let client = initGraphClient(accessToken);
-    // this is the search body to be used in the Microsft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
+    // this is the search body to be used in the Microsoft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
     const requestBody = {
         requests: [
             {
@@ -727,7 +734,7 @@ module.exports = async function (context, req) {
                     queryString: searchTerm
                 },
                 from: 0,
-                // the below is set to summarize the top 10 search results from the Graph API, but can configure based on your documents. 
+                // Request up to 10 matching files.
                 size: 10
             }
         ]
@@ -739,10 +746,10 @@ module.exports = async function (context, req) {
             return content.split(/\s+/);
         };
 
-        // Function to break tokens into 10k token windows for gpt-3.5-turbo
+        // Split the document into windows of 10,000 words.
         const breakIntoTokenWindows = (tokens) => {
             const tokenWindows = []
-            const maxWindowTokens = 10000; // 10k tokens
+            const maxWindowTokens = 10000; // 10,000 whitespace-separated words
             let startIndex = 0;
 
             while (startIndex < tokens.length) {
@@ -757,7 +764,7 @@ module.exports = async function (context, req) {
         const list = await client.api('/search/query').post(requestBody);
 
         const processList = async () => {
-            // This will go through and for each search response, grab the contents of the file and summarize with gpt-3.5-turbo
+            // Extract relevant text from each search result.
             const results = [];
 
             await Promise.all(list.value[0].hitsContainers.map(async (container) => {
@@ -766,7 +773,7 @@ module.exports = async function (context, req) {
                         const { name, id } = hit.resource;
                         // We use the below to grab the URL of the file to include in the response
                         const webUrl = hit.resource.webUrl.replace(/\s/g, "%20");
-                        // The Microsoft Graph API ranks the reponses, so we use this to order it
+                        // The Microsoft Graph API ranks the responses, so we use this to order it
                         const rank = hit.rank;
                         // The below is where the file lives
                         const driveId = hit.resource.parentReference.driveId;
@@ -775,7 +782,7 @@ module.exports = async function (context, req) {
                             // Tokenize content using function defined previously
                             const tokens = tokenizeContent(contents);
 
-                            // Break tokens into 10k token windows
+                            // Split the text into windows.
                             const tokenWindows = breakIntoTokenWindows(tokens);
 
                             // Process each token window and combine results
@@ -824,24 +831,24 @@ Below are some potential areas to customize. 
 
 - You can customize the code to only search through specific SharePoint sites or O365 Drives by customizing the search query. This will help focus the search and improve the retrieval. The function as setup now looks through all files the logged-in user can access.
 
-- You could use gpt-4o instead of gpt-3.5 turbo for longer context. This would slightly increase the cost and latency, but you may get higher quality summarizations.
+- If you choose another [model](https://developers.openai.com/api/docs/models), check its context window and supported parameters. Test it against the action timeout.
 
 - You can customize the amount of files it searches through within the call to Microsoft Graph.
 
 
 ### Considerations
 
-Note that all the same limitations of Actions apply here, with regards to returning 100K characters or less and the [45 second timeout](https://platform.openai.com/docs/actions/production/timeouts).
+GPT Actions have a [45-second timeout](https://developers.openai.com/api/docs/actions/production#timeouts). Keep each request and response [under 100,000 characters](https://developers.openai.com/api/docs/actions/production#additional-limitations).
 
 
-- This only works for text, not for images. With some additional code in the Azure Function, you could customize this by using GPT-4o to extract summarizations of images.
+- The function extracts text. It skips images and cannot read scanned text without optical character recognition.
 
 - This does not work for structured data. We recommend Solution 1 if structured data is a major part of your use case.
 
 ### Sample GPT Instructions
 
 
-```
+```text
 You are a Q&A helper that helps answer users questions. You have access to a documents repository through your API action. When a user asks a question, you pass in that question exactly as stated to the "query" parameter, and for the "searchTerm" you use a single keyword or term you think you should use for the search.
 
 ****

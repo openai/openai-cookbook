@@ -1,17 +1,16 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import re
 import tomllib
 from pathlib import Path
 
-from .models import Project
-
+from .models import DEFAULT_APP_PORT, Project
 
 ENV_PATTERN = re.compile(r"os\.environ\.(?:get|__getitem__)\(\s*[\"']([A-Z0-9_]+)[\"']")
 GETENV_PATTERN = re.compile(r"os\.getenv\(\s*[\"']([A-Z0-9_]+)[\"']")
-PORT_PATTERN = re.compile(r"os\.environ\.get\(\s*[\"']PORT[\"']\s*,\s*[\"'](\d+)[\"']")
 
 
 def _project_id(path: Path) -> str:
@@ -56,11 +55,43 @@ def _find_env_vars(files: list[Path]) -> tuple[list[str], list[str]]:
 
 def _detect_port(main_path: Path | None) -> int:
     if main_path is None or not main_path.exists():
-        return 8421
-    match = PORT_PATTERN.search(_read(main_path))
-    if not match:
-        return 8421
-    return int(match.group(1))
+        return DEFAULT_APP_PORT
+    # Inspect literal defaults without running the app or matching comments.
+    source = _read(main_path)
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, RecursionError):
+        return DEFAULT_APP_PORT
+
+    # ast.walk visits shallower calls first. Preserve the first match in the file.
+    calls = (node for node in ast.walk(tree) if isinstance(node, ast.Call))
+    for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
+        if not call.args or not isinstance(call.args[0], ast.Constant):
+            continue
+        if call.args[0].value != "PORT":
+            continue
+        if ast.get_source_segment(source, call.func) not in {
+            "os.environ.get",
+            "os.getenv",
+        }:
+            continue
+        if len(call.args) == 2:
+            default = call.args[1]
+        else:
+            default = next(
+                (kw.value for kw in call.keywords if kw.arg == "default"), None
+            )
+        if not isinstance(default, (ast.Constant, ast.UnaryOp)):
+            continue
+        try:
+            value = ast.literal_eval(default)
+        except ValueError:
+            continue
+        if type(value) is int:
+            return value
+        if isinstance(value, str) and re.fullmatch(r"[+-]?\d(?:_?\d)*", value.strip()):
+            return int(value)
+    return DEFAULT_APP_PORT
 
 
 def inspect_project(raw_path: str) -> Project:

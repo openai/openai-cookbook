@@ -1,15 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
-import { getSandbox, type Sandbox as SandboxType } from "@cloudflare/sandbox";
 import OpenAI from "openai";
-import { startExecutor } from "../../executor";
+import type { Sandbox } from "../../executor";
 
-export { Sandbox } from "@cloudflare/sandbox";
+export { Capacity, Sandbox } from "../../executor";
 
 interface Env {
-  Sandbox: DurableObjectNamespace<SandboxType>;
+  Sandbox: DurableObjectNamespace<Sandbox>;
   Sessions: DurableObjectNamespace<SessionController>;
   OPENAI_API_KEY: string;
-  OPENAI_EXECUTOR_API_KEY: string;
   OPENAI_WEBHOOK_SECRET: string;
   OPENAI_AGENT_ID: string;
   SANDBOX_CONTROL_TOKEN: string;
@@ -37,7 +35,7 @@ export class SessionController extends DurableObject<Env> {
   }
 
   async stop(sessionId: string) {
-    await getSandbox(this.env.Sandbox, sessionId).destroy();
+    await this.env.Sandbox.getByName(sessionId).destroy();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }
@@ -100,10 +98,7 @@ export class SessionController extends DurableObject<Env> {
       session.agent.id !== this.env.OPENAI_AGENT_ID
     )
       return false;
-    const sandbox = getSandbox(this.env.Sandbox, sessionId, {
-      enableDefaultSession: false,
-      keepAlive: true,
-    });
+    const sandbox = this.env.Sandbox.getByName(sessionId);
     if (session.status === "failed") {
       await sandbox.destroy();
       await this.ctx.storage.delete("expiresAt");
@@ -117,11 +112,7 @@ export class SessionController extends DurableObject<Env> {
     if (!(await this.ctx.storage.get("expiresAt")))
       await this.ctx.storage.put("expiresAt", Date.now() + 30 * 60_000);
     // A deterministic sandbox ID and an OS lock prevent duplicate executors.
-    await startExecutor(
-      sandbox,
-      session.environment,
-      this.env.OPENAI_EXECUTOR_API_KEY,
-    );
+    await sandbox.start(session.environment);
     console.log(JSON.stringify({ session_id: sessionId, action: "started" }));
     return true;
   }

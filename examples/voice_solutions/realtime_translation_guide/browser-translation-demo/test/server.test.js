@@ -102,7 +102,7 @@ test("POST /session returns a browser-safe client secret response", async () => 
     async (baseUrl) => {
       const response = await fetch(`${baseUrl}/session`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json; charset=utf-8", Origin: baseUrl },
         body: JSON.stringify({ targetLanguage: "es" }),
       });
       const body = await response.json();
@@ -128,6 +128,8 @@ test("POST /session returns a browser-safe client secret response", async () => 
         targetLanguage: "es",
       });
       assert.equal(requests.length, 1);
+      assert.ok(requests[0].init.signal instanceof AbortSignal);
+      assert.equal(requests[0].init.redirect, "error");
       const requestBody = JSON.parse(requests[0].init.body);
       assert.equal(requestBody.session.model, "gpt-realtime-translate");
       assert.equal(requestBody.session.audio.output.language, "es");
@@ -137,4 +139,81 @@ test("POST /session returns a browser-safe client secret response", async () => 
       });
     },
   );
+});
+
+test("rejects cross-origin and non-JSON submissions before requesting a session", async () => {
+  let calls = 0;
+  await withServer({
+    env: { OPENAI_API_KEY: "fake" },
+    fetchImpl: () => { calls++; },
+  }, async (baseUrl) => {
+    for (const [type, origin, status] of [
+      ["text/plain", baseUrl, 415],
+      ["application/json", "https://example.org", 403],
+      ["application/json", "null", 403],
+    ]) {
+      const response = await fetch(`${baseUrl}/session`, {
+        method: "POST",
+        headers: { "Content-Type": type, Origin: origin },
+        body: JSON.stringify({ targetLanguage: "es" }),
+      });
+      assert.equal(response.status, status);
+    }
+    assert.equal(calls, 0);
+  });
+});
+
+test("returns a safe error on a failed or invalid client secret response", async () => {
+  for (const fetchImpl of [
+    async () => new Response("private details", { status: 401 }),
+    async () => Response.json({ value: "", message: "private details" }),
+    async () => { throw new Error("private details"); },
+  ]) {
+    await withServer({ env: { OPENAI_API_KEY: "fake" }, fetchImpl }, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetLanguage: "es" }),
+      });
+      assert.equal(response.status, 502);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.doesNotMatch(await response.text(), /private details|fake/);
+    });
+  }
+});
+
+test("cancels the upstream session request if the browser disconnects", { timeout: 5000 }, async () => {
+  const started = Promise.withResolvers();
+  await withServer({
+    env: { OPENAI_API_KEY: "fake" },
+    fetchImpl: async (_url, { signal }) => {
+      started.resolve(signal);
+      await once(signal, "abort");
+      throw new Error("cancelled");
+    },
+  }, async (baseUrl) => {
+    const client = new AbortController();
+    const result = fetch(`${baseUrl}/session`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetLanguage: "es" }),
+      signal: client.signal,
+    });
+    const upstream = await started.promise;
+    const cancelled = once(upstream, "abort");
+    client.abort();
+    await assert.rejects(result, { name: "AbortError" });
+    await cancelled;
+  });
+});
+
+test("serves captions and treats directories as missing files", async () => {
+  await withServer({ env: {} }, async (baseUrl) => {
+    for (const path of ["/%2e%2f", "/%00", "/..%2fserver.js"]) {
+      assert.equal((await fetch(baseUrl + path)).status, 404);
+    }
+    const captions = await fetch(`${baseUrl}/source-speech.vtt`);
+    assert.match(captions.headers.get("content-type"), /^text\/vtt/);
+    assert.match(await captions.text(), /^WEBVTT/);
+  });
 });

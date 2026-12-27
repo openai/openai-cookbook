@@ -1,1 +1,1 @@
-"""Support code for the prior authorization AgentCore notebook."""
+"""Support code for the prior authorization AgentCore script."""

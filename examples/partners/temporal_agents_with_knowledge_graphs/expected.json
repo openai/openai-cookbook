@@ -1,0 +1,40 @@
+{
+  "facts": [
+    {
+      "source": "s1",
+      "kind": "long_term_debt",
+      "product": null,
+      "usd_millions": 1410
+    },
+    {
+      "source": "s2",
+      "kind": "forecast",
+      "product": null,
+      "usd_millions": null
+    },
+    {
+      "source": "s3",
+      "kind": "launch",
+      "product": "EPYC",
+      "usd_millions": null
+    },
+    {
+      "source": "s4",
+      "kind": "long_term_debt",
+      "product": null,
+      "usd_millions": 1380
+    },
+    {
+      "source": "s5",
+      "kind": "forecast",
+      "product": null,
+      "usd_millions": null
+    },
+    {
+      "source": "s6",
+      "kind": "long_term_debt",
+      "product": null,
+      "usd_millions": 1360
+    }
+  ]
+}

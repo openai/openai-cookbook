@@ -104,6 +104,7 @@ export async function createClientSecret({
   inputTranscriptionModel,
   noiseReduction,
   fetchImpl = fetch,
+  signal,
 }) {
   const request = buildClientSecretRequest({
     apiKey,
@@ -113,16 +114,19 @@ export async function createClientSecret({
     noiseReduction,
   });
 
-  const response = await fetchImpl(request.url, request.init);
+  const deadline = AbortSignal.timeout(15_000);
+  const response = await fetchImpl(request.url, {
+    ...request.init,
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+    redirect: "error",
+  });
   if (!response.ok) {
-    throw new OpenAIRequestError(
-      response.status,
-      await readResponseBodySafely(response),
-    );
+    await response.body?.cancel();
+    throw new OpenAIRequestError(response.status);
   }
 
   const data = await response.json();
-  if (!data || typeof data.value !== "string") {
+  if (typeof data?.value !== "string" || !data.value.trim()) {
     throw new Error("OpenAI did not return a client secret value.");
   }
 
@@ -141,18 +145,9 @@ export async function createClientSecret({
 }
 
 export class OpenAIRequestError extends Error {
-  constructor(status, body) {
+  constructor(status) {
     super(`OpenAI request failed with status ${status}.`);
     this.name = "OpenAIRequestError";
     this.status = status;
-    this.body = body;
-  }
-}
-
-async function readResponseBodySafely(response) {
-  try {
-    return await response.text();
-  } catch {
-    return "";
   }
 }

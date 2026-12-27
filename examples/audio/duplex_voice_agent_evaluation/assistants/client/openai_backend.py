@@ -12,6 +12,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from assistants.client.backend import DelegationHandoff, EventCallback, ToolCallback
+from assistants.runtime import application_tool_arguments
 
 ResponseItem = dict[str, Any]
 MAX_TOOL_ROUNDS = 8
@@ -165,14 +166,7 @@ class ResponsesBackend:
             raise RuntimeError(f"Invalid arguments for tool {name}") from error
         if not isinstance(arguments, dict):
             raise RuntimeError(f"Arguments for tool {name} must be an object")
-        schema = next((tool for tool in self.tools if tool.get("name") == name), {})
-        parameters = schema.get("parameters", {}) if isinstance(schema, dict) else {}
-        required = set(parameters.get("required", [])) if isinstance(parameters, dict) else set()
-        arguments = {
-            key: value
-            for key, value in arguments.items()
-            if value is not None and not (isinstance(value, str) and not value.strip() and key not in required)
-        }
+        arguments = application_tool_arguments(self.tools, name, arguments, omit_blank_optional_strings=True)
         correlation = {
             "name": name,
             "arguments": arguments,

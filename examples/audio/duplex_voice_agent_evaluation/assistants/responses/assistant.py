@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from assistants.config import LiveAgentSettings
+from assistants.config import LiveAgentSettings, assistant_default_tools
 from assistants.frontend.assistant import LiveFrontend
 from assistants.responses.delegation import ResponsesDelegationController
 from assistants.runtime import ToolExecutor
@@ -40,7 +40,12 @@ class ResponsesManagedAssistant(LiveFrontend):
             tool_executor=tool_executor,
         )
         self.controller = (
-            ResponsesDelegationController(executor=tool_executor, send_live=self._send_live, emit=self.events.put)
+            ResponsesDelegationController(
+                executor=tool_executor,
+                send_live=self._send_live,
+                emit=self.events.put,
+                tools=settings.delegation_tools if settings is not None else assistant_default_tools(),
+            )
             if tool_executor is not None
             else None
         )

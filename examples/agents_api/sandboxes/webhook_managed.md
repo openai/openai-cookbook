@@ -20,7 +20,6 @@ provider account start and reconnect its sandbox.
 | Blaxel | [handler.py](blaxel/webhook_managed/handler.py) | [Deploy](blaxel/webhook_managed/README.md) |
 | Daytona | [handler.py](daytona/webhook_managed/handler.py) | [Deploy](daytona/webhook_managed/README.md) |
 | E2B | [handler.py](e2b/webhook_managed/handler.py) | [Deploy](e2b/webhook_managed/README.md) |
-| Runloop | [handler.py](runloop/webhook_managed/handler.py) | [Deploy](runloop/webhook_managed/README.md) |
 | DigitalOcean | [handler.py](digitalocean/webhook_managed/handler.py) | [Deploy](digitalocean/webhook_managed/README.md) |
 
 Complete the setup below, deploy one provider's handler, then run its
@@ -59,8 +58,8 @@ client. For direct provisioning from your application, use
 
    Use the same ID in your application and handler. `OPENAI_AGENT_ID` is a filter
    specific to these examples: the handler ignores sessions for other agents.
-   The default model is `gpt-5.6-sol`; use `--model` when creating an agent with a
-   different supported model.
+   Each provider’s `client.py` sets a default model. To choose another supported
+   model, pass `--model` when you create the agent.
 3. Follow one provider's README to configure credentials, deploy its handler, and
    register the webhook. Enable `agent.session.action_required` and
    `agent.session.failed`, then install the signing secret before running a session.

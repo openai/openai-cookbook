@@ -856,6 +856,17 @@ button:focus-visible,
   transform: translate(0, -50%);
 }
 
+.trace-time-run:has(.trace-run-errors) {
+  width: max-content;
+  grid-template-columns: 10px max-content minmax(0, 1fr) max-content;
+}
+
+.trace-run-errors {
+  color: var(--danger);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .trace-time-run.edge-end {
   transform: translate(-100%, -50%);
 }
@@ -3278,6 +3289,16 @@ body[data-view="logs"] .workspace {
 
 .session-lane.active {
   border-color: var(--gray-1000);
+  background: var(--gray-1000);
+  color: var(--gray-0);
+}
+
+.session-lane:not(.active) small.has-errors {
+  color: var(--danger);
+}
+
+button.errors-toggle[aria-pressed="true"],
+button.errors-toggle[aria-pressed="true"]:hover {
   background: var(--gray-1000);
   color: var(--gray-0);
 }

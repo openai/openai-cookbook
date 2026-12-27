@@ -20,6 +20,8 @@ from shared.result_types import (
     RunEvalRunSummary,
     WalkEvalRunConfig,
     WalkEvalRunSummary,
+    parse_integer,
+    required_summary_int,
 )
 
 DEFAULT_RESULTS_DIRS = {
@@ -58,13 +60,6 @@ def _string_value(
     return value
 
 
-def _required_intish(summary: Mapping[str, object], key: str, summary_path: Path) -> int:
-    try:
-        return int(summary.get(key, 0))
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"`{key}` must be an integer in {summary_path}.") from exc
-
-
 def _required_bool(summary: Mapping[str, object], key: str, summary_path: Path) -> bool:
     value = summary.get(key)
     if isinstance(value, bool):
@@ -79,7 +74,12 @@ def _required_bool(summary: Mapping[str, object], key: str, summary_path: Path) 
 
 
 def _load_results(results_path: Path) -> pd.DataFrame:
-    return pd.read_csv(results_path, keep_default_na=False)
+    return pd.read_csv(
+        results_path,
+        # A single fractional turn would otherwise promote earlier integers to floats.
+        dtype={"example_id": str, "simulation_id": str, "turn_index": str},
+        keep_default_na=False,
+    )
 
 
 def _path_from_value(path_value: object, *, field_name: str, row_number: int) -> Path:
@@ -144,8 +144,9 @@ def _validate_crawl_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_index, row in results.iterrows():
-        row_number = row_index + 2
+    for position in range(len(results)):
+        row_number = position + 2
+        row = results.iloc[position]
         row_status = str(row.get("status", "")).strip()
         _parse_json_list(row.get("tool_calls", "[]"), field_name="tool_calls", row_number=row_number)
         _optional_existing_path(
@@ -182,8 +183,9 @@ def _validate_walk_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_index, row in results.iterrows():
-        row_number = row_index + 2
+    for position in range(len(results)):
+        row_number = position + 2
+        row = results.iloc[position]
         row_status = str(row.get("status", "")).strip()
         _parse_json_list(row.get("tool_calls", "[]"), field_name="tool_calls", row_number=row_number)
         _optional_existing_path(
@@ -225,12 +227,13 @@ def _validate_run_results(results: pd.DataFrame, results_path: Path) -> None:
     if missing:
         raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
 
-    for row_index, row in results.iterrows():
-        row_number = row_index + 2
+    for position in range(len(results)):
+        row_number = position + 2
+        row = results.iloc[position]
         row_status = str(row.get("status", "")).strip()
         try:
-            int(row.get("turn_index", ""))
-        except (TypeError, ValueError) as exc:
+            parse_integer(row["turn_index"])
+        except ValueError as exc:
             raise ValueError(
                 f"`turn_index` in results row {row_number} must be an integer."
             ) from exc
@@ -284,8 +287,8 @@ def _build_crawl_config(
         model=_required_string(summary, "model", summary_path),
         tts_model=_required_string(summary, "tts_model", summary_path),
         voice=_required_string(summary, "voice", summary_path),
-        chunk_ms=_required_intish(summary, "chunk_ms", summary_path),
-        sample_rate_hz=_required_intish(summary, "sample_rate_hz", summary_path),
+        chunk_ms=required_summary_int(summary, "chunk_ms", summary_path),
+        sample_rate_hz=required_summary_int(summary, "sample_rate_hz", summary_path),
         input_audio_format=_required_string(summary, "input_audio_format", summary_path),
         output_audio_format=_required_string(
             summary, "output_audio_format", summary_path
@@ -306,13 +309,13 @@ def _build_walk_config(summary: Mapping[str, object], summary_path: Path) -> Wal
         run_name=_required_string(summary, "run_name", summary_path),
         model=_required_string(summary, "model", summary_path),
         voice=_required_string(summary, "voice", summary_path),
-        chunk_ms=_required_intish(summary, "chunk_ms", summary_path),
-        sample_rate_hz=_required_intish(summary, "sample_rate_hz", summary_path),
+        chunk_ms=required_summary_int(summary, "chunk_ms", summary_path),
+        sample_rate_hz=required_summary_int(summary, "sample_rate_hz", summary_path),
         input_audio_format=_required_string(summary, "input_audio_format", summary_path),
         output_audio_format=_required_string(
             summary, "output_audio_format", summary_path
         ),
-        output_sample_rate_hz=_required_intish(
+        output_sample_rate_hz=required_summary_int(
             summary, "output_sample_rate_hz", summary_path
         ),
         real_time=_required_bool(summary, "real_time", summary_path),
@@ -345,8 +348,8 @@ def _build_run_config(summary: Mapping[str, object], summary_path: Path) -> RunE
         output_audio_format=_required_string(
             summary, "output_audio_format", summary_path
         ),
-        chunk_ms=_required_intish(summary, "chunk_ms", summary_path),
-        sample_rate_hz=_required_intish(summary, "sample_rate_hz", summary_path),
+        chunk_ms=required_summary_int(summary, "chunk_ms", summary_path),
+        sample_rate_hz=required_summary_int(summary, "sample_rate_hz", summary_path),
         real_time=_required_bool(summary, "real_time", summary_path),
         data_csv=_path_from_value(summary.get("data_csv", ""), field_name="data_csv", row_number=1),
     )
@@ -356,6 +359,7 @@ def _validate_crawl_summary(summary: Mapping[str, object], summary_path: Path) -
     parsed_summary = CrawlEvalRunSummary.from_flat_summary(
         summary,
         _build_crawl_config(summary, summary_path),
+        summary_path=summary_path,
     )
     if parsed_summary.total_examples < parsed_summary.failed_examples:
         raise ValueError(f"`failed_examples` cannot exceed `total_examples` in {summary_path}.")
@@ -366,17 +370,46 @@ def _validate_walk_summary(summary: Mapping[str, object], summary_path: Path) ->
     parsed_summary = WalkEvalRunSummary.from_flat_summary(
         summary,
         _build_walk_config(summary, summary_path),
+        summary_path=summary_path,
     )
     if parsed_summary.total_examples < parsed_summary.failed_examples:
         raise ValueError(f"`failed_examples` cannot exceed `total_examples` in {summary_path}.")
     _validate_numeric_summary(summary, "latency_first_audio_ms", summary_path=summary_path)
 
 
+def _validate_simulation_settings(
+    summary: Mapping[str, object], summary_path: Path
+) -> None:
+    # Older runs predate per-simulation settings and the simulation count.
+    if "total_simulations" in summary:
+        required_summary_int(summary, "total_simulations", summary_path)
+
+    settings = summary.get("simulation_settings", {})
+    if not isinstance(settings, dict):
+        raise ValueError(f"`simulation_settings` must be an object in {summary_path}.")
+    for simulation_id, case in settings.items():
+        if not isinstance(case, dict):
+            raise ValueError(
+                f"Settings for {simulation_id!r} must be an object in {summary_path}."
+            )
+        for key in ("chunk_ms", "sample_rate_hz", "max_turns"):
+            if key not in case:
+                continue
+            try:
+                parse_integer(case[key])
+            except ValueError as exc:
+                raise ValueError(
+                    f"`{key}` must be an integer for simulation {simulation_id!r} in {summary_path}."
+                ) from exc
+
+
 def _validate_run_summary(summary: Mapping[str, object], summary_path: Path) -> None:
     parsed_summary = RunEvalRunSummary.from_flat_summary(
         summary,
         _build_run_config(summary, summary_path),
+        summary_path=summary_path,
     )
+    _validate_simulation_settings(summary, summary_path)
     if parsed_summary.total_rows < parsed_summary.failed_simulations:
         raise ValueError(f"`failed_simulations` cannot exceed `total_rows` in {summary_path}.")
     _validate_numeric_summary(summary, "latency_response_done_ms", summary_path=summary_path)

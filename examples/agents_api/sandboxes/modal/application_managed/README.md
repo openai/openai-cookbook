@@ -9,7 +9,7 @@ Set `OPENAI_API_KEY` and a separate restricted `OPENAI_EXECUTOR_API_KEY`. Use ke
 with the same owner, organization, and project. From the Cookbook repository root:
 
 ```bash
-uv tool run --from 'modal[api-proxy-support]>=1.3.4,<2' modal setup
+uv tool run --from 'modal[api-proxy-support]>=1.7.0,<2' modal setup
 uv run examples/agents_api/sandboxes/modal/application_managed/main.py
 ```
 

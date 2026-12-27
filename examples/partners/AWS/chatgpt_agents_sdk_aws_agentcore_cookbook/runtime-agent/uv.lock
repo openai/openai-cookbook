@@ -475,8 +475,8 @@ dev = [
 requires-dist = [
     { name = "aws-opentelemetry-distro", specifier = "==0.24.0" },
     { name = "bedrock-agentcore", specifier = "==1.21.0" },
-    { name = "boto3", specifier = "==1.43.70" },
-    { name = "botocore", extras = ["crt"], specifier = "==1.43.70" },
+    { name = "boto3", specifier = ">=1.43.70,<2" },
+    { name = "botocore", extras = ["crt"], specifier = ">=1.43.70,<2" },
     { name = "openai-agents", specifier = "==0.17.4" },
     { name = "opentelemetry-instrumentation-openai-agents-v2", specifier = "==0.1.0" },
     { name = "pydantic", specifier = "==2.13.4" },

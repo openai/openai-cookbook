@@ -8,8 +8,8 @@ on:
     paths:
       - 'examples/**'
       - '.github/sample-catalog*'
-      - '.github/pyproject.toml'
-      - '.github/uv.lock'
+      - 'ci/pyproject.toml'
+      - 'ci/uv.lock'
       - '.github/scripts/*sample_catalog.py'
       - '.github/scripts/*sample_report.py'
       - '.github/workflows/sample-catalog.yml'
@@ -35,8 +35,8 @@ jobs:
           python-version: '3.14'
           enable-cache: false
           activate-environment: true
-          venv-path: .github/.venv
-      - run: uv sync --project .github --locked --no-build --no-sources --no-install-project
+          venv-path: ci/.venv
+      - run: uv sync --project ci --locked --no-build --no-sources --no-install-project
       - run: python -m unittest discover -s .github/scripts -p test_sample_catalog.py
       - run: python .github/scripts/sample_catalog.py
       - run: python -m unittest discover -s .github/scripts -p test_sample_report.py

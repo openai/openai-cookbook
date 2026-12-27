@@ -246,8 +246,8 @@ Run these commands from `examples/audio/diarization/sample` in a Cookbook checko
 
 ```bash
 uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python -m unittest discover -v
-uv run --no-env-file --project ../../../../.github --locked ruff check --select E4,E7,E9,F,I --target-version py312 .
-uv run --no-env-file --project ../../../../.github --locked ruff format --check .
+uv run --no-env-file --project ../../../../ci --locked ruff check --select E4,E7,E9,F,I --target-version py312 .
+uv run --no-env-file --project ../../../../ci --locked ruff format --check .
 ```
 
 The tests use synthetic transcripts, a bundled AMI recording and scripted responses. They make no API calls.

@@ -14,7 +14,7 @@ run_uv() {
 }
 
 # Use the repository's locked Ruff for examples without their own linter.
-checks_dir="$PWD/.github"
+checks_dir="$PWD/ci"
 run_ruff() {
   uv run --no-env-file --project "$checks_dir" --locked ruff "$@"
 }

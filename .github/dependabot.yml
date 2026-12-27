@@ -23,7 +23,8 @@ updates:
     open-pull-requests-limit: 1
   - package-ecosystem: uv
     directories:
-      - "/.github"
+      # GitHub rejects Dependabot PRs for uv manifests under .github/.
+      - "/ci"
       - "/examples/**/*"
     # Leave both requirements-dev.txt and training-requirements.txt to pip.
     exclude-paths:

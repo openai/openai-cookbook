@@ -61,18 +61,25 @@ class Result:
 async def search_orders(query: Search, lookup: Lookup) -> Result:
     """Look for evidence of any match. Only a guess can be dropped."""
     carrier = query.requested_carrier or query.inferred_carrier
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
     for attempt in range(1, MAX_ATTEMPTS + 1):
+        deadline = loop.time() + TIMEOUT_SECONDS
         try:
-            async with asyncio.timeout(TIMEOUT_SECONDS) as deadline:
+            async with asyncio.timeout_at(deadline) as timeout:
                 raw = await lookup(query.account_id, query.status, carrier)
-            if deadline.expired():  # The adapter swallowed cancellation.
-                return Result("handoff")
         except TimeoutError:
             if attempt < MAX_ATTEMPTS:
                 await asyncio.sleep(0.02 * attempt)
             continue
         except Exception:
             # A permission error or other dependency failure must not broaden the search.
+            return Result("handoff")
+
+        # An adapter can suppress cancellation or block the loop past the deadline.
+        if task is not None and task.cancelling():
+            raise asyncio.CancelledError
+        if timeout.expired() or loop.time() >= deadline:
             return Result("handoff")
 
         try:

@@ -1,19 +1,21 @@
 # Recover from timeouts and empty searches in an Agents SDK tool
 
-“Do I have any delayed orders?” A customer has one, shipped by Ground. Your app guesses Air from their last shipment. The first search times out. The second succeeds and returns an empty list.
+“Do I have any delayed orders?” The customer has one delayed order, shipped by Ground. Your app guesses Air based on their last shipment. The first search times out. The second returns an empty list for Air.
 
-Should the agent tell the customer there are no delayed orders? That depends on who chose Air. If the customer selected it, the empty list answers their question. If the app guessed it, you still need to check other carriers.
+An empty list for Air tells you nothing about Ground. If the app guessed Air, try again without the guess. If the customer specifically asked about Air, keep that filter.
 
-In this [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/tool_recovery/order_search.py), an OpenAI Agents SDK function tool makes that decision. One model turn can trigger up to three backend searches. The application receives a match, a confirmed empty result, or a signal to stop and get help.
+This example uses one OpenAI Agents SDK function tool to decide when to retry, when to report no matches, and when to ask for help. The model calls the tool once. The tool can search up to three times.
 
-## 1. Compare three searches
+## 1. Run the three cases offline
 
-Start in the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook). Use [uv](https://docs.astral.sh/uv/) with Python 3.14. The first run downloads the locked dependencies. The demo uses synthetic orders and a scripted model that issues a real SDK tool call. It runs locally without an API key.
+From the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), run these commands with [uv](https://docs.astral.sh/uv/). On the first run, uv installs the locked dependencies and downloads Python 3.14 if needed. The demo uses the real SDK runner, a scripted model, and synthetic orders. You don't need an API key.
 
 ```bash
 cd examples/agents_sdk/tool_recovery
 uv run --no-env-file --python 3.14 --locked python order_search.py
 ```
+
+Each output line shows one request. The arrows separate backend attempts.
 
 ```text
 Air timed out -> Air empty -> any carrier matched => found ORDER-1001
@@ -21,17 +23,17 @@ Air timed out -> Air empty => no_match
 Air timed out -> Air timed out -> Air empty => handoff
 ```
 
-| Who chose Air? | What happened? | What can the app say? |
+| Result | Why the tool stopped | What the app can tell the customer |
 | --- | --- | --- |
-| The app guessed | A third search without the guess found the Ground order. | “Order ORDER-1001 is delayed.” |
-| The customer selected it | The second search answered the narrower question. | “I found no delayed orders shipped by Air.” |
-| The app guessed | Two timeouts left only one attempt. The empty result still depended on the guess. | “I couldn’t verify that. I’ll need help checking.” |
+| `found` | The app guessed Air. Removing the guess found the Ground order. | “ORDER-1001 is delayed.” |
+| `no_match` | The customer selected Air. The second attempt checked exactly what they asked for. | “I found no delayed orders shipped by Air.” |
+| `handoff` | The app guessed Air. After two timeouts, the last attempt checked only Air. | “I couldn’t verify whether you have any delayed orders.” |
 
-The last two searches both end with an empty list. Only the second row justifies reporting no matches. The `handoff` result tells your application to arrange follow-up. The demo doesn't create a support ticket.
+The last two searches both returned an empty list. Only the customer’s Air filter made that a conclusive answer. A `handoff` tells your application to arrange follow-up. It doesn't transfer the conversation or open a support ticket.
 
-## 2. Separate the customer's choices from the app's guess
+## 2. Keep the customer's choices separate from guesses
 
-Build a fresh, immutable `Search` for each request. In a real app, get the account from the authenticated session and the required filters from the customer's confirmed selections. Here are the two requests in the demo.
+In [order_search.py](order_search.py), the same carrier goes into a different field depending on who chose it.
 
 ```python
 from order_search import Search
@@ -40,45 +42,49 @@ guessed = Search(account_id="ACCOUNT-001", status="delayed", inferred_carrier="A
 requested = Search(account_id="ACCOUNT-001", status="delayed", requested_carrier="Air")
 ```
 
-The [function tool](https://openai.github.io/openai-agents-python/tools/) exposes just `status`. The SDK supplies `Search` through `RunContextWrapper`. If the model requests another status, the tool stops before it calls the backend. An explicit carrier always wins, even when the app guessed the same carrier.
+Build a fresh, immutable `Search` from the authenticated session and the customer's confirmed selections. If both carrier fields are set, `requested_carrier` takes precedence and stays in every attempt.
 
-The tool passes the account, status and carrier to the backend as separate strings. The backend must authorize the read for the authenticated account. Checking the account on the way back can catch a misrouted response, but it can't establish ownership on its own.
+The SDK passes `Search` to the [function tool](https://openai.github.io/openai-agents-python/tools/) through `RunContextWrapper`. The only argument the model supplies is `status`. The tool checks it against the customer's selection before calling the backend.
 
-## 3. Spend one budget on both kinds of retry
+## 3. Decide what to retry
 
-Follow `search_orders` in [order_search.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/tool_recovery/order_search.py). Each pass through the loop spends one attempt.
+Follow the loop in `search_orders`. Timeouts and empty results share the same three attempts.
 
-- **Timeout.** Wait briefly and repeat the same search. A timeout gives you no evidence that a filter was wrong.
-- **Empty list.** Remove an inferred carrier once. If no guess remains, return `no_match`.
-- **Matches.** Check the schema, account, status and active carrier of every record before returning any order IDs. One invalid row rejects the whole batch.
-- **Other failure or exhausted budget.** Return `handoff` without exposing backend errors. Let caller cancellation propagate.
+- **Timeout.** If an attempt remains, pause briefly and retry with the same filters. A timeout tells you nothing about which filters matched.
+- **Empty list.** If the carrier was a guess, remove it and retry if an attempt remains. If the customer chose the carrier or no carrier filter was active, return `no_match`.
+- **One or more orders.** Validate every record against the schema, account, status, and active carrier. Return order IDs only if the entire batch passes.
+- **Failure.** Return `handoff` for invalid data, other backend errors, or an exhausted budget without a verified answer.
 
-Each attempt uses a half-second timeout. Set a timeout in your database or HTTP client too. Python task cancellation needs the backend adapter to cooperate. Count any retries built into that client when you choose your total budget.
+The tool rejects replies that arrive after the half-second deadline for each attempt. A blocking call can still delay the event loop, so set a timeout in the database or HTTP client too. Count any retries that client makes toward your total budget.
 
-A single match answers **whether any order is delayed**. If the customer asks for **all** delayed orders, omit the guessed carrier from the start and read every page. A successful filtered search could still hide other orders.
+Enforce account access at the data source. Checking the returned account can catch a routing error, but it can't prove ownership.
 
-## 4. Return the tool's result to the application
+If the customer asks for **all** delayed orders, skip the carrier guess and read every page. A single match answers only whether **any** order is delayed.
 
-In `check_orders`, the agent requires a tool call and disables parallel calls. The tool also counts invocations so a duplicate call can't restart the retry loop. With `tool_use_behavior="stop_on_first_tool"`, the [SDK runner](https://developers.openai.com/api/docs/guides/agents/running-agents) stops after the tool runs.
+## 4. Verify the result without another model turn
 
-The application reads the original Python `Result` from the SDK's `ToolCallOutputItem`. It requires exactly one invocation and one typed result. A model reply that looks like a successful search can't pass this check.
+In `check_orders`, the agent requires a tool call and disables parallel calls. A second invocation can't restart the search budget. With `tool_use_behavior="stop_on_first_tool"`, the [SDK runner](https://developers.openai.com/api/docs/guides/agents/running-agents) stops after the tool runs.
 
-Run the [offline tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/tool_recovery/test_order_search.py) from the same directory.
+The application reads the Python `Result` from `ToolCallOutputItem`. It requires exactly one invocation and one typed result, so model-generated text can't stand in for a search.
+
+Run the [offline tests](test_order_search.py) from the same directory. They check the three demo results, mixed-account responses, cancellation, and attempts to bypass the tool.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_order_search.py -v
 ```
 
-Try changing `inferred_carrier="Air"` to `requested_carrier="Air"` in the first test. The assertion fails because the tool now stops after the second attempt. Restore the guess to make the test pass again.
+## 5. Try the first case with a live model (optional)
 
-## 5. Optionally try a live model
-
-Set `OPENAI_API_KEY` in your shell. This command makes a paid request to `gpt-6-luna` for the first scenario only. It sends the synthetic question, instructions and tool schema to OpenAI. The search still runs locally. The example disables SDK tracing and sets `store=False`.
+Set `OPENAI_API_KEY` in your shell. The following command makes a paid request to `gpt-6-luna`. It sends the synthetic question, instructions, and tool schema to OpenAI. The order search stays local. The example disables SDK tracing and sets `store=False`.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python order_search.py --live
 ```
 
-Expect the first output line from step 1. The command exits with an error if the tool doesn't verify the expected order.
+Expect only the first output line from step 1. The command exits with an error if the tool doesn't verify the expected order.
 
-Keep this policy specific to reads. If a refund request times out, the refund may already have succeeded. Check its state and use an idempotency key before retrying a write.
+Keep this policy specific to reads. A refund can succeed even if its reply times out. Check its state before retrying and reuse the original idempotency key to avoid a duplicate refund.
+
+## Maintenance
+
+[@saptob-oai-7777](https://github.com/saptob-oai-7777) owns this example. Rerun the offline tests when the SDK changes. When changing the model, also check the live case and confirm it still makes one tool call.

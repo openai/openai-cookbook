@@ -5,6 +5,8 @@ import io
 import os
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from itertools import product
+from pathlib import Path
 from unittest.mock import AsyncMock, call, patch
 
 from agents import ModelResponse, Usage
@@ -58,6 +60,21 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await app.search_orders(QUERY, lookup), app.Result("no_match"))
         self.assertEqual(lookup.await_args_list, [ANY])
 
+    async def test_empty_after_removing_a_guess_is_final(self):
+        query = app.Search(account_id=ACCOUNT, status="delayed", inferred_carrier="Air")
+        lookup = AsyncMock(side_effect=[[], TimeoutError, []])
+        self.assertEqual(await app.search_orders(query, lookup), app.Result("no_match"))
+        self.assertEqual(lookup.await_args_list, [AIR, ANY, ANY])
+
+    async def test_valid_matches_keep_the_guess_and_return_only_ids(self):
+        query = app.Search(
+            account_id=ACCOUNT, status="delayed", inferred_carrier="Ground"
+        )
+        lookup = AsyncMock(return_value=[ROW, dict(ROW, order_id="ORDER-1002")])
+        result = await app.search_orders(query, lookup)
+        self.assertEqual(result, app.Result("found", ("ORDER-1001", "ORDER-1002")))
+        self.assertEqual(lookup.await_args_list, [GROUND])
+
     async def test_retries_share_one_budget(self):
         query = app.Search(account_id=ACCOUNT, status="delayed", inferred_carrier="Air")
         for responses, expected in [
@@ -69,6 +86,61 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
                 lookup = AsyncMock(side_effect=responses)
                 self.assertEqual(await app.search_orders(query, lookup), HANDOFF)
                 self.assertEqual(lookup.await_args_list, expected)
+
+    async def test_only_a_full_search_can_prove_no_match(self):
+        # Check every three-attempt script, including unreachable suffixes.
+        events = ("timeout", "empty", "match", "denied", "invalid", "offline")
+        carriers = (None, "Air", "Ground")
+
+        async def check(query, script):
+            calls = []
+
+            async def lookup(account, status, carrier):
+                calls.append((account, status, carrier))
+                event = script[len(calls) - 1]
+                if event == "timeout":
+                    raise TimeoutError
+                if event == "denied":
+                    raise PermissionError
+                if event == "offline":
+                    raise ConnectionError
+                if event == "invalid":
+                    return [None]
+                if event == "empty":
+                    return []
+                return [dict(ROW, status=status, carrier=carrier or "Ground")]
+
+            result = await app.search_orders(query, lookup)
+            self.assertTrue(1 <= len(calls) <= 3)
+            for account, status, carrier in calls:
+                self.assertEqual((account, status), (ACCOUNT, query.status))
+                if query.requested_carrier:
+                    self.assertEqual(carrier, query.requested_carrier)
+            for prior in script[: len(calls) - 1]:
+                self.assertIn(prior, ("timeout", "empty"))
+            last = script[len(calls) - 1]
+            if last == "match":
+                self.assertEqual(result, FOUND)
+            elif last == "empty" and calls[-1][2] == query.requested_carrier:
+                self.assertEqual(result, app.Result("no_match"))
+            else:
+                self.assertEqual(result, HANDOFF)
+
+        async def skip_delay(seconds):
+            pass
+
+        with patch("asyncio.sleep", skip_delay):
+            for status in ("shipped", "delayed"):
+                for requested, guess in product(carriers, repeat=2):
+                    query = app.Search(
+                        account_id=ACCOUNT,
+                        status=status,
+                        requested_carrier=requested,
+                        inferred_carrier=guess,
+                    )
+                    for script in product(events, repeat=3):
+                        with self.subTest(query=query, script=script):
+                            await check(query, script)
 
     async def test_reject_entire_untrusted_batch(self):
         wrong = [
@@ -126,6 +198,29 @@ class RecoveryTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.object(app, "TIMEOUT_SECONDS", 0.005):
             self.assertEqual(await app.search_orders(QUERY, late), HANDOFF)
+
+    async def test_reply_at_deadline_before_timeout_callback(self):
+        # A zero budget models a deadline that passes without yielding to the loop.
+        lookup = AsyncMock(return_value=[ROW])
+        with patch.object(app, "TIMEOUT_SECONDS", 0):
+            self.assertEqual(await app.search_orders(QUERY, lookup), HANDOFF)
+        lookup.assert_awaited_once()
+
+    async def test_adapter_cannot_turn_caller_cancellation_into_a_match(self):
+        started = asyncio.Event()
+
+        async def suppress_cancel(*args):
+            started.set()
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                return [ROW]
+
+        task = asyncio.create_task(app.search_orders(QUERY, suppress_cancel))
+        await asyncio.wait_for(started.wait(), timeout=1)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
 
     async def test_account_cannot_change_during_backoff(self):
         query = app.Search(account_id=ACCOUNT, status="delayed")
@@ -250,14 +345,9 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
         ):
             await app.main()
             client.assert_not_called()
-        self.assertEqual(
-            output.getvalue().splitlines(),
-            [
-                "Air timed out -> Air empty -> any carrier matched => found ORDER-1001",
-                "Air timed out -> Air empty => no_match",
-                "Air timed out -> Air timed out -> Air empty => handoff",
-            ],
-        )
+        guide = Path(__file__).with_name("README.md").read_text(encoding="utf-8")
+        expected = guide.split("```text\n", 1)[1].split("```", 1)[0]
+        self.assertEqual(output.getvalue(), expected)
 
     async def test_live_runs_just_the_first_case(self):
         with (

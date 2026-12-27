@@ -101,6 +101,10 @@ class DeploymentError(StrEnum):
         "container already uses this name."
     )
     RUN_FAILED = "Docker run failed. Check the deployment logs."
+    RUN_FAILED_WITH_LOG = (
+        "Docker run failed. Check state/deployments/<deployment-id>/run.log "
+        "on the manager host."
+    )
     EXITED = "The deployment exited before readiness. Check the deployment logs."
     TIMED_OUT = "Deployment startup timed out. Check the deployment logs."
 

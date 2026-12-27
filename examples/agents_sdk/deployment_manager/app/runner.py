@@ -7,6 +7,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -379,6 +380,23 @@ def start_local_process(
     )
 
 
+def _save_run_log(run_dir: Path, run: subprocess.CompletedProcess[str]) -> bool:
+    # Only save captured output. The command arguments can contain credentials.
+    output = (run.stdout or "") + (run.stderr or "")
+    if not output:
+        return False
+    try:
+        # Replace any old file or symlink without writing through it.
+        with tempfile.TemporaryDirectory(dir=run_dir) as staging:
+            log = Path(staging) / "run.log"
+            log.write_text(output, encoding="utf-8")
+            log.chmod(0o600)
+            log.replace(run_dir / "run.log")
+    except OSError:
+        return False  # A diagnostic write must never skip container cleanup.
+    return True
+
+
 def start_local_docker(
     state_root: Path,
     project: Project,
@@ -496,9 +514,15 @@ def start_local_docker(
     except (OSError, UnicodeDecodeError):
         _fail_startup(deployment, "docker run failed. Check the Docker CLI.")
     if run.returncode or not re.fullmatch(r"[0-9a-f]{64}", run.stdout.strip()):
+        summary = (
+            DeploymentError.RUN_FAILED_WITH_LOG
+            if _save_run_log(run_dir, run)
+            else DeploymentError.RUN_FAILED
+        )
         _fail_startup(
             deployment,
             "docker run failed. Check the container name, port mapping and Docker daemon.",
+            summary=summary,
         )
 
     deployment.container_id = run.stdout.strip()

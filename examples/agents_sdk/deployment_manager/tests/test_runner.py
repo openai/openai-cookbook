@@ -243,6 +243,43 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.dep.container_id, CID)
         self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
 
+    @unittest.skipUnless(os.name == "posix", "requires POSIX file permissions")
+    def test_run_log_replaces_a_symlink_without_writing_to_its_target(self):
+        public = self.root / runner.DEPLOYMENT_LOG
+        public.write_text("app log")
+        private = self.root / "run.log"
+        private.symlink_to(public)
+        self.assertTrue(runner._save_run_log(self.root, completed("detail", 125)))
+        self.assertEqual(public.read_text(), "app log")
+        self.assertEqual(private.read_text(), "detail")
+        self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+
+    def test_run_log_write_failure_still_cleans_up_the_container(self):
+        self.dep.target = "local-docker"
+        (runner._run_dir(self.root, self.dep) / "run.log").mkdir()
+        failure = subprocess.CompletedProcess(["docker"], 125, "", "private error")
+        with (
+            patch.object(
+                runner,
+                "_docker_output",
+                side_effect=[
+                    completed(),
+                    completed(),
+                    failure,
+                    completed(CID),
+                    completed(CID),
+                    completed(),
+                ],
+            ) as docker,
+            self.assertRaises(runner.StartupError) as error,
+        ):
+            runner.start_local_docker(self.root, self.project, self.dep)
+        self.assertEqual(error.exception.summary, DeploymentError.RUN_FAILED)
+        self.assertNotIn(
+            "private error", runner.read_deployment_log(self.root, self.dep)
+        )
+        self.assertEqual(docker.call_args, call(["rm", "-f", "--", CID], timeout=20))
+
     def test_run_timeout_recovers_by_label_and_never_exposes_command(self):
         self.dep.target = "local-docker"
         with (

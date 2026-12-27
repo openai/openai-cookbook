@@ -229,10 +229,16 @@ class RequestValidationTests(unittest.TestCase):
         deployment = self.create_docker_deployment()
         url = f"/api/deployments/{deployment['id']}"
         ok = subprocess.CompletedProcess([], 0, "", "")
-        failure = subprocess.CompletedProcess([], 1, "", "private diagnostic")
+        failure = subprocess.CompletedProcess([], 1, "", "PRIVATE_BUILD")
+        run_failure = subprocess.CompletedProcess(
+            ["docker", "run", "-e", "TOKEN=PRIVATE_ARGUMENT"],
+            125,
+            "PRIVATE_OUTPUT\n",
+            "invalid mount: PRIVATE_PATH",
+        )
         for results, summary in (
             ([failure], DeploymentError.BUILD_FAILED),
-            ([ok, ok, failure, ok], DeploymentError.RUN_FAILED),
+            ([ok, ok, run_failure, ok], DeploymentError.RUN_FAILED_WITH_LOG),
             ([failure], DeploymentError.BUILD_FAILED),
         ):
             with (
@@ -242,13 +248,14 @@ class RequestValidationTests(unittest.TestCase):
             ):
                 response = self.client.post(url + "/start")
                 self.assertEqual(response.json["deployment"]["error"], summary)
-                self.assertNotIn("private diagnostic", self.store.path.read_text())
-                self.assertNotIn(
-                    "private diagnostic", self.client.get(url + "/logs").text
-                )
+                self.assertNotIn("PRIVATE_", response.text)
+                self.assertNotIn("PRIVATE_", self.store.path.read_text())
+                self.assertNotIn("PRIVATE_", self.client.get(url + "/logs").text)
         run_dir = self.root / "deployments" / deployment["id"]
-        self.assertEqual((run_dir / "build.log").read_text(), "private diagnostic")
-        self.assertNotIn("private diagnostic", (run_dir / DEPLOYMENT_LOG).read_text())
+        self.assertEqual((run_dir / "build.log").read_text(), failure.stderr)
+        run_log = run_dir / "run.log"
+        self.assertEqual(run_log.read_text(), run_failure.stdout + run_failure.stderr)
+        self.assertNotIn("PRIVATE_", (run_dir / DEPLOYMENT_LOG).read_text())
 
     def test_frontend_cannot_serve_manager_logs_or_state(self):
         dist = self.root / "dist"

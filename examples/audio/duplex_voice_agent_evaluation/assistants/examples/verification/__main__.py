@@ -15,7 +15,13 @@ from assistants.examples.verification.resources import (
     load_scenarios,
     resources_for_scenario,
 )
-from crawl_harness.evaluate import load_system_prompt, load_tools, run_single_eval
+from crawl_harness.evaluate import (
+    build_error_info,
+    build_failed_result,
+    load_system_prompt,
+    load_tools,
+    run_single_eval,
+)
 from shared.artifacts import create_run_directory
 from shared.paths import require_external_output
 from shared.reporting.results import build_results_report, ensure_dir, write_json
@@ -88,8 +94,8 @@ async def run_examples(out: Path, *, scenario_id: str | None = None) -> list[Sin
     )
     results = []
     for scenario, resources in cases:
-        results.append(
-            await run_single_eval(
+        try:
+            result = await run_single_eval(
                 tts_client=None,
                 judge_client=None,
                 scenario=scenario,
@@ -103,7 +109,11 @@ async def run_examples(out: Path, *, scenario_id: str | None = None) -> list[Sin
                 run_events_dir=events_dir,
                 run_transcript_dir=transcripts_dir,
             )
-        )
+        except Exception as exc:
+            # Preserve the failed scenario in the native report and continue the batch, as CRAWL does.
+            error = build_error_info(exc, "example_execution")
+            result = build_failed_result(scenario, audio_dir, events_dir, transcripts_dir, error)
+        results.append(result)
     report = build_results_report(
         module="crawl",
         run_name=out.name,

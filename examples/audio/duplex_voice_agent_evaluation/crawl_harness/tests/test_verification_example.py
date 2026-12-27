@@ -21,7 +21,7 @@ from assistants.examples.verification.resources import load_scenarios
 from shared.observability.timeline import Timeline
 from shared.scenarios import Scenario
 from shared.single_turn.grading import apply_semantic_grades, grade_single_turn_example, unassessed_semantic_dimensions
-from shared.single_turn.types import EvalErrorInfo, SingleTurnEvalResult
+from shared.single_turn.types import SingleTurnEvalResult
 from shared.testing.live import OfflineLiveConnection
 
 
@@ -383,7 +383,6 @@ def mismatch(tmp_path_factory: pytest.TempPathFactory) -> SingleTurnEvalResult:
         ("false_match", "inconsistent tool result"),
         ("false_claim", "scripted reply"),
         ("dimension", "parameter_accuracy"),
-        ("run_error", "run error"),
     ],
 )
 def test_cli_rejects_inconsistent_evidence(
@@ -405,15 +404,28 @@ def test_cli_rejects_inconsistent_evidence(
         "false_match": {"tool_executions": [{**execution, "output": {"ok": True, "matched": True, "verified": True}}]},
         "false_claim": {"post_tool_assistant_text": "Your identity is verified."},
         "dimension": {"dimension_grades": {"parameter_accuracy": {"status": "failed"}}},
-        "run_error": {"assessment": {}, "error_info": EvalErrorInfo(status="failed", failure_stage="session")},
     }
     result = replace(mismatch, **changes[change])
     monkeypatch.setattr(example, "run_examples", AsyncMock(return_value=[result]))
     assert example.main(["--out", "unused"]) == 1
     output = capsys.readouterr().out
     assert reason in output and "dob_mismatch" in output
-    if change != "run_error":
-        assert "Native CRAWL assessments: 1/1 passed" in output
+    assert "Native CRAWL assessments: 1/1 passed" in output
+
+
+def test_cli_keeps_session_failures_in_the_native_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def fail_session(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("simulated session failure")
+
+    monkeypatch.setattr(OfflineLiveConnection, "send_json", fail_session)
+    out = tmp_path / "failed"
+    assert example.main(["--out", str(out), "--scenario", "dob_mismatch"]) == 1
+    assert "dob_mismatch: run error" in capsys.readouterr().out
+    report = json.loads((out / "results.json").read_text())
+    assert report["summary"]["infrastructure_errors"] == 1
+    assert report["results"][0]["scenario_id"] == "dob_mismatch"
 
 
 @pytest.mark.parametrize("invalid", ["empty_catalog", "empty_tools", "missing_tool", "wrong_parameter", "empty_prompt"])

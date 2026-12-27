@@ -1,4 +1,4 @@
-"""Owner-only artifact creation without changing the process-wide umask."""
+"""Create artifacts with owner-only POSIX modes without changing the process-wide umask."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def private_directory(path: Path, *, exist_ok: bool = True) -> Path:
 
 
 def private_open(path: Path, mode: str = "w", *, encoding: str | None = "utf-8") -> Any:
-    """Open a regular, singly linked output with owner-only permissions before writing."""
+    """Open a regular, singly linked output and restrict POSIX permissions before writing."""
     if mode not in {"w", "a", "x", "wb", "ab", "xb"}:
         raise ValueError("private_open supports only artifact write/append/create modes")
     private_directory(path.parent)
@@ -31,7 +31,9 @@ def private_open(path: Path, mode: str = "w", *, encoding: str | None = "utf-8")
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError("Artifact output must be a regular, singly linked file")
-        os.fchmod(fd, 0o600)
+        # Windows uses ACLs for access control and Python 3.12 has no os.fchmod there.
+        if os.name == "posix":
+            os.fchmod(fd, 0o600)
         if mode.startswith("w"):
             os.ftruncate(fd, 0)
         stream = os.fdopen(fd, mode, encoding=None if "b" in mode else encoding)

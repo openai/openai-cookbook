@@ -12,7 +12,7 @@ import sys
 
 from voice.config import api_key
 from voice.audio import MicrophoneAudio, WavAudio
-from .live import prepare_interview, run_interview
+from .live import prepare_interview, require_aiohttp, run_interview
 from .store import ATS, InvalidInterview
 
 
@@ -53,6 +53,15 @@ async def main():
     if not math.isfinite(args.duration) or args.duration <= 0:
         parser.error("Choose a positive duration")
     key = api_key()
+    # Opening a saved interview can create tables, so check the transport first.
+    try:
+        require_aiohttp()
+    except ModuleNotFoundError as exc:
+        if exc.name != "aiohttp":
+            raise
+        parser.error(
+            "Live interviews require aiohttp. Run 'uv sync --locked' in the example directory."
+        )
     source = MicrophoneAudio() if args.mic else WavAudio(args.input_wav)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

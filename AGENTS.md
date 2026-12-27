@@ -12,6 +12,12 @@ Follow the [contributor guide](CONTRIBUTING.md#prepare-and-validate-your-change)
 - Run [repository checks](CONTRIBUTING.md#check-the-repository) from the root with `uv run --project ci --locked`. Use the Ruff version in `ci/uv.lock` for examples without their own linter. Keep the flags in example READMEs consistent with [CI](.github/scripts/test_examples.sh). Avoid repeating tool version pins in prose.
 - For notebooks, use the documented kernel and target it with `uv pip install --python` and `sys.executable`. Validate changed notebooks from the root with `uv run --project ci --locked python .github/scripts/check_notebooks.py`.
 
+### Python examples with browser frontends
+
+- For a Python sample that serves a web UI, prefer FastAPI and a sibling `frontend/` project with Vite, strict TypeScript, and ES modules. Keep the frontend package manifest, lockfile, and tests there. Use Vite's development proxy for local API requests.
+- Serve the production build with [FastAPI's `app.frontend()`](https://fastapi.tiangolo.com/tutorial/frontend/). Mount only built frontend files. Keep credentials, private data, and run artifacts outside the static directory.
+- Keep generated JavaScript and build directories out of Git. Document the build, type-check the frontend in CI, and package the built assets when distributing Python wheels. Preserve standalone exports where supported and test them without a server or network.
+
 ## Coding Style & Naming Conventions
 
 Write Python to PEP 8 with four-space indentation, descriptive variable names, and concise docstrings that explain API usage choices. Pair each Markdown walkthrough with its runnable example, as in [the Workspace Agent trigger](examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md). Prefer numbered steps for multi-part workflows. Store secrets in environment variables such as `OPENAI_API_KEY`; never hard-code keys inside notebooks.

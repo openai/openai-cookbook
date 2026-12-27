@@ -1,61 +1,84 @@
-(function () {
-  "use strict";
+import type { Activity, Interval, Marker, ResponseEvent, Role, Scenario, Speech, Turn, ViewerData } from "./types.ts";
 
-  var data = JSON.parse(document.getElementById("viewer-data").textContent);
-  var audio = document.getElementById("conversation-audio");
-  var elements = {
-    heading: document.getElementById("scenario-heading"),
-    scenarioId: document.getElementById("scenario-id"),
-    scenarioSelect: document.getElementById("scenario-select"),
-    scenarioStatus: document.getElementById("scenario-status"),
-    runState: document.getElementById("run-state"),
-    play: document.getElementById("play-button"),
-    speed: document.getElementById("speed-button"),
-    currentTime: document.getElementById("current-time"),
-    duration: document.getElementById("duration"),
-    timeline: document.getElementById("timeline-stage"),
-    ruler: document.getElementById("time-ruler"),
-    caller: document.getElementById("caller-track"),
-    assistant: document.getElementById("assistant-track"),
-    events: document.getElementById("events-track"),
-    playhead: document.getElementById("playhead"),
-    caption: document.getElementById("timeline-caption"),
-    tickCaption: document.getElementById("tick-caption"),
-    transcript: document.getElementById("transcript-list"),
-    turns: document.getElementById("turn-count"),
-    interactionMode: document.getElementById("interaction-mode"),
-    interactionExplanation: document.getElementById("interaction-explanation"),
-    metrics: document.getElementById("metric-list"),
-    tools: document.getElementById("tool-list"),
-    outcome: document.getElementById("outcome-message")
+type ActivityRow = { timeMs: number; rank: number; element: HTMLLIElement };
+
+interface ViewerState {
+  scenario: Scenario;
+  timeMs: number;
+  speedIndex: number;
+  frame: number;
+  selectedResponse: number | null;
+  selectedBackend: string | null;
+}
+
+function element<K extends keyof HTMLElementTagNameMap>(id: string, tag: K): HTMLElementTagNameMap[K] {
+  const node = document.getElementById(id);
+  if (node?.tagName !== tag.toUpperCase()) throw new Error("Missing viewer " + tag + "#" + id);
+  return node as HTMLElementTagNameMap[K];
+}
+
+function renderViewer(data: ViewerData) {
+  const audio = element("conversation-audio", "audio");
+  const elements = {
+    heading: element("scenario-heading", "h1"),
+    scenarioId: element("scenario-id", "p"),
+    scenarioSelect: element("scenario-select", "select"),
+    scenarioStatus: element("scenario-status", "span"),
+    runState: element("run-state", "span"),
+    play: element("play-button", "button"),
+    speed: element("speed-button", "button"),
+    currentTime: element("current-time", "span"),
+    duration: element("duration", "span"),
+    timeline: element("timeline-stage", "div"),
+    ruler: element("time-ruler", "div"),
+    caller: element("caller-track", "div"),
+    assistant: element("assistant-track", "div"),
+    events: element("events-track", "div"),
+    playhead: element("playhead", "div"),
+    caption: element("timeline-caption", "span"),
+    tickCaption: element("tick-caption", "span"),
+    transcript: element("transcript-list", "ol"),
+    turns: element("turn-count", "span"),
+    interactionMode: element("interaction-mode", "span"),
+    interactionExplanation: element("interaction-explanation", "p"),
+    metrics: element("metric-list", "div"),
+    tools: element("tool-list", "div"),
+    outcome: element("outcome-message", "p")
   };
-  var speeds = [1, 1.25, 1.5, 2, 0.75];
-  var state = { scenario: data.scenarios[0], timeMs: 0, speedIndex: 0, frame: 0, selectedResponse: null, selectedBackend: null };
+  const speeds = [1, 1.25, 1.5, 2, 0.75];
+  const state: ViewerState = {
+    scenario: data.scenarios[0],
+    timeMs: 0,
+    speedIndex: 0,
+    frame: 0,
+    selectedResponse: null,
+    selectedBackend: null
+  };
 
-  function create(tag, className, text) {
-    var element = document.createElement(tag);
+  function create<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+    const element = document.createElement(tag);
     if (className) element.className = className;
     if (text !== undefined) element.textContent = text;
     return element;
   }
 
-  function formatClock(milliseconds) {
-    var total = Math.max(0, milliseconds || 0) / 1000;
-    var minutes = Math.floor(total / 60);
-    var seconds = Math.floor(total % 60);
+  function formatClock(milliseconds: number) {
+    const total = Math.max(0, milliseconds || 0) / 1000;
+    const minutes = Math.floor(total / 60);
+    const seconds = Math.floor(total % 60);
     return String(minutes) + ":" + String(seconds).padStart(2, "0");
   }
 
-  function formatPrecise(milliseconds) {
+  function formatPrecise(milliseconds: number) {
     return (Math.max(0, milliseconds || 0) / 1000).toFixed(1) + "s";
   }
 
-  function formatLatency(milliseconds) {
+  function formatLatency(milliseconds: number) {
     return (Math.max(0, milliseconds || 0) / 1000).toFixed(2) + " s";
   }
 
   function responseEvents() {
-    return state.scenario.interactionEvents.filter(function (event) {
+    return state.scenario.interactionEvents.filter(function (event): event is ResponseEvent {
       return event.type === "response" && event.caller_end_ms != null && event.assistant_start_ms != null;
     });
   }
@@ -64,11 +87,11 @@
     return Math.max(1, state.scenario.waveform.durationMs);
   }
 
-  function percent(milliseconds) {
+  function percent(milliseconds: number) {
     return Math.max(0, Math.min(100, (milliseconds / durationMs()) * 100));
   }
 
-  function setPlaying(playing) {
+  function setPlaying(playing: boolean) {
     elements.play.classList.toggle("is-playing", playing);
     elements.play.setAttribute("aria-label", playing ? "Pause conversation" : "Play conversation");
     elements.runState.textContent = playing ? "PLAYING" : state.scenario.status.toUpperCase();
@@ -87,15 +110,15 @@
   }
 
   function updatePlayhead() {
-    var canvas = elements.caller.getBoundingClientRect();
-    var stage = elements.timeline.getBoundingClientRect();
-    var left = canvas.left - stage.left + canvas.width * Math.min(1, state.timeMs / durationMs());
+    const canvas = elements.caller.getBoundingClientRect();
+    const stage = elements.timeline.getBoundingClientRect();
+    const left = canvas.left - stage.left + canvas.width * Math.min(1, state.timeMs / durationMs());
     elements.playhead.style.left = left + "px";
     elements.currentTime.textContent = formatClock(state.timeMs);
   }
 
-  function makeRegion(item, role) {
-    var region = create("div", "speech-region " + role);
+  function makeRegion(item: Speech, role: Role) {
+    const region = create("div", "speech-region " + role);
     region.style.left = percent(item.startMs) + "%";
     region.style.width = Math.max(0.18, percent(item.endMs) - percent(item.startMs)) + "%";
     region.title = item.text || (role === "caller" ? "Caller speech" : "Agent speech");
@@ -103,28 +126,28 @@
     return region;
   }
 
-  function makeOverlap(item) {
-    var region = create("div", "overlap-region");
+  function makeOverlap(item: Interval) {
+    const region = create("div", "overlap-region");
     region.style.left = percent(item.startMs) + "%";
     region.style.width = Math.max(0.16, percent(item.endMs) - percent(item.startMs)) + "%";
     region.title = "Overlapping speech · " + formatPrecise(item.endMs - item.startMs);
     return region;
   }
 
-  function drawWaveform(container, role) {
-    var samples = state.scenario.waveform[role] || [];
-    var maximum = Math.max.apply(null, samples.concat([0.035]));
-    var namespace = "http://www.w3.org/2000/svg";
-    var svg = document.createElementNS(namespace, "svg");
+  function drawWaveform(container: HTMLElement, role: Role) {
+    const samples = state.scenario.waveform[role] || [];
+    const maximum = Math.max.apply(null, samples.concat([0.035]));
+    const namespace = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(namespace, "svg");
     svg.setAttribute("class", "waveform " + role);
     svg.setAttribute("viewBox", "0 0 1000 100");
     svg.setAttribute("preserveAspectRatio", "none");
     svg.setAttribute("aria-hidden", "true");
 
     samples.forEach(function (sample, index) {
-      var height = sample ? Math.max(4, (sample / maximum) * 67) : 1;
-      var x = ((index + 0.5) / samples.length) * 1000;
-      var line = document.createElementNS(namespace, "line");
+      const height = sample ? Math.max(4, (sample / maximum) * 67) : 1;
+      const x = ((index + 0.5) / samples.length) * 1000;
+      const line = document.createElementNS(namespace, "line");
       line.setAttribute("x1", x.toFixed(2));
       line.setAttribute("x2", x.toFixed(2));
       line.setAttribute("y1", ((100 - height) / 2).toFixed(2));
@@ -137,7 +160,7 @@
     container.appendChild(svg);
   }
 
-  function renderTrack(container, role) {
+  function renderTrack(container: HTMLElement, role: Role) {
     container.replaceChildren();
     state.scenario.tracks[role].forEach(function (item) {
       container.appendChild(makeRegion(item, role));
@@ -148,10 +171,10 @@
     });
   }
 
-  function addEventMarker(item, label, className) {
-    var kind = item.kind;
-    var index = kind === "delegation" ? item.delegationIndex : item.toolIndex;
-    var marker = create("button", "event-marker " + (className || ""));
+  function addEventMarker(item: Marker, label: string, className: string) {
+    const kind = item.kind;
+    const index = kind === "delegation" ? item.delegationIndex : item.toolIndex;
+    const marker = create("button", "event-marker " + (className || ""));
     marker.type = "button";
     marker.dataset.activityId = activityId(kind, index);
     marker.classList.toggle("is-selected", marker.dataset.activityId === state.selectedBackend);
@@ -169,38 +192,38 @@
   }
 
   function layoutEventMarkers() {
-    var track = elements.events.getBoundingClientRect();
-    var occupied = [];
-    var highestLane = 0;
-    var markers = Array.from(elements.events.querySelectorAll(".event-marker"));
+    const track = elements.events.getBoundingClientRect();
+    const occupied: number[] = [];
+    let highestLane = 0;
+    const markers = Array.from(elements.events.querySelectorAll<HTMLElement>(".event-marker"));
     markers.sort(function (left, right) {
       return Number(left.dataset.timeMs) - Number(right.dataset.timeMs);
     });
     markers.forEach(function (marker) {
-      var center = (Number(marker.dataset.timeMs) / durationMs()) * track.width;
-      var width = marker.getBoundingClientRect().width;
-      var left = center - 3.5 - 7;
-      var right = center - 3.5 + width + 7;
-      var lane = 0;
+      const center = (Number(marker.dataset.timeMs) / durationMs()) * track.width;
+      const width = marker.getBoundingClientRect().width;
+      const left = center - 3.5 - 7;
+      const right = center - 3.5 + width + 7;
+      let lane = 0;
       while (occupied[lane] !== undefined && occupied[lane] > left) lane += 1;
       occupied[lane] = right;
       marker.dataset.lane = String(lane);
       marker.style.top = String(33 + lane * 20) + "px";
       highestLane = Math.max(highestLane, lane);
     });
-    var minimum = window.matchMedia("(max-width: 720px)").matches ? 48 : 55;
-    elements.events.parentElement.style.minHeight = String(Math.max(minimum, 38 + (highestLane + 1) * 20)) + "px";
+    const minimum = window.matchMedia("(max-width: 720px)").matches ? 48 : 55;
+    elements.events.parentElement!.style.minHeight = String(Math.max(minimum, 38 + (highestLane + 1) * 20)) + "px";
   }
 
   function layoutLatencyLabels() {
-    var track = elements.events.getBoundingClientRect();
-    elements.events.querySelectorAll(".latency-span").forEach(function (span) {
-      var label = span.querySelectorAll(".latency-span-label")[0];
+    const track = elements.events.getBoundingClientRect();
+    elements.events.querySelectorAll<HTMLElement>(".latency-span").forEach(function (span) {
+      const label = span.querySelectorAll<HTMLElement>(".latency-span-label")[0];
       if (!label) return;
-      var width = label.getBoundingClientRect().width;
-      var start = Number.parseFloat(span.style.left) / 100 * track.width;
-      var end = start + Number.parseFloat(span.style.width) / 100 * track.width;
-      var center = Math.max(width / 2 + 3, Math.min(track.width - width / 2 - 3, (start + end) / 2));
+      const width = label.getBoundingClientRect().width;
+      const start = Number.parseFloat(span.style.left) / 100 * track.width;
+      const end = start + Number.parseFloat(span.style.width) / 100 * track.width;
+      const center = Math.max(width / 2 + 3, Math.min(track.width - width / 2 - 3, (start + end) / 2));
       label.style.left = String(center - start) + "px";
     });
   }
@@ -208,10 +231,10 @@
   function renderEvents() {
     elements.events.replaceChildren();
     responseEvents().forEach(function (event, index) {
-      var latency = event.latency_ms == null
+      const latency = event.latency_ms == null
         ? event.assistant_start_ms - event.caller_end_ms
         : event.latency_ms;
-      var span = create("button", "latency-span");
+      const span = create("button", "latency-span");
       span.type = "button";
       span.style.left = percent(event.caller_end_ms) + "%";
       span.style.width = Math.max(0.16, percent(event.assistant_start_ms) - percent(event.caller_end_ms)) + "%";
@@ -226,7 +249,7 @@
       elements.events.appendChild(span);
     });
     state.scenario.eventAnnotations.forEach(function (event) {
-      var style = event.kind === "delegation"
+      const style = event.kind === "delegation"
         ? "is-delegation"
         : event.status === "completed" ? "is-completed" : "is-called";
       addEventMarker(event, event.label, style);
@@ -236,24 +259,24 @@
   }
 
   function renderRuler() {
-    var count = Math.min(7, Math.max(4, Math.ceil(durationMs() / 7000)));
+    const count = Math.min(7, Math.max(4, Math.ceil(durationMs() / 7000)));
     elements.ruler.replaceChildren();
-    for (var index = 0; index <= count; index += 1) {
-      var mark = create("span", "ruler-mark", formatClock((index / count) * durationMs()));
+    for (let index = 0; index <= count; index += 1) {
+      const mark = create("span", "ruler-mark", formatClock((index / count) * durationMs()));
       mark.style.left = ((index / count) * 100).toFixed(2) + "%";
       elements.ruler.appendChild(mark);
     }
   }
 
-  function transcriptRow(turn, responseIndex) {
-    var item = create("div", "transcript-row");
-    var time = create("span", "transcript-time", formatClock(turn.startMs));
-    var copy = create("div", "transcript-copy");
-    var role = create("div", "transcript-role " + turn.role, turn.role === "caller" ? "CALLER" : "AGENT");
+  function transcriptRow(turn: Turn, responseIndex: number | null) {
+    const item = create("div", "transcript-row");
+    const time = create("span", "transcript-time", formatClock(turn.startMs));
+    const copy = create("div", "transcript-copy");
+    const role = create("div", "transcript-role " + turn.role, turn.role === "caller" ? "CALLER" : "AGENT");
     if (turn.action && turn.action !== "OPENING" && turn.action !== "SPEAK") {
       role.appendChild(create("span", "turn-action", turn.action.toLowerCase()));
     }
-    if (responseIndex != null) {
+    if (responseIndex != null && turn.responseLatencyMs != null) {
       role.appendChild(create("span", "turn-response-latency", formatLatency(turn.responseLatencyMs) + " response"));
       item.dataset.responseIndex = String(responseIndex);
     }
@@ -282,77 +305,80 @@
     return item;
   }
 
-  function activityId(kind, index) {
+  function activityId(kind: Activity["kind"], index: number) {
     return "activity-" + kind + "-" + String(index);
   }
 
-  function selectBackend(kind, index, reveal) {
-    var activity = kind === "delegation"
+  function selectBackend(kind: Activity["kind"], index: number, reveal: boolean) {
+    const activity = kind === "delegation"
       ? (state.scenario.delegations || [])[index]
       : (state.scenario.toolCalls || [])[index];
     if (!activity) return;
     state.selectedBackend = activityId(kind, index);
     [elements.transcript, elements.events].forEach(function (container) {
-      container.querySelectorAll("[data-activity-id]").forEach(function (item) {
+      container.querySelectorAll<HTMLElement>("[data-activity-id]").forEach(function (item) {
         item.classList.toggle("is-selected", item.dataset.activityId === state.selectedBackend);
       });
     });
-    var row = document.getElementById(state.selectedBackend);
+    const row = document.getElementById(state.selectedBackend);
     if (reveal && row) {
-      var details = row.querySelector("details");
+      const details = row.querySelector("details")!;
       details.open = true;
       row.scrollIntoView({ block: "center", behavior: "auto" });
-      details.querySelector("summary").focus({ preventScroll: true });
+      details.querySelector("summary")!.focus({ preventScroll: true });
     }
     if (typeof activity.timeMs === "number") seek(activity.timeMs);
   }
 
-  function backendRow(kind, activity, index) {
-    var item = create("li", "backend-row " + kind);
+  function backendRow(activity: Activity, index: number) {
+    const { kind } = activity;
+    const item = create("li", "backend-row " + kind);
     item.id = activityId(kind, index);
     item.dataset.activityId = item.id;
-    var time = create("button", "transcript-time backend-seek",
+    const time = create("button", "transcript-time backend-seek",
       typeof activity.timeMs === "number" ? formatClock(activity.timeMs) : "—");
     time.type = "button";
     time.disabled = typeof activity.timeMs !== "number";
     time.setAttribute("aria-label", "Seek to " + (kind === "delegation" ? "delegation " + String(index + 1) : activity.name));
     time.addEventListener("click", function () { selectBackend(kind, index, false); });
     item.appendChild(time);
-    var details = create("details", "backend-details");
-    var summary = create("summary", "backend-summary");
+    const details = create("details", "backend-details");
+    const summary = create("summary", "backend-summary");
     summary.appendChild(create("span", "backend-symbol", kind === "delegation" ? "◇" : "↳"));
     summary.appendChild(create("span", "backend-name", kind === "delegation"
       ? "Delegation " + String(index + 1) + " · " + activity.target : activity.name));
     summary.appendChild(create("span", "backend-status", activity.status));
     details.appendChild(summary);
-    var content = create("div", "backend-content");
+    const content = create("div", "backend-content");
     if (kind === "delegation") {
       if (activity.responseCount != null) {
         content.appendChild(create("p", "backend-meta", String(activity.responseCount) + " backend response" +
           (activity.responseCount === 1 ? "" : "s")));
       }
-      var responses = activity.responses || [];
+      const responses = activity.responses || [];
       (responses.length ? responses : ["No final response text recorded."]).forEach(function (text) {
         content.appendChild(create("p", "backend-response", text));
       });
-      var tools = activity.tools || [];
+      const tools = activity.tools || [];
       if (!tools.length) {
         content.appendChild(create("p", "backend-meta", activity.toolCount == null
           ? "Tool association unavailable" : "No application tool calls recorded"));
       }
       tools.forEach(function (tool) {
-        if (typeof tool.toolIndex === "number") {
-          var link = create("button", "backend-link", tool.name + " · " + tool.status);
+        const { toolIndex } = tool;
+        if (typeof toolIndex === "number") {
+          const link = create("button", "backend-link", tool.name + " · " + tool.status);
           link.type = "button";
-          link.addEventListener("click", function () { selectBackend("tool", tool.toolIndex, true); });
+          link.addEventListener("click", function () { selectBackend("tool", toolIndex, true); });
           content.appendChild(link);
         } else content.appendChild(create("p", "backend-meta", tool.name + " · " + tool.status));
       });
     } else {
-      if (typeof activity.delegationIndex === "number") {
-        var owner = create("button", "backend-link", "Delegation " + String(activity.delegationIndex + 1));
+      const { delegationIndex } = activity;
+      if (typeof delegationIndex === "number") {
+        const owner = create("button", "backend-link", "Delegation " + String(delegationIndex + 1));
         owner.type = "button";
-        owner.addEventListener("click", function () { selectBackend("delegation", activity.delegationIndex, true); });
+        owner.addEventListener("click", function () { selectBackend("delegation", delegationIndex, true); });
         content.appendChild(owner);
       }
       content.appendChild(create("p", "backend-meta", "Arguments"));
@@ -364,17 +390,17 @@
     return item;
   }
 
-  function activityTurnIndex(timeMs) {
-    if (!Number.isFinite(timeMs)) return null;
-    var turns = state.scenario.turns;
-    var active = null;
-    var next = null;
-    turns.forEach(function (turn, index) {
-      if (turn.role !== "assistant") return;
+  function activityTurnIndex(timeMs: number | null): number | null {
+    if (timeMs === null || !Number.isFinite(timeMs)) return null;
+    const turns = state.scenario.turns;
+    let active: number | null = null;
+    let next: number | null = null;
+    for (const [index, turn] of turns.entries()) {
+      if (turn.role !== "assistant") continue;
       if (turn.startMs <= timeMs && timeMs < turn.endMs &&
           (active === null || turn.startMs > turns[active].startMs)) active = index;
       if (turn.startMs >= timeMs && (next === null || turn.startMs < turns[next].startMs)) next = index;
-    });
+    }
     if (active !== null) return active;
     // A new caller turn between the event and the next response makes the
     // association ambiguous. Keep that activity visible but unassigned.
@@ -384,9 +410,9 @@
     return next;
   }
 
-  function appendActivityList(container, activities) {
+  function appendActivityList(container: HTMLElement, activities: ActivityRow[]) {
     if (!activities.length) return;
-    var list = create("ol", "turn-activity");
+    const list = create("ol", "turn-activity");
     list.setAttribute("aria-label", "Backend activity; actual event times");
     activities.sort(function (a, b) { return a.timeMs - b.timeMs || a.rank - b.rank; });
     activities.forEach(function (row) { list.appendChild(row.element); });
@@ -395,41 +421,44 @@
 
   function renderTranscript() {
     elements.transcript.replaceChildren();
-    var responseIndex = 0;
-    var rows = state.scenario.turns.map(function (turn, index) {
-      var measuredResponse = turn.role === "assistant" && typeof turn.responseLatencyMs === "number";
-      var group = create("li", "conversation-turn");
+    let responseIndex = 0;
+    const rows = state.scenario.turns.map(function (turn, index) {
+      const measuredResponse = turn.role === "assistant" && typeof turn.responseLatencyMs === "number";
+      const group = create("li", "conversation-turn");
       group.dataset.turnIndex = String(index);
       group.appendChild(transcriptRow(turn, measuredResponse ? responseIndex : null));
       if (measuredResponse) responseIndex += 1;
-      return { timeMs: turn.startMs, element: group, activities: [] };
+      const activities: ActivityRow[] = [];
+      return { timeMs: turn.startMs, element: group, activities };
     });
-    var delegationOwners = (state.scenario.delegations || []).map(function (activity) {
-      return activityTurnIndex(activity.timeMs);
-    });
-    var unassigned = [];
-    ["delegation", "tool"].forEach(function (kind, rank) {
-      var activities = kind === "delegation" ? state.scenario.delegations : state.scenario.toolCalls;
-      (activities || []).forEach(function (activity, index) {
-        var owner = kind === "delegation" ? delegationOwners[index] : activityTurnIndex(activity.timeMs);
-        // Recorded tool/delegation identity takes precedence over timing,
-        // including tools that finish after another speaker has started.
-        if (kind === "tool" && Number.isInteger(activity.delegationIndex) &&
-            activity.delegationIndex >= 0 && activity.delegationIndex < delegationOwners.length) {
-          owner = delegationOwners[activity.delegationIndex];
-        }
-        var destination = owner === null ? unassigned : rows[owner].activities;
-        destination.push({ timeMs: Number.isFinite(activity.timeMs) ? activity.timeMs : Infinity,
-          rank: rank, element: backendRow(kind, activity, index) });
+    const delegations = state.scenario.delegations ?? [];
+    const delegationOwners = delegations.map(activity => activityTurnIndex(activity.timeMs));
+    const unassigned: ActivityRow[] = [];
+    function addActivity(activity: Activity, index: number) {
+      const { kind, timeMs } = activity;
+      let owner = kind === "delegation" ? delegationOwners[index] : activityTurnIndex(timeMs);
+      // Recorded identity takes precedence even when a tool finishes after
+      // another speaker has started. An unassigned delegation stays unassigned.
+      if (kind === "tool" && activity.delegationIndex != null && Number.isInteger(activity.delegationIndex) &&
+          activity.delegationIndex >= 0 && activity.delegationIndex < delegationOwners.length) {
+        owner = delegationOwners[activity.delegationIndex];
+      }
+      const destination = owner === null ? unassigned : rows[owner].activities;
+      destination.push({
+        timeMs: timeMs ?? Infinity,
+        rank: kind === "delegation" ? 0 : 1,
+        element: backendRow(activity, index)
       });
-    });
+    }
+    delegations.forEach((item, index) => addActivity({ ...item, kind: "delegation" }, index));
+    state.scenario.toolCalls?.forEach((item, index) => addActivity({ ...item, kind: "tool" }, index));
     rows.sort(function (a, b) { return a.timeMs - b.timeMs; });
     rows.forEach(function (row) {
       appendActivityList(row.element, row.activities);
       elements.transcript.appendChild(row.element);
     });
     if (unassigned.length) {
-      var other = create("li", "unassigned-activity");
+      const other = create("li", "unassigned-activity");
       other.appendChild(create("p", "activity-note", "Backend activity without a matching response"));
       appendActivityList(other, unassigned);
       elements.transcript.appendChild(other);
@@ -438,15 +467,15 @@
   }
 
   function highlightTurn() {
-    var rows = elements.transcript.querySelectorAll(".transcript-row");
+    const rows = elements.transcript.querySelectorAll<HTMLElement>(".transcript-row");
     rows.forEach(function (row) {
-      var start = Number(row.dataset.start);
-      var end = Number(row.dataset.end);
+      const start = Number(row.dataset.start);
+      const end = Number(row.dataset.end);
       row.classList.toggle("is-active", state.timeMs >= start && state.timeMs <= end);
     });
   }
 
-  function metricValue(value, kind, missingLabel) {
+  function metricValue(value: unknown, kind: "seconds" | "milliseconds" | "percent" | "number", missingLabel: string) {
     if (value == null) return { text: missingLabel || "Not measured", empty: true };
     if (kind === "seconds") return { text: Number(value).toFixed(2) + " s", empty: false };
     if (kind === "milliseconds") return { text: Number(value).toLocaleString() + " ms", empty: false };
@@ -456,33 +485,33 @@
     return { text: String(value), empty: false };
   }
 
-  function countValue(key, eventTypes) {
-    var counts = state.scenario.interactionCounts || {};
+  function countValue(key: string, eventTypes: string[]) {
+    const counts = state.scenario.interactionCounts || {};
     if (typeof counts[key] === "number") return counts[key];
-    return state.scenario.interactionEvents.filter(function (event) {
+    return state.scenario.interactionEvents.filter(function (event): event is ResponseEvent {
       return eventTypes.indexOf(event.type) !== -1;
     }).length;
   }
 
-  function appendResponseBreakdown(events, container) {
-    var longest = events.reduce(function (maximum, item) {
-      var latency = item.latency_ms == null ? item.assistant_start_ms - item.caller_end_ms : item.latency_ms;
+  function appendResponseBreakdown(events: ResponseEvent[], container: HTMLElement) {
+    const longest = events.reduce(function (maximum, item) {
+      const latency = item.latency_ms == null ? item.assistant_start_ms - item.caller_end_ms : item.latency_ms;
       return Math.max(maximum, latency);
     }, 1);
     events.forEach(function (event, index) {
-      var latency = event.latency_ms == null
+      const latency = event.latency_ms == null
         ? event.assistant_start_ms - event.caller_end_ms
         : event.latency_ms;
-      var row = create("div", "metric-row metric-response-detail");
-      var name = create("dt");
-      var button = create("button", "response-detail-button", "Response " + String(index + 1));
+      const row = create("div", "metric-row metric-response-detail");
+      const name = create("dt");
+      const button = create("button", "response-detail-button", "Response " + String(index + 1));
       button.type = "button";
       button.addEventListener("click", function () { selectResponse(index, true); });
       name.appendChild(button);
       row.appendChild(name);
-      var value = create("dd", "response-detail-value");
-      var bar = create("span", "response-detail-bar");
-      var fill = create("i");
+      const value = create("dd", "response-detail-value");
+      const bar = create("span", "response-detail-bar");
+      const fill = create("i");
       fill.style.width = Math.max(8, Math.min(100, latency / longest * 100)) + "%";
       bar.appendChild(fill);
       value.appendChild(bar);
@@ -493,13 +522,13 @@
     });
   }
 
-  function metricLabel(key) {
+  function metricLabel(key: string) {
     return key.replace(/_/g, " ").replace(/\bms\b/g, "duration").replace(/^./, function (letter) { return letter.toUpperCase(); });
   }
 
   function renderMetrics() {
-    var finalMetrics = state.scenario.finalMetrics || { audio: state.scenario.metrics, task: state.scenario.task };
-    var labels = {
+    const finalMetrics = state.scenario.finalMetrics || { audio: state.scenario.metrics, task: state.scenario.task };
+    const labels: Record<string, string> = {
       "audio.response_rate": "Response rate",
       "audio.response_latency_ms": "Average response latency",
       "audio.interruption_rate": "Interruptions",
@@ -515,23 +544,23 @@
       "task.delegations": "Delegations",
       "task.turns": "Turns"
     };
-    var groups = { audio: "Audio", task: "Task", consumption: "Consumption" };
+    const groups: Record<string, string> = { audio: "Audio", task: "Task", consumption: "Consumption" };
     elements.metrics.replaceChildren();
 
-    function appendMetric(container, path, label, value, detail) {
-      var key = path.join(".");
-      var percentMetric = /(?:_rate|_accuracy)$/.test(key) || key.indexOf("task.semantic_quality") === 0;
-      var kind = path.some(function (part) { return /_ms$/.test(part); }) ? "milliseconds" : percentMetric ? "percent" : "number";
-      var display = metricValue(value, kind, key.indexOf("semantic_quality") !== -1 ? "Not assessed" : "Not measured");
-      var row = create("div", "metric-row");
+    function appendMetric(container: HTMLElement, path: string[], label: string, value: unknown, detail?: string) {
+      const key = path.join(".");
+      const percentMetric = /(?:_rate|_accuracy)$/.test(key) || key.indexOf("task.semantic_quality") === 0;
+      const kind = path.some(function (part) { return /_ms$/.test(part); }) ? "milliseconds" : percentMetric ? "percent" : "number";
+      const display = metricValue(value, kind, key.indexOf("semantic_quality") !== -1 ? "Not assessed" : "Not measured");
+      const row = create("div", "metric-row");
       row.dataset.metricPath = key;
-      var name = create("dt", "", labels[key] || label);
+      const name = create("dt", "", labels[key] || label);
       if (key === "audio.response_rate") {
-        var total = countValue("response_total", ["response", "no_response"]);
+        const total = countValue("response_total", ["response", "no_response"]);
         if (total) detail = String(countValue("response_count", ["response"])) + " of " + String(total) + " eligible requests";
       }
       if (key === "task.tool_accuracy") {
-        var tools = state.scenario.tools || {};
+        const tools = state.scenario.tools || {};
         if (typeof tools.expected_count === "number") detail = tools.expected_count === 0 ? "No tools expected"
           : String(tools.matched_count == null ? "?" : tools.matched_count) + " of " + String(tools.expected_count) + " expected tools";
       }
@@ -542,62 +571,62 @@
       if (key === "audio.response_rate") appendResponseBreakdown(responseEvents(), container);
     }
 
-    function walk(container, value, path, prefix) {
-      var key = path.join(".");
+    function walk(container: HTMLElement, value: unknown, path: string[], prefix: string) {
+      const key = path.join(".");
       if (key === "audio.metrics_version") return;
       if (value && typeof value === "object" && !Array.isArray(value) &&
-          Object.prototype.hasOwnProperty.call(value, "actual") && Object.prototype.hasOwnProperty.call(value, "expected")) {
+          "actual" in value && "expected" in value) {
         appendMetric(container, path, prefix, String(value.actual) + " / " + String(value.expected), "Actual / expected");
       } else if (value && typeof value === "object") {
-        var keys = Object.keys(value);
-        if (!keys.length) appendMetric(container, path, prefix, null);
-        keys.forEach(function (child) {
-          var childLabel = metricLabel(child);
-          var nextLabel = prefix ? prefix + " · " + childLabel : childLabel;
+        const entries: [string, unknown][] = Object.entries(value);
+        if (!entries.length) appendMetric(container, path, prefix, null);
+        entries.forEach(function ([child, childValue]) {
+          const childLabel = metricLabel(child);
+          let nextLabel = prefix ? prefix + " · " + childLabel : childLabel;
           if (key === "task.semantic_quality.dimensions") nextLabel = childLabel;
           if (key === "task.semantic_quality" && child === "score") nextLabel = "Semantic quality";
-          walk(container, value[child], path.concat(child), nextLabel);
+          walk(container, childValue, path.concat(child), nextLabel);
         });
       } else appendMetric(container, path, prefix, value);
     }
 
     Object.keys(groups).concat(Object.keys(finalMetrics).filter(function (key) { return !groups[key]; })).forEach(function (group) {
       if (!Object.prototype.hasOwnProperty.call(finalMetrics, group)) return;
-      var section = create("section", "metric-group");
+      const section = create("section", "metric-group");
       section.appendChild(create("h3", "metric-group-title", groups[group] || metricLabel(group)));
-      var list = create("dl", "metric-list");
+      const list = create("dl", "metric-list");
       walk(list, finalMetrics[group], [group], "");
       section.appendChild(list);
       elements.metrics.appendChild(section);
     });
   }
 
-  function selectResponse(index, shouldSeek) {
+  function selectResponse(index: number, shouldSeek: boolean) {
     state.selectedResponse = index;
-    elements.events.querySelectorAll(".latency-span").forEach(function (item) {
+    elements.events.querySelectorAll<HTMLElement>(".latency-span").forEach(function (item) {
       item.classList.toggle("is-selected", Number(item.dataset.responseIndex) === index);
     });
-    elements.transcript.querySelectorAll(".transcript-row").forEach(function (item) {
+    elements.transcript.querySelectorAll<HTMLElement>(".transcript-row").forEach(function (item) {
       item.classList.toggle("is-selected", item.dataset.responseIndex != null && Number(item.dataset.responseIndex) === index);
     });
-    elements.metrics.querySelectorAll(".metric-response-detail").forEach(function (item) {
+    elements.metrics.querySelectorAll<HTMLElement>(".metric-response-detail").forEach(function (item) {
       item.classList.toggle("is-selected", Number(item.dataset.responseIndex) === index);
     });
     if (shouldSeek) {
-      var response = responseEvents()[index];
+      const response = responseEvents()[index];
       if (response) seek(response.assistant_start_ms);
     }
   }
 
   function renderTools() {
-    var executed = state.scenario.toolCalls || [];
+    const executed = state.scenario.toolCalls || [];
     elements.tools.replaceChildren();
     if (!executed.length) {
       elements.tools.appendChild(create("div", "tool-row", "No application tools"));
       return;
     }
     executed.forEach(function (tool, index) {
-      var row = create("button", "tool-row tool-seek");
+      const row = create("button", "tool-row tool-seek");
       row.type = "button";
       row.addEventListener("click", function () { selectBackend("tool", index, true); });
       row.appendChild(create("span", "", tool.name));
@@ -607,7 +636,7 @@
   }
 
   function renderEvidence() {
-    var synthetic = data.run.audioProvenance === "synthetic_tone_fixture";
+    const synthetic = data.run.audioProvenance === "synthetic_tone_fixture";
     elements.interactionMode.textContent = "Post-hoc inference";
     if (synthetic) {
       elements.interactionExplanation.textContent =
@@ -622,8 +651,8 @@
   }
 
   function renderHeader() {
-    var scenario = state.scenario;
-    var synthetic = data.run.audioProvenance === "synthetic_tone_fixture";
+    const scenario = state.scenario;
+    const synthetic = data.run.audioProvenance === "synthetic_tone_fixture";
     elements.heading.textContent = scenario.title;
     elements.scenarioId.textContent = scenario.id;
     elements.scenarioStatus.textContent = scenario.status.toUpperCase();
@@ -638,18 +667,18 @@
     elements.duration.textContent = formatClock(durationMs());
   }
 
-  function recordingUrl(source) {
-    var prefix = "data:audio/wav;base64,";
+  function recordingUrl(source: string) {
+    const prefix = "data:audio/wav;base64,";
     if (typeof source !== "string" || !source.startsWith(prefix)) return null;
-    var binary;
+    let binary: string;
     try {
       binary = atob(source.slice(prefix.length));
     } catch {
       return null;
     }
     if (!binary.startsWith("RIFF") || binary.slice(8, 12) !== "WAVE") return null;
-    var bytes = new Uint8Array(binary.length);
-    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
   }
 
@@ -667,7 +696,7 @@
     state.selectedBackend = null;
     renderHeader();
     if (audio.src) URL.revokeObjectURL(audio.src);
-    var url = recordingUrl(state.scenario.audioData);
+    const url = recordingUrl(state.scenario.audioData);
     if (url) {
       elements.play.disabled = false;
       audio.src = url;
@@ -687,8 +716,8 @@
     updatePlayhead();
   }
 
-  function seek(milliseconds) {
-    var limited = Math.max(0, Math.min(durationMs(), milliseconds));
+  function seek(milliseconds: number) {
+    const limited = Math.max(0, Math.min(durationMs(), milliseconds));
     state.timeMs = limited;
     audio.currentTime = limited / 1000;
     updatePlayhead();
@@ -701,7 +730,7 @@
       audio.pause();
       return;
     }
-    var result = audio.play();
+    const result = audio.play();
     if (result && result.catch) {
       result.catch(function () {
         setPlaying(false);
@@ -710,7 +739,7 @@
   }
 
   data.scenarios.forEach(function (scenario, index) {
-    var option = create("option", "", scenario.id);
+    const option = create("option", "", scenario.id);
     option.value = String(index);
     elements.scenarioSelect.appendChild(option);
   });
@@ -727,9 +756,9 @@
     elements.speed.textContent = String(speeds[state.speedIndex]) + "×";
   });
   elements.timeline.addEventListener("click", function (event) {
-    if (event.target.closest(".track-label")) return;
-    var bounds = elements.caller.getBoundingClientRect();
-    var ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+    if (event.target instanceof Element && event.target.closest(".track-label")) return;
+    const bounds = elements.caller.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
     seek(ratio * durationMs());
   });
   elements.timeline.addEventListener("keydown", function (event) {
@@ -740,7 +769,7 @@
   });
   document.addEventListener("keydown", function (event) {
     if (event.code !== "Space") return;
-    if (event.target.closest("select, input, textarea, button, summary")) return;
+    if (event.target instanceof Element && event.target.closest("select, input, textarea, button, summary")) return;
     event.preventDefault();
     togglePlayback();
   });
@@ -767,4 +796,22 @@
     updatePlayhead();
   });
   renderScenario();
-})();
+}
+
+async function loadReport(): Promise<ViewerData> {
+  const embedded = element("viewer-data", "script").textContent;
+  if (embedded) return JSON.parse(embedded);
+
+  const response = await fetch("/api/viewer");
+  if (!response.ok) throw new Error("Report request failed: " + response.status);
+  return response.json();
+}
+
+try {
+  renderViewer(await loadReport());
+} catch (error) {
+  element("run-state", "span").textContent = "UNAVAILABLE";
+  element("scenario-heading", "h1").textContent = "Could not load the conversation report.";
+  element("play-button", "button").disabled = true;
+  throw error;
+}

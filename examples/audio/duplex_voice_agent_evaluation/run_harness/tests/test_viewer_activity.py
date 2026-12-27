@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ import pytest
 from run_harness.tests.test_run_visualization import _run_fixture, _write_jsonl
 from run_harness.tests.test_viewer_delegations import created, response, write_trace
 from run_harness.visualization.activity import build_backend_activity, safe_arguments
-from run_harness.visualization.export_viewer import build_view_data, export_viewer
+from run_harness.visualization.export_viewer import build_view_data, export_viewer, viewer_index
 
 
 def test_call_ids_keep_repeated_tools_and_overlapping_delegations_separate(tmp_path: Path) -> None:
@@ -112,17 +113,32 @@ def test_viewer_exports_application_arguments_and_every_final_metric(tmp_path: P
     assert scenario["eventAnnotations"][0]["toolIndex"] == 0
 
     node = shutil.which("node")
-    if node is None:
-        pytest.skip("Node is needed for the dependency-free viewer DOM test")
+    if node is None or not subprocess.check_output([node, "--version"], text=True).startswith("v26."):
+        pytest.skip("The viewer DOM test requires Node.js 26")
     html = export_viewer(results)
-    subprocess.run([node, str(Path(__file__).with_name("viewer_dom_test.cjs")), str(html)], check=True)
+    test = Path(__file__).resolve().parents[2] / "frontend/tests/viewer_dom_test.ts"
+    subprocess.run([node, str(test), str(html)], check=True)
 
 
-def test_recorded_example_uses_the_current_viewer_script() -> None:
-    harness = Path(__file__).resolve().parents[1]
-    script = (harness / "visualization/templates/viewer.js").read_text(encoding="utf-8")
-    recording = (harness.parent / "recorded-example/view-results.html").read_text(encoding="utf-8")
-    assert f"<script>{script}</script>" in recording
+def test_export_embeds_the_packaged_viewer_module(tmp_path: Path) -> None:
+    shell = viewer_index().read_text(encoding="utf-8")
+    html = export_viewer(_run_fixture(tmp_path)).read_text(encoding="utf-8")
+    start = html.index('<script id="viewer-data" type="application/json">')
+    end = html.index("</script>", start)
+    assert html[: html.index(">", start) + 1] + html[end:] == shell
+    assert '<script type="module"' in shell
+    assert "<style" in shell
+    assert " src=" not in shell
+    assert "<link " not in shell
+
+
+def test_recorded_example_keeps_its_original_audio_inline() -> None:
+    # The published report is a historical snapshot with its own renderer.
+    example = Path(__file__).resolve().parents[2] / "recorded-example"
+    recording = (example / "view-results.html").read_text(encoding="utf-8")
+    wav = base64.b64encode((example / "conversation.wav").read_bytes()).decode("ascii")
+    assert f"data:audio/wav;base64,{wav}" in recording
+    assert "<script>" in recording
 
 
 def test_tool_arguments_cannot_escape_embedded_script(tmp_path: Path) -> None:

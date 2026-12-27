@@ -1,14 +1,13 @@
 import { useState, type HTMLAttributes } from "react";
 import { Check, Copy } from "lucide-react";
 import type { TimelineEvent } from "../api.ts";
-import type { Detail } from "../deployments.ts";
 import { detailPaneMinWidth, detailPaneMaxWidth } from "../hooks/useDetailPane.ts";
 import { eventStatus } from "../runList.ts";
 import { eventTitle, formatTraceTime, traceLabel } from "../trace.ts";
-import { MarkdownView } from "./MarkdownView.tsx";
 
-export function EventDetailPane({ event, resizeHandleProps = null }: {
+export function EventDetailPane({ event, missingEvent, resizeHandleProps = null }: {
   event: TimelineEvent | null;
+  missingEvent: boolean;
   resizeHandleProps?: HTMLAttributes<HTMLDivElement> | null;
 }) {
   return (
@@ -32,33 +31,17 @@ export function EventDetailPane({ event, resizeHandleProps = null }: {
         </div>
       </div>
       {event ? (
-        <EventDetailContent event={event} />
+        <EventDetailContent key={event.id} event={event} />
       ) : (
-        <div className="detail-empty">Select an event to inspect its payload.</div>
+        <div className="detail-empty" role="status">
+          {missingEvent ? "Linked event unavailable. Choose another event." : "Select an event to inspect its payload."}
+        </div>
       )}
     </aside>
   );
 }
 
-function isTimelineEvent(value: unknown): value is Partial<TimelineEvent> {
-  return Boolean(value && typeof value === "object" && ("source" in value || "type" in value || "timestamp" in value));
-}
-
-export function DetailContent({ detail }: { detail: Detail }) {
-  if (detail.format === "json") {
-    const parsed = parseJson(detail.text);
-    if (isTimelineEvent(parsed)) {
-      return <EventDetailContent event={parsed} />;
-    }
-    return <JsonView text={detail.text} />;
-  }
-  if (detail.format === "markdown") {
-    return <MarkdownView className="markdown-body detail-content" text={detail.text} />;
-  }
-  return <pre className="logs">{detail.text}</pre>;
-}
-
-function EventDetailContent({ event }: { event: Partial<TimelineEvent> }) {
+function EventDetailContent({ event }: { event: TimelineEvent }) {
   const [copied, setCopied] = useState(false);
   const stats = [
     ["Source", traceLabel(event.source)],
@@ -102,18 +85,6 @@ function EventDetailContent({ event }: { event: Partial<TimelineEvent> }) {
           <JsonNode value={event} />
         </div>
       </section>
-    </div>
-  );
-}
-
-function JsonView({ text }: { text: string }) {
-  const parsed = parseJson(text);
-  if (parsed === null) {
-    return <pre className="logs">{text}</pre>;
-  }
-  return (
-    <div className="json-view" role="region" aria-label="JSON detail">
-      <JsonNode value={parsed} />
     </div>
   );
 }
@@ -185,12 +156,4 @@ async function writeClipboardText(text: string) {
     }
   }
   return false;
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
 }

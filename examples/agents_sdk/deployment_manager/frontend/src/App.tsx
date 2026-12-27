@@ -6,7 +6,7 @@ import { AppLogsPanel } from "./components/LogsPanel.tsx";
 import { RecentRunsSummary } from "./components/RecentRunsSummary.tsx";
 import { RunsPanel } from "./components/RunsPanel.tsx";
 import { ManagerSystemPanel, SystemPanel } from "./components/SystemPanel.tsx";
-import { displayDeploymentName, selectedAppRowId } from "./deployments.ts";
+import { displayDeploymentName } from "./deployments.ts";
 import { useDetailPane } from "./hooks/useDetailPane.ts";
 import { useManager } from "./hooks/useManager.ts";
 
@@ -16,13 +16,15 @@ export function App() {
   const { project, deployment, deployments, containerCounts, managerOnline } = apps;
   const { sessions } = runs;
   const isAppDetail = view === "apps" && appTab !== "list";
-  const showRuns = view === "traces" || appTab === "runs";
+  const showRuns = view === "traces" || (appTab === "runs" && Boolean(deployment));
   const { workspaceStyle, detailResizeHandleProps } = useDetailPane(showRuns);
 
   return (
     <AppShell
       currentView={view}
       pageMeta={pageMeta(manager)}
+      loading={manager.loading}
+      error={manager.error}
       managerOnline={managerOnline}
       onNavigate={manager.navigate}
       workspaceStyle={workspaceStyle}
@@ -31,7 +33,6 @@ export function App() {
         <AgentsList
           rows={rows}
           selectedDeployment={isAppDetail ? deployment : null}
-          selectedProject={isAppDetail ? project : null}
           activeTab={appTab}
           onOpen={manager.openApp}
           onRemoveDeployment={manager.removeApp}
@@ -48,12 +49,15 @@ export function App() {
         />
       )}
 
-      {appTab === "overview" && (
+      {isAppDetail && !deployment && (
+        <div className="run-empty" role="status">App unavailable. Choose another app.</div>
+      )}
+
+      {appTab === "overview" && deployment && (
         <AppOverviewPanel
           project={project}
           deployment={deployment}
-          docs={apps.appDocs}
-          dockerfile={apps.dockerfileText}
+          key={deployment.id}
           sessions={runs.deploymentSessions}
           onOpenRun={manager.openRun}
         />
@@ -68,28 +72,32 @@ export function App() {
             errorsOnly={runs.errorsOnly}
             errorRunCount={runs.errorRunCount}
             onToggleErrorsOnly={manager.toggleErrorsOnly}
+            loading={runs.loadingTimeline}
+            error={runs.timelineError}
             events={runs.runEvents}
             selectedEvent={runs.selectedEvent}
             onSelectEvent={runs.selectTimelineEvent}
             onSelectSession={manager.chooseRun}
           />
-          <EventDetailPane event={runs.selectedEvent} resizeHandleProps={detailResizeHandleProps} />
+          <EventDetailPane
+            event={runs.selectedEvent}
+            missingEvent={Boolean(runs.runLink?.eventId && runs.runEvents.length && !runs.selectedEvent)}
+            resizeHandleProps={detailResizeHandleProps}
+          />
         </>
       )}
 
-      {(view === "logs" || appTab === "logs") && (
+      {(view === "logs" || (appTab === "logs" && deployment)) && (
         <AppLogsPanel
-          detail={apps.detail}
+          key={deployment?.id}
           deployment={deployment}
           project={project}
           appRows={rows}
-          selectedAppId={selectedAppRowId(rows, deployment, project)}
           onSelectApp={view === "logs" ? manager.selectLogsApp : undefined}
-          onRefresh={manager.refreshLogs}
         />
       )}
 
-      {appTab === "system" && (
+      {appTab === "system" && deployment && (
         <SystemPanel
           project={project}
           deployment={deployment}

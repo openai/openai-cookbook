@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TimelineEvent } from "../frontend/src/api.ts";
-import { buildTraceTree, eventKeyFromUrlId, eventUrlId, flattenTraceTree } from "../frontend/src/trace.ts";
+import { buildTraceTree, eventUrlId, flattenTraceTree, selectedTimelineEvent } from "../frontend/src/trace.ts";
+import { traceEventToSpan } from "../frontend/src/traceExport.ts";
 
 const parent: TimelineEvent = {
   id: "agent",
@@ -40,7 +41,25 @@ test("nested spans are ordered by start time and keep their original event indic
 test("span links and older event links resolve to the same event after reordering", () => {
   const id = eventUrlId(child, 0);
   assert.equal(id, "span_tool");
-  assert.equal(eventKeyFromUrlId([parent, child], id), child.id);
-  assert.equal(eventKeyFromUrlId([parent, child], child.id), child.id);
-  assert.equal(eventKeyFromUrlId([parent], id), null);
+  assert.equal(selectedTimelineEvent([parent, child], id), child);
+  assert.equal(selectedTimelineEvent([parent, child], child.id), child);
+  assert.equal(selectedTimelineEvent([parent], id), null);
+});
+
+test("only an unpinned trace defaults to its first event", () => {
+  assert.equal(selectedTimelineEvent([parent, child]), parent);
+  assert.equal(selectedTimelineEvent([parent, child], "missing"), null);
+  assert.equal(selectedTimelineEvent([], "missing"), null);
+});
+
+test("JSON export keeps the span IDs and duration shown for older captures", () => {
+  const event = {
+    ...child,
+    metadata: { spanId: "span_tool", parentId: "span_agent", durationMs: 125 },
+  };
+  const span = traceEventToSpan(event, "trace_A");
+  assert.equal(span.id, eventUrlId(event, 0));
+  assert.equal(span.parent_id, "span_agent");
+  assert.equal(span.trace_id, "trace_A");
+  assert.equal(span.duration_ms, 125);
 });

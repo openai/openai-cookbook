@@ -1,14 +1,41 @@
-import type { ProjectDocs, SessionInfo } from "../api.ts";
+import { useEffect, useState } from "react";
+import { apiJson, apiText, type ProjectDocs, type SessionInfo } from "../api.ts";
 import { displayDeploymentName, type AppSelection } from "../deployments.ts";
 import { runId } from "../runList.ts";
 import { MarkdownView } from "./MarkdownView.tsx";
 
-export function AppOverviewPanel({ project, deployment, docs, dockerfile, sessions, onOpenRun }: AppSelection & {
-  docs: ProjectDocs | null;
-  dockerfile: string;
+export function AppOverviewPanel({ project, deployment, sessions, onOpenRun }: AppSelection & {
   sessions: SessionInfo[];
   onOpenRun: (session: SessionInfo) => void;
 }) {
+  const [docs, setDocs] = useState<ProjectDocs | null>(null);
+  const [docsError, setDocsError] = useState("");
+  const [dockerfile, setDockerfile] = useState("Loading Dockerfile…");
+  const projectId = project?.id;
+  const deploymentId = deployment?.id;
+
+  useEffect(() => {
+    if (!projectId) return;
+    let active = true;
+    apiJson<ProjectDocs>(`/api/projects/${projectId}/docs`).then((data) => {
+      if (active) setDocs(data);
+    }).catch((err: Error) => {
+      if (active) setDocsError(`Unable to load project docs. ${err.message}`);
+    });
+    return () => { active = false; };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!deploymentId) return;
+    let active = true;
+    apiText(`/api/deployments/${deploymentId}/dockerfile`).then((text) => {
+      if (active) setDockerfile(text || "Dockerfile is empty.");
+    }).catch((err: Error) => {
+      if (active) setDockerfile(`Unable to load Dockerfile: ${err.message}`);
+    });
+    return () => { active = false; };
+  }, [deploymentId]);
+
   const title = displayDeploymentName(deployment, project) || project?.name || "No app selected";
   const latestRun = sessions[0] || null;
   return (
@@ -53,7 +80,11 @@ export function AppOverviewPanel({ project, deployment, docs, dockerfile, sessio
           <p className="eyebrow">Prompt</p>
           <h3>{docs?.prompt_path || "docs/prompt.md"}</h3>
         </div>
-        <MarkdownView className="markdown-body prompt-content" text={docs?.prompt || "No docs/prompt.md found for this app."} />
+        {docsError ? (
+          <p role="alert">{docsError}</p>
+        ) : (
+          <MarkdownView className="markdown-body prompt-content" text={docs?.prompt || "No docs/prompt.md found for this app."} />
+        )}
       </section>
       <section className="prompt-doc dockerfile-doc">
         <div className="prompt-head">

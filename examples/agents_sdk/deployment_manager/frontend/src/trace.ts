@@ -4,15 +4,9 @@ export function eventUrlId(event: TimelineEvent, index: number) {
   return traceSpanId(event) || event?.id || eventKey(event, index);
 }
 
-export function eventKeyFromUrlId(events: TimelineEvent[], eventId?: string) {
-  if (!eventId) return null;
-  for (let index = 0; index < events.length; index += 1) {
-    const event = events[index];
-    if ([eventUrlId(event, index), event?.id, traceSpanId(event)].filter(Boolean).includes(eventId)) {
-      return eventKey(event, index);
-    }
-  }
-  return null;
+export function selectedTimelineEvent(events: TimelineEvent[], eventId?: string | null) {
+  if (!eventId) return events[0] ?? null;
+  return events.find((event, index) => eventUrlId(event, index) === eventId || event.id === eventId) ?? null;
 }
 
 interface TraceNode {
@@ -99,7 +93,7 @@ function compareTraceNodes(left: TraceNode, right: TraceNode) {
   return left.index - right.index;
 }
 
-function traceSpanId(event: TimelineEvent) {
+export function traceSpanId(event: TimelineEvent) {
   const metadata = event?.metadata || {};
   return firstNonEmptyString([
     metadata.span_id,
@@ -110,7 +104,7 @@ function traceSpanId(event: TimelineEvent) {
   ]);
 }
 
-function traceParentSpanId(event: TimelineEvent) {
+export function traceParentSpanId(event: TimelineEvent) {
   const metadata = event?.metadata || {};
   return firstNonEmptyString([
     metadata.parent_id,

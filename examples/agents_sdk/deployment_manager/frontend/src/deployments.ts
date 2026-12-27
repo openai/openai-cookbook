@@ -13,16 +13,14 @@ export interface ManagerData {
 }
 
 export type AgentRow = ReturnType<typeof buildAgentRows>[number];
-export type Detail = { title: string; text: string; format: "text" | "json" | "markdown" };
 
 export function findDeploymentByAppId(deployments: Deployment[], appId: string) {
-  if (!appId) return null;
-  return deployments.find((item) => [item.id, item.name, item.project_id].filter(Boolean).includes(appId)) || null;
-}
-
-export function findProjectByAppId(projects: Project[], appId: string) {
-  if (!appId) return null;
-  return projects.find((item) => [item.id, item.name].filter(Boolean).includes(appId)) || null;
+  if (!appId) return deployments.at(-1) ?? null;
+  const exact = deployments.find((deployment) => deployment.id === appId);
+  if (exact) return exact;
+  // Older links may use a name or project ID. Never guess between deployments.
+  const matches = deployments.filter((item) => item.name === appId || item.project_id === appId);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export function buildAgentRows({ projects, deployments, sessions }: Pick<ManagerData, "projects" | "deployments" | "sessions">) {
@@ -41,14 +39,6 @@ export function buildAgentRows({ projects, deployments, sessions }: Pick<Manager
       executor: project?.executor_entrypoint,
     };
   });
-}
-
-export function selectedAppRowId(rows: AgentRow[], deployment: Deployment | null, project: Project | null) {
-  const row = rows.find((item) => {
-    if (deployment?.id && item.deployment?.id === deployment.id) return true;
-    return project?.id && item.project?.id === project.id;
-  });
-  return row?.id || rows[0]?.id || "";
 }
 
 export function displayDeploymentName(deployment: Deployment | null, project: Project | null) {

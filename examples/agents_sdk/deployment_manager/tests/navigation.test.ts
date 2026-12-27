@@ -35,3 +35,11 @@ test("pinning an event and returning to its run preserve the app and time range"
     rangeHours: 168,
   });
 });
+
+test("returning to the app list only clears the tab parameter", () => {
+  const start = new URL("http://localhost/?tab=traces&app_id=alpha#apps");
+  const url = urlWithPatch(start, { appTab: "list", eventId: "list" });
+  assert.equal(url.searchParams.has("tab"), false);
+  assert.equal(url.searchParams.get("event_id"), "list");
+  assert.equal(url.searchParams.get("app_id"), "alpha");
+});

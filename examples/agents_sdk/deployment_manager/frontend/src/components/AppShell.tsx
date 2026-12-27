@@ -15,9 +15,11 @@ const themePreferenceStorageKey = "deployment-manager.theme-preference";
 const themePreferences = ["auto", "dark", "light"] as const;
 type ThemePreference = typeof themePreferences[number];
 
-export function AppShell({ currentView, pageMeta, managerOnline, onNavigate, workspaceStyle, children }: {
+export function AppShell({ currentView, pageMeta, loading, error, managerOnline, onNavigate, workspaceStyle, children }: {
   currentView: View;
   pageMeta: string;
+  loading: boolean;
+  error: string;
   managerOnline: boolean;
   onNavigate: (view: View) => void;
   workspaceStyle?: CSSProperties;
@@ -74,13 +76,17 @@ export function AppShell({ currentView, pageMeta, managerOnline, onNavigate, wor
         <header className="topbar">
           <div>
             <h2>{viewLabel(currentView)}</h2>
-            <p className="crumb">{pageMeta}</p>
+            {error ? (
+              <p className="manager-error" role="alert">{error}</p>
+            ) : (
+              <p className="crumb" role="status">{loading ? "Loading apps and runs…" : pageMeta}</p>
+            )}
           </div>
           <div className="actions">
             <ThemeToggle />
           </div>
         </header>
-        {children}
+        {!loading && children}
       </main>
     </div>
   );

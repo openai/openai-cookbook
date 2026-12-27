@@ -7,14 +7,12 @@ import type { AppDetailTab, AppTab } from "../navigation.ts";
 export function AgentsList({
   rows,
   selectedDeployment,
-  selectedProject,
   activeTab,
   onOpen,
   onRemoveDeployment,
 }: {
   rows: AgentRow[];
   selectedDeployment: Deployment | null;
-  selectedProject: Project | null;
   activeTab: AppTab;
   onOpen: (row: AgentRow, tab: AppDetailTab) => void;
   onRemoveDeployment: (row: AgentRow) => void;
@@ -28,16 +26,15 @@ export function AgentsList({
         {rows.length ? (
           <>
             <div className="agent-table-head" role="row">
-              <span />
-              <span>App</span>
-              <span>URL</span>
-              <span>Status</span>
-              <span>Actions</span>
+              <span aria-hidden="true" />
+              <span role="columnheader">App</span>
+              <span role="columnheader">URL</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader">Actions</span>
             </div>
             {rows.map((row) => {
               const appUrl = row.appUrl;
-              const rowIsSelected = row.deployment?.id === selectedDeployment?.id
-                || (!selectedDeployment && row.project?.id === selectedProject?.id);
+              const rowIsSelected = row.id === selectedDeployment?.id;
               return (
                 <div
                   key={row.id}
@@ -134,7 +131,7 @@ export function AgentsList({
         ) : (
           <div className="agent-empty">
             <strong>No apps deployed</strong>
-            <span>Use the Agents SDK skill from Codex to deploy an app.</span>
+            <span>See the README for the <code>make deploy</code> command.</span>
             <span>Deployed apps will appear here with traces, logs, and runtime state.</span>
           </div>
         )}

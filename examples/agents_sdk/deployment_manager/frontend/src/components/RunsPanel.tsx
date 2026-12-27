@@ -31,6 +31,8 @@ export function RunsPanel({
   errorRunCount,
   onToggleErrorsOnly,
   hasRunLink,
+  loading,
+  error,
   selectedSession,
   sessions,
   events,
@@ -42,6 +44,8 @@ export function RunsPanel({
   errorRunCount: number;
   onToggleErrorsOnly: () => void;
   hasRunLink: boolean;
+  loading: boolean;
+  error: string;
   events: TimelineEvent[];
   selectedEvent: TimelineEvent | null;
   onSelectEvent: (event: TimelineEvent, index: number) => void;
@@ -211,9 +215,12 @@ export function RunsPanel({
             );
           })
         ) : (
-          <div className="run-empty">
-            {errorsOnly && !selectedSession ? "No runs with errors."
+          <div className="run-empty" role={error ? "alert" : "status"}>
+            {error ? error
+              : loading ? "Loading events…"
+              : errorsOnly && !selectedSession ? "No runs with errors."
               : hasRunLink && !selectedSession ? "Trace unavailable. Choose another run."
+              : !selectedSession ? "No runs recorded yet."
               : "No events recorded for this run."}
           </div>
         )}
@@ -224,7 +231,7 @@ export function RunsPanel({
 
 function SessionSelect({ sessions, selectedSession, onSelectSession }: SessionPickerProps) {
   return (
-    <select value={selectedSession?.id || ""} onChange={(event) => onSelectSession(event.target.value)}>
+    <select aria-label="Run" disabled={!sessions.length} value={selectedSession?.id || ""} onChange={(event) => onSelectSession(event.target.value)}>
       {!selectedSession && sessions.length > 0 && <option value="" disabled>Choose a run</option>}
       {sessions.length ? (
         sessions.map((session) => (
@@ -233,7 +240,7 @@ function SessionSelect({ sessions, selectedSession, onSelectSession }: SessionPi
           </option>
         ))
       ) : (
-        <option>No runs</option>
+        <option value="">No runs</option>
       )}
     </select>
   );

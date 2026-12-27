@@ -75,7 +75,7 @@ export function urlWithPatch(current: URL, patch: UrlPatch) {
   };
   for (const [key, value] of Object.entries(paramPatch)) {
     if (value === undefined) continue;
-    if (value === null || value === "" || value === "list") {
+    if (value === null || value === "" || (key === "tab" && value === "list")) {
       url.searchParams.delete(key);
     } else {
       url.searchParams.set(key, String(value));

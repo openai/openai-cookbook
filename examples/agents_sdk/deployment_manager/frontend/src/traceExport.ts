@@ -1,6 +1,6 @@
 import type { SessionInfo, TimelineEvent } from "./api.ts";
 import { runId } from "./runList.ts";
-import { findTraceId } from "./trace.ts";
+import { findTraceId, traceParentSpanId, traceSpanId } from "./trace.ts";
 
 export function exportRunTraceJson(selectedSession: SessionInfo | null, events: TimelineEvent[]) {
   if (!selectedSession) return;
@@ -49,21 +49,20 @@ export function traceEventsForExport(selectedSession: SessionInfo, events: Timel
   const traceId = findTraceId(selectedSession, events);
   return events.filter((event) => {
     const eventTraceId = event.trace_id || event.traceId || event.metadata?.trace_id || event.metadata?.traceId;
-    const spanId = event.span_id || event.spanId || event.metadata?.span_id || event.metadata?.spanId || event.id;
     if (traceId) return eventTraceId === traceId;
-    return Boolean(eventTraceId || String(spanId || "").startsWith("span_"));
+    return traceSpanId(event).startsWith("span_");
   });
 }
 
-function traceEventToSpan(event: TimelineEvent, traceId: string) {
+export function traceEventToSpan(event: TimelineEvent, traceId: string) {
   const metadata = event.metadata || {};
   return {
-    id: metadata.span_id || event.span_id || event.id || null,
-    trace_id: metadata.trace_id || event.trace_id || traceId || null,
-    parent_id: metadata.parent_id || event.parent_id || null,
+    id: traceSpanId(event) || null,
+    trace_id: traceId || null,
+    parent_id: traceParentSpanId(event) || null,
     started_at: metadata.started_at || event.timestamp || null,
     ended_at: metadata.ended_at || null,
-    duration_ms: metadata.duration_ms ?? null,
+    duration_ms: metadata.duration_ms ?? metadata.durationMs ?? event.duration_ms ?? event.durationMs ?? null,
     span_data: metadata.span_data || null,
     source: event.source || null,
     type: event.type || null,

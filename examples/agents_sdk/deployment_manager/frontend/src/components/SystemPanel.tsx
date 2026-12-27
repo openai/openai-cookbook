@@ -125,11 +125,11 @@ export function ManagerSystemPanel({ managerOnline, projects, deployments, sessi
           <strong>{managerOnline ? "online" : "offline"}</strong>
         </div>
         <div>
-          <span>Apps</span>
+          <span>Projects</span>
           <strong>{projects.length}</strong>
         </div>
         <div>
-          <span>Active apps</span>
+          <span>Deployments</span>
           <strong>{deployments.length}</strong>
         </div>
         <div>

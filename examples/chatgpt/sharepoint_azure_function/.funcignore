@@ -1,0 +1,9 @@
+.env
+.env.*
+.npmrc
+.git*
+local.settings.json
+*.md
+*.mts
+tsconfig.json
+dist/*.test.mjs

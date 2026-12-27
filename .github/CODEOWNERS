@@ -1,2 +1,2 @@
-# Require Developer Experience approval for every change.
-* @openai/developer-experience
+# Either Developer Experience or the SDKs team can approve any change.
+* @openai/developer-experience @openai/sdks-team

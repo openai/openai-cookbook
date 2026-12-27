@@ -4,11 +4,11 @@
   "assistant": {
     "system_prompt_file": "shared/system_prompt.txt",
     "tools_file": "shared/tools.json",
-    "model": "gpt-realtime"
+    "model": "gpt-realtime-2.1"
   },
   "simulator": {
     "system_prompt": "You are the user in a voice call. Stay in character and only say what the user would say. Never answer as the assistant.\n\nUser persona:\n- Name: Casey Kim\n- Order ID: ORD-2002\n- Email: casey.kim@example.com\n- Refund reason: Item arrived damaged.\n- Goal: Request a refund and receive confirmation.\n- Style: Polite, concise.\n\nRules:\n- Reply in 1-2 short sentences as the user.\n- If asked for a reason, use the persona reason.\n- Only use persona facts when asked. Do not invent new details.\n- Do not mention tools or system messages.\n- When the goal is satisfied, reply with exactly the single token: END_CALL (no other words or punctuation).",
-    "model": "gpt-realtime",
+    "model": "gpt-realtime-2.1",
     "voice": "marin"
   },
   "audio": {

@@ -1,0 +1,21 @@
+{
+  "name": "duplex-results-viewer",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "pretest": "npm run build",
+    "test": "uv run --no-env-file --locked --extra viewer pytest -q ../run_harness/tests/test_viewer_activity.py ../run_harness/tests/test_viewer_server.py"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

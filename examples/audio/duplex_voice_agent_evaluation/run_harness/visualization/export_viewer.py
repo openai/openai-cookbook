@@ -1,0 +1,585 @@
+"""Export RUN evaluation artifacts to an interactive, self-contained HTML viewer."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import math
+import re
+import sys
+import wave
+from array import array
+from pathlib import Path
+from typing import Any
+
+from run_harness.visualization.activity import build_backend_activity
+from shared.audio.pcm import speech_intervals_pcm16
+from shared.paths import package_path, require_external_output
+from shared.private_files import private_write_text
+from shared.reporting.compat import normalize_run_configuration, normalize_run_observability
+
+VIEWER_INDEX = package_path("run_harness", "visualization", "dist", "index.html")
+WAVEFORM_POINTS = 480
+SPEECH_GAP_MS = 80
+INTERACTION_COUNT_KEYS = (
+    "response_total",
+    "response_count",
+    "yield_total",
+    "yield_count",
+    "backchannel_total",
+    "backchannel_correct_count",
+    "backchannel_error_count",
+    "agent_interrupts_count",
+)
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected a JSON object in {path}")
+    return value
+
+
+def _run_artifact(run_directory: Path, value: object, *, label: str) -> Path:
+    """Reject absolute, relative, or symlink escapes from the results directory."""
+    path = Path(str(value))
+    candidate = (path if path.is_absolute() else run_directory / path).resolve()
+    try:
+        candidate.relative_to(run_directory.resolve())
+    except ValueError as exc:
+        raise ValueError(f"RUN {label} artifact must stay within the run directory: {value}") from exc
+    return candidate
+
+
+def _read_jsonl(path: Path, *, explain_debug_artifacts: bool = False) -> list[dict[str, Any]]:
+    if not path.exists():
+        hint = " Re-run the evaluation with --debug-artifacts." if explain_debug_artifacts else ""
+        raise FileNotFoundError(f"Required conversation artifact does not exist: {path}.{hint}")
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _extract_waveforms(audio_path: Path, points: int = WAVEFORM_POINTS) -> dict[str, Any]:
+    """Extract independent caller/assistant amplitude envelopes from PCM16 WAV."""
+    if points <= 0:
+        raise ValueError("waveform points must be greater than zero")
+    with wave.open(str(audio_path), "rb") as recording:
+        channels = recording.getnchannels()
+        if channels not in {1, 2}:
+            raise ValueError("conversation audio must contain one or two channels")
+        if recording.getsampwidth() != 2:
+            raise ValueError("conversation audio must use PCM16 samples")
+        sample_rate = recording.getframerate()
+        frame_count = recording.getnframes()
+        if frame_count <= 0:
+            raise ValueError("conversation audio must contain at least one audio frame")
+        samples = array("h")
+        samples.frombytes(recording.readframes(frame_count))
+    if sys.byteorder != "little":
+        samples.byteswap()
+
+    caller = samples[::channels]
+    assistant = samples[1::channels] if channels == 2 else array("h", [0]) * len(caller)
+    window = max(1, math.ceil(frame_count / points))
+
+    def envelope(track: array[int]) -> list[float]:
+        return [
+            round(max((abs(sample) for sample in track[index : index + window]), default=0) / 32_768, 4)
+            for index in range(0, len(track), window)
+        ]
+
+    return {
+        "durationMs": round(frame_count * 1_000 / sample_rate),
+        "sampleRate": sample_rate,
+        "caller": envelope(caller),
+        "assistant": envelope(assistant),
+    }
+
+
+def _reconstruct_ticks(audio_path: Path, tick_ms: int) -> list[dict[str, Any]]:
+    """Recover speaker timing from an older run's ordinary stereo recording."""
+    if tick_ms <= 0:
+        raise ValueError("conversation tick duration must be greater than zero")
+    with wave.open(str(audio_path), "rb") as recording:
+        channels = recording.getnchannels()
+        if channels not in {1, 2}:
+            raise ValueError("conversation audio must contain one or two channels")
+        if recording.getsampwidth() != 2:
+            raise ValueError("conversation audio must use PCM16 samples")
+        sample_rate = recording.getframerate()
+        samples = array("h")
+        samples.frombytes(recording.readframes(recording.getnframes()))
+    if sys.byteorder != "little":
+        samples.byteswap()
+
+    caller = samples[::channels]
+    assistant = samples[1::channels] if channels == 2 else array("h", [0]) * len(caller)
+    frames_per_tick = max(1, sample_rate * tick_ms // 1_000)
+    ticks: list[dict[str, Any]] = []
+    for start_frame in range(0, len(caller), frames_per_tick):
+        end_frame = min(start_frame + frames_per_tick, len(caller))
+        start_ms = start_frame * 1_000 // sample_rate
+        end_ms = end_frame * 1_000 // sample_rate
+        tick: dict[str, Any] = {"start_ms": start_ms, "end_ms": end_ms}
+        for role, track in (("user", caller), ("assistant", assistant)):
+            intervals = speech_intervals_pcm16(track[start_frame:end_frame].tobytes(), start_ms, sample_rate, 220.0)
+            tick[role] = {"speech": bool(intervals), "speech_intervals_ms": [list(item) for item in intervals]}
+        ticks.append(tick)
+    return ticks
+
+
+def _speech_segments(ticks: list[dict[str, Any]], role: str) -> list[dict[str, Any]]:
+    segments: list[dict[str, Any]] = []
+    for tick in ticks:
+        participant = tick.get(role, {})
+        intervals = participant.get("speech_intervals_ms", [])
+        if not participant.get("speech") or not intervals:
+            continue
+        start_ms = min(int(interval[0]) for interval in intervals)
+        end_ms = max(int(interval[1]) for interval in intervals)
+        text = str(participant.get("transcript", "")).strip()
+        action = str(participant.get("action", "")).strip() if role == "user" else ""
+
+        if segments and start_ms - int(segments[-1]["endMs"]) <= SPEECH_GAP_MS:
+            previous = segments[-1]
+            previous["endMs"] = max(int(previous["endMs"]), end_ms)
+            if text and text != previous.get("_lastText"):
+                previous["text"] = " ".join(part for part in (str(previous["text"]), text) if part)
+                previous["_lastText"] = text
+            if action and not previous.get("action"):
+                previous["action"] = action
+            continue
+
+        segment: dict[str, Any] = {"startMs": start_ms, "endMs": end_ms, "text": text, "_lastText": text}
+        if role == "user":
+            segment["action"] = action
+        segments.append(segment)
+
+    for segment in segments:
+        segment.pop("_lastText", None)
+    return segments
+
+
+def _overlap_segments(ticks: list[dict[str, Any]]) -> list[dict[str, int]]:
+    overlaps: list[dict[str, int]] = []
+    for tick in ticks:
+        caller_intervals = tick.get("user", {}).get("speech_intervals_ms", [])
+        assistant_intervals = tick.get("assistant", {}).get("speech_intervals_ms", [])
+        for left_start, left_end in caller_intervals:
+            for right_start, right_end in assistant_intervals:
+                start_ms, end_ms = max(int(left_start), int(right_start)), min(int(left_end), int(right_end))
+                if start_ms >= end_ms:
+                    continue
+                if overlaps and start_ms <= overlaps[-1]["endMs"]:
+                    overlaps[-1]["endMs"] = max(overlaps[-1]["endMs"], end_ms)
+                else:
+                    overlaps.append({"startMs": start_ms, "endMs": end_ms})
+    return overlaps
+
+
+def _tool_events(turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    seen: set[tuple[int, str, str]] = set()
+    for turn in turns:
+        for event in turn.get("task", {}).get("tool_calls", []):
+            name = str(event.get("name", "")).strip()
+            status = str(event.get("status", "")).strip()
+            event_type = str(event.get("event_type", ""))
+            if not name or name == "unknown" or event_type not in {"tool.called", "tool.completed"}:
+                continue
+            timestamp_ms = int(event.get("timestamp_ms", turn.get("start_ms", 0)))
+            marker = (timestamp_ms, name, status)
+            if marker in seen:
+                continue
+            seen.add(marker)
+            events.append({"timeMs": timestamp_ms, "name": name, "status": status})
+    return sorted(events, key=lambda item: (item["timeMs"], item["status"]))
+
+
+def _delegation_events(ticks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Extract assistant delegations without exporting private request contents."""
+    delegations: dict[tuple[int, str], dict[str, Any]] = {}
+
+    for tick in ticks:
+        for event in tick.get("events", []):
+            if not isinstance(event, dict) or event.get("type") not in {
+                "session.delegation.created",
+                "delegation.created",
+            }:
+                continue
+            timestamp = event.get("timestamp_ms", tick.get("start_ms"))
+            if not isinstance(timestamp, int) or isinstance(timestamp, bool) or timestamp < 0:
+                continue
+            item = event.get("delegation", event.get("item", {}))
+            item = item if isinstance(item, dict) else {}
+            target = str(event.get("name") or item.get("target") or "responses")
+            delegations[timestamp, target] = {"timeMs": timestamp, "target": target}
+
+    return sorted(delegations.values(), key=lambda event: (event["timeMs"], event["target"]))
+
+
+def _assign_event_lanes(
+    events: list[dict[str, Any]],
+    *,
+    duration_ms: int,
+    track_width_px: int = 960,
+) -> list[dict[str, Any]]:
+    """Keep event markers anchored at their dots while right-aligned labels avoid collisions."""
+    if duration_ms <= 0 or track_width_px <= 0:
+        raise ValueError("event timeline duration and track width must be greater than zero")
+
+    occupied_until: dict[int, float] = {}
+    positioned: list[dict[str, Any]] = []
+    for event in sorted(events, key=lambda item: int(item["timeMs"])):
+        center = int(event["timeMs"]) * track_width_px / duration_ms
+        label_width = min(172, max(35, len(str(event.get("label", ""))) * 5.7 + 16))
+        left = center - 3.5 - 8
+        right = center - 3.5 + label_width + 8
+        lane = 0
+        while occupied_until.get(lane, float("-inf")) > left:
+            lane += 1
+        occupied_until[lane] = right
+        positioned.append({**event, "lane": lane})
+    return positioned
+
+
+def _turn_rows(turns: list[dict[str, Any]], tracks: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    output: list[dict[str, Any]] = []
+    for turn in turns:
+        start_ms = int(turn.get("start_ms", 0))
+        end_ms = int(turn.get("end_ms", start_ms))
+        window_end_ms = int(turn.get("window_end_ms", end_ms))
+        user_text = str(turn.get("user_transcript", "")).strip()
+        assistant_text = str(turn.get("assistant_transcript", "")).strip()
+
+        if user_text:
+            output.append(
+                {
+                    "role": "caller",
+                    "startMs": start_ms,
+                    "endMs": end_ms,
+                    "text": user_text,
+                    "action": str(turn.get("action", "")),
+                    "overlapMs": int(turn.get("audio", {}).get("overlap_ms", 0)),
+                }
+            )
+        if assistant_text:
+            matches = [
+                segment
+                for segment in tracks["assistant"]
+                if segment["endMs"] > start_ms and segment["startMs"] < window_end_ms
+            ]
+            assistant_start = max(start_ms, int(matches[0]["startMs"])) if matches else end_ms
+            assistant_end = min(window_end_ms, int(matches[-1]["endMs"])) if matches else window_end_ms
+            assistant_row = {
+                "role": "assistant",
+                "startMs": assistant_start,
+                "endMs": max(assistant_start, assistant_end),
+                "text": assistant_text,
+                "action": "",
+                "overlapMs": int(turn.get("audio", {}).get("overlap_ms", 0)),
+            }
+            response_latency = turn.get("audio", {}).get("response_latency_ms")
+            if (
+                isinstance(response_latency, int | float)
+                and not isinstance(response_latency, bool)
+                and response_latency >= 0
+            ):
+                assistant_row["responseLatencyMs"] = response_latency
+            output.append(assistant_row)
+    return sorted(output, key=lambda item: (item["startMs"], item["role"] != "caller"))
+
+
+def _transcript_rows(
+    transcript: object,
+    turns: list[dict[str, Any]],
+    tracks: dict[str, list[dict[str, Any]]],
+    overlaps: list[dict[str, int]],
+) -> list[dict[str, Any]]:
+    """Keep timestamped speech separate from caller-centered scoring windows."""
+    legacy_rows = _turn_rows(turns, tracks)
+    if not isinstance(transcript, str):
+        return legacy_rows
+    entries: list[list[str]] = []
+    for line in transcript.splitlines():
+        # Agent event headers also end speech, so their continuations cannot become spoken text.
+        if re.match(
+            r"(?:(?:USER|ASSISTANT) \d+\.\.\d+ms(?: \[OVERLAP\])?|(?:TOOL|BACKEND|DELEGATION) \d+ms): ",
+            line,
+        ):
+            entries.append([line])
+        elif entries:
+            entries[-1].append(line)
+    rows: list[dict[str, Any]] = []
+    for entry in entries:
+        match = re.fullmatch(r"(USER|ASSISTANT) (\d+)\.\.(\d+)ms(?: \[OVERLAP\])?: (.*)", "\n".join(entry), re.DOTALL)
+        if not match:
+            continue
+        role, start, end, text = match.groups()
+        start_ms, end_ms = int(start), int(end)
+        if end_ms < start_ms or not text.strip():
+            continue
+        rows.append(
+            {
+                "role": "caller" if role == "USER" else "assistant",
+                "startMs": start_ms,
+                "endMs": end_ms,
+                "text": text,
+                "action": "",
+                "overlapMs": 0,
+            }
+        )
+    if not rows:
+        return legacy_rows
+    rows.sort(key=lambda item: (item["startMs"], item["role"] != "caller"))
+    for row in rows:
+        # Scoring windows supply annotations only, never transcript text/timing.
+        annotations = [
+            item
+            for item in legacy_rows
+            if item["role"] == row["role"] and row["startMs"] <= item["startMs"] < row["endMs"]
+        ]
+        if row["role"] == "caller" and annotations:
+            row["action"] = annotations[0]["action"]
+        elif row["role"] == "assistant":
+            latencies = [item["responseLatencyMs"] for item in annotations if "responseLatencyMs" in item]
+            if len(latencies) == 1:
+                row["responseLatencyMs"] = latencies[0]
+        # Display tracks bridge brief pauses; only measured overlap counts as simultaneous speech.
+        row["overlapMs"] = sum(
+            max(0, min(row["endMs"], span["endMs"]) - max(row["startMs"], span["startMs"])) for span in overlaps
+        )
+    return rows
+
+
+def _scenario_view(run_directory: Path, row: dict[str, Any]) -> dict[str, Any]:
+    artifacts = row.get("artifacts", {})
+    if not artifacts.get("conversation_audio") or not artifacts.get("details"):
+        raise ValueError(f"RUN scenario {row.get('scenario_id', '<unknown>')} does not include audio and details")
+
+    audio_path = _run_artifact(run_directory, artifacts["conversation_audio"], label="conversation audio")
+    details_path = _run_artifact(run_directory, artifacts["details"], label="scenario details")
+    details = _read_json(details_path)
+    interaction_metrics = details.get("interaction_metrics", {})
+    raw_interaction_counts = interaction_metrics.get("counts", {})
+    if not isinstance(raw_interaction_counts, dict):
+        raw_interaction_counts = {}
+    interaction_counts = {
+        key: value
+        for key in INTERACTION_COUNT_KEYS
+        if isinstance(value := raw_interaction_counts.get(key), int) and not isinstance(value, bool) and value >= 0
+    }
+    metadata = details.get("run_metadata", {})
+    ticks_path = _run_artifact(run_directory, audio_path.with_suffix(".ticks.jsonl"), label="tick trace")
+    turns_path = _run_artifact(run_directory, audio_path.with_suffix(".turns.jsonl"), label="turn trace")
+    tick_ms = int(metadata.get("synchronized_tick_ms", metadata.get("frame_ms", 200)))
+    ticks = _read_jsonl(ticks_path) if ticks_path.exists() else _reconstruct_ticks(audio_path, tick_ms)
+    turns = _read_jsonl(turns_path) if turns_path.exists() else details.get("turn_metrics", [])
+    if not isinstance(turns, list) or not all(isinstance(turn, dict) for turn in turns):
+        raise ValueError(f"RUN scenario {row.get('scenario_id', '<unknown>')} does not include usable turn records")
+    provenance = "debug_trace" if ticks_path.exists() and turns_path.exists() else "reconstructed_audio"
+    observations = normalize_run_observability(row.get("observability", {}))
+    interaction = observations["interaction"]
+    observed_tools = observations.get("tools", {})
+    executions = observed_tools.get("executed", [])
+    tools = {
+        "executed": [
+            {"name": str(execution.get("name", "")), "status": str(execution.get("status", ""))}
+            for execution in executions
+            if isinstance(execution, dict)
+        ],
+        **{
+            key: observed_tools[key]
+            for key in ("expected_count", "matched_count", "unexpected_completed_count", "failed_count")
+            if key in observed_tools
+        },
+    }
+    tracks = {"caller": _speech_segments(ticks, "user"), "assistant": _speech_segments(ticks, "assistant")}
+    overlaps = _overlap_segments(ticks)
+    event_path = _run_artifact(
+        run_directory,
+        artifacts.get("events") or "__missing_events__.jsonl",
+        label="event log",
+    )
+    waveform = _extract_waveforms(audio_path)
+    tool_events = _tool_events(turns)
+    timeline_events = [
+        *ticks,
+        {
+            "events": [
+                {**event, "type": event.get("event_type")}
+                for event in details.get("agent_events", [])
+                if isinstance(event, dict)
+            ]
+        },
+    ]
+    delegations, tool_calls = build_backend_activity(event_path, _delegation_events(timeline_events), turns, executions)
+    delegation_events = [
+        {"timeMs": event["timeMs"], "target": event["target"]} for event in delegations if event["timeMs"] is not None
+    ]
+    annotations = [
+        {
+            "timeMs": event["timeMs"],
+            "label": event["name"],
+            "kind": "tool",
+            "status": event["status"],
+            "toolIndex": index,
+        }
+        for index, event in enumerate(tool_calls)
+        if event["timeMs"] is not None
+    ]
+    annotations.extend(
+        {
+            "timeMs": event["timeMs"],
+            "label": f"Delegation · {event['target']}",
+            "kind": "delegation",
+            "delegationIndex": index,
+        }
+        for index, event in enumerate(delegations)
+        if event["timeMs"] is not None
+    )
+    return {
+        "id": str(row["scenario_id"]),
+        "title": str(row.get("title", row["scenario_id"])),
+        "status": str(row.get("status", "unknown")),
+        "timelineProvenance": provenance,
+        "audioData": "data:audio/wav;base64," + base64.b64encode(audio_path.read_bytes()).decode("ascii"),
+        "waveform": waveform,
+        "tracks": tracks,
+        "overlaps": overlaps,
+        "turns": _transcript_rows(details.get("transcript"), turns, tracks, overlaps),
+        "toolEvents": tool_events,
+        "toolCalls": tool_calls,
+        "delegationEvents": delegation_events,
+        "delegations": delegations,
+        "eventAnnotations": _assign_event_lanes(annotations, duration_ms=waveform["durationMs"]),
+        "interaction": {
+            "attribution": interaction["attribution"],
+            "callerActions": interaction["caller_actions"],
+        },
+        "metrics": row.get("metrics", {}).get("audio", {}),
+        "finalMetrics": row.get("metrics", {}),
+        "task": row.get("metrics", {}).get("task", {}),
+        "tools": tools,
+        "completion": observations.get("completion", {}),
+        "interactionEvents": interaction_metrics.get("events", []),
+        "interactionCounts": interaction_counts,
+    }
+
+
+def build_view_data(results_path: Path, scenario_id: str | None = None) -> dict[str, Any]:
+    """Build a minimal, browser-safe view model from existing RUN artifacts."""
+    results_path = results_path.expanduser().resolve()
+    report = _read_json(results_path)
+    raw_run = report.get("run", {})
+    if not isinstance(raw_run, dict) or str(raw_run.get("module", "run")).lower() != "run":
+        raise ValueError("The conversation viewer only supports RUN evaluation results")
+
+    source_rows = report.get("results", [])
+    if not isinstance(source_rows, list) or not all(isinstance(row, dict) for row in source_rows):
+        raise ValueError("RUN evaluation results must contain a list of scenario result objects")
+    matching_rows = [row for row in source_rows if scenario_id is None or row.get("scenario_id") == scenario_id]
+    if not matching_rows:
+        if scenario_id is not None:
+            raise ValueError(f"No RUN scenario matched {scenario_id!r}")
+        raise ValueError("No visualizable RUN conversations are available")
+    rows = [row for row in matching_rows if row.get("status") != "infrastructure_error"]
+    if not rows:
+        raise ValueError("No visualizable RUN conversations are available; matching scenarios failed to run")
+
+    raw_configuration = normalize_run_configuration(raw_run.get("configuration", {}))
+    execution_mode = str(raw_run.get("execution_mode", "unknown"))
+    audio_provenance = (
+        "synthetic_tone_fixture"
+        if execution_mode == "offline_fixture"
+        else "live_model_speech"
+        if execution_mode == "live"
+        else "unknown"
+    )
+    configuration = {
+        key: raw_configuration.get(key)
+        for key in ("model", "backend_model", "simulator_model", "simulator_voice", "tick_ms", "audio_condition")
+        if key in raw_configuration
+    }
+    return {
+        "run": {
+            "id": raw_run.get("id", results_path.parent.name),
+            "module": raw_run.get("module", "run"),
+            "executionMode": execution_mode,
+            "audioProvenance": audio_provenance,
+            "configuration": configuration,
+        },
+        "summary": report.get("summary", {}),
+        "scenarios": [_scenario_view(results_path.parent, row) for row in rows],
+    }
+
+
+def viewer_index() -> Path:
+    """Locate the same Vite build in a checkout or installed wheel."""
+    if not VIEWER_INDEX.is_file():
+        raise FileNotFoundError(
+            "Missing RUN viewer. From duplex_voice_agent_evaluation, run "
+            "'npm --prefix frontend ci' and 'npm --prefix frontend run build' with Node.js 26."
+        )
+    return VIEWER_INDEX
+
+
+def _render_html(data: dict[str, Any]) -> str:
+    html = viewer_index().read_text(encoding="utf-8")
+    slot = '<script id="viewer-data" type="application/json">'
+    if html.count(slot + "</script>") != 1:
+        raise ValueError("Expected one empty viewer-data script in the RUN viewer build")
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    return html.replace(slot + "</script>", slot + payload + "</script>")
+
+
+def export_viewer(
+    results_path: Path,
+    output_path: Path | None = None,
+    scenario_id: str | None = None,
+) -> Path:
+    """Write one standalone HTML viewer with embedded conversation audio."""
+    results_path = results_path.expanduser().resolve()
+    destination = require_external_output(output_path if output_path else results_path.parent / "viewer.html")
+    private_write_text(destination, _render_html(build_view_data(results_path, scenario_id)), encoding="utf-8")
+    return destination
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse export options without reading or writing artifacts."""
+    parser = argparse.ArgumentParser(description="Export RUN conversations to HTML or serve the viewer locally.")
+    parser.add_argument("--results", required=True, type=Path, help="Path to an existing RUN results.json file.")
+    parser.add_argument("--scenario", default=None, help="Export one scenario; defaults to every scenario in the run.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--output", type=Path, help="HTML output path; defaults to <run>/viewer.html.")
+    mode.add_argument(
+        "--serve", nargs="?", const=8000, type=int, metavar="PORT", help="Serve on 127.0.0.1 (default port 8000)."
+    )
+    args = parser.parse_args(argv)
+    if args.serve is not None and not 1 <= args.serve <= 65535:
+        parser.error("--serve requires a port from 1 to 65535")
+    return args
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Export a standalone report or serve the selected conversations on loopback."""
+    args = parse_args(argv)
+    if args.serve is not None:
+        try:
+            from run_harness.visualization.server import serve
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"fastapi", "uvicorn"}:
+                raise
+            raise SystemExit(
+                "Serving requires the viewer extra. Try "
+                "'uv run --extra viewer run-view --results /path/to/results.json --serve'."
+            ) from exc
+
+        serve(viewer_index().parent, build_view_data(args.results, args.scenario), args.serve)
+        return
+    output = export_viewer(args.results, args.output, args.scenario)
+    print(f"Viewer: {output}")
+
+
+if __name__ == "__main__":
+    main()

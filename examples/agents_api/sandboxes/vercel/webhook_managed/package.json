@@ -1,0 +1,26 @@
+{
+  "name": "agents-api-webhook-vercel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "^5.4.1",
+    "@vercel/queue": "^0.12.1",
+    "openai": "^7.82.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26",
+    "typescript": "^7.1"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "4.6.7"
+    },
+    "@vercel/queue": {
+      "minimatch": "11.0.13"
+    }
+  }
+}

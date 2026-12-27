@@ -24,7 +24,7 @@ Required columns:
 - `example_id`
 - `user_text`
 
-Optional columns for tool-call grading:
+Include both tool columns in the final CSV. Leave both values blank to expect no tool call.
 
 - `gt_tool_call`
 - `gt_tool_call_arg`
@@ -37,7 +37,7 @@ If audio is already available, required columns are:
 - `user_text`
 - `audio_path`
 
-Optional columns for tool-call grading:
+Include both tool columns in the final CSV. Leave both values blank to expect no tool call.
 
 - `gt_tool_call`
 - `gt_tool_call_arg`

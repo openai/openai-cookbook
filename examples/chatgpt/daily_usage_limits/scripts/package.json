@@ -1,0 +1,21 @@
+{
+  "name": "chatgpt-usage-starter-packaging",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "26.x" },
+  "devEngines": {
+    "runtime": { "name": "node", "version": "26.x", "onFail": "error" }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test package-starter.test.ts",
+    "package": "node package-starter.ts",
+    "check": "node package-starter.ts --check",
+    "verify": "npm run typecheck && npm test && npm run check"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "fflate": "^0.8.4",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,0 +1,8 @@
+[project]
+name = "cookbook-agents-sdk-computer-use-with-daytona"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openai-agents>=0.30.0,<0.31",
+    "daytona[v0-sdk]>=2.19.0,<3",
+]

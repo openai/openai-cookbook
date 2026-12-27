@@ -10,7 +10,6 @@ env/
 ENV/
 
 # Python tooling caches
-.mypy_cache/
 .pytest_cache/
 .ruff_cache/
 .coverage
@@ -26,4 +25,5 @@ htmlcov/
 .uv-cache/
 
 # Harness outputs
-*_harness/results/
+*/results/
+.generated/

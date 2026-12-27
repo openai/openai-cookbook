@@ -1,17 +1,14 @@
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import re
 import tomllib
 from pathlib import Path
 
-from .models import Project
-
-
-ENV_PATTERN = re.compile(r"os\.environ\.(?:get|__getitem__)\(\s*[\"']([A-Z0-9_]+)[\"']")
-GETENV_PATTERN = re.compile(r"os\.getenv\(\s*[\"']([A-Z0-9_]+)[\"']")
-PORT_PATTERN = re.compile(r"os\.environ\.get\(\s*[\"']PORT[\"']\s*,\s*[\"'](\d+)[\"']")
+from .environment import environment_names
+from .models import DEFAULT_APP_PORT, Project
 
 
 def _project_id(path: Path) -> str:
@@ -34,12 +31,8 @@ def _dependencies(pyproject_path: Path | None) -> list[str]:
     return [str(dep) for dep in deps]
 
 
-def _find_env_vars(files: list[Path]) -> tuple[list[str], list[str]]:
-    names: set[str] = set()
-    for path in files:
-        text = _read(path)
-        names.update(ENV_PATTERN.findall(text))
-        names.update(GETENV_PATTERN.findall(text))
+def _classify_env_vars(names: set[str]) -> tuple[list[str], list[str]]:
+    # Keep the existing name-based policy even for calls with defaults.
     optional = {"HOST", "PORT", "SANDBOX_BACKEND", "SANDBOX_IMAGE"}
     manager = {
         "AGENTS_SDK_MANAGER",
@@ -54,13 +47,36 @@ def _find_env_vars(files: list[Path]) -> tuple[list[str], list[str]]:
     return required, optional_found
 
 
-def _detect_port(main_path: Path | None) -> int:
-    if main_path is None or not main_path.exists():
-        return 8421
-    match = PORT_PATTERN.search(_read(main_path))
-    if not match:
-        return 8421
-    return int(match.group(1))
+def _detect_port(source: str, tree: ast.Module) -> int:
+    # ast.walk visits shallower calls first. Preserve the first match in the file.
+    calls = (node for node in ast.walk(tree) if isinstance(node, ast.Call))
+    for call in sorted(calls, key=lambda node: (node.lineno, node.col_offset)):
+        if not call.args or not isinstance(call.args[0], ast.Constant):
+            continue
+        if call.args[0].value != "PORT":
+            continue
+        if ast.get_source_segment(source, call.func) not in {
+            "os.environ.get",
+            "os.getenv",
+        }:
+            continue
+        if len(call.args) == 2:
+            default = call.args[1]
+        else:
+            default = next(
+                (kw.value for kw in call.keywords if kw.arg == "default"), None
+            )
+        if not isinstance(default, (ast.Constant, ast.UnaryOp)):
+            continue
+        try:
+            value = ast.literal_eval(default)
+        except ValueError:
+            continue
+        if type(value) is int:
+            return value
+        if isinstance(value, str) and re.fullmatch(r"[+-]?\d(?:_?\d)*", value.strip()):
+            return int(value)
+    return DEFAULT_APP_PORT
 
 
 def inspect_project(raw_path: str) -> Project:
@@ -88,21 +104,29 @@ def inspect_project(raw_path: str) -> Project:
     ]
     if not scanned_files:
         scanned_files = python_files[:5]
-    required_env, optional_env = _find_env_vars(scanned_files)
-    combined = "\n".join(_read(path) for path in scanned_files)
+    sources = []
+    names: set[str] = set()
+    port = DEFAULT_APP_PORT
+    for path in scanned_files:
+        source = _read(path)
+        sources.append(source)
+        try:
+            tree = ast.parse(source)
+            names.update(environment_names(tree))
+        except (SyntaxError, RecursionError):
+            # Never fall back to guessing which host values to forward from text.
+            continue
+        if path == main_path:
+            port = _detect_port(source, tree)
+
+    required_env, optional_env = _classify_env_vars(names)
+    combined = "\n".join(sources)
     uses_sandbox_agent = "SandboxAgent" in combined
     uses_docker_sandbox = (
         "DockerSandboxClient" in combined or "SANDBOX_BACKEND" in combined
     )
     framework = "flask" if "from flask import" in combined else None
-    port = _detect_port(main_path)
     run_command = ["uv", "run", "python", "main.py"] if main_path else []
-
-    # OPENAI_API_KEY can be runtime-required even when checked via
-    # os.environ.get at call time.
-    if "OPENAI_API_KEY" not in required_env and "OPENAI_API_KEY" in combined:
-        required_env.append("OPENAI_API_KEY")
-        required_env.sort()
 
     return Project(
         id=_project_id(project_path),

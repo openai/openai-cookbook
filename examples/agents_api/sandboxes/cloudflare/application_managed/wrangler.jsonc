@@ -1,0 +1,27 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "agents-api-application-cloudflare",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-05-07",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "SANDBOX_IDLE_MINUTES": "10" },
+  "containers": [
+    {
+      "class_name": "Sandbox",
+      "name": "agents-api-application-sandbox-v2",
+      "scheduling_policy": "durable_object",
+      "images": { "sandbox": { "dockerfile": "../Dockerfile" } },
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "Capacity", "class_name": "Capacity" },
+      { "name": "Sandbox", "class_name": "Sandbox" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Sandbox"] },
+    { "tag": "v2", "new_sqlite_classes": ["Capacity"] },
+  ],
+  "observability": { "enabled": true },
+}

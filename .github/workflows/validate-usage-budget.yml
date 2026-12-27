@@ -1,0 +1,92 @@
+name: Validate usage-budget example
+
+on:
+  pull_request:
+    paths:
+      - 'examples/chatgpt/daily_usage_limits/**'
+      - '.github/workflows/validate-usage-budget.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-checks:
+    name: Usage budget (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: examples/chatgpt/daily_usage_limits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /LICENSE
+            /examples/chatgpt/daily_usage_limits/
+        # The starter ZIP includes the root license byte for byte, even on Windows.
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Verify starter packaging and contents
+        working-directory: examples/chatgpt/daily_usage_limits/scripts
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run verify
+      - name: Extract starter download
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z x -o.private/download-check assets/chatgpt-usage-budget-starter.zip
+          else
+            mkdir -p .private/download-check
+            unzip -q assets/chatgpt-usage-budget-starter.zip -d .private/download-check
+          fi
+      - name: Check the downloaded release explorer in Chrome
+        if: runner.os == 'Linux'
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter/release-explorer
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test source
+        run: node --test test/*.test.mjs
+      - name: Run fictional demonstration
+        run: node src/demo.mjs
+      - name: Run dollar demonstration
+        run: node src/demo.mjs --unit usd
+      - name: Test downloaded starter
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
+        run: node --test test/*.test.mjs
+      - name: Run downloaded demonstration
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
+        run: node src/demo.mjs
+      - name: Run downloaded dollar demonstration
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
+        run: node src/demo.mjs --unit usd
+      - name: Build downloaded AWS package
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
+        run: npm run package --prefix aws
+      - name: Verify AWS archive
+        working-directory: examples/chatgpt/daily_usage_limits/.private/download-check/chatgpt-usage-budget-starter
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            7z t aws/dist/controller.zip
+          else
+            unzip -tq aws/dist/controller.zip
+          fi

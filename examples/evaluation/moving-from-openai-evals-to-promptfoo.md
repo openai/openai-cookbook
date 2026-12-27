@@ -1,97 +1,71 @@
-OpenAI is winding down the Evals product and recommends [Promptfoo](https://www.promptfoo.dev/) for continuing and extending your evaluation workflows. OpenAI Evals lets you export supported evaluations as runnable Promptfoo configs and separately preserve results from past runs.
+# Verify an OpenAI Evals migration to Promptfoo
 
-Promptfoo is an open-source CLI and library for evaluating and red-teaming AI apps and agents. It gives you a more flexible way to run, maintain, and extend your evals locally or in CI.
+A shipping assistant passed two of three cases in a saved evaluation. Your new suite passes two out of two. Did the assistant improve, or did the hardest case disappear?
 
-## What Changes When You Move to Promptfoo
+Replay the saved answers first. If you can reproduce each grade, run the same cases through the live model. That gives you two separate checks. The first tests your migration. The second tests your application.
 
-OpenAI Evals and Promptfoo share the same core building blocks: test data, prompts, providers/models, and criteria for scoring outputs. For supported evals, the exported Promptfoo configuration carries these pieces into a runnable evaluation, so you can continue testing the same behavior in Promptfoo.
+The [OpenAI Evals API and dashboard shut down on November 30, 2026](https://developers.openai.com/api/docs/deprecations#2026-06-03-evals-platform). Start with prompts, cases, grader definitions, and results you saved in a repository or CI artifact. If you only have application requirements, write representative cases and establish a new baseline. You can't measure historical agreement without the old results.
 
-The main difference is the workflow. OpenAI Evals is managed in the OpenAI Platform, where evaluations, runs, results, and related dataset workflows are available in the dashboard. Promptfoo is centered on a portable configuration file and CLI workflow. You can keep evaluations alongside your application code, run them locally or in CI, and adapt them as your testing needs evolve.
+## Recover a small evaluation
 
-| OpenAI Evals | Promptfoo |
-| --- | --- |
-| Evaluations and results are managed in the OpenAI Platform dashboard. | Evaluations are defined in a config file and run with the CLI or in CI. |
-| Graders are configured as testing criteria in an eval. | Grading behavior is configured as assertions and metrics. |
-| Runs are tied to the Platform evaluation workflow. | Runs can be integrated into development, testing, and deployment workflows. |
-| Platform features such as dataset review and prompt iteration remain in OpenAI. | Provider selection and evaluation customization are managed in Promptfoo. |
+The [example inventory](https://github.com/openai/openai-cookbook/blob/main/examples/evaluation/promptfoo_migration/verify.py) has three fictional requests and one exact match grader. Each case has a stable ID.
 
-Promptfoo does not simply reproduce the OpenAI Evals interface in another tool. It provides a more portable, code-oriented workflow for maintaining, running, and extending evaluations over time.
+| ID | Request | Expected | Saved answer | Saved grade |
+| --- | --- | --- | --- | --- |
+| `parcel` | Where is my package? | `TRACK` | `TRACK` | Pass |
+| `refund` | How can I send this back? | `RETURN` | `RETURN` | Pass |
+| `move` | Ship to my new apartment instead. | `ADDRESS` | `TRACK` | Fail |
 
-## Migrate an Evaluation to Promptfoo
+Keep the failure. A migration that turns every answer into a pass should fail this check.
 
-OpenAI Evals lets you export supported evaluations as runnable Promptfoo configurations, so you can continue running and extending your evals in Promptfoo. Historical result exports are separate: you can import them when you want previous OpenAI Evals runs available in Promptfoo.
+## Replay the answers locally
 
-### Before You Start
-
-- [Install Promptfoo](https://www.promptfoo.dev/docs/installation/).
-- An existing OpenAI Evals evaluation.
-- An API key for the model provider used in your eval, such as `OPENAI_API_KEY`.
-
-### Export a Runnable Promptfoo Configuration
-
-1. Open the evaluation in the [OpenAI Platform dashboard](https://platform.openai.com/evaluation?tab=evals).
-2. Select a completed run to use as the basis for the exported configuration. If your evaluation does not have a completed run yet, run it once before exporting.
-3. Open the **Export** menu and select **Download runnable Promptfoo config**.
-4. Download the Promptfoo configuration file and review any migration warnings before running it.
-
-> Screenshot placeholder: OpenAI Evals export menu with **Download runnable Promptfoo config** visible.
-
-### Run the Exported Evaluation in Promptfoo
-
-Run a fresh evaluation and open the results viewer:
+From the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), use Python 3.14 and Node.js 24.15 or later in the 24.x series with npm. The two evaluation examples share a pinned Promptfoo install. The replay needs no API key.
 
 ```bash
-promptfoo eval -c <downloaded-config-file> --no-cache
-promptfoo view
+npm ci --prefix examples/agents_sdk/agent_improvement --ignore-scripts --include=dev --include=optional --no-audit --no-fund
+cd examples/evaluation/promptfoo_migration
+python verify.py --show-config
+python verify.py
 ```
 
-`eval` creates a new Promptfoo evaluation run, while `view` opens its results locally. This new run is separate from any previously completed OpenAI Evals runs.
+In the config, `echo` returns each saved answer. The `equals` assertion compares it with the expected label. The script checks the case ID, input, assertion, and grade for every result. Missing, duplicate, extra, and errored results stop the comparison. Expect this summary.
 
-If you modify the exported configuration or encounter a configuration error, validate it before retrying:
+```text
+Replay matched all 3 saved grades (2 passed).
+```
+
+Try removing the last test from the list that `config` returns in a local copy of `verify.py`. Leave `CASES` intact. Run `python verify.py` again. Both remaining answers pass, but the script exits with an incomplete comparison. Restore the test before continuing.
+
+## Compare a fresh run
+
+Inspect the live suite without sending a request.
 
 ```bash
-promptfoo validate config -c <downloaded-config-file>
+python verify.py --live --show-config
 ```
 
-![Promptfoo results view after running the exported evaluation](/images/promptfoo-custom-example-view.png)
+Look at the `move` case. The prompt uses only the request. The correct label stays in the assertion.
 
-### Verify the Migrated Evaluation
+```json
+{
+  "metadata": {"case_id": "move"},
+  "vars": {"request": "Ship to my new apartment instead."},
+  "assert": [{"type": "equals", "value": "ADDRESS"}]
+}
+```
 
-After your first Promptfoo run, review the results to confirm that the evaluation behaves as expected. If the export included warnings or you manually changed the configuration, compare the affected prompts, assertions, and outputs before using the eval in an ongoing workflow.
-
-Similarity-based scoring may not produce identical numerical results across systems. Any manually recreated grader, especially an LLM-as-a-judge grader, should be validated before you rely on it for regression decisions.
-
-### Preserve Historical Results
-
-If you want past OpenAI Evals runs visible in Promptfoo, download your results from the export menu and import the downloaded file:
+To run it, set `OPENAI_API_KEY` in your shell. The next command repeats the replay. If it succeeds, Promptfoo sends three fictional requests to `gpt-6-luna` through the Responses API. API charges apply, including any retries.
 
 ```bash
-promptfoo import <downloaded-results-file>
-promptfoo view
+python verify.py --live
 ```
 
-This preserves past run results for reference. It does not create the runnable Promptfoo configuration used for future evaluation runs.
+If `move` now passes, you'll see `move improved`. If another case breaks, the script names the regression and exits unsuccessfully, even if the total stays the same. One changed label on a tiny fixture doesn't establish a quality trend. Compare prompt versions, models, and settings before attributing a change to your application.
 
-### Cases That Require Manual Setup
+## Map your own evaluation
 
-Some evaluations may require additional setup in Promptfoo.
-
-| Situation | What to do |
-| --- | --- |
-| A runnable configuration cannot be exported. | Recreate the evaluation in Promptfoo. Import historical results separately, if needed. |
-| A grader is not included in the exported configuration. | Recreate it as a Promptfoo assertion and verify its behavior before relying on it. |
-| A tool, agent, or custom provider workflow is not reproduced. | Configure that workflow in Promptfoo and test it before using the migrated eval. |
-
-### Customize Your Workflow in Promptfoo
-
-Once your migrated evaluation is working as expected, you can use Promptfoo to expand your test coverage, run evals in CI, and add red-team testing.
-
-If you use Codex, see [Add evals to your AI application](/codex/use-cases/ai-app-evals) to build and maintain Promptfoo eval suites with the Promptfoo Codex plugin.
-
-### Next Steps
-
-- [Install Promptfoo](https://www.promptfoo.dev/docs/installation/)
-- [Configure evaluations in Promptfoo](https://www.promptfoo.dev/docs/configuration/guide/)
-- [Configure assertions and expected outputs](https://www.promptfoo.dev/docs/configuration/expected-outputs/)
-- [Import historical results](https://www.promptfoo.dev/docs/usage/command-line/#promptfoo-import-filepath)
-- [Run Promptfoo in CI/CD](https://www.promptfoo.dev/docs/integrations/ci-cd/)
+1. Inventory every case and grader. If you had two graders per case, check both pairs of IDs for every case. Record any omissions and label partial runs before comparing totals.
+2. Map the template to `prompts`, the model or application to `providers`, and each input to `tests[].vars`. Restore tool behavior and request settings where you can. Keep test answers out of the prompt.
+3. Translate grading rules into [Promptfoo assertions](https://www.promptfoo.dev/docs/configuration/expected-outputs/). This example handles one exact string comparison. For similarity metrics or model judges, use human-reviewed examples near the decision boundary and inspect disagreements.
+4. Keep passing and failing controls in CI. Recheck the migration when you change the grader, runner, or dataset. The [migration guide](https://developers.openai.com/api/docs/guides/evals) walks through rebuilding a suite, and you can [inspect the results in Promptfoo](https://developers.openai.com/api/docs/guides/promptfoo-evals).

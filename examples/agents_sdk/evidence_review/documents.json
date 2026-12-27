@@ -1,0 +1,7 @@
+{
+  "ACME-B1-001": "ACME requires two approvals for payments over $50,000. Exceptions must be logged with Finance Ops and reviewed within five business days.",
+  "ACME-B1-002": "A vendor onboarding exception was approved verbally for Northwind Logistics because the renewal was time-sensitive. The note does not show a Finance Ops log entry.",
+  "ACME-B2-001": "Internal Audit asked Finance Ops to confirm whether Northwind Logistics received post-approval review. The request says missing exception logs should be treated as a control gap until resolved.",
+  "ACME-B2-002": "The approval thread says Legal approved the vendor exception, but Finance Ops approval was still pending when the payment was released.",
+  "ACME-B3-001": "The remediation plan requires Finance Ops to reconcile all verbal vendor exceptions from Q4 and add retrospective control attestations."
+}

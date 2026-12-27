@@ -29,7 +29,7 @@ Ask for:
 
 If the user does not know which harness they want, explain the options briefly and recommend one. See `references/harness-selection.md`.
 
-When the user asks for synthetic audio but does not specify a harness, default to `crawl` text-to-TTS unless they need the generated audio to carry particular noise, telephony artifacts, speaker characteristics, or other replay-specific properties. Use `walk` for those cases.
+When the user asks for synthetic audio but does not specify a harness, default to a scripted Realtime caller in `crawl` unless they need the generated audio to carry particular noise, telephony artifacts, speaker characteristics, or other replay-specific properties. Use `walk` for those cases.
 
 Keep the questions concise and grouped into one short batch whenever possible.
 
@@ -43,7 +43,7 @@ If the user only provides `user_text` or a short task description, still ask the
    - If you recommend a harness, wait for the user response before scaffolding.
 
 2. Pick the harness.
-   - `crawl`: single-turn text-to-TTS.
+   - `crawl`: one scripted turn spoken by a Realtime caller.
    - `walk`: replay saved audio or generate audio from text rows.
    - `run`: multi-turn simulation with tool mocks and judge criteria.
    - If the user wants synthetic audio but does not care about replay-specific audio characteristics, prefer `crawl` over `walk`.
@@ -66,7 +66,7 @@ If the user only provides `user_text` or a short task description, still ask the
 5. Run the scaffold script:
 
 ```bash
-python examples/evals/realtime_evals/skills/bootstrap-realtime-eval/scripts/bootstrap_realtime_eval.py --name "<eval_name>" --harness "<crawl|walk|run>"
+uv run --project examples/evals/realtime_evals --locked python examples/evals/realtime_evals/skills/bootstrap-realtime-eval/scripts/bootstrap_realtime_eval.py --name "<eval_name>" --harness "<crawl|walk|run>"
 ```
 
 Add flags for prompt, tools, data, graders, and run-specific fields as needed. Read the script help if you need the exact flag names.
@@ -83,10 +83,11 @@ Add flags for prompt, tools, data, graders, and run-specific fields as needed. R
    - For `run`, make sure `simulations.csv` and the starter `sim_*.json` file reflect the user’s scenario, tool mocks, and graders.
 
 8. Validate before returning.
-   - Run a smoke eval for the generated folder.
-   - If the smoke eval succeeds, automatically run the full eval for the generated folder in the same turn.
+   - Run local validators first. Only add `--live` for approved paid tests with synthetic or authorized inputs. The walk generator also needs `--live`. Use fresh output paths.
+   - Run the approved smoke test on one case.
+   - Run the full dataset only if the smoke test succeeds and the user approved the full run.
    - If the smoke eval fails, stop and fix or report the blocker before attempting the full eval.
-   - Run `pytest examples/evals/realtime_evals/tests -q`.
+   - Run `make -C examples/evals/realtime_evals test` from the repository root after installing the development dependencies.
    - Inspect the generated README and at least one generated data file.
 
 ## Hard Rules
@@ -129,5 +130,5 @@ Only add items that are likely to help future realtime-eval scaffolding in this 
 
 - **`gpt-realtime` temperature is unsupported** -> Do not add a `temperature` field or CLI flag when scaffolding `gpt-realtime` evals -> Avoids invalid config and keeps runs aligned with the realtime harness constraints.
 - **Starter samples should come from the model, not the scaffold script** -> Use the script to create the folder structure and template files, then have you author the initial rows or simulations from the user’s use case -> Produces more relevant starter data and makes iteration easier with the user.
-- **Synthetic audio can be overfit to the wrong harness** -> Default unspecified synthetic-audio requests to `crawl` text-to-TTS and reserve `walk` for replay-specific audio characteristics like noise or telephony artifacts -> Keeps the bootstrap path simpler unless audio realism is the actual target.
-- **Smoke-only validation can leave scaffolds half-proven** -> After a successful smoke run, automatically run the full eval before declaring the bootstrap complete -> Catches dataset-wide or late-row failures that a one-example smoke test misses.
+- **Synthetic audio can be overfit to the wrong harness** -> Default unspecified synthetic-audio requests to a scripted Realtime caller in `crawl` and reserve `walk` for replay-specific audio characteristics like noise or telephony artifacts -> Keeps the bootstrap path simpler unless audio realism is the actual target.
+- **Smoke-only validation can leave scaffolds half-proven** -> Distinguish smoke test results from full evaluation results and respect the approved scope -> Catches dataset-wide or late-row failures that a one-example smoke test misses.

@@ -1,0 +1,11 @@
+[project]
+name = "cookbook-agents-sdk-security-scanners"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "bandit>=1.9.4,<2",
+    "openai>=3.76.1,<4",
+    "openai-agents>=0.30.0,<0.31",
+    "pydantic>=2.14.4,<3",
+    "ruff>=0.17.8,<0.18",
+]

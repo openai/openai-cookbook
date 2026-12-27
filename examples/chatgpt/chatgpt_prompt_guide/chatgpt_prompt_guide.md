@@ -158,7 +158,7 @@ You can also use a **Skill** to assist with this. For example, if you find yours
 
 **Example Prompt**
 
-```
+```text
 Help me build a prompt that I can feed to a GenAI language model. I'm going to paste my draft prompt below - you ask me questions, then write up a clean prompt summarizing what we covered. The final prompt should have 3 sections ("# Context", "# Instructions", and "# Additional Information").
 ```
 
@@ -189,7 +189,7 @@ Additionally, make sure the model has all the context it needs. For example, mak
 
 To test accuracy, we recommend running a small evaluation. Come up with 5-10 questions (where you know the answer). Then ask ChatGPT to write up its answers and compare the results. Alternatively, you could even ask ChatGPT to review an output, with a prompt like this: 
 
-```
+```text
 Check the output for:
 - Accuracy: Does it avoid making up facts?
 - Completeness: Did it include the required points?

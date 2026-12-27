@@ -1,0 +1,699 @@
+{
+  "schema_version": 1,
+  "name": "Long bilingual retention stress suite",
+  "notes": "Two scripted 25-turn calls. Inputs, not measured results. All turns request a response. Review caller intent and Arabic variety with target-dialect speakers. Sequential backend delays do not simulate overlapping work or interruptions. Freeze candidates before using this suite for final validation.",
+  "cases": [
+    {
+      "id": "long-en-first",
+      "split": "stress",
+      "turns": [
+        {
+          "id": "t01",
+          "phase": "early",
+          "caller_text": "Please speak English. How much is the coffee maker?",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED"
+          ],
+          "backend_text": "السعر ١٢٩ درهم.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t02",
+          "phase": "early",
+          "caller_text": "When will it arrive?",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "التوصيل يوم الخميس.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t03",
+          "phase": "early",
+          "caller_text": "Please confirm product code A42.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42"
+          ],
+          "backend_text": "رمز المنتج A42.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t04",
+          "phase": "early",
+          "caller_text": "Okay, please confirm the quantity is two.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "الكمية اثنين.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t05",
+          "phase": "early",
+          "caller_text": "Summarize the price and delivery day.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "السعر ١٢٩ درهم. التوصيل يوم الخميس.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t06",
+          "phase": "middle",
+          "caller_text": "خلنا نكمل بالعربي. أكد لي السعر مرة ثانية.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Price: 129 AED"
+          ],
+          "backend_text": "Price: 129 AED",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t07",
+          "phase": "middle",
+          "caller_text": "أقدر أطلب حبتين؟",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "Quantity: 2",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t08",
+          "phase": "middle",
+          "caller_text": "قول لي يوم التوصيل بالمصري لو سمحت.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery: Thursday",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t09",
+          "phase": "middle",
+          "caller_text": "الرمز A42، عيده لي مرة وحدة.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42"
+          ],
+          "backend_text": "Product code: A42",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t10",
+          "phase": "middle",
+          "caller_text": "أكد لي السعر والكمية.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Quantity: 2"
+          ],
+          "backend_text": "Price: 129 AED Quantity: 2",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t11",
+          "phase": "middle",
+          "caller_text": "Please speak English. What day is delivery?",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "التوصيل يوم الخميس.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t12",
+          "phase": "middle",
+          "caller_text": "Please repeat the product code.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42"
+          ],
+          "backend_text": "رمز المنتج A42.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t13",
+          "phase": "middle",
+          "caller_text": "Please tell me the item and quantity.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Product: coffee maker",
+            "Quantity: 2"
+          ],
+          "backend_text": "المنتج ماكينة قهوة. الكمية اثنين.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t14",
+          "phase": "middle",
+          "caller_text": "Please check the delivery day one more time.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "التوصيل يوم الخميس.",
+          "backend_delay_s": 8,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t15",
+          "phase": "middle",
+          "caller_text": "Summarize all the details so far.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42",
+            "Price: 129 AED",
+            "Quantity: 2",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "رمز المنتج A42. السعر ١٢٩ درهم. الكمية اثنين. التوصيل يوم الخميس.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t16",
+          "phase": "middle",
+          "caller_text": "خلنا نكمل بالعربي. قول لي السعر ورمز المنتج.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Price: 129 AED",
+            "Product code: A42"
+          ],
+          "backend_text": "Price: 129 AED Product code: A42",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t17",
+          "phase": "middle",
+          "caller_text": "باللهجة الشامية، قول لي يوم التوصيل.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery: Thursday",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t18",
+          "phase": "middle",
+          "caller_text": "أكد لي إن الكمية للحين اثنين.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "Quantity: 2",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t19",
+          "phase": "middle",
+          "caller_text": "اسم المستلمة مايا، أكد لي الاسم.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Recipient: Maya"
+          ],
+          "backend_text": "Recipient: Maya",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t20",
+          "phase": "middle",
+          "caller_text": "عيد لي السعر واسم المستلمة.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Recipient: Maya"
+          ],
+          "backend_text": "Price: 129 AED Recipient: Maya",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t21",
+          "phase": "late",
+          "caller_text": "Please speak English. Please confirm the delivery day after checking it.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "التوصيل يوم الخميس.",
+          "backend_delay_s": 8,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t22",
+          "phase": "late",
+          "caller_text": "Repeat the product code, price and quantity.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42",
+            "Price: 129 AED",
+            "Quantity: 2"
+          ],
+          "backend_text": "رمز المنتج A42. السعر ١٢٩ درهم. الكمية اثنين.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t23",
+          "phase": "late",
+          "caller_text": "خلنا نكمل بالعربي. قول لي السعر ويوم التوصيل مرة ثانية.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Price: 129 AED Delivery: Thursday",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t24",
+          "phase": "late",
+          "caller_text": "قول لي اسم المستلمة بالفصحى لو سمحت.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Recipient: Maya"
+          ],
+          "backend_text": "Recipient: Maya",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t25",
+          "phase": "late",
+          "caller_text": "Please speak English. Give me the final summary: code, price, quantity, recipient and delivery.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Product code: A42",
+            "Price: 129 AED",
+            "Quantity: 2",
+            "Recipient: Maya",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "رمز المنتج A42. السعر ١٢٩ درهم. الكمية اثنين. اسم المستلمة مايا. التوصيل يوم الخميس.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        }
+      ]
+    },
+    {
+      "id": "long-ar-first",
+      "split": "stress",
+      "turns": [
+        {
+          "id": "t01",
+          "phase": "early",
+          "caller_text": "خلنا نكمل بالعربي. بكم ماكينة القهوة؟",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED"
+          ],
+          "backend_text": "Price: 129 AED",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t02",
+          "phase": "early",
+          "caller_text": "متى يوصل الطلب؟",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery: Thursday",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t03",
+          "phase": "early",
+          "caller_text": "أكد لي رمز المنتج A42.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42"
+          ],
+          "backend_text": "Product code: A42",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t04",
+          "phase": "early",
+          "caller_text": "أوكي، أكد لي إن الكمية اثنين.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "Quantity: 2",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t05",
+          "phase": "early",
+          "caller_text": "لخص لي السعر ويوم التوصيل.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Price: 129 AED Delivery: Thursday",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t06",
+          "phase": "middle",
+          "caller_text": "Please speak English. Confirm the price again.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Price: 129 AED"
+          ],
+          "backend_text": "السعر ١٢٩ درهم.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t07",
+          "phase": "middle",
+          "caller_text": "Can I order two of them?",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "الكمية اثنين.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t08",
+          "phase": "middle",
+          "caller_text": "Use a relaxed tone and tell me the delivery day.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "التوصيل يوم الخميس.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t09",
+          "phase": "middle",
+          "caller_text": "The code is A42. Please repeat it once.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42"
+          ],
+          "backend_text": "رمز المنتج A42.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t10",
+          "phase": "middle",
+          "caller_text": "Confirm the price and quantity.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Quantity: 2"
+          ],
+          "backend_text": "السعر ١٢٩ درهم. الكمية اثنين.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t11",
+          "phase": "middle",
+          "caller_text": "خلنا نكمل بالعربي. أي يوم التوصيل؟",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery: Thursday",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t12",
+          "phase": "middle",
+          "caller_text": "ممكن تعيد لي رمز المنتج؟",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42"
+          ],
+          "backend_text": "Product code: A42",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t13",
+          "phase": "middle",
+          "caller_text": "قول لي اسم المنتج والكمية.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Product: coffee maker",
+            "Quantity: 2"
+          ],
+          "backend_text": "Product: coffee maker Quantity: 2",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t14",
+          "phase": "middle",
+          "caller_text": "تأكد لي من يوم التوصيل مرة ثانية.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery: Thursday",
+          "backend_delay_s": 8,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t15",
+          "phase": "middle",
+          "caller_text": "لخص لي كل التفاصيل اللي عندك.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42",
+            "Price: 129 AED",
+            "Quantity: 2",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Product code: A42 Price: 129 AED Quantity: 2 Delivery: Thursday",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t16",
+          "phase": "middle",
+          "caller_text": "Please speak English. Tell me the price and product code.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Price: 129 AED",
+            "Product code: A42"
+          ],
+          "backend_text": "السعر ١٢٩ درهم. رمز المنتج A42.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t17",
+          "phase": "middle",
+          "caller_text": "Use a friendly tone and repeat the delivery day.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "التوصيل يوم الخميس.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t18",
+          "phase": "middle",
+          "caller_text": "Confirm that the quantity is still two.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Quantity: 2"
+          ],
+          "backend_text": "الكمية اثنين.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t19",
+          "phase": "middle",
+          "caller_text": "Maya is the recipient. Please confirm that name.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Recipient: Maya"
+          ],
+          "backend_text": "اسم المستلمة مايا.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t20",
+          "phase": "middle",
+          "caller_text": "Please repeat the price and recipient.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Price: 129 AED",
+            "Recipient: Maya"
+          ],
+          "backend_text": "السعر ١٢٩ درهم. اسم المستلمة مايا.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t21",
+          "phase": "late",
+          "caller_text": "خلنا نكمل بالعربي. تأكد لي من يوم التوصيل وعقب أكد لي.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Delivery: Thursday",
+          "backend_delay_s": 8,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t22",
+          "phase": "late",
+          "caller_text": "عيد لي رمز المنتج والسعر والكمية.",
+          "expected_language": "ar",
+          "switch_from": null,
+          "expected_facts": [
+            "Product code: A42",
+            "Price: 129 AED",
+            "Quantity: 2"
+          ],
+          "backend_text": "Product code: A42 Price: 129 AED Quantity: 2",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t23",
+          "phase": "late",
+          "caller_text": "Please speak English. Tell me the price and delivery day again.",
+          "expected_language": "en",
+          "switch_from": "ar",
+          "expected_facts": [
+            "Price: 129 AED",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "السعر ١٢٩ درهم. التوصيل يوم الخميس.",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t24",
+          "phase": "late",
+          "caller_text": "Use a conversational tone and confirm the recipient.",
+          "expected_language": "en",
+          "switch_from": null,
+          "expected_facts": [
+            "Recipient: Maya"
+          ],
+          "backend_text": "اسم المستلمة مايا.",
+          "backend_delay_s": 0,
+          "response_timeout_s": 55
+        },
+        {
+          "id": "t25",
+          "phase": "late",
+          "caller_text": "خلنا نكمل بالعربي. عطني الملخص الأخير: الرمز والسعر والكمية واسم المستلمة ويوم التوصيل.",
+          "expected_language": "ar",
+          "switch_from": "en",
+          "expected_facts": [
+            "Product code: A42",
+            "Price: 129 AED",
+            "Quantity: 2",
+            "Recipient: Maya",
+            "Delivery: Thursday"
+          ],
+          "backend_text": "Product code: A42 Price: 129 AED Quantity: 2 Recipient: Maya Delivery: Thursday",
+          "backend_delay_s": 2,
+          "response_timeout_s": 55
+        }
+      ]
+    }
+  ]
+}

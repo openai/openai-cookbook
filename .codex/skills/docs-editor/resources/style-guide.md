@@ -23,6 +23,7 @@ Use this checklist for articles and notebook Markdown cells in `openai-cookbook`
 - List prerequisites and dependencies that readers need before running the example.
 - Document required environment variables. Never hard-code API keys, tokens, credentials, or other secrets.
 - Keep setup instructions in the same order that readers perform them.
+- Check Python instructions against the repository's `CONTRIBUTING.md`. Use uv for setup, Ruff for linting and formatting, and ty for type checks. Verify lockfile paths, development groups, and notebook kernel selection from the documented working directory.
 - Introduce code with the goal or reason for the step; do not narrate every line.
 - Use realistic inputs and clearly label placeholders.
 - Show expected output only when it helps readers verify success, and keep it consistent with the code.

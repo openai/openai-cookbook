@@ -10,25 +10,52 @@ const recordings = import.meta.glob<string>([
   "../../fixtures/audio/khaleeji-{egyptian,levantine}-caller.mp3"
 ], { eager: true, import: "default", query: "?url" });
 
-const language = new URLSearchParams(location.search).get("language") === "arabic" ? "arabic" : "hindi";
-const source = language === "arabic" ? arabic : hindi;
+const main = document.querySelector("main")!;
+const heading = document.querySelector("h1")!;
 
-// Import just the comparison. Its standalone script and stylesheet stay in the source document.
-const page = new DOMParser().parseFromString(source, "text/html");
-const example = page.querySelector("[data-listening-example]");
-const main = document.querySelector("main");
-if (!example || !main) throw new Error("Missing recorded comparison");
+// Mount each comparison once so the shared player can initialize both sets of controls.
+const comparisons = Object.entries({ hindi, arabic }).map(([language, source]) => {
+  const page = new DOMParser().parseFromString(source, "text/html");
+  const example = page.querySelector<HTMLElement>("[data-listening-example]");
+  const link = document.querySelector<HTMLAnchorElement>(`nav a[href="?language=${language}"]`);
+  if (!example || !link) throw new Error(`Missing ${language} comparison`);
 
-for (const audio of example.querySelectorAll("audio")) {
-  // The standalone HTML lives one directory above this module.
-  const url = recordings["../" + audio.getAttribute("src")];
-  if (!url) throw new Error("Missing bundled recording");
-  audio.src = url;
-  audio.querySelector("a")?.setAttribute("href", url);
+  for (const audio of example.querySelectorAll("audio")) {
+    // The standalone HTML lives one directory above this module.
+    const url = recordings["../" + audio.getAttribute("src")];
+    if (!url) throw new Error("Missing bundled recording");
+    audio.preload = "none";
+    audio.src = url;
+    audio.querySelector("a")?.setAttribute("href", url);
+  }
+  main.append(example);
+  return { language, link, example, title: page.title };
+});
+
+function showLanguage() {
+  const current = new URLSearchParams(location.search).get("language") === "arabic" ? "arabic" : "hindi";
+  for (const { language, link, example, title } of comparisons) {
+    example.hidden = language !== current;
+    if (example.hidden) {
+      link.removeAttribute("aria-current");
+      example.querySelectorAll("audio").forEach(audio => audio.pause());
+    } else {
+      link.setAttribute("aria-current", "page");
+      document.title = heading.textContent = title;
+      example.querySelectorAll("audio").forEach(audio => { audio.preload = "metadata"; });
+    }
+  }
 }
 
-document.title = page.title;
-document.querySelector("h1")!.textContent = page.title;
-document.querySelector(`nav a[href="?language=${language}"]`)!.setAttribute("aria-current", "page");
-main.append(document.importNode(example, true));
+for (const { link } of comparisons) {
+  link.addEventListener("click", event => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.hasAttribute("aria-current")) return;
+    history.pushState(null, "", link.href);
+    showLanguage();
+  });
+}
+window.addEventListener("popstate", showLanguage);
+showLanguage();
 await import("../listening.js");

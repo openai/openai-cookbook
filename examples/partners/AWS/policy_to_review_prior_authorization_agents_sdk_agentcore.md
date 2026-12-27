@@ -12,7 +12,7 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, 
 
 ```bash
 cd examples/partners/AWS
-uv run --python 3.12 --with-requirements prior_authorization_agentcore/requirements.txt prior_authorization.py
+uv run --python 3.12 --project prior_authorization_agentcore --locked prior_authorization.py
 ```
 
 The default run extracts evidence from the synthetic PDF. It builds the runtime in a temporary directory and simulates an empty retrieval. Look for `NO_POLICY_MATCH`, zero model tokens and a request for human review. No AWS identity is needed.
@@ -56,7 +56,7 @@ Managed deployment also requires `AGENTCORE_EXECUTION_ROLE_ARN`. To invoke an ex
 The following command queries an existing knowledge base. It can incur AWS charges and writes a new `policy_to_review_agentcore` project in the working directory. Choose a fresh directory for each run. Add `--invoke` to call an existing runtime. All optional flags belong on the same command.
 
 ```bash
-uv run --python 3.12 --with-requirements prior_authorization_agentcore/requirements.txt prior_authorization.py --live
+uv run --python 3.12 --project prior_authorization_agentcore --locked prior_authorization.py --live
 ```
 
 ## 2. Define the sample case and policy mapping

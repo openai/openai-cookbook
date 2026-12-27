@@ -13,9 +13,8 @@ from this directory. The tests use the bundled services and need no Docker
 daemon or API key.
 
 ```bash
-uv venv
+uv sync --locked
 source .venv/bin/activate
-uv pip install -r requirements.txt
 python -m pytest -q tests
 ruff check --select E4,E7,E9,F,I,B,UP --target-version py310 src tests evals.py
 ```

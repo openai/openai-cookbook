@@ -19,11 +19,13 @@ dual-mode opt-in, not a default destination.
   AWS ADOT instrumentation for each MCP tool invocation.
 - `mcp-adapter/server.ts` exposes three typed, read-only tools over Streamable
   HTTP at `/mcp`.
-- `mcp-adapter/public/flight-widget.html` is a self-contained, versioned Apps
-  SDK resource.
-- `runtime-agent/promptfooconfig.cjs` checks sample Runtime-response fixtures
+- `npm run build` in `mcp-adapter/` bundles the HTML template and TypeScript
+  in `widget/` into one self-contained Apps SDK resource at
+  `public/flight-widget.html`. Set `FLIGHT_WIDGET_PATH` to serve a different
+  self-contained HTML file.
+- `runtime-agent/promptfooconfig.ts` checks sample Runtime-response fixtures
   locally with Promptfoo's echo provider.
-- `runtime-agent/promptfooconfig.agent.cjs` runs the three canonical cases
+- `runtime-agent/promptfooconfig.agent.ts` runs the three canonical cases
   through the instrumented local Agents SDK workflow and scores each fresh
   output with deterministic contract and expected-behavior assertions.
 - The optional AWS evaluation command reads explicitly tagged canonical cases
@@ -266,7 +268,7 @@ create Runtime and judge-model charges. See
 ## What each check establishes
 
 - Pull requests run credential-free Python, MCP adapter, and Promptfoo checks
-  through `.github/workflows/ci.yml`. Those checks deliberately make no live
+  through `.github/workflows/test-examples.yml`. Those checks make no live
   AWS, OpenAI, or tunnel calls.
 - Python tests validate schemas, tools, tracing configuration, and the local
   entrypoint.

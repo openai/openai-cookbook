@@ -1,0 +1,7 @@
+[project]
+name = "cookbook-audio-transcription-migration"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openai[realtime]>=3.76.1,<4",
+]

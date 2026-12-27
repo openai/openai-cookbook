@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
-import re
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 
 def normalize_argument_text(value: object) -> str:
-    """Compare caller-provided strings without case or punctuation artifacts."""
-    normalized = re.sub(r"[^\w\s]", " ", str(value).casefold().strip())
-    return re.sub(r"\s+", " ", normalized).strip()
+    """Fold case and separate words while preserving underscores and attached Unicode marks."""
+    # Order marks first because case folding can turn a combining mark into a letter.
+    folded = unicodedata.normalize("NFD", str(value)).casefold()
+    result: list[str] = []
+    for char in unicodedata.normalize("NFC", folded):
+        if char.isalnum() or char == "_":
+            result.append(char)
+        elif result and result[-1] != " ":
+            # A variation selector on a discarded symbol must not start a new word.
+            result.append(char if unicodedata.category(char).startswith("M") else " ")
+    return "".join(result).rstrip()
 
 
 def expected_arguments_match(expected: Mapping[str, Any], actual: Mapping[str, Any]) -> bool:

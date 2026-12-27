@@ -1,0 +1,8 @@
+[project]
+name = "cookbook-partners-temporal-agents-with-knowledge-graphs"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "openai>=3.76.1,<4",
+    "pydantic>=2.14.4,<3",
+]

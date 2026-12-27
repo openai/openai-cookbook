@@ -4,7 +4,7 @@ import { Client } from 'pg';
 import { MemoryStore, relevant } from './memory.ts';
 import { sqlite } from './sqlite.ts';
 
-const maxRows = 100;
+export const maxRows = 100;
 type Row = Record<string, unknown>;
 type Context = Record<string, Row[]>;
 type Options = { demoDirectory?: string; url?: string; context?: Context; memoryPath?: string };
@@ -110,8 +110,10 @@ export class Warehouse {
     if (!/^(SELECT|WITH)\b/i.test(sql) || sql.includes(';') || sql.includes('\0')) {
       throw new Error('Only one read-only SELECT query is allowed.');
     }
-    const rows = await this.read(sql, [], maxRows);
-    return { sql, rows, row_count: rows.length };
+    // Look one row past the cap without modifying the query's LIMIT or OFFSET.
+    const result = await this.read(sql, [], maxRows + 1);
+    const rows = result.slice(0, maxRows);
+    return { sql, rows, row_count: rows.length, truncated: result.length > maxRows };
   }
 
   async summary() {

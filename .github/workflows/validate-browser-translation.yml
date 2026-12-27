@@ -14,8 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
+      fail-fast: false
       matrix:
-        node: ['22', '24', '26']
+        node: [22, 24, 26]
     defaults:
       run:
         working-directory: examples/voice_solutions/realtime_translation_guide/browser-translation-demo
@@ -29,8 +30,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm run verify
-      - name: Exercise tab capture and cancellation in Chromium
-        if: matrix.node == '26'
+      - name: Test translation and tab capture in Chromium
         run: |
           npm run setup:browser
           npm run test:browser

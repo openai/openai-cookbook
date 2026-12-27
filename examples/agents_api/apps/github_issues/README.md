@@ -64,9 +64,21 @@ Expose the application through your normal hosting provider. In your GitHub repo
 3. Subscribe to **Issues** events.
 4. Open an issue and wait for the agent's investigation comment.
 
-The receiver verifies GitHub signatures, ignores duplicate deliveries, and releases the sandbox after each investigation. The agent is instructed to inspect without editing; the application only posts an investigation comment and never opens a pull request.
+The receiver verifies GitHub's signature and acknowledges the webhook before
+the investigation runs. The agent is instructed to inspect without editing.
+The application only posts a comment and never opens a pull request.
 
-For deployment, persist delivery IDs and use a durable job queue so failed investigations can be retried after a restart.
+If checkout or investigation fails or is cancelled, wait for cleanup to finish,
+then [redeliver the webhook](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/redelivering-webhooks).
+GitHub reuses the delivery ID. While the first attempt is still running, the
+receiver returns `already_processed` for that ID.
+
+Once the receiver starts posting, it keeps the ID even if the request fails.
+If the request times out, check the issue before taking further action.
+GitHub may already have saved the comment.
+
+This example tracks IDs in memory for the lifetime of one process. For
+deployment, use shared, persistent delivery state and a durable job queue.
 
 ## Follow the implementation
 
@@ -77,26 +89,36 @@ verification, background processing, and cleanup.
 ### 1. Accept the webhook and check out the repository
 
 Verify GitHub's signature and deduplicate `X-GitHub-Delivery` before scheduling
-work. The receiver accepts `issues.opened` events and acknowledges them while
-the investigation runs in the background.
+work. The receiver accepts `opened`, `edited`, and `reopened` actions on issues.
+It reserves the delivery ID until the request and its background task finish.
+If the response fails before the task starts, FastAPI still runs the request
+cleanup and releases the ID.
 
-The worker clones the repository into a temporary directory:
+The worker clones the repository into a temporary directory.
 
 ```python
 import asyncio
 import tempfile
 from pathlib import Path
+
+from examples.agents_api.apps.github_issues.agent import (
+    finish_before_cancelling,
+    investigate_issue,
+)
 from examples.agents_api.apps.github_issues.github import clone_repository
-from examples.agents_api.apps.github_issues.agent import investigate_issue
 
 app_directory = Path("examples/agents_api/apps/github_issues").resolve()
 with tempfile.TemporaryDirectory(dir=app_directory) as directory:
     workspace = Path(directory) / "repository"
-    await asyncio.to_thread(
-        clone_repository, event["repository"]["clone_url"], workspace,
+    await finish_before_cancelling(
+        asyncio.to_thread(clone_repository, event["repository"]["clone_url"], workspace)
     )
     result = await investigate_issue(event["issue"], workspace)
 ```
+
+Cancelling an await does not stop a running thread. The application waits for
+checkout or executor startup to finish before removing the workspace. This
+also lets it remove a container that starts after cancellation.
 
 `clone_repository` uses `GITHUB_TOKEN` for private repositories through the
 subprocess environment, not a token embedded in the command or URL. Validate

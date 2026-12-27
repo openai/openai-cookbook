@@ -11,13 +11,13 @@ You need Git, [uv](https://docs.astral.sh/uv/) and Python 3.14. The first run in
 ```bash
 git clone --depth 1 https://github.com/openai/openai-cookbook.git
 cd openai-cookbook/examples/agents_sdk/context_personalization
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_concierge.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_concierge.py -v
 ```
 
 To try the live agent, set `OPENAI_API_KEY` in your shell using a secret manager. The following command sends synthetic travel requests to the OpenAI API and incurs usage charges for three model runs. It makes no bookings.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python concierge.py --live
+uv run --no-env-file --python 3.14 --locked python concierge.py --live
 ```
 
 The script checks the suggestions against these expected results.

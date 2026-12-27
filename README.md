@@ -7,7 +7,7 @@
 
 > ✨ Browse the [OpenAI Cookbook](https://developers.openai.com/cookbook)
 
-The OpenAI Cookbook offers runnable examples and guides for the [OpenAI API](https://developers.openai.com/api/docs/concepts). Most examples use Python, and you can apply the concepts in other languages.
+The OpenAI Cookbook offers runnable examples and guides for developers building with the [OpenAI API](https://developers.openai.com/api/docs/concepts). Most examples use Python, and you can apply the concepts in other languages.
 
 ## Run a Python example
 

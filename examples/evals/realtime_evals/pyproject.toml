@@ -5,22 +5,22 @@ description = "Real-time evaluation examples using the OpenAI Realtime API"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "openai[realtime]==3.76.1",
-    "pandas==3.1.2",
-    "tqdm==4.70.2",
+    "openai[realtime]>=3.76.1,<4",
+    "pandas>=3.1.2,<4",
+    "tqdm>=4.70.2,<5",
 ]
 
 [dependency-groups]
 dev = [
-  "matplotlib==3.11.2",
-  "seaborn==0.13.2",
-  "ruff",
-  "pandas-stubs",
-  "pytest",
-  "streamlit",
-  "ty==1.5.0",
-  "types-seaborn",
-  "types-tqdm",
+  "matplotlib>=3.11.2,<4",
+  "seaborn>=0.13.2,<0.14",
+  "ruff>=0.17.8,<0.18",
+  "pandas-stubs>=3.1.2.261202,<4",
+  "pytest>=9.2.0,<10",
+  "streamlit>=1.69.0,<2",
+  "ty>=1.5.0,<2",
+  "types-seaborn>=0.13.2.20261217,<0.14",
+  "types-tqdm>=4.70.0.20261217,<5",
 ]
 
 [tool.uv]

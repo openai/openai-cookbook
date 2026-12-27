@@ -10,17 +10,17 @@ The example draws on [OpenAI’s in-house data agent](https://openai.com/index/i
 
 Install Node.js 26 with npm. From the repository root, switch to the sample directory and install its locked dependencies. Run the remaining commands in that directory.
 
+**If you have exported `OPENAI_API_KEY`**, questions go to the live Agents API and incur charges. To stay offline, unset the key before starting the app.
+
 ```bash
 cd examples/agents_api/apps/data_analyst
 npm ci --ignore-scripts
 npm start
 ```
 
-Open the local URL Vite prints in your terminal. If port 8000 is busy, run `npm start -- --port 8001`. You can edit the UI in `web/` without running a build.
+Open the local URL Vite prints in your terminal. If port 8000 is busy, run `npm start -- --port 8001`. You can edit the UI in `web/` without running a build. Press Ctrl+C to stop the server.
 
 **Without an API key**, the app runs three fixed SQLite queries on synthetic data. Click the example buttons to check the results. Of eight signups, five were paid. Two paid signups came from mobile and three from the web. Three paid signups were enterprise customers. You can also save and remove temporary notes.
-
-**If you have exported `OPENAI_API_KEY`**, questions go to the live Agents API and incur charges. To stay offline, unset the key before starting the app. Press Ctrl+C to stop the server.
 
 ## Try the live demo
 
@@ -52,7 +52,7 @@ Use a dedicated PostgreSQL role with `SELECT` access only to approved views or t
 
 Review what you can share before connecting a warehouse. Tool results can include column names, returned rows, definitions, saved notes and query history. The sample runs on the loopback interface for one local analyst. Keep it private. A shared service needs authentication, access checks, separate storage and limits on usage.
 
-Set `WAREHOUSE_URL` to your PostgreSQL connection string. You can export the variables in your shell or copy [the example environment file](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/.env.example) to `.env` in the sample directory and fill in the values locally. Keep credentials out of source control. Demo mode skips this file.
+Warehouse mode requires both `OPENAI_API_KEY` and `WAREHOUSE_URL`. Use your PostgreSQL connection string for `WAREHOUSE_URL`. Export the variables in your shell or copy [the example environment file](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/.env.example) to `.env` in the sample directory and fill in the values locally. Keep credentials out of source control. Demo mode skips this file.
 
 Optionally set `DATA_AGENT_CONTEXT` to the path of a reviewed JSON file. Adapt [the sample context](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/context.example.json) to your schema. Use fully qualified table names, describe metric filters, and review historical queries before relying on them. A query that counts all signups needs a date filter to answer a weekly question.
 
@@ -79,8 +79,10 @@ The [Vite configuration](https://github.com/openai/openai-cookbook/blob/main/exa
 | --- | --- |
 | `search_tables` | Finds matching tables and reads their column names and types. |
 | `search_context` | Looks up definitions, past queries, documents and saved corrections. |
-| `query_warehouse` | Runs one query, records the SQL and returns up to 100 rows. Use SQL aggregates to count the whole table. |
+| `query_warehouse` | Runs one query, records the SQL and returns up to 100 rows. The `truncated` flag tells the analyst whether the tool omitted any rows. |
 | `save_memory` | Saves a personal correction only when the current message begins with `Remember:`. The application takes the text directly from that message. |
+
+If a query returns 101 rows, the tool sends the first 100 to the analyst with `row_count: 100` and `truncated: true`. Adding `LIMIT 100` to that query gives the same count and `truncated: false` because the tool returns the entire SQL result. Use `COUNT(*)` with the relevant filters to count all matching rows.
 
 On the first turn, `client.beta.agents.sessions.create()` starts a session. The app sets `environment: { type: 'none' }` because Node.js runs the tools locally. Tool search makes the memory function available on demand. Programmatic tool calling lets the agent combine results.
 
@@ -116,8 +118,8 @@ A session carries conversation history. [The memory store](https://github.com/op
 
 ## Maintenance
 
-Run `npm test` for offline checks using SQLite, simulated Agents API streams and a mock PostgreSQL client. Run `npm run build` to type-check the sample and write the production UI to `web/dist/`. Neither command needs an API key or a warehouse account.
+Run `npm test` to check the signup counts, query limits, read-only access, session cleanup and corrections offline. The tests use SQLite, simulated Agents API streams and a mock PostgreSQL client. Run `npm run build` to type-check the sample and write the production UI to `web/dist/`. Neither command needs an API key or a warehouse account.
 
 If the build fails, confirm that `node --version` reports Node.js 26, then rerun `npm ci --ignore-scripts` and `npm run build` in the sample directory. The dev server works without a build. If the preview reports missing assets, rebuild before restarting it.
 
-Check the offline tests and both live demo counts when the model or SDK changes. The [sample catalog](https://github.com/openai/openai-cookbook/blob/main/.github/sample-catalog.json) lists it as a candidate pending a confirmed maintainer and next review date.
+Check the offline tests and both live demo counts when the model or SDK changes. The [sample catalog](https://github.com/openai/openai-cookbook/blob/main/.github/sample-catalog.json) lists this example as a candidate pending a confirmed maintainer and next review date.

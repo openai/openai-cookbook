@@ -1,0 +1,9 @@
+[project]
+name = "cookbook-partners-macro-evals-for-agentic-systems"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5,<3",
+    "openai>=3.76.1,<4",
+    "scikit-learn>=1.10.0,<2",
+]

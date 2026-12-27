@@ -1,0 +1,17 @@
+[project]
+name = "cookbook-partners-aws"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+aml = [
+    "openai[bedrock]>=3.76.1,<4",
+    "openai-agents>=0.30.0,<0.31",
+    "pydantic>=2.14.4,<3",
+]
+bedrock = [
+    "openai>=3.76.1,<4",
+    "requests>=2.34.2,<3",
+    "pandas>=3.1.2,<4",
+]

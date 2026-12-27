@@ -8,11 +8,11 @@ This example uses a small fictional catalog modeled on Bureau of Labor Statistic
 
 ## Replay the five questions
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run these commands. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/harness_aware_plugin_evals/requirements.txt).
+Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run these commands. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/harness_aware_plugin_evals/pyproject.toml).
 
 ```bash
 cd examples/partners/harness_aware_plugin_evals
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py
+uv run --no-env-file --python 3.14 --locked python evaluate.py
 ```
 
 [The runner](https://github.com/openai/openai-cookbook/blob/main/examples/partners/harness_aware_plugin_evals/evaluate.py) first calls the resolver directly. It then reads three saved Promptfoo runs, matches each row to a [case](https://github.com/openai/openai-cookbook/blob/main/examples/partners/harness_aware_plugin_evals/cases.json) by name and query and grades the tool calls again. Ignore the scores stored in the original reports. The shared grader computes the scores below from the recorded behavior.
@@ -74,7 +74,7 @@ This optional step **incurs API charges**. It uses `gpt-6-luna` for both paths a
 From the same example directory, start the comparison. It allows up to 25 standalone Responses requests and ten separate Codex turns, each of which may use several requests. The runner uses a temporary Codex home for each turn and removes it on exit. It prints scores without saving new traces.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py --live
+uv run --no-env-file --python 3.14 --locked python evaluate.py --live
 ```
 
 Compare the failed questions across runs. A five-case score can change by 20 percentage points when one question changes. The original authors also ran a separate 108-question production benchmark three times. Pass rates ranged from 86% to 89%, yet 23 questions changed verdict at least once. That study used an answer rubric and a larger connector. The [original study](https://github.com/openai/openai-cookbook/blob/b5521a531be298393de15fc74f814ae0330b5c1d/examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb) includes the methodology and the historical model comparisons.

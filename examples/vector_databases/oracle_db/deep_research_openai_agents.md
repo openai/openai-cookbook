@@ -63,7 +63,7 @@ The live path needs an Oracle AI Database configured for vector search and a ded
 Export `OPENAI_API_KEY`, `TAVILY_API_KEY`, `DB_USER`, `DB_PASSWORD` and `DB_CONNECT_STRING` from a secret manager. Set `OPENAI_MODEL` to override the default model. Run the command from the same directory.
 
 ```bash
-uv run --python 3.12 --with-requirements research-requirements.txt research_memory.py --live
+uv run --python 3.12 --locked --group research research_memory.py --live
 ```
 
 ## 3. Connect to Oracle AI Database and initialise the memory client

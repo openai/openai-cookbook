@@ -71,6 +71,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         self.sessions.delete = AsyncMock()
+        self.sessions.retrieve = AsyncMock(return_value=SimpleNamespace(status="idle"))
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
         worker = self.patch("httpx").AsyncClient.return_value.__aenter__.return_value
@@ -89,13 +90,37 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.cleanup.assert_awaited_once()
         self.sessions.delete.assert_awaited_once_with("session")
 
-    async def test_complete_turn_reads_plan_and_cleans_up(self):
+    async def test_waits_for_executor_then_reads_plan_and_cleans_up(self):
+        self.sessions.retrieve.side_effect = [
+            SimpleNamespace(
+                status="requires_action",
+                required_actions=[SimpleNamespace(type="environment_connection")],
+            ),
+            SimpleNamespace(status="idle"),
+        ]
         self.events.__aiter__.return_value = [
             turn("completed"),
             SimpleNamespace(type="agent.session.idle"),
         ]
-        await self.example.main()
+        with patch("asyncio.sleep") as sleep:
+            await self.example.main()
+        sleep.assert_awaited_once()
+        self.sessions.stream.assert_called_once()
         self.read.assert_awaited_once()
+        self.cleanup.assert_awaited_once()
+        self.sessions.delete.assert_awaited_once_with("session")
+
+    async def test_unrelated_action_stops_before_input_and_cleans_up(self):
+        self.sessions.retrieve.return_value = SimpleNamespace(
+            status="requires_action",
+            required_actions=[
+                SimpleNamespace(type="environment_connection"),
+                SimpleNamespace(type="approval"),
+            ],
+        )
+        with self.assertRaisesRegex(RuntimeError, "requires_action"):
+            await self.example.main()
+        self.sessions.stream.assert_not_called()
         self.cleanup.assert_awaited_once()
         self.sessions.delete.assert_awaited_once_with("session")
 

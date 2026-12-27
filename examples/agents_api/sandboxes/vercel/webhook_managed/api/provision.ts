@@ -40,7 +40,7 @@ export default queue.handleNodeCallback<{ sessionId: string }>(
     if (!action) return;
     const sandbox = await Sandbox.getOrCreate({
       name,
-      runtime: "node24",
+      image: "vercel/sandbox/node:24",
       timeout: 30 * 60_000,
     });
     // Locks make retried/concurrent jobs harmless, including a retry after creation.

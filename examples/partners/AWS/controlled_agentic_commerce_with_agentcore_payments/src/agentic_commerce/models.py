@@ -64,6 +64,13 @@ class PurchaseRequest(FrozenModel):
 
 
 class ApprovalGrant(FrozenModel):
+    """Record approval for a request ID, resource URL, and purpose.
+
+    The policy engine checks scope, amount, currency, and validity dates.
+    The grant is unsigned. The engine neither authenticates ``approved_by``
+    nor enforces single use. Verify approval before supplying the grant.
+    """
+
     approval_id: str = Field(min_length=1)
     request_id: str = Field(min_length=1)
     resource_url: HttpUrl

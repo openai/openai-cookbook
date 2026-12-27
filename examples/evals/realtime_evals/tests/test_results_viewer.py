@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -10,6 +11,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from results_viewer import app
 from results_viewer.app import (
     RUN_VIEWER_SELECTED_COLUMN,
     build_run_viewer_table,
@@ -113,3 +115,33 @@ def test_build_summary_table_uses_short_run_label_for_display() -> None:
     )
 
     assert summary_table.loc[0, "run_label"] == "demo_run"
+
+
+def test_comparison_distinguishes_repeated_run_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app, "ROOT_DIR", tmp_path)
+    paths = [tmp_path / batch / "demo" for batch in ("batch_a", "batch_b")]
+    paths.append(tmp_path / "batch_b" / "other")
+    grades = [0.25, 0.75, 1.0]
+    latencies = [500, 200, 300]
+    latency_key = "latency_response_done_ms_p95"
+    for path, grade, latency in zip(paths, grades, latencies, strict=True):
+        path.mkdir(parents=True)
+        (path / "summary.json").write_text(
+            json.dumps({"grade_mean": grade, latency_key: latency}),
+            encoding="utf-8",
+        )
+
+    summaries, errors = app.load_selected_summaries(paths)
+    assert not errors
+    labels = [str(path.relative_to(tmp_path)) for path in paths[:2]] + ["other"]
+    scores = app.build_score_chart_frame(summaries, ["grade_mean"])
+    latency_config = {"Response done": [latency_key]}
+    latency_frame = app.build_percentile_chart_frame(summaries, latency_config)
+    table = build_summary_table(summaries, ["grade_mean"], latency_config, {})
+
+    assert scores["run_label"].tolist() == latency_frame["run_label"].tolist() == labels
+    assert table["run_label"].tolist() == labels
+    assert scores["value"].tolist() == table["grade_mean"].tolist() == grades
+    assert latency_frame["value"].tolist() == table[latency_key].tolist() == latencies

@@ -1,0 +1,45 @@
+import { resolve } from "node:path";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { demoHandler, getListenHost, loadEnvFiles } from "./src/server.ts";
+
+const root = resolve(import.meta.dirname, "src/public");
+
+export default defineConfig(({ command }) => {
+  if (command === "serve") loadEnvFiles();
+  return {
+    root,
+    publicDir: false,
+    envDir: false,
+    appType: "mpa",
+    plugins: [
+      react(),
+      {
+        name: "translation-demo",
+        apply: "serve",
+        configureServer(server) {
+          server.middlewares.use(demoHandler());
+        },
+      },
+    ],
+    server: {
+      host: getListenHost(),
+      port: Number(process.env.PORT ?? 5173),
+      cors: false,
+      fs: { allow: [root, resolve(import.meta.dirname, "node_modules")] },
+    },
+    build: {
+      outDir: "../../dist",
+      emptyOutDir: true,
+      assetsInlineLimit: 0,
+      rolldownOptions: {
+        input: {
+          app: resolve(root, "index.html"),
+          source: resolve(root, "source.html"),
+        },
+        // Keep the recording and captions at their original URLs.
+        output: { entryFileNames: "[name].js", assetFileNames: "[name][extname]" },
+      },
+    },
+  };
+});

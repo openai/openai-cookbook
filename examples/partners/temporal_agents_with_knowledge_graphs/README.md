@@ -4,11 +4,11 @@ Find the company that launched EPYC, then compare the two long-term debt balance
 
 ## Run locally
 
-Start at the Cookbook root with Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the pinned [dependencies](requirements.txt). The default command uses reviewed facts and a fresh in-memory SQLite graph. It makes no model calls and never opens a database on disk.
+Start at the Cookbook root with Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the pinned [dependencies](pyproject.toml). The default command uses reviewed facts and a fresh in-memory SQLite graph. It makes no model calls and never opens a database on disk.
 
 ```bash
 cd examples/partners/temporal_agents_with_knowledge_graphs
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python temporal_agents.py
+uv run --no-env-file --python 3.14 --locked python temporal_agents.py
 ```
 
 Check the two answers. The amounts are historical reported balances in USD millions. Square brackets refer to the [source excerpts](excerpts.json).
@@ -25,7 +25,7 @@ The next command sends all six public excerpts, their source metadata, the two q
 From the same directory, run the following command.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python temporal_agents.py --live
+uv run --no-env-file --python 3.14 --locked python temporal_agents.py --live
 ```
 
 Expect the same two answers. The live command stops if extraction differs from the reviewed labels, a tool argument is unexpected or a citation is wrong. A stopped run can still cost money. Check access, compare the source excerpts with the labels and rerun the offline tests before trying again. Never paste keys or raw provider logs into an issue.
@@ -41,7 +41,7 @@ Expect the same two answers. The live command stops if extraction differs from t
 CI runs the offline [tests](test_temporal_agents.py), Ruff lint and formatting. You can run the same checks here.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_temporal_agents.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_temporal_agents.py -v
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```

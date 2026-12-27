@@ -108,11 +108,13 @@ session = await client.beta.agents.sessions.create(
 
 `start_executor` mounts the input folder and `skills/` read-only. Only the output
 folder is writable. The output directory stays on the host after cleanup.
+Wait for the executor to connect before sending the review task.
 
 ```python
 import asyncio
 from pathlib import Path
 from examples.agents_api.apps.document_review.sandbox import start_executor
+from examples.agents_api.executor_connection import wait_for_executor
 
 input_directory = Path("examples/agents_api/apps/document_review/sample_documents")
 output_directory = Path("review-output")
@@ -127,6 +129,7 @@ container = await asyncio.to_thread(
     environment.id,
     environment.remote_url,
 )
+await wait_for_executor(client, session.id)
 ```
 
 The helper runs `codex exec-server` with the returned connection values and

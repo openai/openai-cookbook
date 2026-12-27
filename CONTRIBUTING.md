@@ -78,14 +78,22 @@ If no tag fits, explain the gap in the PR and suggest a tag and the homepage top
 
 Use [uv](https://docs.astral.sh/uv/getting-started/installation/) for Python versions, environments, dependencies, builds, and audits. Use [Ruff](https://docs.astral.sh/ruff/) for linting and formatting and [ty](https://docs.astral.sh/ty/) for type checking. The [example workflow](.github/workflows/test-examples.yml) pins the uv version used in CI.
 
+### Choose dependency versions
+
+For projects with a lockfile, declare compatible versions in `pyproject.toml` or `package.json` and commit the lockfile with the exact versions you tested.
+
+- For stable releases, allow minor and patch updates. Use `>=1.2.3,<2` in Python and `^1.2.3` in Node.js.
+- Before 1.0, allow patch updates within the current minor release. For example, use `>=0.2.3,<0.3` in Python and `^0.2.3` in Node.js.
+
+Use a narrower range or an exact version when compatibility requires it. For example, the Cloudflare sandbox SDK must match the Docker image that supplies its shim.
+
 ### Run an example
 
-Start in the example directory and check its README for the supported Python version, required services, and test commands. Each example manages its own environment.
+Start in the example directory and check its README for the supported Python version, required services, and test commands. Each example manages its own environment. For a new example with multiple scripts that share dependencies, commit a `pyproject.toml` and its `uv.lock`. Run `uv lock` in that directory after changing dependencies.
 
 | If the example has | How to run it |
 | --- | --- |
 | A script with inline dependencies | Run `uv run script.py` with the script's filename. |
-| A standalone `requirements.txt` | Run `uv run --with-requirements requirements.txt python script.py`. For a persistent environment, run `uv venv`, activate it with `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1` in PowerShell, then run `uv pip install -r requirements.txt`. |
 | A `pyproject.toml` and committed `uv.lock` | Run `uv sync --locked` and use `uv run --locked` for project commands. Include the example's documented development group or extra for checks. |
 | A `pyproject.toml` without a committed lockfile | Use `uv run` with the example's documented command. |
 | Only standard-library imports | Run the script with Python or use `uv run --no-project script.py`. |

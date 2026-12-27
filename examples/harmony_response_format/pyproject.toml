@@ -1,0 +1,7 @@
+[project]
+name = "cookbook-harmony-response-format"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "openai-harmony>=0.0.8,<0.1",
+]

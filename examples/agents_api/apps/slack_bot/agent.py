@@ -14,6 +14,7 @@ from openai.types.beta import AgentSessionEvent
 from openai.types.beta.agents.session_create_params import Agent
 from slack_sdk.web.async_client import AsyncWebClient
 
+from ...executor_connection import wait_for_executor
 from .connections import Connections
 from .tools import slack_handlers
 
@@ -134,6 +135,13 @@ class SlackBot:
             self.sessions[thread_id] = session.id
             self.sandboxes[thread_id] = sandbox
             self.expired_threads.discard(thread_id)
+            try:
+                await wait_for_executor(self.client, session.id)
+            except BaseException:
+                await self._close_threads([thread_id])
+                if thread_id in self.sessions:
+                    self.expired_threads.add(thread_id)
+                raise
 
         async with self.client.beta.agents.sessions.stream(
             session.id,

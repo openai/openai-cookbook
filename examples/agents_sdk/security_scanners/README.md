@@ -4,12 +4,12 @@ Use the [walkthrough](../security_scanners_with_agents_sdk.md) to compare Bandit
 
 ## Start offline
 
-Use macOS or Linux with [uv](https://docs.astral.sh/uv/) and Python 3.14. From the repository root, run these commands. The first run installs dependencies. Keep this folder together, including [review.py](review.py), [evidence.py](evidence.py) and [requirements.txt](requirements.txt).
+Use macOS or Linux with [uv](https://docs.astral.sh/uv/) and Python 3.14. From the repository root, run these commands. The first run installs dependencies. Keep this folder together, including [review.py](review.py), [evidence.py](evidence.py), [pyproject.toml](pyproject.toml) and [uv.lock](uv.lock).
 
 ```bash
 cd examples/agents_sdk/security_scanners
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_review.py -v
+uv run --no-env-file --python 3.14 --locked python review.py
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_review.py -v
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
@@ -21,7 +21,7 @@ The first command after `cd` runs both scanners on the same short text fixture. 
 Stay in the example directory. This command downloads the three approved public files from GitHub. It checks the source hashes and each scanner's expected results before grouping by enclosing call. It never imports or runs those files.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --scan
+uv run --no-env-file --python 3.14 --locked python review.py --scan
 ```
 
 Expect 12 alerts, six observations and four calls. If either scanner’s findings change, the program stops without printing a report. Check the discrepancy before updating this fixture.
@@ -31,7 +31,7 @@ Expect 12 alerts, six observations and four calls. If either scanner’s finding
 Set `OPENAI_API_KEY` in the shell for a project with access to `gpt-6-luna`. The next command downloads and scans the same files and sends the expressions, identifiers, schema and instructions to OpenAI. The two specialist runs and one cross-check are billable. No agent has tools. SDK tracing is disabled and model requests set `store=False`. Scanner scratch directories are temporary. The report goes to standard output. Remove any redirected reports after review.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --live
+uv run --no-env-file --python 3.14 --locked python review.py --live
 ```
 
 Inspect all six observations. `corroborated` indicates agreement on a source pattern. It doesn't prove exploitability. `manual_review` means you should investigate the difference. If the program exits without a report, check model access, downloads and the pinned file hashes and tool versions. Never skip a failed coverage check. The program doesn't send a Codex task or edit a repository.

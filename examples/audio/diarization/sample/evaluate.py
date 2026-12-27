@@ -10,7 +10,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import duration, normalize_audio, save_json  # noqa: E402
+from common import duration, normalize_audio, offset_segment, save_json  # noqa: E402
 
 
 def read(path):
@@ -172,14 +172,10 @@ def load_run(folder):
         if not path.exists():
             complete = False
             continue
-        for s in read(path)["segments"]:
-            drafts.append(
-                {
-                    **s,
-                    "start": s["start"] + window["start"],
-                    "end": s["end"] + window["start"],
-                }
-            )
+        drafts.extend(
+            offset_segment(s, window["start"], window.get("end"))
+            for s in read(path)["segments"]
+        )
     draft = {"segments": drafts, "status": "complete" if complete else "partial"}
     return final, draft if final.get("windows") else None
 
@@ -237,12 +233,13 @@ def render_report(result, audio=False):
         .replace(">", "\\u003e")
         .replace("&", "\\u0026")
     )
-    return template.replace("__DATA__", payload).replace(
+    # Insert the payload last so marker text in transcript data stays literal.
+    return template.replace(
         "__AUDIO__",
         '<audio id="audio" controls preload="metadata" src="audio.wav"></audio>'
         if audio
         else '<p class="muted">Add --audio recording.wav when generating this report to enable playback.</p>',
-    )
+    ).replace("__DATA__", payload)
 
 
 def main():

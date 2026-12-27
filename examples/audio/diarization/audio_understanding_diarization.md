@@ -12,7 +12,7 @@ Use a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/). S
 
 ```bash
 cd examples/audio/diarization/sample
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python evaluate.py --reference examples/reference.json --prediction examples/final.json --draft examples/draft.json --out outputs/evaluation-demo
+uv run --no-env-file --python 3.14 --locked --group eval python evaluate.py --reference examples/reference.json --prediction examples/final.json --draft examples/draft.json --out outputs/evaluation-demo
 ```
 
 Open `outputs/evaluation-demo/report.html`. The draft has a word error rate of about 28.57% and a strict diarization error rate of 60%. The final fixture matches the reference. These scores demonstrate the evaluator on known inputs. They tell you nothing about model performance on a meeting.
@@ -24,7 +24,7 @@ Install [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`. Set `OPENAI_A
 When you finish reviewing the results, delete the output directories you created. The commands below save local audio, transcripts, traces and scores in `outputs/ami-worked-example` and `outputs/ami-worked-example-review`.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
+uv run --no-env-file --python 3.14 --locked python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
 ```
 
 Look for `complete` and `outputs/ami-worked-example/transcript.json`. A successful run saves an initial draft, replays at least one span from the target, and saves a final transcript. Inspect `window-000/trace.jsonl` for the replay evidence. Keep these files private. Use a fresh output directory if you run the command again.
@@ -49,7 +49,7 @@ For a longer file, the application processes up to four minutes at a time by def
 Run the [evaluator](https://github.com/openai/openai-cookbook/blob/main/examples/audio/diarization/sample/evaluate.py) on the same 16 seconds. It makes no model requests.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python evaluate.py --run outputs/ami-worked-example --reference samples/ami/IS1009a-06m59s-07m15s.reference.json --audio samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example-review
+uv run --no-env-file --python 3.14 --locked --group eval python evaluate.py --run outputs/ami-worked-example --reference samples/ami/IS1009a-06m59s-07m15s.reference.json --audio samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example-review
 ```
 
 Open `outputs/ami-worked-example-review/report.html`. Compare each speaker's timeline and the highlighted word differences. The report folder contains audio and transcripts. The accompanying `metrics.json` records the scores, counts and evaluation settings.

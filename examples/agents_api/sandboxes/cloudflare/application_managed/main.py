@@ -7,9 +7,14 @@
 
 import asyncio
 import os
+import sys
+from pathlib import Path
 
 import httpx
 from openai import AsyncOpenAI
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+from examples.agents_api.executor_connection import wait_for_executor
 
 
 async def main() -> None:
@@ -41,6 +46,7 @@ async def main() -> None:
                 response.raise_for_status()
                 print(f"Sandbox: {session.id}", flush=True)
 
+                await wait_for_executor(client, session.id)
                 async with client.beta.agents.sessions.stream(
                     session.id,
                     input="Read brief.txt and write a five-step migration plan to plan.md.",

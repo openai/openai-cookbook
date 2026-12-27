@@ -45,7 +45,7 @@ Your Platform administrator must provision the hosted tunnel and associate it wi
 
 ## Prerequisites
 
-The local check uses Python 3.12 and uv. For the adapter and evaluation steps, install Node.js 24.15.0 or later in the 24.x line, or Node.js 26 or later, with npm.
+The local check uses Python 3.12 and uv. For the adapter and evaluation steps, install Node.js 26.x with npm.
 
 ## 1. Install the pinned dependencies
 
@@ -97,7 +97,7 @@ The adapter exposes `search_flights`, `get_upcoming_status`, and `get_live_statu
 
 The TypeScript tests exercise tool discovery, calls, response validation, and the AWS invocation code with a fake AWS sender. They also check the widget's versioned resource URI, content type (MIME type), and **Content Security Policy (CSP)**, which restricts the resources it can load. The widget uses `textContent` to display result text without treating it as HTML. These tests make no live AWS calls.
 
-The key boundary is in [server.ts](../mcp-adapter/server.ts): the adapter returns validated data as `structuredContent`, and [flight-widget.html](../mcp-adapter/public/flight-widget.html) renders it when it receives `ui/notifications/tool-result`.
+The [adapter](../mcp-adapter/server.ts) returns validated data as `structuredContent`. The [widget](../mcp-adapter/widget/flight-widget.ts) renders it when it receives `ui/notifications/tool-result`. Both `npm test` and `npm run build` bundle the widget into [the HTML template](../mcp-adapter/widget/flight-widget.html) and write `public/flight-widget.html` without external scripts.
 
 ```bash
 npm --prefix ../mcp-adapter run typecheck
@@ -111,7 +111,7 @@ npm --prefix ../mcp-adapter run build
 
 ![Promptfoo scores fresh agent responses before release. AWS receives traces by default, with OpenAI Traces available in dual mode. An optional AWS evaluation path scores a dedicated Runtime's completed spans.](images/tracing-evaluation-paths.svg)
 
-[Promptfoo](../runtime-agent/promptfooconfig.agent.cjs) sends three flight scenarios through the local Agents SDK workflow, then checks each response's structure and expected behavior. **AWS Distro for OpenTelemetry (ADOT)** instruments the agent to record spans and export them to AWS. `COOKBOOK_TRACING_MODE=aws` is the default; `dual` also sends traces to OpenAI using a separate `OPENAI_TRACE_API_KEY`.
+[Promptfoo](../runtime-agent/promptfooconfig.agent.ts) sends three flight scenarios through the local Agents SDK workflow, then checks each response's structure and expected behavior. **AWS Distro for OpenTelemetry (ADOT)** instruments the agent to record spans and export them to AWS. `COOKBOOK_TRACING_MODE=aws` is the default; `dual` also sends traces to OpenAI using a separate `OPENAI_TRACE_API_KEY`.
 
 From the `notebooks` directory, validate the evaluation configuration and replay stored positive and negative examples through an echo provider. Neither command invokes an agent or requires credentials.
 
@@ -168,7 +168,7 @@ The local checks validate the sample logic and integration contracts without clo
 To adapt the example:
 
 1. Replace the sample functions in [tools.py](../runtime-agent/tools.py) with read-only calls to an approved service, such as an inventory or order-status API.
-2. Update the [Python schemas](../runtime-agent/schemas.py), [MCP tool registrations](../mcp-adapter/server.ts), [MCP response schemas](../mcp-adapter/schemas/flight.ts), and [widget](../mcp-adapter/public/flight-widget.html) together. Preserve strict validation, read-only annotations, and credential isolation.
+2. Update the [Python schemas](../runtime-agent/schemas.py), [MCP tool registrations](../mcp-adapter/server.ts), [MCP response schemas](../mcp-adapter/schemas/flight.ts), and [widget](../mcp-adapter/widget/flight-widget.ts) together. Preserve strict validation, read-only annotations, and credential isolation.
 3. Add representative successes, malformed inputs, and unsupported actions to the [evaluation fixtures](../runtime-agent/evals/fixtures/flight-status-results.jsonl). Run local checks before evaluating the real agent.
 4. Configure your approved Bedrock model, tunnel, and tracing destinations. Your team can keep the agent local or supply an existing Runtime for hosted execution.
 

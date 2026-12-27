@@ -117,6 +117,7 @@ test('two turns execute independent SQL on one session and reject overlapping or
   assert.deepEqual([first.answer, second.answer], ['Five.', 'Three.']);
   assert.deepEqual([first.queries, second.queries], [[count], [enterprise]]);
   assert.deepEqual(outputs.map(o => JSON.parse(o.output!).rows), [[{ n: 5 }], [{ n: 3 }]]);
+  assert.deepEqual(outputs.map(o => JSON.parse(o.output!).truncated), [false, false]);
   assert.equal(created.length, 1);
   assert.deepEqual(created[0].environment, { type: 'none' });
   assert.equal(created[0].input, 'Count paid signups.');
@@ -189,6 +190,32 @@ test('demo ignores local settings, exposes the schema and bounds read-only queri
   assert.equal((await warehouse.query('SELECT * FROM signups;')).row_count, 8);
 });
 
+test('only rows omitted by the tool count as truncated, after SQL limits and offsets', async t => {
+  const path = join(folder(t), 'items.db');
+  const db = new DatabaseSync(path);
+  db.exec(`CREATE TABLE items(id INTEGER PRIMARY KEY);
+           WITH RECURSIVE ids(id) AS (VALUES (0) UNION ALL SELECT id+1 FROM ids WHERE id < 100)
+           INSERT INTO items SELECT id FROM ids;`);
+  db.close();
+  const warehouse = new Warehouse({ url: pathToFileURL(path).href.replace(/^file:/, 'sqlite:'), context: {} });
+  for (const [suffix, count, offset, truncated] of [
+    [' LIMIT 0', 0, 0, false],
+    [' LIMIT 99', 99, 0, false],
+    [' LIMIT 100', 100, 0, false],
+    [' LIMIT 101 OFFSET 1', 100, 1, false],
+    [' LIMIT 101', 100, 0, true],
+    ['', 100, 0, true],
+  ] as const) {
+    const sql = 'SELECT id FROM items ORDER BY id' + suffix;
+    const rows = Array.from({ length: count }, (_, i) => ({ id: i + offset }));
+    assert.deepEqual(await warehouse.query(sql), { sql, rows, row_count: count, truncated });
+  }
+  // An error evaluating the lookahead row must not become a successful partial answer.
+  await assert.rejects(warehouse.query(
+    'SELECT CASE WHEN id = 100 THEN abs(-9223372036854775808) ELSE id END FROM items ORDER BY id',
+  ));
+});
+
 test('SQLite opens only the requested file, read-only, without creating missing files', async t => {
   const dir = folder(t);
   for (const name of ['café 2026.db', 'sales#2026.db', 'sales%232026.db', ...(process.platform === 'win32' ? [] : ['sales?2026.db'])]) {
@@ -243,6 +270,7 @@ test('memory search matches note text only and keeps saved order', t => {
 
 test('PostgreSQL uses read-only transactions, a timeout and a bounded cursor', async t => {
   const statements: string[] = [];
+  const rows = Array.from({ length: 101 }, (_, id) => ({ id }));
   t.mock.method(Client.prototype, 'connect', async () => {});
   const end = t.mock.method(Client.prototype, 'end', async () => {});
   t.mock.method(Client.prototype, 'query', async (sql: string, params: string[]) => {
@@ -252,7 +280,7 @@ test('PostgreSQL uses read-only transactions, a timeout and a bounded cursor', a
       assert.deepEqual(params, ['finance', 'orders']);
       return { rows: [{ name: 'id', type: 'integer', nullable: false }] };
     }
-    return { rows: [{ n: 5 }] };
+    return { rows: sql.startsWith('FETCH') ? rows : [] };
   });
   const context = { tables: [{ name: 'orders', owner: 'Shared' }, { name: 'finance.orders', owner: 'Treasury' }] };
   const warehouse = new Warehouse({ url: 'postgresql://localhost/sample', context });
@@ -260,10 +288,11 @@ test('PostgreSQL uses read-only transactions, a timeout and a bounded cursor', a
     name: 'finance.orders', owner: 'Treasury', columns: [{ name: 'id', type: 'integer', nullable: false }],
   }]);
   assert.deepEqual(warehouse.tableContext('sales.orders'), { name: 'sales.orders', owner: 'Shared' });
-  assert.deepEqual((await warehouse.query('SELECT 5 AS n')).rows, [{ n: 5 }]);
+  const sql = 'SELECT id FROM finance.orders ORDER BY id';
+  assert.deepEqual(await warehouse.query(sql), { sql, rows: rows.slice(0, 100), row_count: 100, truncated: true });
   assert.deepEqual(statements.slice(-4), [
     'BEGIN READ ONLY', "SET LOCAL statement_timeout = '30s'",
-    'DECLARE results NO SCROLL CURSOR FOR SELECT 5 AS n', 'FETCH FORWARD 100 FROM results',
+    `DECLARE results NO SCROLL CURSOR FOR ${sql}`, 'FETCH FORWARD 101 FROM results',
   ]);
   assert.equal(end.mock.callCount(), 3);
   const other = new Warehouse({ url: 'sqlite:///unused.db', context: { tables: [context.tables[1]] } });

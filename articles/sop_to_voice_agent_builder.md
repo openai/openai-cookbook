@@ -43,7 +43,7 @@ python -m delivery.runner --reference --out runs/blossom-reference
 **Talk to Blossom Store.** This is a paid voice call. Use fictional details, connect headphones, and set `OPENAI_API_KEY` for a project with access to `gpt-live-1.2` and `gpt-6.1-terra`. Keep the run directory private. It contains audio and order details. When you see “Connected. Speak now,” try “My desk lamp arrived with a cracked base. Can I get a replacement?” Use Ctrl-C to finish. In `runs/blossom-mic/final-state.json`, check `store.effects` to see whether the store created a replacement. Asking about one leaves the order unchanged until you accept the offer.
 
 ```sh
-uv pip install -r requirements.txt
+uv sync --locked
 python -m delivery_voice --mic --output runs/blossom-mic
 ```
 

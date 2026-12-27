@@ -7,15 +7,22 @@ import register
 
 class DesktopTests(IsolatedAsyncioTestCase):
     async def test_failure_removes_the_sandbox(self):
-        daytona = AsyncMock()
         with (
+            patch.object(register, "AsyncDaytona") as client,
             patch.object(
                 register, "fill_form", side_effect=RuntimeError("upload failed")
             ),
             self.assertRaisesRegex(RuntimeError, "upload failed"),
         ):
-            await register.run_desktop(daytona)
+            daytona = AsyncMock()
+            client.return_value.__aenter__.return_value = SimpleNamespace(v0=daytona)
+            await register.run_desktop()
+        daytona.create.assert_awaited_once()
+        self.assertEqual(
+            daytona.create.await_args.args[0].snapshot, register._DESKTOP_SNAPSHOT
+        )
         daytona.delete.assert_awaited_once_with(daytona.create.return_value)
+        client.return_value.__aexit__.assert_awaited_once()
 
     async def test_shortcuts_and_drag(self):
         desktop = SimpleNamespace(keyboard=AsyncMock(), mouse=AsyncMock())

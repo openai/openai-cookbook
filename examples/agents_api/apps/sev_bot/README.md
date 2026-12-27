@@ -172,11 +172,12 @@ All findings and follow-ups use that thread.
 
 The sandbox image contains the Codex CLI and AWS skills. `start_executor` mounts
 the runbooks read-only and passes only `OPENAI_EXECUTOR_API_KEY` as
-`CODEX_API_KEY`. Use the connection values returned by the session:
+`CODEX_API_KEY`. Wait for the executor to connect before submitting the first turn.
 
 ```python
 import asyncio
 from examples.agents_api.apps.sev_bot.agent import start_executor
+from examples.agents_api.executor_connection import wait_for_executor
 
 environment = session.environment
 assert environment.type == "self_hosted"
@@ -184,6 +185,7 @@ container = await asyncio.to_thread(
     start_executor, environment.id, environment.remote_url,
 )
 incident.sandbox = container
+await wait_for_executor(client, session.id)
 ```
 
 Skills supply investigation instructions; they do not grant AWS access. Live

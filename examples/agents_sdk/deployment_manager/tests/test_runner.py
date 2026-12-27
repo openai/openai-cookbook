@@ -100,16 +100,23 @@ class StartupTests(unittest.TestCase):
             '# old = os.environ["OLD_TOKEN"]\n'
             'os.environ["LOCAL"], other = pair\n'
             'token = os.environ["SERVICE_TOKEN"]\n'
+            'def serve(key: os.environ.__getitem__("API_TOKEN")): pass\n'
         )
         project = inspect_project(str(self.root))
         docker = self.docker()
         self.health.return_value = True
-        values = {"OLD_TOKEN": "old", "LOCAL": "host", "SERVICE_TOKEN": "demo"}
+        values = {
+            "OLD_TOKEN": "old",
+            "LOCAL": "host",
+            "SERVICE_TOKEN": "demo",
+            "API_TOKEN": "annotation",
+        }
         with patch.dict(os.environ, values, clear=True):
             runner.start_local_docker(self.root, project, self.dep)
         args = docker.call_args.args[0]
         self.assertEqual(args[0], "run")
         self.assertIn("SERVICE_TOKEN=demo", args)
+        self.assertIn("API_TOKEN=annotation", args)
         self.assertNotIn("OLD_TOKEN=old", args)
         self.assertNotIn("LOCAL=host", args)
 

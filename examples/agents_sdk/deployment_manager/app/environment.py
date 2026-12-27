@@ -13,16 +13,19 @@ _COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
 
 
 def _scope_nodes(body: Iterable[ast.AST]) -> Iterable[ast.AST]:
-    """Keep nested bindings separate. Defaults and decorators run outside."""
+    """Visit defaults, annotations and decorators in the enclosing scope."""
     pending = list(body)
     while pending:
         node = pending.pop()
         yield node
         if isinstance(node, _FUNCTIONS):
-            pending.extend(node.args.defaults)
-            pending.extend(d for d in node.args.kw_defaults if d is not None)
+            # ast.arguments includes defaults and every parameter annotation.
+            # Parameter names only shadow imports inside the function body.
+            pending.append(node.args)
             if not isinstance(node, ast.Lambda):
                 pending.extend(node.decorator_list)
+                if node.returns is not None:
+                    pending.append(node.returns)
         elif isinstance(node, ast.ClassDef):
             pending.extend(node.decorator_list + node.bases + node.keywords)
         elif isinstance(node, _COMPREHENSIONS):

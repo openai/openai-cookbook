@@ -97,6 +97,40 @@ class EnvironmentTests(unittest.TestCase):
         """)
         self.assertEqual(project.required_env, ["A", "B", "C", "D"])
 
+    def test_function_annotations_use_enclosing_bindings(self):
+        project = self.inspect("""
+            import os
+            from typing import Annotated
+
+            def serve(
+                key: os.environ.__getitem__("SERVICE_TOKEN"),
+                /,
+                os: Annotated[str, os.getenv("REGION")],
+                *args: os.environ["ARGS"],
+                option: os.getenv("OPTION"),
+                **kwargs: os.environ.get("KWARGS"),
+            ) -> os.getenv("RESULT"):
+                return os.environ["SHADOWED"]
+        """)
+        self.assertEqual(
+            project.required_env,
+            ["ARGS", "KWARGS", "OPTION", "REGION", "RESULT", "SERVICE_TOKEN"],
+        )
+
+    def test_deferred_annotations_use_class_aliases_and_skip_strings(self):
+        project = self.inspect("""
+            from __future__ import annotations
+
+            class Service:
+                from os import environ as env
+
+                async def read(self, key: env["KEY"]) -> env["RESULT"]:
+                    return env["NOT_IN_METHOD_SCOPE"]
+
+                def quoted(self, x: 'os.getenv("EXAMPLE")'): pass
+        """)
+        self.assertEqual(project.required_env, ["KEY", "RESULT"])
+
     def test_shadowed_names_do_not_request_host_values(self):
         project = self.inspect("""
             import os

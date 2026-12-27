@@ -207,7 +207,7 @@
 - title: Build a data analyst with the Agents API
   path: examples/agents_api/apps/data_analyst/README.md
   slug: agents-api-data-analyst
-  description: Investigate warehouse questions with read-only SQL, business context, and saved analyst corrections.
+  description: Build a TypeScript data analyst that uses read-only SQL, business context, and saved corrections to answer warehouse questions.
   date: 2026-09-10
   authors:
     - openai

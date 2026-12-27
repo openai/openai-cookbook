@@ -24,16 +24,15 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/agents-api/tools/functions",
-    "source": "examples/agents_api/apps/data_analyst/main.py",
+    "source": "examples/agents_api/apps/data_analyst/main.ts",
     "models": [
       "gpt-6.3-astra"
     ],
     "dependencies": [
-      "examples/agents_api/apps/data_analyst/main.py",
-      "examples/agents_api/apps/data_analyst/test_data_analyst.py"
+      "examples/agents_api/apps/data_analyst/package.json"
     ],
     "tests": [
-      "examples/agents_api/apps/data_analyst/test_data_analyst.py"
+      "examples/agents_api/apps/data_analyst/data_analyst.test.ts"
     ]
   },
   {

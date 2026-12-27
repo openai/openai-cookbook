@@ -144,16 +144,9 @@ run_ruff format --check examples/csv_insights_skill examples/test_skills_in_api.
   run_ruff format --check .
 )
 
-for app in data_analyst document_review github_issues sev_bot slack_bot; do
+for app in document_review github_issues sev_bot slack_bot; do
   run_script "examples/agents_api/apps/$app/test_$app.py"
 done
-
-(
-  cd examples/agents_api/apps/data_analyst
-  run_uv main.py --help
-  run_ruff check --select E4,E7,E9,F,I,B,UP,S --target-version py314 ./*.py
-  run_ruff format --check ./*.py
-)
 
 (
   cd examples/agents_api/migrate-from-claude-managed-agents

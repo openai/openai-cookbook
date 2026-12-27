@@ -9,7 +9,7 @@ README walks through the implementation and explains how to run it.
 | --- | --- |
 | [SRE bot](https://github.com/openai/openai-cookbook/tree/main/examples/agents_api/apps/sev_bot) | Investigate alerts and request approval for recovery actions. |
 | [Slack bot](https://github.com/openai/openai-cookbook/tree/main/examples/agents_api/apps/slack_bot) | Answer requests using conversation history and connected workplace tools. |
-| [Data analyst](https://github.com/openai/openai-cookbook/tree/main/examples/agents_api/apps/data_analyst) | Answer questions with read-only warehouse queries. |
+| [Data analyst](https://github.com/openai/openai-cookbook/tree/main/examples/agents_api/apps/data_analyst) | Answer questions with read-only warehouse queries in TypeScript. |
 | [GitHub issue investigator](https://github.com/openai/openai-cookbook/tree/main/examples/agents_api/apps/github_issues) | Reproduce reported bugs and prepare findings for GitHub. |
 | [Document reviewer](https://github.com/openai/openai-cookbook/tree/main/examples/agents_api/apps/document_review) | Review invoices and contracts with policy skills and specialist agents. |
 
@@ -24,17 +24,15 @@ See the [sandbox overview](https://github.com/openai/openai-cookbook/tree/main/e
 
 ## Run an example
 
-Run commands from the Cookbook repository root. Each example's README covers
-dependencies, credentials, sample inputs, and cleanup. Python entry points declare
-their dependencies inline for [uv](https://docs.astral.sh/uv/).
+The [data analyst](apps/data_analyst/README.md) uses Node.js 26 and the OpenAI
+TypeScript SDK. Follow its setup instructions to run the CLI or web app.
 
-The application examples require Python 3.14. Provider examples declare their
-supported Python version in each script.
+For the Python applications, run commands from the Cookbook repository root
+with Python 3.14 and [uv](https://docs.astral.sh/uv/). Python entry points declare
+their dependencies inline. Provider scripts specify their supported Python version.
 
-These examples use the official OpenAI Python SDK's `client.beta.agents`
-and `sessions.stream()`, available in `openai>=3.13.0` on PyPI.
-
-Create sessions with the standard client:
+The Python examples use `client.beta.agents` and `sessions.stream()`, available in
+`openai>=3.13.0` on PyPI. Create a session with the Python client.
 
 ```python
 from openai import OpenAI

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data agent</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Data agent</h1>
+        <span class="badge">Read-only warehouse access</span>
+      </header>
+      <p class="intro">
+        Ask a question about your data. Each question uses the OpenAI API. Review the SQL below the answer.
+      </p>
+      <section class="metrics">
+        <div class="metric">
+          <span>Data source</span>
+          <strong id="engine">Loading...</strong>
+        </div>
+        <div class="metric">
+          <span>Connected tables</span>
+          <strong id="tables">Loading...</strong>
+        </div>
+        <div class="metric">
+          <span>Business definitions</span>
+          <strong id="metrics">Loading...</strong>
+        </div>
+        <div class="metric">
+          <span>Saved memories</span>
+          <strong id="memory-count">Loading...</strong>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Ask your data</h2>
+        <form id="question-form">
+          <input
+            id="question"
+            aria-label="Question about your data"
+            placeholder="How many signups were paid?"
+            autocomplete="off"
+            required
+          />
+          <button type="submit">Ask the agent</button>
+        </form>
+        <div class="ideas">
+          <button class="idea" type="button">How many signups were paid?</button>
+          <button class="idea" type="button">Compare paid signups by channel.</button>
+          <button class="idea" type="button">
+            Only include enterprise signups. Run a new SQL count with a segment filter.
+          </button>
+        </div>
+        <div id="answer" role="status"></div>
+        <div id="sql"></div>
+      </section>
+      <section class="panel memory">
+        <h2>Analyst memory</h2>
+        <div id="memories"><p class="memory-empty">No corrections saved yet.</p></div>
+        <form id="memory-form">
+          <input
+            id="memory"
+            aria-label="Correction to remember"
+            placeholder="Enterprise conversion excludes manually provisioned accounts."
+            autocomplete="off"
+            required
+          />
+          <button type="submit">Save for the team</button>
+        </form>
+        <p id="memory-status" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="./browser.ts"></script>
+  </body>
+</html>

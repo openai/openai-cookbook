@@ -817,13 +817,14 @@
     ],
     "dependencies": [
       "examples/partners/schemaflow_design_guide/requirements.txt",
+      "examples/partners/schemaflow_design_guide/package.json",
       "examples/agents_sdk/agent_improvement/package.json",
       "examples/agents_sdk/agent_improvement/package-lock.json"
     ],
     "tests": [
       "examples/partners/schemaflow_design_guide/test_schemaflow.py",
       "examples/partners/schemaflow_design_guide/check_postgres.sh",
-      "examples/partners/schemaflow_design_guide/check_fields.sh"
+      "examples/partners/schemaflow_design_guide/check_fields.ts"
     ]
   },
   {

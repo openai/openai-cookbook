@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pandas as pd
 
@@ -73,6 +74,42 @@ def test_discover_result_directories_uses_root_relative_labels(
         "billing_realtime_eval/results/smoke",
         "crawl_harness/results/run_a",
     ]
+
+
+def test_comparison_legends_keep_long_run_labels(monkeypatch) -> None:
+    labels = [
+        f"crawl_harness/results/release_candidate/{batch}/demo_run"
+        for batch in ("batch_a", "batch_b")
+    ]
+    summaries: list[dict[str, object]] = [
+        {
+            "run_label": label,
+            "run_display_label": label,
+            "grade_mean": grade,
+            "latency_response_done_ms_p95": latency,
+        }
+        for label, grade, latency in zip(labels, [0.25, 0.75], [500, 200], strict=True)
+    ]
+    chart = Mock()
+    monkeypatch.setattr(app.st, "vega_lite_chart", chart)
+    monkeypatch.setattr(app.st, "caption", Mock())
+
+    app.render_grouped_bar_chart(app.build_score_chart_frame(summaries, ["grade_mean"]))
+    app.render_percentile_ladder_chart(
+        app.build_percentile_chart_frame(
+            summaries, {"Response done": ["latency_response_done_ms_p95"]}
+        ),
+        "Latency (ms)",
+    )
+
+    assert chart.call_count == 2
+    for call in chart.call_args_list:
+        data, spec = call.args
+        assert data["run_label"].tolist() == labels
+        encoding = spec["layer"][0]["encoding"]
+        assert encoding["color"]["field"] == encoding["xOffset"]["field"] == "run_label"
+        assert encoding["color"]["legend"]["labelLimit"] == 0
+        assert spec["autosize"]["type"] == "fit-x"
 
 
 def test_row_text_value_returns_first_non_empty_candidate() -> None:

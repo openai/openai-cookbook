@@ -1,5 +1,5 @@
 const { Client } = require('@microsoft/microsoft-graph-client');
-const pdfParse = require('pdf-parse');
+const { PDFParse } = require('pdf-parse');
 const { Buffer } = require('buffer');
 const path = require('path');
 const axios = require('axios');
@@ -49,27 +49,30 @@ const getOboToken = async (userAccessToken) => {
 const getDriveItemContent = async (client, driveId, itemId, name) => {
     try {
         const fileType = path.extname(name).toLowerCase();
-        // the below files types are the ones that are able to be converted to PDF to extract the text. See https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0&tabs=http
+        // Graph can return these file types as PDFs. See https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0&tabs=http
         const allowedFileTypes = ['.pdf', '.doc', '.docx', '.odp', '.ods', '.odt', '.pot', '.potm', '.potx', '.pps', '.ppsx', '.ppsxm', '.ppt', '.pptm', '.pptx', '.rtf'];
         // filePath changes based on file type, adding ?format=pdf to convert non-pdf types to pdf for text extraction, so all files in allowedFileTypes above are converted to pdf
         const filePath = `/drives/${driveId}/items/${itemId}/content` + ((fileType === '.pdf' || fileType === '.txt' || fileType === '.csv') ? '' : '?format=pdf');
         if (allowedFileTypes.includes(fileType)) {
-            response = await client.api(filePath).getStream();
+            const response = await client.api(filePath).getStream();
             // The below takes the chunks in response and combines
             let chunks = [];
             for await (let chunk of response) {
                 chunks.push(chunk);
             }
-            let buffer = Buffer.concat(chunks);
-            // the below extracts the text from the PDF.
-            const pdfContents = await pdfParse(buffer);
-            return pdfContents.text;
+            const parser = new PDFParse({ data: Buffer.concat(chunks) });
+            try {
+                const pdfContents = await parser.getText();
+                return pdfContents.text;
+            } finally {
+                await parser.destroy();
+            }
         } else if (fileType === '.txt') {
             // If the type is txt, it does not need to create a stream and instead just grabs the content
-            response = await client.api(filePath).get();
+            const response = await client.api(filePath).get();
             return response;
         }  else if (fileType === '.csv') {
-            response = await client.api(filePath).getStream();
+            const response = await client.api(filePath).getStream();
             let chunks = [];
             for await (let chunk of response) {
                 chunks.push(chunk);
@@ -88,7 +91,7 @@ const getDriveItemContent = async (client, driveId, itemId, name) => {
     }
 };
 
-// Function to get relevant parts of text using got-4o-mini. 
+// Extract the sentences relevant to the query.
 const getRelevantParts = async (text, query) => {
     try {
         // We use your OpenAI key to initialize the OpenAI client
@@ -97,16 +100,13 @@ const getRelevantParts = async (text, query) => {
             apiKey: openAIKey,
         });
         const response = await openai.chat.completions.create({
-            // Using gpt-4o-mini due to speed to prevent timeouts. You can tweak this prompt as needed
-            model: "gpt-4o-mini",
+            model: "gpt-6-luna",
             messages: [
                 {"role": "system", "content": "You are a helpful assistant that finds relevant content in text based on a query. You only return the relevant sentences, and you return a maximum of 10 sentences"},
                 {"role": "user", "content": `Based on this question: **"${query}"**, get the relevant parts from the following text:*****\n\n${text}*****. If you cannot answer the question based on the text, respond with 'No information provided'`}
             ],
-            // using temperature of 0 since we want to just extract the relevant content
-            temperature: 0,
-            // using max_tokens of 1000, but you can customize this based on the number of documents you are searching. 
-            max_tokens: 1000
+            reasoning_effort: "none",
+            max_completion_tokens: 1000
         });
         return response.choices[0].message.content;
     } catch (error) {
@@ -141,7 +141,7 @@ module.exports = async function (context, req) {
     }
     // Initialize the Graph Client using the initGraphClient function defined above
     let client = initGraphClient(accessToken);
-    // this is the search body to be used in the Microsft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
+    // this is the search body to be used in the Microsoft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
     const requestBody = {
         requests: [
             {
@@ -150,7 +150,7 @@ module.exports = async function (context, req) {
                     queryString: searchTerm
                 },
                 from: 0,
-                // the below is set to summarize the top 10 search results from the Graph API, but can configure based on your documents. 
+                // Request up to 10 matching files.
                 size: 10
             }
         ]
@@ -162,10 +162,10 @@ module.exports = async function (context, req) {
             return content.split(/\s+/);
         };
 
-        // Function to break tokens into 10k token windows for got-4o-mini
+        // Split the document into windows of 10,000 words.
         const breakIntoTokenWindows = (tokens) => {
             const tokenWindows = []
-            const maxWindowTokens = 10000; // 10k tokens
+            const maxWindowTokens = 10000; // 10,000 whitespace-separated words
             let startIndex = 0;
 
             while (startIndex < tokens.length) {
@@ -180,7 +180,7 @@ module.exports = async function (context, req) {
         const list = await client.api('/search/query').post(requestBody);
 
         const processList = async () => {
-            // This will go through and for each search response, grab the contents of the file and summarize with got-4o-mini
+            // Extract relevant text from each search result.
             const results = [];
 
             await Promise.all(list.value[0].hitsContainers.map(async (container) => {
@@ -189,7 +189,7 @@ module.exports = async function (context, req) {
                         const { name, id } = hit.resource;
                         // We use the below to grab the URL of the file to include in the response
                         const webUrl = hit.resource.webUrl.replace(/\s/g, "%20");
-                        // The Microsoft Graph API ranks the reponses, so we use this to order it
+                        // The Microsoft Graph API ranks the responses, so we use this to order it
                         const rank = hit.rank;
                         // The below is where the file lives
                         const driveId = hit.resource.parentReference.driveId;
@@ -198,7 +198,7 @@ module.exports = async function (context, req) {
                             // Tokenize content using function defined previously
                             const tokens = tokenizeContent(contents);
 
-                            // Break tokens into 10k token windows
+                            // Split the text into windows.
                             const tokenWindows = breakIntoTokenWindows(tokens);
 
                             // Process each token window and combine results

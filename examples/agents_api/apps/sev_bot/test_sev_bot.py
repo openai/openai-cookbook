@@ -44,6 +44,7 @@ class AlertTests(unittest.TestCase):
             ),
         )
         self.sessions.create = AsyncMock(return_value=self.session)
+        self.sessions.retrieve = AsyncMock(return_value=SimpleNamespace(status="idle"))
         self.sessions.delete = AsyncMock()
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
@@ -91,6 +92,7 @@ class AlertTests(unittest.TestCase):
         self.assertIn("Investigated", self.slack.post.call_args.args[0])
         self.assertEqual(self.send().json()["status"], "already_tracking")
         self.sessions.create.assert_awaited_once()
+        self.sessions.retrieve.assert_awaited_once_with("session")
         self.executor.assert_called_once()
 
     def test_alerts_require_a_configured_token(self):
@@ -201,6 +203,7 @@ class RollbackTests(unittest.IsolatedAsyncioTestCase):
     def prepare_replacement(self):
         session = SimpleNamespace(
             id="new",
+            status="idle",
             required_actions=[self.call],
             environment=SimpleNamespace(
                 type="self_hosted", id="env", remote_url="https://example.invalid"

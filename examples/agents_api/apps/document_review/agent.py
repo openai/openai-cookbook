@@ -16,6 +16,7 @@ from docker.errors import NotFound as ContainerNotFound
 from docker.models.containers import Container
 from openai import AsyncOpenAI, NotFoundError
 
+from ...executor_connection import wait_for_executor
 from .sandbox import SKILLS_DIRECTORY, start_executor
 
 logger = logging.getLogger(__name__)
@@ -204,6 +205,7 @@ async def review_documents(
                 environment.remote_url,
             )
             logger.info("Sandbox started: %s", container.short_id)
+            await wait_for_executor(client, session.id)
             parts: list[str] = []
             subagents: set[str] = set()
             prompt = f"""\

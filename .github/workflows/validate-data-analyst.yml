@@ -1,10 +1,10 @@
-name: Validate data analyst UI
+name: Validate data analyst
 
 on:
   pull_request:
     paths:
       - 'examples/agents_api/apps/data_analyst/**'
-      - '.github/workflows/validate-data-analyst-ui.yml'
+      - '.github/workflows/validate-data-analyst.yml'
 
 permissions:
   contents: read
@@ -25,8 +25,10 @@ jobs:
           node-version: '26'
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm start -- --help
       - run: npm run build
-      - name: Check the assets served by FastAPI
+      - name: Check the assets served by Node.js
         run: |
           grep -F 'src="/app.js"' dist/index.html
           test -s dist/app.js

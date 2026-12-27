@@ -1,163 +1,93 @@
-interface WarehouseSummary {
-  engine: string;
-  tables: number;
-  metrics: number;
-  memories: number;
+import { once } from 'node:events';
+import { existsSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import OpenAI from 'openai';
+import { DataAnalyst } from './agent.ts';
+import { createApp } from './server.ts';
+import { Warehouse } from './warehouse.ts';
+
+const usage = `npm start -- [--demo] [--prompt "QUESTION"] [--port 8000]
+  --demo    Use synthetic data and temporary notes. Questions still use the paid API.
+  --prompt  Ask one question and print the answer and SQL instead of starting the UI.
+  --port    Choose a local web server port.`;
+
+class SetupError extends Error {}
+
+async function serve(analyst: DataAnalyst, port: number) {
+  const server = createApp(analyst);
+  server.listen(port, '127.0.0.1');
+  await once(server, 'listening');
+  console.log(`Data analyst running at http://127.0.0.1:${port}`);
+  const stop = () => server.close();
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  await once(server, 'close');
 }
 
-interface Memory {
-  id: string;
-  note: string;
-  scope: 'personal' | 'team';
-}
-
-interface Memories {
-  memories: Memory[];
-}
-
-interface Answer {
-  conversation_id: string;
-  answer: string;
-  detail?: string;
-  queries?: string[];
-  memories?: Memory[];
-}
-
-function element<T extends HTMLElement = HTMLElement>(selector: string): T {
-  const node = document.querySelector<T>(selector);
-  if (!node) throw new Error(`Missing element: ${selector}`);
-  return node;
-}
-
-let conversationId: string | undefined;
-const form = element<HTMLFormElement>('#question-form');
-const question = element<HTMLInputElement>('#question');
-const submit = element<HTMLButtonElement>('#question-form button');
-const ideas = document.querySelectorAll<HTMLButtonElement>('.idea');
-const memoryStatus = element('#memory-status');
-
-async function requestJSON<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, options);
-  if (!response.ok) throw new Error('The request failed. Please try again.');
-  return response.json();
-}
-
-function showMemories(memories: Memory[]) {
-  element('#memory-count').textContent = memories.length.toLocaleString();
-  const container = element('#memories');
-  container.replaceChildren();
-
-  if (!memories.length) {
-    const empty = document.createElement('p');
-    empty.className = 'memory-empty';
-    empty.textContent = 'No corrections saved yet.';
-    container.append(empty);
-    return;
-  }
-
-  memories.forEach((memory) => {
-    const row = document.createElement('div');
-    row.className = 'memory-item';
-
-    const note = document.createElement('div');
-    note.className = 'memory-note';
-    note.textContent = memory.note;
-
-    const scope = document.createElement('span');
-    scope.className = 'memory-scope';
-    scope.textContent = memory.scope;
-    note.append(scope);
-
-    const remove = document.createElement('button');
-    remove.className = 'remove-memory';
-    remove.type = 'button';
-    remove.title = 'Remove memory';
-    remove.setAttribute('aria-label', 'Remove memory');
-    remove.textContent = '×';
-    remove.addEventListener('click', async () => {
-      remove.disabled = true;
-      memoryStatus.textContent = '';
-      try {
-        const result = await requestJSON<Memories>(`/api/memories/${encodeURIComponent(memory.id)}`, {
-          method: 'DELETE',
-        });
-        showMemories(result.memories);
-      } catch {
-        memoryStatus.textContent = 'Could not remove that memory. Please try again.';
-        remove.disabled = false;
-      }
-    });
-
-    row.append(note, remove);
-    container.append(row);
+async function main() {
+  const { values: { demo, prompt, help, port } } = parseArgs({
+    options: {
+      demo: { type: 'boolean' },
+      prompt: { type: 'string' },
+      help: { type: 'boolean', short: 'h' },
+      port: { type: 'string', default: '8000' },
+    },
   });
+  if (help) return console.log(usage);
+  if (prompt !== undefined && !prompt.trim()) throw new SetupError('Enter a non-empty question for --prompt.');
+  const portNumber = Number(port);
+  if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) throw new SetupError('Invalid port.');
+
+  if (prompt === undefined) {
+    const dist = join(import.meta.dirname, 'dist');
+    if (existsSync(dist) && !lstatSync(dist).isDirectory()) throw new SetupError('Expected a local dist directory.');
+    try {
+      const { build } = await import('vite');
+      await build({ root: import.meta.dirname, logLevel: 'warn' });
+    } catch {
+      throw new SetupError('UI build failed. Run npm ci --ignore-scripts and npm run build with Node.js 26.');
+    }
+  }
+  const envFile = join(import.meta.dirname, '.env');
+  if (!demo && existsSync(envFile)) process.loadEnvFile(envFile);
+  if (!process.env.OPENAI_API_KEY) throw new SetupError('Set OPENAI_API_KEY before starting the analyst.');
+
+  const demoDirectory = demo ? mkdtempSync(join(tmpdir(), 'data-analyst-')) : undefined;
+  let analyst: DataAnalyst | undefined;
+  try {
+    analyst = new DataAnalyst(new OpenAI(), new Warehouse({ demoDirectory }));
+    if (prompt === undefined) {
+      await serve(analyst, portNumber);
+    } else {
+      const result = await analyst.answer(prompt);
+      console.log(result.answer);
+      if (result.queries.length) console.log('\nSQL executed:\n' + result.queries.join('\n'));
+    }
+  } finally {
+    try {
+      await analyst?.close();
+    } catch {
+      console.error('Check for Agents API sessions that may still need cleanup.');
+      process.exitCode = 1;
+    }
+    if (demoDirectory) rmSync(demoDirectory, { recursive: true, force: true });
+  }
 }
 
-requestJSON<WarehouseSummary>('/api/warehouse').then((warehouse) => {
-  element('#engine').textContent = warehouse.engine;
-  element('#tables').textContent = warehouse.tables.toLocaleString();
-  element('#metrics').textContent = warehouse.metrics.toLocaleString();
-  element('#memory-count').textContent = warehouse.memories.toLocaleString();
-}).catch(() => {
-  element('#engine').textContent = 'Unavailable';
-  for (const id of ['#tables', '#metrics', '#memory-count']) element(id).textContent = '-';
-});
-requestJSON<Memories>('/api/memories').then((result) => showMemories(result.memories)).catch(() => {
-  memoryStatus.textContent = 'Could not load saved memories. Refresh to try again.';
-});
-
-ideas.forEach((button) => button.addEventListener('click', () => {
-  question.value = button.textContent;
-  form.requestSubmit();
-}));
-
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (submit.disabled) return;
-  const answer = element('#answer');
-  const sql = element('#sql');
-  submit.disabled = true;
-  for (const button of ideas) button.disabled = true;
-  answer.textContent = 'Finding relevant tables and checking the numbers...';
-  sql.textContent = '';
-
-  try {
-    const result = await requestJSON<Answer>('/api/ask', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: question.value, conversation_id: conversationId }),
-    });
-    conversationId = result.conversation_id;
-    answer.textContent = result.answer || result.detail || 'Something went wrong.';
-    const queries = result.queries ?? [];
-    sql.textContent = queries.length ? `SQL executed:\n${queries.join('\n\n')}` : '';
-    if (result.memories) showMemories(result.memories);
-  } catch {
-    answer.textContent = 'The analyst could not finish. If the server restarted, reload this page to start a new conversation.';
-  } finally {
-    submit.disabled = false;
-    for (const button of ideas) button.disabled = false;
+main().catch((error: NodeJS.ErrnoException) => {
+  // Never print provider responses, SQL, connection strings or credentials.
+  if (error instanceof OpenAI.OpenAIError) {
+    console.error('Agents API request failed. Check OPENAI_API_KEY, session permissions and model access.');
+  } else if (error?.code === 'EADDRINUSE') {
+    console.error('Port in use. Choose another with --port.');
+  } else if (error?.code?.startsWith('ERR_PARSE_ARGS')) {
+    console.error(usage);
+  } else if (error instanceof SetupError) {
+    console.error(error.message);
+  } else {
+    console.error('Could not run the analyst. Check WAREHOUSE_URL, DATA_AGENT_CONTEXT and file permissions.');
   }
-});
-
-element('#memory-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const input = element<HTMLInputElement>('#memory');
-  const save = element<HTMLButtonElement>('#memory-form button');
-  save.disabled = true;
-  memoryStatus.textContent = '';
-  try {
-    await requestJSON('/api/memories', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note: input.value, scope: 'team' }),
-    });
-    input.value = '';
-    const result = await requestJSON<Memories>('/api/memories');
-    showMemories(result.memories);
-  } catch {
-    memoryStatus.textContent = 'Could not save or refresh memories. Check the list before retrying.';
-  } finally {
-    save.disabled = false;
-  }
+  process.exitCode = 1;
 });

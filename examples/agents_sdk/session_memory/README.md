@@ -6,11 +6,11 @@ Read the [walkthrough](../session_memory.md) or open [the Python example](sessio
 
 ## Run without an API key
 
-From the repository root, use [uv](https://docs.astral.sh/uv/) with Python 3.14. The first run downloads the dependencies in [requirements.txt](requirements.txt). The tests use the SDK runner, in-memory SQLite and scripted model replies.
+From the repository root, use [uv](https://docs.astral.sh/uv/) with Python 3.14. The first run downloads the dependencies in [pyproject.toml](pyproject.toml). The tests use the SDK runner, in-memory SQLite and scripted model replies.
 
 ```bash
 cd examples/agents_sdk/session_memory
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_session_memory.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_session_memory.py -v
 ```
 
 ## Compare live responses
@@ -18,7 +18,7 @@ uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -
 Set `OPENAI_API_KEY` in your shell. The command below sends synthetic support messages to `gpt-6.1-terra` and incurs API charges. Trimming takes one model call. Summarizing takes two. Both in-memory sessions close when the demo finishes.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python session_memory.py --live
+uv run --no-env-file --python 3.14 --locked python session_memory.py --live
 ```
 
 The demo checks the following results and exits with an error if a value differs.

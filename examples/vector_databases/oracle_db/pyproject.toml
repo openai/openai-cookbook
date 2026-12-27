@@ -1,0 +1,14 @@
+[project]
+name = "cookbook-vector-databases-oracle-db"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+research = [
+    "oracleagentmemory==26.11.0",
+    "litellm==1.114.1",
+    "openai-agents==0.29.0",
+    "tavily-python==0.8.5",
+    "oracledb==26.2.0",
+]

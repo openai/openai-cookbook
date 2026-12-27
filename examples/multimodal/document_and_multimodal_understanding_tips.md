@@ -19,7 +19,7 @@ Use Python 3.14 and [uv](https://docs.astral.sh/uv/) from a Cookbook checkout. T
 
 ```bash
 cd examples/multimodal/document_understanding
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -v
 ```
 
 For a paid run, follow the [live setup and cleanup steps](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/document_understanding/README.md#run-the-live-example). The sample uses `gpt-6.3-astra` and requires access to image inputs, structured outputs, files and containers.

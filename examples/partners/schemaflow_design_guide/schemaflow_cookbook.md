@@ -20,7 +20,7 @@ From the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-
 
 ```bash
 cd examples/partners/schemaflow_design_guide
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --out out-demo
+uv run --no-env-file --python 3.14 --locked python schemaflow.py --out out-demo
 ```
 
 This run uses the expected answers in the contract. It needs no key, creates no database, and writes two files.
@@ -56,7 +56,7 @@ The rehearsal takes strong locks and assumes a new column. Keep it in the dispos
 Set `OPENAI_API_KEY` in your shell for the following paid run. It sends the synthetic request and the bundled PDF to OpenAI. It needs access to `gpt-6-luna`, files, and vector stores. The [live example](https://github.com/openai/openai-cookbook/blob/main/examples/partners/schemaflow_design_guide/live.py) verifies the PDF checksum before upload, requests expiration, and checks that OpenAI confirms deletion of the temporary index and file. If interrupted, check your project's files and vector stores.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python schemaflow.py --live --out out-live
+uv run --no-env-file --python 3.14 --locked python schemaflow.py --live --out out-live
 bash check_postgres.sh out-live/review.sql
 ```
 

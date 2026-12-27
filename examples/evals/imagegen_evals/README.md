@@ -8,7 +8,7 @@ From a checkout of this repository, use [uv](https://docs.astral.sh/uv/) with Py
 
 ```bash
 cd examples/evals/imagegen_evals
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_image_evals.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_image_evals.py -v
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
@@ -20,8 +20,8 @@ Set `OPENAI_API_KEY` in the environment of a shell that has access to `gpt-image
 Run these commands in the same directory as the tests. Each creates a new folder under the corresponding harness's `results/` directory. Delete the run folders when you finish. Keep reports and images out of version control.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python generation_harness/run_imagegen_evals.py --live --run-ocr
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python editing_harness/run_imagegen_evals.py --live
+uv run --no-env-file --python 3.14 --locked python generation_harness/run_imagegen_evals.py --live --run-ocr
+uv run --no-env-file --python 3.14 --locked python editing_harness/run_imagegen_evals.py --live
 ```
 
 Each command prints a summary with `total_examples` equal to 2. Check `verdict_counts`, then open `results.json` and inspect each image at its `artifact_paths` location. Each row describes one image. `results.csv` stores lists and dictionaries as JSON fields. `summary.json` aggregates each metric over the rows that include it. A `FAIL` means the image missed a check. An API error stops the run and may leave images without a report.

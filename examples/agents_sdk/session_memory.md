@@ -11,13 +11,13 @@ You need Git, [uv](https://docs.astral.sh/uv/) and Python 3.14. The first run in
 ```bash
 git clone --depth 1 https://github.com/openai/openai-cookbook.git
 cd openai-cookbook/examples/agents_sdk/session_memory
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_session_memory.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_session_memory.py -v
 ```
 
 To try the live comparison, set `OPENAI_API_KEY` in your shell. The command makes three paid model calls with synthetic support messages. It uses two separate in-memory SQLite sessions and closes both when the demo finishes.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python session_memory.py --live
+uv run --no-env-file --python 3.14 --locked python session_memory.py --live
 ```
 
 Both runs start with two completed turns. In the third turn, the customer asks which error they reported, whether they restarted the router and what color the light is now. The script checks all three answers.

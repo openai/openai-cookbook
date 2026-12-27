@@ -17,7 +17,7 @@ Start with [diarize.py](diarize.py) for the review loop and [audio_tools.py](aud
 Start in `examples/audio/diarization/sample` with Python 3.14 and [uv](https://docs.astral.sh/uv/). The offline evaluator uses synthetic fixtures and needs no API credentials. The first run installs the dependencies.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python evaluate.py --reference examples/reference.json --prediction examples/final.json --draft examples/draft.json --out outputs/evaluation-demo
+uv run --no-env-file --python 3.14 --locked --group eval python evaluate.py --reference examples/reference.json --prediction examples/final.json --draft examples/draft.json --out outputs/evaluation-demo
 ```
 
 Open `outputs/evaluation-demo/report.html`. Expect a draft word error rate of 28.57% and an exact diarization error rate of 60%. The final fixture matches the reference. Choose a fresh `--out` directory each time.
@@ -31,8 +31,8 @@ The first command sends the [16-second AMI recording](samples/ami/README.md) and
 When you finish reviewing the results, delete the output directories you created. The commands below save local audio, transcripts, traces and scores in `outputs/ami-worked-example` and `outputs/ami-worked-example-review`.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python evaluate.py --run outputs/ami-worked-example --reference samples/ami/IS1009a-06m59s-07m15s.reference.json --audio samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example-review
+uv run --no-env-file --python 3.14 --locked python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
+uv run --no-env-file --python 3.14 --locked --group eval python evaluate.py --run outputs/ami-worked-example --reference samples/ami/IS1009a-06m59s-07m15s.reference.json --audio samples/ami/IS1009a-06m59s-07m15s.wav --out outputs/ami-worked-example-review
 ```
 
 Open `outputs/ami-worked-example-review/report.html` to compare the reference,
@@ -46,7 +46,7 @@ The worked-example passage begins at 240 seconds in that file. Running the
 
 ## Run your recording
 
-For the remaining commands, create a Python 3.12 environment with `uv venv --python 3.12`, activate it with `source .venv/bin/activate`, and install the base dependencies with `uv pip install -r requirements.txt`. The `diarize.py` commands send the specified recording to the API and incur charges. Use trusted local files. The sample reads settings from your environment, without loading `.env` files.
+For the remaining commands, install the base dependencies with `uv sync --locked --python 3.12` and activate the environment with `source .venv/bin/activate`. The `diarize.py` commands send the specified recording to the API and incur charges. Use trusted local files. The sample reads settings from your environment, without loading `.env` files.
 
 Start with 15–60 seconds of speech. WAV, MP3, M4A, and FLAC inputs are normalized
 to mono, 16 kHz PCM WAV before sending audio to the API.
@@ -65,7 +65,7 @@ Choose a new output directory for each run; existing results are not overwritten
 ## Add acoustic tools
 
 ```bash
-uv pip install -r requirements-tools.txt
+uv sync --locked --group tools
 python diarize.py recording.wav \
   --tools replay,vad,speakers,align \
   --out outputs/with-tools
@@ -125,9 +125,11 @@ to this recording, and continuity across windows is a model prediction.
 
 The evaluator runs **after inference** and makes no model calls. Supply a human
 reference for the same audio span, with timestamps starting at the same zero.
+To keep the acoustic tools installed too, include both `--group eval` and
+`--group tools` in the sync command.
 
 ~~~bash
-uv pip install -r requirements-eval.txt
+uv sync --locked --group eval
 python evaluate.py --run outputs/my-recording \
   --reference reference.json --audio recording.wav \
   --out outputs/my-evaluation
@@ -176,7 +178,7 @@ needed for evaluation.
 
 ### Prepare an AMI reference
 
-Install `requirements-eval.txt` first. Each XML member the converter reads can be at most 16 MiB.
+Run `uv sync --locked --group eval` first. Each XML member the converter reads can be at most 16 MiB.
 
 To prepare additional excerpts, obtain the [AMI manual annotations](https://groups.inf.ed.ac.uk/ami/corpus/)
 and the matching [word-only RTTM and UEM files](https://github.com/pyannote/AMI-diarization-setup).
@@ -245,7 +247,7 @@ for the tool loop and conversation history.
 Run these commands from `examples/audio/diarization/sample` in a Cookbook checkout with FFmpeg and uv installed. The tests run offline after dependency installation.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt --with-requirements requirements-eval.txt python -m unittest discover -v
+uv run --no-env-file --python 3.14 --locked --group eval python -m unittest discover -v
 uv run --no-env-file --project ../../../../ci --locked ruff check --select E4,E7,E9,F,I --target-version py312 .
 uv run --no-env-file --project ../../../../ci --locked ruff format --check .
 ```

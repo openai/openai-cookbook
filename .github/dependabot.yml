@@ -45,10 +45,6 @@ updates:
       # GitHub rejects Dependabot PRs for uv manifests under .github/.
       - "/ci"
       - "/examples/**/*"
-    # Leave both requirements-dev.txt and training-requirements.txt to pip.
-    exclude-paths:
-      - "**/*requirements*.txt"
-      - "**/*requirements*.in"
     schedule:
       interval: weekly
       day: monday
@@ -57,21 +53,4 @@ updates:
     open-pull-requests-limit: 20
     groups:
       uv-dependencies:
-        group-by: dependency-name
-
-  - package-ecosystem: pip
-    # Dependabot uses the pip ecosystem for standalone requirements files read by uv.
-    directories:
-      - "/examples/**/*"
-    # uv owns project metadata.
-    exclude-paths:
-      - "**/pyproject.toml"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "09:00"
-      timezone: America/Los_Angeles
-    open-pull-requests-limit: 20
-    groups:
-      pip-dependencies:
         group-by: dependency-name

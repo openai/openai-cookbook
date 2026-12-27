@@ -4,12 +4,12 @@ Compare a full record, a smaller record, and a route that tries a smaller model 
 
 ## Replay the measurements
 
-Use [uv](https://docs.astral.sh/uv/) and Python 3.14. [requirements.txt](requirements.txt) pins the OpenAI Python SDK and Pydantic. The first run installs dependencies. From a Cookbook checkout, run these commands.
+Use [uv](https://docs.astral.sh/uv/) and Python 3.14. [pyproject.toml](pyproject.toml) pins the OpenAI Python SDK and Pydantic. The first run installs dependencies. From a Cookbook checkout, run these commands.
 
 ```bash
 cd examples/agent_optimization
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python compare.py --out outputs/replay
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_support.py -v
+uv run --no-env-file --python 3.14 --locked python compare.py --out outputs/replay
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_support.py -v
 ```
 
 Neither command needs an API key. The replay reads [measurements.jsonl](measurements.jsonl), a snapshot from December 23, 2026. It contains usage counts, elapsed times, proposed action types, and pass flags. It excludes replies and grader explanations. The replay recomputes costs and checks actions against [expected.json](expected.json) without running either model.
@@ -23,7 +23,7 @@ Set `OPENAI_API_KEY` for a project with access to `gpt-6.3-astra` and `gpt-6-lun
 Keep the generated files private. Remove the output directory after review. A failure can leave partial results and billable requests. Automatic retries are off. If the run stops, check model access, rate limits, and the last completed ticket. A fresh run repeats the requests.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python compare.py --live --out outputs/live
+uv run --no-env-file --python 3.14 --locked python compare.py --live --out outputs/live
 ```
 
 Expect `summary.json` only after every ticket and every grade completes. A completed experiment can show failing replies. Inspect each failure before accepting an optimization.

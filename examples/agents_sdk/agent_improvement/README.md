@@ -19,7 +19,7 @@ Use the same directory for the rest of this guide. Open `../agent_improvement_lo
 
 ```bash
 npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --out outputs/demo
+uv run --no-env-file --python 3.14 --locked python improve.py --out outputs/demo
 python3 replay.py outputs/demo/report.json
 ```
 
@@ -34,7 +34,7 @@ Keep reports private. If a grader failed, repeat the run in a fresh output direc
 Set `OPENAI_API_KEY` for a project with access to `gpt-6.3-astra`. With `--live`, a full run makes 15 paid requests. It sends five fictional questions, their records, answers and feedback to OpenAI. Keep the local traces, judgments and reports private, then remove the output directory after inspection. Rerunning in a new directory repeats the paid requests.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --live --out outputs/live
+uv run --no-env-file --python 3.14 --locked python improve.py --live --out outputs/live
 python3 replay.py outputs/live/report.json
 ```
 
@@ -46,7 +46,7 @@ The first command tests replay without dependencies. The second uses uv and Pyth
 
 ```bash
 python3 ../test_agent_improvement_workspace.py
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_loop.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_loop.py -v
 ```
 
 ## Maintenance

@@ -1,3 +1,0 @@
-defusedxml==0.7.1
-jiwer==4.0.0
-pyannote.metrics==4.3.0

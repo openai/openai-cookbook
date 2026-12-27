@@ -44,7 +44,7 @@ From a Cookbook checkout with [uv](https://docs.astral.sh/uv/) and Python 3.14, 
 
 ```bash
 cd examples/decisions/product_content_review
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py
+uv run --no-env-file --python 3.14 --locked python review.py
 ```
 
 Check the `source` field to confirm you're reading fixture results. Use these cases to assess both false alarms and missed issues.
@@ -68,7 +68,7 @@ The script recommends inspection if either answer indicates a mismatch. Otherwis
 Set `OPENAI_API_KEY` in your environment for a project with access to the Decisions API. The live command sends nine paid requests to `gpt-6-luna` using the bundled fictional records and [verified images](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/images/provenance.json). It creates no remote files to remove. Repeating the command makes another set of requests.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python review.py --live
+uv run --no-env-file --python 3.14 --locked python review.py --live
 ```
 
 Here's how the live branch sends a case. The `request` function builds the shared evidence and two named questions from the records and verified PNGs.

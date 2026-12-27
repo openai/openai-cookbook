@@ -21,7 +21,7 @@ Look for `"pass": true`. Open `runs/blossom-reference/reference.json`. The custo
 Stay in the same directory. Install the dependencies and inspect each configuration offline.
 
 ```sh
-uv pip install -r requirements.txt
+uv sync --locked
 python -m delivery_voice --describe
 python -m interview_app --describe
 ```
@@ -80,7 +80,7 @@ The [conditional interview notes](recordings/interview-conditional-clarification
 ## Run the offline checks
 
 ```sh
-uv pip install -r requirements-dev.txt
+uv sync --locked --group dev
 ruff check --select E4,E7,E9,F,UP --target-version py312 .
 python -m pytest -q
 ```

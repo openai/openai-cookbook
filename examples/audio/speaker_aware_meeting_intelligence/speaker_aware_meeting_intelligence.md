@@ -10,7 +10,7 @@ Start in an OpenAI Cookbook checkout with Python 3.14 and [uv](https://docs.astr
 
 ```bash
 cd examples/audio/speaker_aware_meeting_intelligence/sample
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python brief.py --out outputs/demo
+uv run --no-env-file --python 3.14 --locked python brief.py --out outputs/demo
 ```
 
 Open `outputs/demo/brief.json`. Look for the action on turn 5. Speaker `S1` says “I will send a prototype” at 55.1 seconds. Speaker `S2` asks for a feature in the previous turn. A request and a promise can sound similar in a summary. Only the promise belongs on the action list.
@@ -39,7 +39,7 @@ This step sends a [16-second AMI Meeting Corpus clip](https://github.com/openai/
 
 ```bash
 cd ../../diarization/sample
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --model gpt-6.3-astra --out outputs/meeting --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
+uv run --no-env-file --python 3.14 --locked python diarize.py samples/ami/IS1009a-06m59s-07m15s.wav --model gpt-6.3-astra --out outputs/meeting --max-calls 5 --max-tool-calls 3 --max-replay-seconds 48 --reasoning-effort low --max-output-tokens 4096
 ```
 
 Check `outputs/meeting/transcript.json` for a completed run and a discussion about remote controls. Listen for overlapping speech. Compare the transcript with the recording and remove sensitive details before sending the text. The example masks common email and US phone patterns. It can miss other contact details and names.
@@ -48,7 +48,7 @@ The next command makes one paid text request. It sends only the numbered turns, 
 
 ```bash
 cd ../../speaker_aware_meeting_intelligence/sample
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python brief.py --live ../../diarization/sample/outputs/meeting/transcript.json --out outputs/ami
+uv run --no-env-file --python 3.14 --locked python brief.py --live ../../diarization/sample/outputs/meeting/transcript.json --out outputs/ami
 ```
 
 Open `outputs/ami/brief.json`. Check whether the topic matches the conversation. The speakers discuss their experience with remote controls. Nobody commits to delivering anything. Treat a proposed next step as a suggestion, and challenge any claimed commitment.

@@ -11,7 +11,7 @@ From an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), u
 ```bash
 cd examples/agents_sdk/agent_improvement
 npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --out outputs/demo
+uv run --no-env-file --python 3.14 --locked python improve.py --out outputs/demo
 ```
 
 The demo uses two fixed answers and example judgments. It needs no API key. Expect one failed answer and one passing answer.
@@ -46,7 +46,7 @@ The baseline deliberately cites sources only when asked. The candidate asks for 
 Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-6.3-astra`. A complete run makes **15 paid requests**. For each of five cases, it sends the question and records twice, then grades the pair of answers in one request. The grader also receives the records and feedback. Use only synthetic data here. The example disables SDK tracing and sets `store=False` on model requests. Keep the local files private and remove them after review.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python improve.py --live --out outputs/live
+uv run --no-env-file --python 3.14 --locked python improve.py --live --out outputs/live
 python3 replay.py outputs/live/report.json
 ```
 

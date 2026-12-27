@@ -4,12 +4,12 @@
 
 ## Start with the recordings
 
-From the Cookbook root, use [uv](https://docs.astral.sh/uv/) and Python 3.14. The first run installs the three direct [dependencies](requirements.txt) and their dependencies. No account, API key, Node.js or notebook server is needed for replay.
+From the Cookbook root, use [uv](https://docs.astral.sh/uv/) and Python 3.14. The first run installs the three direct [dependencies](pyproject.toml) and their dependencies. No account, API key, Node.js or notebook server is needed for replay.
 
 ```bash
 cd examples/partners/harness_aware_plugin_evals
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s tests -t . -v
+uv run --no-env-file --python 3.14 --locked python evaluate.py
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s tests -t . -v
 ```
 
 The resolver should pass 5/5. The [recordings](data/) should score 5/5 for the standalone loop, 3/5 for Codex and 5/5 for Codex with server guidance. The two failed checks are the lesson. A score measures tool behavior. Check the answer separately before trusting the prose or values.
@@ -23,7 +23,7 @@ Install a trusted [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) on your 
 From the same example directory, run the following command once. It makes up to 25 standalone Responses requests and starts **10 separate Codex turns**. Each turn can make several billable requests. Each uses a temporary home and a new instance of the bundled plugin. Cleanup happens on normal exit and handled errors. The runner prints scores and tool counts and keeps no new trace files.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python evaluate.py --live
+uv run --no-env-file --python 3.14 --locked python evaluate.py --live
 ```
 
 A completed evaluation exits successfully even when some cases fail. Live scores can vary. A failed connection, incompatible CLI, incomplete turn, missing suite-wide tool traffic or step limit stops the run. If it stops, check key access, the CLI flags and the local tests before retrying. Retrying starts the entire paid comparison again. The runner never substitutes a recording for a live result.

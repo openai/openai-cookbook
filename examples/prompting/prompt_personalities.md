@@ -44,13 +44,13 @@ From a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/), 
 
 ```bash
 cd examples/prompting/personalities
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python compare.py
+uv run --no-env-file --python 3.14 --locked python compare.py
 ```
 
 To get the four answers, set `OPENAI_API_KEY` in your shell and run the following command from the same directory. It makes four billable requests on a successful run and needs access to `gpt-6.3-astra`.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python compare.py --live
+uv run --no-env-file --python 3.14 --locked python compare.py --live
 ```
 
 The output is a JSON object keyed by style. Compare the answers as plain text. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/prompting/personalities/README.md) explains how to run the offline tests and troubleshoot a failed request.

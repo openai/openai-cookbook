@@ -30,8 +30,8 @@ From the root of the Cookbook checkout, use Python 3.14 and [uv](https://docs.as
 
 ```bash
 cd examples/csv_insights_skill
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python run.py --input assets/example.csv --outdir output
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python demo.py
+uv run --no-env-file --python 3.14 --locked python run.py --input assets/example.csv --outdir output
+uv run --no-env-file --python 3.14 --locked python demo.py
 ```
 
 Check `output/report.md` for three rows, three columns, and one missing `quantity`. The last order has a price but no quantity. The text histogram in `output/histogram.txt` should include only the quantities 2 and 3. Remove the output directory when you're finished.
@@ -60,7 +60,7 @@ The script passes the container ID to the shell tool as a `container_reference`.
 The following command incurs model and container charges. Set `OPENAI_API_KEY` in your environment for a project with access to Skills, Containers, and `gpt-6.3-astra` with hosted shell. It uploads the three files, runs a single Responses API request, and retrieves the report and histogram in memory. The script attempts to delete the container and skill on exit. If interrupted, check for resources from your run and follow the [cleanup instructions](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/README.md).
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python demo.py --live
+uv run --no-env-file --python 3.14 --locked python demo.py --live
 ```
 
 ## Operational best practices

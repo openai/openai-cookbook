@@ -8,8 +8,8 @@ Start at the repository root with [uv](https://docs.astral.sh/uv/) and Python 3.
 
 ```bash
 cd examples/audio/transcription_migration
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python transcribe.py
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python -m unittest discover -s . -p test_transcribe.py -v
+uv run --no-env-file --python 3.14 --locked python transcribe.py
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_transcribe.py -v
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
@@ -25,7 +25,7 @@ The command sends the same 4.65-second public clip four times. It makes two bill
 Run from the same directory as the tests.
 
 ```bash
-uv run --no-env-file --python 3.14 --with-requirements requirements.txt python transcribe.py --live
+uv run --no-env-file --python 3.14 --locked python transcribe.py --live
 ```
 
 Expect four results named `file`, `streamed_file`, `live` and `committed_turn`. Check for a table for two under Maya on August 7 at 7 p.m. Spelling, punctuation and number formatting can vary. The example counts deltas but prints only the final text for each workflow. A missing language field appears as `null`. An empty list means the model returned no language prediction.

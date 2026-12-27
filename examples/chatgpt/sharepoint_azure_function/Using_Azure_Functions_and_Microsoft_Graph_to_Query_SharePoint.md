@@ -28,7 +28,7 @@ This solution uses a Node.js Azure Function to, based on the logged in user:
 
 3. Format the data using the [inline file response format](https://developers.openai.com/api/docs/actions/sending-files#inline-option).
 
-4. Return that to ChatGPT. The GPT then can use those files as if you had uploaded it to the conversation.
+4. Return that to ChatGPT. The GPT then can use those files as if you had uploaded them to the conversation.
 
 
 ![](../../../images/solution_1_architecture.png)
@@ -73,410 +73,183 @@ Solution 2 converts each file to text and returns relevant passages to ChatGPT. 
     3. Extract relevant passages to help keep the response under the 100,000-character limit for GPT Actions.
 
 
-## Prerequisites
+## Run both solutions locally
 
-- Azure Portal with access to create Azure Function Apps and Azure Entra App Registrations
+Use Node.js 26.x and npm. From the repository root, run the following commands. The sample pins TypeScript 7 and uses Node's built-in test runner.
 
-- Postman (and knowledge of APIs and OAuth)
+```bash
+cd examples/chatgpt/sharepoint_azure_function
+npm ci
+npm run typecheck
+npm test
+```
 
-- For Solution 2, use an OpenAI API key and Node.js 22.3 or later for `pdf-parse` 2.x.
+The tests compile the app and exercise both handlers with synthetic files and mocked Microsoft Entra, Microsoft Graph, and OpenAI requests. They need no accounts, credentials, or deployed resources.
 
+To check HTTP routing, install [Azure Functions Core Tools v4](https://learn.microsoft.com/en-us/azure/azure-functions/functions-run-local) and run `npm start` in the same directory. TypeScript compiles the `.ts` files to `.js` in `dist/`. In `package.json`, `"type": "module"` tells Node.js to load these files as ES modules, and `main` points the Functions worker to `dist/index.js`. [index.ts](./index.ts) registers both HTTP triggers with the [v4 programming model](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node).
 
-## Solution 1 + Solution 2 Installation Instructions
+In another terminal, use the port printed by Core Tools. Both requests should return HTTP 400 with `Authorization header is missing` before any external calls.
 
-The below are the instructions for setting up the Azure Function with Authentication. Please make sure to follow these steps before implementing the code. 
+```bash
+curl -i http://localhost:7071/api/retrieveFiles
+curl -i http://localhost:7071/api/preprocess
+```
 
-> These installation instructions apply to both Solution 1 and Solution 2. We encourage setting both solutions up as separate functions within the same Function App to test which works best for you, as once you set up one function, it takes only a few minutes to set up another function in that same function app.
+Stop the host with Ctrl+C. Core Tools can create a local `local.settings.json` file. Keep it out of source control and deployments.
 
+## Deploy and test with Microsoft Entra authentication
 
-### Installing the app
+The deployment and live tests are optional. You need an Azure subscription, permission to create app registrations and grant consent, and access to test files in SharePoint. Azure resources can incur charges. Solution 2 sends document text to OpenAI and incurs API charges. Use synthetic documents in a test tenant and confirm you can share them before enabling it. Delete the test resources and revoke test secrets when finished.
 
-You can read more about languages and deployment options for Azure Functions on the left hand side of the documentation [here](https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview?pivots=programming-language-csharp). 
+### Configure the function app and OAuth
 
+1. Create a dedicated [Azure Functions app](https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview) on Functions 4.x. Select Node.js 26 on Linux, for example on Flex Consumption. Check [Azure's runtime support table](https://learn.microsoft.com/en-us/azure/azure-functions/functions-versions) for your plan. The legacy Linux Consumption plan stops at Node.js 22, and Node.js 26 is in preview on Windows. The [Node.js guide](https://learn.microsoft.com/en-us/azure/azure-functions/functions-reference-node#ecmascript-modules-preview) also labels ES module support as preview.
+2. Under **Settings > Authentication**, add **Microsoft** as the identity provider for your workforce tenant. Follow [Microsoft's app registration guide](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-provider-aad). **Require authentication** and return HTTP 401 for unauthenticated requests. Restrict the tenant and allowed token audiences to your API. Both triggers use `authLevel: "anonymous"` because App Service Authentication validates bearer tokens before the function runs. The handlers don't validate token signatures or require a function key.
+3. In the function app's Microsoft Entra app registration, expose an API scope such as `api://<api-client-id>/user_impersonation`. Add the delegated Microsoft Graph permissions `Files.Read.All` and `Sites.Read.All` and obtain the required consent. Review the [on-behalf-of flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow) with your administrator.
+4. Set the following application settings on the function app. Store secrets securely and keep them out of GPT instructions and OpenAPI schemas.
 
-#### Option 1: Use VSCode
+   | Setting | Value |
+   | --- | --- |
+   | `TENANT_ID` | Directory (tenant) ID |
+   | `CLIENT_ID` | Application (client) ID of the function API registration |
+   | `MICROSOFT_PROVIDER_AUTHENTICATION_SECRET` | Client secret value for the API registration. Verify the setting if App Service created it. |
+   | `OPENAI_API_KEY` | OpenAI API key for Solution 2 only |
 
-See Microsoft’s documentation [here](https://learn.microsoft.com/en-us/azure/azure-functions/functions-develop-vs-code?tabs=node-v4,python-v2,isolated-process\&pivots=programming-language-javascript) for how to deploy using VSCode. If you have familiarity with this approach, feel free to use it. 
+5. Register a separate OAuth client for Postman and the GPT action. Grant it delegated access to the exposed API scope and obtain consent. Add the Postman callback URL (for example, `https://oauth.pstmn.io/v1/callback`) as a web redirect URI. Allow this client in the function app's authentication settings.
 
+### Publish the compiled app
 
-#### Option 2: Directly in Azure Portal
+Sign in with the Azure CLI. Build on Linux with the same architecture as your target so that the native PDF dependencies match. In the sample directory, set `FUNCTION_APP_NAME` to the name of your dedicated app. Publishing replaces the app's deployed code. To deploy just one solution, remove the other route's registration and import from [index.ts](./index.ts) before building.
 
-See the documentation [here](https://learn.microsoft.com/en-us/azure/azure-functions/functions-create-function-app-portal?pivots=programming-language-javascript) for how to deploy using the Azure portal. We’ll walk through an example here step by step.
+```bash
+npm ci
+npm run build
+npm ci --omit=dev
+FUNCTIONS_WORKER_RUNTIME=node func azure functionapp publish "$FUNCTION_APP_NAME" --no-build
+```
 
-> Note: you can use Part 1 - Part 4 below to set up any Azure Function App with Entra Authentication
+This publishes the compiled modules, `host.json`, package metadata, and production dependencies. Run `npm ci` again before local development. Verify that the deployed routes require authentication and return HTTP 401 without a token.
 
+### Test in Postman
 
-##### Part 1: Create Function
+Use the authorization code grant with the OAuth client's ID and secret. Send client credentials in the request body. Substitute your directory ID for `TENANT_ID` and request the scope exposed by the function API.
 
+| OAuth setting | Value |
+| --- | --- |
+| Authorization URL | `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/authorize` |
+| Token URL | `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/token` |
+| Scope | `api://<api-client-id>/user_impersonation` |
 
-![](../../../images/create_function_app.png)
+Get a new access token. Send a POST request to the deployed function URL with `Authorization: Bearer <access-token>` and `Content-Type: application/json`. Use a search term that matches a test document.
 
+**Solution 1** uses `/api/retrieveFiles` and returns an `openaiFileResponse` array inside a JSON object.
 
-1. Create an [Azure Function app](https://learn.microsoft.com/en-us/azure/azure-functions/functions-overview?pivots=programming-language-csharp). I used the following settings but you can use anything you are comfortable with. Note that not every language / operating system allows for editing the functions in the console directly - the combination I chose below does. For my walkthrough, I left everything as default and made the selections below
+```json
+{
+    "searchTerm": "quarterly"
+}
+```
 
-   1. Basics
+**Solution 2** uses `/api/preprocess` and returns an array of results with `name`, `webUrl`, `rank`, and `contents`.
 
-      1. _Do you want to deploy code or container image?:_  **Code**
+```json
+{
+    "query": "Which quarter does the report cover?",
+    "searchTerm": "quarterly"
+}
+```
 
-      2. _Runtime stack:_ **Node.js**
+Both solutions also accept query string parameters, which take precedence over the JSON fields. A search with no matches returns HTTP 200 with the text `No results found`. A failed token exchange, search, or download returns HTTP 500.
 
-      3. _Operating system:_ **Windows**
+### Configure the GPT action
 
-   2. Networking
-
-      1. _Enable public access_: **on (need this on to connect to the GPT)**
-
-2. After completing the above, you’ll land on the “Deployments” page. Once the deployment completes (which should only take a few minutes) click on **“Go to Resource”** to go back to the Function App
-
-  > You may get an error the first time you attempt this, click create again and it will likely work. 
-
-
-##### Part 2: Set up Auth
-
-3. On the left-hand side menu of the Azure Function App, click on **Authentication** under the **Settings** menu. 
-
-   1. Add identity provider
-
-   2. Select **Microsoft** as identity provider. 
-
-   3. **Workforce** as tenant type
-
-   4. **Create a new application.** The instructions are fairly similar if you are using an existing application, but it is easier to create a new application as it will have the callback URLs and the API exposed automatically using “Easy Auth”. You can read more about that [**here**](https://learn.microsoft.com/en-us/azure/app-service/overview-authentication-authorization).
-
-   5. Leave all the other settings on this page as the default, but feel free to change based on your internal guidelines.
-
-   6. On the **permissions** tab, click **Add Permission** and add **Files.Read.All** and **Sites.ReadAll**, then **Add.** This allows this application to read files which is important in order to use the Microsoft Graph Search API.
-
-4. Once it is created, **click on the enterprise application you just created** (so, leave the Function App page and land on the Enterprise Application that you just spun up)**.** We are now going to give it one more permission, to execute the Azure Function by impersonating the user logging into the application. See [here](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-provider-aad?tabs=workforce-tenant) for more details.
-
-   1. On the main page, click “**View API Permissions”**
-
-   2. Search for **Microsoft Azure App Service** in the **APIs my organization uses** and find **user\_impersonation** 
-
-   3. Add it, then you’ll need an Admin on Azure Portal to **Grant Admin Consent.**
-
-5) **Within that enterprise application**, Click on **“Expose an API”** on the left hand menu under **Manage,** then copy the **scope** that was created using the **Copy to Clipboard** button. The scope should look like “api://\<insert-uuid>/user\_impersonation”. **Save this for later as** `SCOPE`**.**
-
-6) Click on **“Authentication”** on the left hand menu under **Manage**
-
-   1. Under the **Web** section, you’ll notice one callback URI was added automatically. Add the Postman redirect URI (<https://oauth.pstmn.io/v1/callback>) for testing.
-
-7) On the left-hand side, go to **Overview**. Copy the **application (client) ID** and the **directory (tenant) ID** and **save for later as** `CLIENT_ID` **and** `TENANT_ID`**.**
-
-
-##### Part 3: Set up Test Function
-
-8. Leave the page by going home and then back to your **Function App.**
-
-9. Click on **Create Function.** For this example, I’m going to develop it in the portal, but you can also use VSCode or another IDE.
-
-   1. Choose **HTTP trigger**
-
-   2. For **Authorization Level,** you can choose any key type you want.
-
-      1. Note this may error out the first time, but it is likely the Function did create, do a refresh of the page to check.
-
-10. Click on the function you just created (You may need to click refresh to see it). Click on **Get Function URL** and save it to test in Postman. You will also use this when creating the OpenAPI spec later when you put it into the GPT. 
-
-
-![](../../../images/get_function_url.png)
-
-11. Go back to the function app and click on **Configuration.** Show the value for the `MICROSOFT_PROVIDER_AUTHENTICATION_SECRET` variable, copy it (click advanced edit to copy it), and **save it for later.**  
-
-At this point, you should have a test function created, and you should have saved a **client id, tenant id, secret, scope, and function URL**. You are now ready to test out the authentication in Postman
-
-
-##### Part 4: Test Authentication in Postman
-
-12. Try to hit endpoint you created in Postman using those OAuth settings:
-
-    1. **Grant Type:** Authorization Code
-
-    2. **Auth URL**: `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/authorize`
-
-    3. **Auth Token URL**: `https://login.microsoftonline.com/TENANT_ID/oauth2/v2.0/token`
-
-    4. **Client ID:** `CLIENT_ID` from step 7 above
-
-    5. **Client secret:** `MICROSOFT_PROVIDER_AUTHENTICATION_SECRET` from step 11 above
-
-    6. **Scope**: `SCOPE` from step 5 above
-
-    7. **Client credentials**: Send client credentials in body
-
-13. You will need to click **Get New Access Token**, and then hit the endpoint you saved in step 10 above. If it was successful, you should get this response: `”This HTTP triggered function executed successfully. Pass a name in the query string or in the request body for a personalized response.”`
-
-
-##### Part 5: Add in Function Code
-
-Now that you have an authenticated Azure Function, we can update the function to search SharePoint / O365
-
-
-14. Go to your test function and paste in the code from [this file](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_one_file_retrieval.js) for Solution 1 and [this file](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_two_preprocessing.js) for Solution 2.  Save the function. 
-
-
-> **This code is meant to be directional** - while it should work out of the box, it is designed to be customized to your needs (see examples towards the end of this document).
-
-15. Set up the following env variables by going to the **Configuration** tab on the left under **Settings.** Note that this may be listed directly in **Environment Variables** depending on your Azure UI.
-
-    1. `TENANT_ID`: copied from previous section
-
-    2. `CLIENT_ID`: copied from previous section
-
-    3. _Solution 2 only:_
-
-       1. Set `OPENAI_API_KEY` to your OpenAI API key.
-
-16. Go to the **Console** tab under the **Development Tools**
-
-    1. Install the following packages in console
-
-       1. `npm install @microsoft/microsoft-graph-client`
-
-       2. `npm install axios`
-
-       3. _Solution 2 only:_
-
-          1. `npm install pdf-parse@2`
-
-          2. `npm install openai`
-
-17. Once this is complete, try calling the function (POST call) from Postman again, putting the below into body (using a query and search term you think will generate responses).
-
-     *Solution 1*:
-     ```json
-    {
-        "searchTerm": "<choose a search term>"
-    }
-    ```
-    *Solution 2*: 
-    ```json
-    {
-        "query": "<choose a question>",
-        "searchTerm": "<choose a search term>"
-    }
-    ```
-18. If you get a response, you are ready to set this up with a Custom GPT!
-
-
-##### Part 6: Setting it up in a Custom GPT
-
-19. Generate an OpenAPI spec for your endpoint. 
-
-20. Paste that into the Actions section of a GPT, and choose OAuth as the authentication type. Fill out the OAuth settings the same way you did for Postman above. 
-
-21. Once you save the action, you will see a callback URI at the bottom of the GPT configuration. Copy that URL, then go **back to your Function App in the Azure Portal**.
-
-22. Click on **Authentication** under **Settings**, then click on your Entra application.
-
-23. Once you are there, then click **Authentication** under the **Manage** section.
-
-24. Add a new Redirect URI under the **Web** section of that page, and paste in the Callback URI you got from step 20, then click Save. 
-
-25. Customize the prompt to use this action. You can see a sample prompt in the Sample GPT Instructions in this document, which is customized to try three times to find an answer by changing the searchTerm. 
-
-26. Test out the GPT and it should work as expected.
-
+1. Use the sample OpenAPI schema below for the solution you deployed. Replace the example server URL with your app's HTTPS origin followed by `/api`.
+2. Create a GPT action with OAuth and use the same client, endpoints, and scope as in Postman.
+3. Copy the GPT callback URL and add it as a web redirect URI on the OAuth client registration.
+4. Customize the sample GPT instructions and test the action with your test document.
 
 ## Solution 1 Detailed Walkthrough: Returning the File to GPT using the [Returning Files](https://developers.openai.com/api/docs/actions/sending-files#returning-files) Pattern
 
 
-Follow along with the [Solution 1 source code](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_one_file_retrieval.js). For text extraction, see the [Solution 2 overview](#solution-2-converting-the-file-to-text-in-the-azure-function) or jump to the [Solution 2 walkthrough](#solution-2-detailed-walkthrough-converting-the-file-to-text-in-the-azure-function).
+Follow along with the [Solution 1 source code](./solution_one_file_retrieval.ts). For text extraction, see the [Solution 2 overview](#solution-2-converting-the-file-to-text-in-the-azure-function) or jump to the [Solution 2 walkthrough](#solution-2-detailed-walkthrough-converting-the-file-to-text-in-the-azure-function).
 
-### Code Walkthrough
+### How the function works
 
-The below walks through the different parts of the function. Before you begin, ensure you have the required packages installed and environment variables set up (see the Installation Steps section).
+The [shared search handler](./search.ts) reads the bearer token, exchanges it for a Microsoft Graph token, and requests up to ten drive items. Both solutions use the same handler. The following excerpts come from the TypeScript source files.
 
+#### Initialize the Microsoft Graph client
 
-#### Implementing the Authentication 
+Create a client for the current user with the token returned by the exchange.
 
-Below we have a few helper functions that we’ll use in the function.
+```typescript
+function initGraphClient(accessToken: string): Client {
+    return Client.init({ authProvider: (done) => done(null, accessToken) });
+}
+```
 
+#### Obtain an on-behalf-of (OBO) token
 
-##### Initializing the Microsoft Graph Client
+The incoming token targets the function API. Exchange it for a delegated token scoped to Microsoft Graph. Node.js sends the `URLSearchParams` body as form data.
 
-Create a function to initialize the Graph client with an access token. This will be used to search through Office 365 and SharePoint.
-
-```javascript
-const { Client } = require('@microsoft/microsoft-graph-client');
-
-function initGraphClient(accessToken) {
-    return Client.init({
-        authProvider: (done) => {
-            done(null, accessToken);
-        }
+```typescript
+async function getOboToken(userAccessToken: string): Promise<string> {
+    const { TENANT_ID, CLIENT_ID, MICROSOFT_PROVIDER_AUTHENTICATION_SECRET } = process.env;
+    if (!TENANT_ID || !CLIENT_ID || !MICROSOFT_PROVIDER_AUTHENTICATION_SECRET) {
+        throw new Error("Missing Microsoft Entra configuration");
+    }
+    const response = await fetch(`https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`, {
+        method: "POST",
+        body: new URLSearchParams({
+            client_id: CLIENT_ID,
+            client_secret: MICROSOFT_PROVIDER_AUTHENTICATION_SECRET,
+            grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+            assertion: userAccessToken,
+            requested_token_use: "on_behalf_of",
+            scope: "https://graph.microsoft.com/.default",
+        }),
     });
+    if (!response.ok) throw new Error(`Request failed with status code ${response.status}`);
+    const token = await response.json() as { access_token?: string };
+    if (!token.access_token) throw new Error("Missing access token");
+    return token.access_token;
 }
 ```
 
-##### Obtaining an On-Behalf-Of (OBO) Token
+#### Retrieve the file and metadata
 
-This function uses an existing bearer token to request an OBO token from Microsoft's identity platform. This enables passing through the credentials to ensure the search only returns files the logged-in user can access.
+[Solution 1](./solution_one_file_retrieval.ts) downloads the original bytes and reads the name and MIME type from the drive item. Base64 encoding preserves binary data.
 
-```javascript
-const axios = require('axios');
-const qs = require('querystring');
-
-async function getOboToken(userAccessToken) {
-    const { TENANT_ID, CLIENT_ID, MICROSOFT_PROVIDER_AUTHENTICATION_SECRET } = process.env;
-    const params = {
-        client_id: CLIENT_ID,
-        client_secret: MICROSOFT_PROVIDER_AUTHENTICATION_SECRET,
-        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-        assertion: userAccessToken,
-        requested_token_use: 'on_behalf_of',
-        scope: 'https://graph.microsoft.com/.default'
-    };
-
-    const url = `https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token`;
-    try {
-        const response = await axios.post(url, qs.stringify(params), {
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-        });
-        return response.data.access_token;
-    } catch (error) {
-        console.error('Error obtaining OBO token:', error.response?.data || error.message);
-        throw error;
-    }
+```typescript
+async function getDriveItemContent(client: Client, path: string) {
+    const bytes: ArrayBuffer = await client.api(`${path}/content`).responseType(ResponseType.ARRAYBUFFER).get();
+    const item: DriveItem = await client.api(path).get();
+    if (!item.name || !item.file?.mimeType) throw new Error("Missing file metadata");
+    return {
+        name: item.name,
+        mime_type: item.file.mimeType,
+        content: Buffer.from(bytes).toString("base64"),
+    };
 }
 ```
 
-#### Retrieving Content from O365 / SharePoint Items
+#### Return files to ChatGPT
 
-This function fetches the content of drive items, converts it to a base64 string, and restructures to match the `openaiFileResponse` format.
-```javascript
-const getDriveItemContent = async (client, driveId, itemId, name) => {
-   try {
-       const filePath = `/drives/${driveId}/items/${itemId}`;
-       const downloadPath = filePath + `/content`
-       // this is where we get the contents and convert to base64
-       const fileStream = await client.api(downloadPath).getStream();
-       let chunks = [];
-           for await (let chunk of fileStream) {
-               chunks.push(chunk);
-           }
-       const base64String = Buffer.concat(chunks).toString('base64');
-       // this is where we get the other metadata to include in response
-       const file = await client.api(filePath).get();
-       const mime_type = file.file.mimeType;
-       const name = file.name;
-       return {"name":name, "mime_type":mime_type, "content":base64String}
-   } catch (error) {
-       console.error('Error fetching drive content:', error);
-       throw new Error(`Failed to fetch content for ${name}: ${error.message}`);
-   }
-};
+The first callback processes each matching drive item. The second wraps the files in the [inline response format](https://developers.openai.com/api/docs/actions/sending-files#inline-option).
+
+```typescript
+export const retrieveFiles = createSearchHandler(
+    (client, file) => getDriveItemContent(client, file.path),
+    (results) => ({ openaiFileResponse: results }),
+);
 ```
 
-#### Creating the Azure Function to Handle Requests
-
-Now that we have all these helper functions, the Azure Function will orchestrate the flow, by authenticating the user, performing the search, and iterating through the search results to extract the text and retrieve the relevant parts of the text to the GPT.
-
-**Handling HTTP Requests:** The function starts by extracting the query and searchTerm from the HTTP request. It checks if the Authorization header is present and extracts the bearer token.
-
-**Authentication:** Using the bearer token, it obtains an OBO token from Microsoft's identity platform using getOboToken defined above.
-
-**Initializing the Graph Client:** With the OBO token, it initializes the Microsoft Graph client using initGraphClient defined above.
-
-**Document Search:** It constructs a search query and sends it to the Microsoft Graph API to find documents based on the searchTerm.
-
-**Document Processing**: For each document returned by the search:
-
-- It retrieves the document content using getDriveItemContent.
-
-- It converts the document to base64 string and restructures it to match the `openaiFileResponse` structure.
-
-**Response**: The function sends them back in the HTTP response.
-```javascript
-module.exports = async function (context, req) {
-   // const query = req.query.query || (req.body && req.body.query);
-   const searchTerm = req.query.searchTerm || (req.body && req.body.searchTerm);
-   if (!req.headers.authorization) {
-       context.res = {
-           status: 400,
-           body: 'Authorization header is missing'
-       };
-       return;
-   }
-   /// The below takes the token passed to the function, to use to get an OBO token.
-   const bearerToken = req.headers.authorization.split(' ')[1];
-   let accessToken;
-   try {
-       accessToken = await getOboToken(bearerToken);
-   } catch (error) {
-       context.res = {
-           status: 500,
-           body: `Failed to obtain OBO token: ${error.message}`
-       };
-       return;
-   }
-   // Initialize the Graph Client using the initGraphClient function defined above
-   let client = initGraphClient(accessToken);
-   // this is the search body to be used in the Microsoft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
-   const requestBody = {
-       requests: [
-           {
-               entityTypes: ['driveItem'],
-               query: {
-                   queryString: searchTerm
-               },
-               from: 0,
-               // Request up to 10 matching files.
-               size: 10
-           }
-       ]
-   };
-
-
-   try {
-       // This is where we are doing the search
-       const list = await client.api('/search/query').post(requestBody);
-       const processList = async () => {
-           // Return the matching files to ChatGPT.
-           const results = [];
-           await Promise.all(list.value[0].hitsContainers.map(async (container) => {
-               for (const hit of container.hits) {
-                   if (hit.resource["@odata.type"] === "#microsoft.graph.driveItem") {
-                       const { name, id } = hit.resource;
-                       // The below is where the file lives
-                       const driveId = hit.resource.parentReference.driveId;
-                       // we use the helper function we defined above to get the contents, convert to base64, and restructure it
-                       const contents = await getDriveItemContent(client, driveId, id, name);
-                       results.push(contents)
-                   }
-               }
-           }));
-           return results;
-       };
-       let results;
-       if (list.value[0].hitsContainers[0].total == 0) {
-           // Return no results found to the API if the Microsoft Graph API returns no results
-           results = 'No results found';
-       } else {
-           // If the Microsoft Graph API does return results, then run processList to iterate through.
-           results = await processList();
-           // this is where we structure the response so ChatGPT knows they are files
-           results = {'openaiFileResponse': results}
-       }
-       context.res = {
-           status: 200,
-           body: results
-       };
-   } catch (error) {
-       context.res = {
-           status: 500,
-           body: `Error performing search or processing results: ${error.message}`,
-       };
-   }
-};
-```
 ### Customizations
 
 Below are some potential areas to customize. 
 
 - You can customize the GPT prompt to search again a certain amount of times if nothing is found.
 
-- You can customize the code to only search through specific SharePoint sites or O365 Drives by customizing the search query. This will help focus the search and improve the retrieval. The function as setup now looks through all files the logged-in user can access.
+- You can customize the code to only search through specific SharePoint sites or O365 Drives by customizing the search query. This will help focus the search and improve the retrieval. By default, the search covers files the signed-in user can access.
 
 - You can update the code to only return certain types of files. For example, only return structured data / CSVs. 
 
@@ -492,13 +265,13 @@ GPT Actions have a [45-second timeout](https://developers.openai.com/api/docs/ac
 
 
 ```text
-You are a Q&A helper that helps answer users questions. You have access to a documents repository through your API action. When a user asks a question, you pass in the "searchTerm" a single keyword or term you think you should use for the search.
+You are a Q&A helper that answers users' questions. You have access to a document repository through your API action. When a user asks a question, you pass in the "searchTerm" a single keyword or term you think you should use for the search.
 
 ****
 
 Scenario 1: There are answers
 
-If your action returns results, then you take the results from the action and try to answer the users question. 
+If your action returns results, then you take the results from the action and try to answer the user's question. 
 
 ****
 
@@ -525,7 +298,8 @@ In either scenario, try to answer the user's question. If you cannot answer the 
 ```
 ### Sample OpenAPI Spec
 The action passes a `searchTerm` parameter and expects the [file response format](https://developers.openai.com/api/docs/actions/sending-files#returning-files).
->Make sure to switch the function app name, function name and code based on link copied in screenshot [here](#part-3-set-up-test-function)
+
+Replace the example server URL with your function app URL, including the `/api` prefix.
 
 ```yaml
 openapi: 3.0.0
@@ -534,32 +308,37 @@ info:
   description: API for searching SharePoint documents.
   version: 1.0.0
 servers:
-  - url: https://{your_function_app_name}.azurewebsites.net/api
+  - url: https://your-app.azurewebsites.net/api
     description: SharePoint Search API server
 paths:
-  /{your_function_name}?code={enter your specific endpoint id here}:
+  /retrieveFiles:
     post:
       operationId: searchSharePoint
-      summary: Searches SharePoint for documents matching a query and term.
+      summary: Search SharePoint for files matching the search term.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [searchTerm]
               properties:
                 searchTerm:
                   type: string
                   description: A specific term to search for within the documents.
       responses:
         '200':
-          description: A CSV file of query results encoded in base64.
+          description: Matching files encoded in Base64, or a plain-text message when no files match.
           content:
+            text/plain:
+              schema:
+                type: string
+                example: No results found
             application/json:
               schema:
                 type: object
                 properties:
-                  openaiFileResponseData:
+                  openaiFileResponse:
                     type: array
                     items:
                       type: object
@@ -575,252 +354,98 @@ paths:
                           format: byte
                           description: The base64 encoded contents of the file.
         '400':
-          description: Bad request when the SQL query parameter is missing.
-        '413':
-          description: Payload too large if the response exceeds the size limit.
+          description: Missing Authorization header.
+        '401':
+          description: The hosted app rejected the request before it reached the function.
         '500':
-          description: Server error when there are issues executing the query or encoding the results.
+          description: Token exchange, search, or file processing failed.
 ```
 
 ## Solution 2 Detailed Walkthrough: Converting the file to text in the Azure Function
 
 
-The [complete Azure Function](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/sharepoint_azure_function/solution_two_preprocessing.js) extracts text, selects relevant sentences and returns them with the file links.
+The [preprocessing handler](./solution_two_preprocessing.ts) extracts text, selects relevant sentences and returns them with the file links.
 
-### Code Walkthrough
+### How the function works
 
-#### Implementing the Authentication 
+[Solution 2](./solution_two_preprocessing.ts) uses the same [token exchange](#obtain-an-on-behalf-of-obo-token) and [search handler](./search.ts) as Solution 1.
 
-This solution follows the same authentication steps as solution 1 above - see [Initializing the Microsoft Graph Client](#initializing-the-microsoft-graph-client) and [Obtaining an On-Behalf-Of (OBO) Token](#obtaining-an-on-behalf-of-obo-token) sections.
+#### Extract text from supported files
 
+Read TXT and CSV as UTF-8 text. Download PDFs directly and request [PDF conversion](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0) for the listed extensions. Graph can reject a conversion if it no longer supports the format. The function releases the parser even if extraction fails.
 
-#### Retrieving Content from O365 / SharePoint Items
+```typescript
+const convertToPdf = [
+    ".doc", ".docx", ".odp", ".ods", ".odt", ".pot", ".potm", ".potx",
+    ".pps", ".ppsx", ".ppsxm", ".ppt", ".pptm", ".pptx", ".rtf",
+];
 
-This function fetches the content of drive items, handling different file types and converting files to PDF when necessary for text extraction. This uses the [download endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0\&tabs=http) for PDFs and the [convert endpoint](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0\&tabs=http) for other supported file types.
-```javascript
-const path = require('node:path');
-const { PDFParse } = require('pdf-parse');
+async function getDriveItemContent(client: Client, path: string, name: string): Promise<string | null> {
+    const extension = extname(name).toLowerCase();
+    const download = `${path}/content`;
+    if (extension === ".txt" || extension === ".csv") {
+        return client.api(download).responseType(ResponseType.TEXT).get();
+    }
+    if (extension !== ".pdf" && !convertToPdf.includes(extension)) return null;
 
-const getDriveItemContent = async (client, driveId, itemId, name) => {
+    const url = extension === ".pdf" ? download : `${download}?format=pdf`;
+    const data: ArrayBuffer = await client.api(url).responseType(ResponseType.ARRAYBUFFER).get();
+    const parser = new PDFParse({ data });
     try {
-        const fileType = path.extname(name).toLowerCase();
-        // Graph can return these file types as PDFs. See https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0&tabs=http
-        const allowedFileTypes = ['.pdf', '.doc', '.docx', '.odp', '.ods', '.odt', '.pot', '.potm', '.potx', '.pps', '.ppsx', '.ppsxm', '.ppt', '.pptm', '.pptx', '.rtf'];
-        // filePath changes based on file type, adding ?format=pdf to convert non-pdf types to pdf for text extraction, so all files in allowedFileTypes above are converted to pdf
-        const filePath = `/drives/${driveId}/items/${itemId}/content` + ((fileType === '.pdf' || fileType === '.txt' || fileType === '.csv') ? '' : '?format=pdf');
-        if (allowedFileTypes.includes(fileType)) {
-            const response = await client.api(filePath).getStream();
-            // The below takes the chunks in response and combines
-            let chunks = [];
-            for await (let chunk of response) {
-                chunks.push(chunk);
-            }
-            const parser = new PDFParse({ data: Buffer.concat(chunks) });
-            try {
-                const pdfContents = await parser.getText();
-                return pdfContents.text;
-            } finally {
-                await parser.destroy();
-            }
-        } else if (fileType === '.txt') {
-            // If the type is txt, it does not need to create a stream and instead just grabs the content
-            const response = await client.api(filePath).get();
-            return response;
-        }  else if (fileType === '.csv') {
-            const response = await client.api(filePath).getStream();
-            let chunks = [];
-            for await (let chunk of response) {
-                chunks.push(chunk);
-            }
-            let buffer = Buffer.concat(chunks);
-            let dataString = buffer.toString('utf-8');
-            return dataString
-            
-    } else {
-        return 'Unsupported File Type';
+        return (await parser.getText()).text;
+    } finally {
+        await parser.destroy();
     }
-     
-    } catch (error) {
-        console.error('Error fetching drive content:', error);
-        throw new Error(`Failed to fetch content for ${name}: ${error.message}`);
-    }
-};
+}
 ```
 
 #### Extract relevant text with the Chat Completions API
 
-The function sends each window of text and the question to the Chat Completions API. It asks for up to ten relevant sentences per window. Each request incurs API charges.
+The function sends each window of text and the question to the Chat Completions API. It asks for up to ten relevant sentences per window. Each request incurs API charges. A model error appears in the affected result's `contents`.
 
-```javascript
-const { OpenAI } = require("openai");
-
-const getRelevantParts = async (text, query) => {
+```typescript
+async function getRelevantParts(text: string, query?: string) {
     try {
-        // We use your OpenAI key to initialize the OpenAI client
-        const openAIKey = process.env["OPENAI_API_KEY"];
-        const openai = new OpenAI({
-            apiKey: openAIKey,
-        });
+        const openai = new OpenAI();
         const response = await openai.chat.completions.create({
             model: "gpt-6-luna",
             messages: [
-                {"role": "system", "content": "You are a helpful assistant that finds relevant content in text based on a query. You only return the relevant sentences, and you return a maximum of 10 sentences"},
-                {"role": "user", "content": `Based on this question: **"${query}"**, get the relevant parts from the following text:*****\n\n${text}*****. If you cannot answer the question based on the text, respond with 'No information provided'`}
+                { role: "system", content: "You are a helpful assistant that finds relevant content in text based on a query. You only return the relevant sentences, and you return a maximum of 10 sentences" },
+                { role: "user", content: `Based on this question: **"${query}"**, get the relevant parts from the following text:*****\n\n${text}*****. If you cannot answer the question based on the text, respond with 'No information provided'` },
             ],
             reasoning_effort: "none",
-            max_completion_tokens: 1000
+            max_completion_tokens: 1000,
         });
         return response.choices[0].message.content;
     } catch (error) {
-        console.error('Error with OpenAI:', error);
-        return 'Error processing text with OpenAI' + error;
+        return "Error processing text with OpenAI" + error;
     }
-};
+}
 ```
 
-#### Creating the Azure Function to Handle Requests
+#### Return ranked passages
 
-Now that we have all these helper functions, the Azure Function will orchestrate the flow, by authenticating the user, performing the search, and iterating through the search results to extract the text and retrieve the relevant parts of the text to the GPT.
+Split the extracted text into windows of 10,000 whitespace-separated words. Combine the responses in window order, include the file link, and sort the files by Graph rank. Unsupported files retain their metadata and skip the OpenAI call.
 
-**Handling HTTP Requests:** The function starts by extracting the query and searchTerm from the HTTP request. It checks if the Authorization header is present and extracts the bearer token.
-
-**Authentication:** Using the bearer token, it obtains an OBO token from Microsoft's identity platform using getOboToken defined above.
-
-**Initializing the Graph Client:** With the OBO token, it initializes the Microsoft Graph client using initGraphClient defined above.
-
-**Document Search:** It constructs a search query and sends it to the Microsoft Graph API to find documents based on the searchTerm.
-
-**Document Processing**: For each document returned by the search:
-
-- It retrieves the document content using getDriveItemContent.
-
-- If the file type is supported, it analyzes the content using getRelevantParts, which sends the text to OpenAI's model for extracting relevant information based on the query.
-
-- It collects the analysis results and includes metadata like the document name and URL.
-
-**Response**: The function sorts the results by relevance and sends them back in the HTTP response.
-
-```javascript
-module.exports = async function (context, req) {
-    const query = req.query.query || (req.body && req.body.query);
-    const searchTerm = req.query.searchTerm || (req.body && req.body.searchTerm);
-    if (!req.headers.authorization) {
-        context.res = {
-            status: 400,
-            body: 'Authorization header is missing'
-        };
-        return;
-    }
-    /// The below takes the token passed to the function, to use to get an OBO token.
-    const bearerToken = req.headers.authorization.split(' ')[1];
-    let accessToken;
-    try {
-        accessToken = await getOboToken(bearerToken);
-    } catch (error) {
-        context.res = {
-            status: 500,
-            body: `Failed to obtain OBO token: ${error.message}`
-        };
-        return;
-    }
-    // Initialize the Graph Client using the initGraphClient function defined above
-    let client = initGraphClient(accessToken);
-    // this is the search body to be used in the Microsoft Graph Search API: https://learn.microsoft.com/en-us/graph/search-concept-files
-    const requestBody = {
-        requests: [
-            {
-                entityTypes: ['driveItem'],
-                query: {
-                    queryString: searchTerm
-                },
-                from: 0,
-                // Request up to 10 matching files.
-                size: 10
+```typescript
+export const preprocess = createSearchHandler(
+    async (client, { path, name, webUrl, rank }, query) => {
+        if (!webUrl) throw new Error("Missing file URL");
+        const text = await getDriveItemContent(client, path, name);
+        let contents = "Unsupported File Type";
+        if (text !== null) {
+            const words = text.split(/\s+/);
+            const windowSize = 10_000;
+            const parts = [];
+            for (let i = 0; i < words.length; i += windowSize) {
+                parts.push(getRelevantParts(words.slice(i, i + windowSize).join(" "), query));
             }
-        ]
-    };
-
-    try { 
-        // Function to tokenize content (e.g., based on words). 
-        const tokenizeContent = (content) => {
-            return content.split(/\s+/);
-        };
-
-        // Split the document into windows of 10,000 words.
-        const breakIntoTokenWindows = (tokens) => {
-            const tokenWindows = []
-            const maxWindowTokens = 10000; // 10,000 whitespace-separated words
-            let startIndex = 0;
-
-            while (startIndex < tokens.length) {
-                const window = tokens.slice(startIndex, startIndex + maxWindowTokens);
-                tokenWindows.push(window);
-                startIndex += maxWindowTokens;
-            }
-
-            return tokenWindows;
-        };
-        // This is where we are doing the search
-        const list = await client.api('/search/query').post(requestBody);
-
-        const processList = async () => {
-            // Extract relevant text from each search result.
-            const results = [];
-
-            await Promise.all(list.value[0].hitsContainers.map(async (container) => {
-                for (const hit of container.hits) {
-                    if (hit.resource["@odata.type"] === "#microsoft.graph.driveItem") {
-                        const { name, id } = hit.resource;
-                        // We use the below to grab the URL of the file to include in the response
-                        const webUrl = hit.resource.webUrl.replace(/\s/g, "%20");
-                        // The Microsoft Graph API ranks the responses, so we use this to order it
-                        const rank = hit.rank;
-                        // The below is where the file lives
-                        const driveId = hit.resource.parentReference.driveId;
-                        const contents = await getDriveItemContent(client, driveId, id, name);
-                        if (contents !== 'Unsupported File Type') {
-                            // Tokenize content using function defined previously
-                            const tokens = tokenizeContent(contents);
-
-                            // Split the text into windows.
-                            const tokenWindows = breakIntoTokenWindows(tokens);
-
-                            // Process each token window and combine results
-                            const relevantPartsPromises = tokenWindows.map(window => getRelevantParts(window.join(' '), query));
-                            const relevantParts = await Promise.all(relevantPartsPromises);
-                            const combinedResults = relevantParts.join('\n'); // Combine results
-
-                            results.push({ name, webUrl, rank, contents: combinedResults });
-                        } 
-                        else {
-                            results.push({ name, webUrl, rank, contents: 'Unsupported File Type' });
-                        }
-                    }
-                }
-            }));
-
-            return results;
-        };
-        let results;
-        if (list.value[0].hitsContainers[0].total == 0) {
-            // Return no results found to the API if the Microsoft Graph API returns no results
-            results = 'No results found';
-        } else {
-            // If the Microsoft Graph API does return results, then run processList to iterate through.
-            results = await processList();
-            results.sort((a, b) => a.rank - b.rank);
+            contents = (await Promise.all(parts)).join("\n");
         }
-        context.res = {
-            status: 200,
-            body: results
-        };
-    } catch (error) {
-        context.res = {
-            status: 500,
-            body: `Error performing search or processing results: ${error.message}`,
-        };
-    }
-};
+        return { name, webUrl: webUrl.replace(/\s/g, "%20"), rank, contents };
+    },
+    (results) => results.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)),
+);
 ```
 
 ### Customizations
@@ -829,11 +454,11 @@ Below are some potential areas to customize. 
 
 - You can customize the GPT prompt to search again a certain amount of times if nothing is found.
 
-- You can customize the code to only search through specific SharePoint sites or O365 Drives by customizing the search query. This will help focus the search and improve the retrieval. The function as setup now looks through all files the logged-in user can access.
+- You can customize the code to only search through specific SharePoint sites or O365 Drives by customizing the search query. This will help focus the search and improve the retrieval. By default, the search covers files the signed-in user can access.
 
 - If you choose another [model](https://developers.openai.com/api/docs/models), check its context window and supported parameters. Test it against the action timeout.
 
-- You can customize the amount of files it searches through within the call to Microsoft Graph.
+- Adjust the `size` field in [search.ts](./search.ts) to change how many results Microsoft Graph returns.
 
 
 ### Considerations
@@ -843,19 +468,19 @@ GPT Actions have a [45-second timeout](https://developers.openai.com/api/docs/ac
 
 - The function extracts text. It skips images and cannot read scanned text without optical character recognition.
 
-- This does not work for structured data. We recommend Solution 1 if structured data is a major part of your use case.
+- The function treats CSV files as text. Use Solution 1 to preserve the original file for structured analysis.
 
 ### Sample GPT Instructions
 
 
 ```text
-You are a Q&A helper that helps answer users questions. You have access to a documents repository through your API action. When a user asks a question, you pass in that question exactly as stated to the "query" parameter, and for the "searchTerm" you use a single keyword or term you think you should use for the search.
+You are a Q&A helper that answers users' questions. You have access to a document repository through your API action. When a user asks a question, you pass in that question exactly as stated to the "query" parameter, and for the "searchTerm" you use a single keyword or term you think you should use for the search.
 
 ****
 
 Scenario 1: There are answers
 
-If your action returns results, then you take the results from the action and summarize concisely with the webUrl returned from the action. You answer the users question to the best of your knowledge from the action
+If your action returns results, then you take the results from the action and summarize concisely with the webUrl returned from the action. You answer the user's question to the best of your knowledge from the action
 
 ****
 
@@ -881,8 +506,9 @@ In either scenario, try to answer the user's question. If you cannot answer the 
 ```
 
 ### Sample OpenAPI Spec
-The below spec passes in the `query` parameter to inform the pre-processing and a `searchTerm` to find the right files in Microsoft Graph.
->Make sure to switch the function app name, function name and code based on link copied in screenshot [here](#part-3-set-up-test-function)
+The action passes the question as `query` and uses `searchTerm` to find files in Microsoft Graph.
+
+Replace the example server URL with your function app URL, including the `/api` prefix.
 
 ```yaml
 openapi: 3.0.0
@@ -891,45 +517,57 @@ info:
   description: API for searching SharePoint documents.
   version: 1.0.0
 servers:
-  - url: https://{your_function_app_name}.azurewebsites.net/api
+  - url: https://your-app.azurewebsites.net/api
     description: SharePoint Search API server
 paths:
-  /{your_function_name}?code={enter your specific endpoint id here}:
+  /preprocess:
     post:
       operationId: searchSharePoint
-      summary: Searches SharePoint for documents matching a query and term.
+      summary: Search SharePoint and extract passages relevant to a question.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [query, searchTerm]
               properties:
                 query:
                   type: string
-                  description: The full query to search for in SharePoint documents.
+                  description: The user question used to select relevant passages.
                 searchTerm:
                   type: string
                   description: A specific term to search for within the documents.
       responses:
         '200':
-          description: Search results
+          description: Ranked results, or a plain-text message when no files match.
           content:
+            text/plain:
+              schema:
+                type: string
+                example: No results found
             application/json:
               schema:
                 type: array
                 items:
                   type: object
                   properties:
-                    documentName:
+                    name:
                       type: string
-                      description: The name of the document.
-                    snippet:
+                    webUrl:
                       type: string
-                      description: A snippet from the document containing the search term.
-                    url:
+                      format: uri
+                    rank:
+                      type: integer
+                      nullable: true
+                    contents:
                       type: string
-                      description: The URL to access the document.
+        '400':
+          description: Missing Authorization header.
+        '401':
+          description: The hosted app rejected the request before it reached the function.
+        '500':
+          description: Token exchange, search, or file processing failed.
 ```
 
 
@@ -947,18 +585,10 @@ paths:
 
   - _Solution 2:_ 
 
-    1. This supports all files listed in the documentation for the Convert File endpoint [_here_](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format?view=graph-rest-1.0\&tabs=http). Specifically, it supports _pdf, doc, docx, odp, ods, odt, pot, potm, potx, pps, ppsx, ppsxm, ppt, pptm, pptx, rtf_.
+    1. The function reads TXT, CSV, and PDF files directly. See [the conversion list](#extract-text-from-supported-files) for the Office and OpenDocument formats it requests as PDFs.
 
-    2. When a search result returns XLS, XLSX, or CSV, this prompts the user to download the file and re-upload to ask questions using Advanced Data Analysis. As stated above, we recommend solution 1 if structured data is part of your use case.
+    2. Other formats, including XLS and XLSX, return `Unsupported File Type` with the file link. The sample GPT instructions suggest downloading the file for analysis.
 
 - Why do I need to request an OBO token?
 
-  - When you try to use the same token to authenticate to the Graph API as the one you use to authenticate into the Azure Function, you get an “invalid audience” token. This is because the audience for the token can only be user\_impersonation.
-
-  - To address this, the function requests a new token scoped to Files.Read.All within the app using the [On Behalf Of flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow). This will inherit the permissions of the logged in user, meaning this function will only search through files the logged-in user has access to. 
-
-  - We are purposefully requesting a new On Behalf Of token with each request, because Azure Function Apps are meant to be stateless. You could potentially integrate this with Azure Key Vault to store the secret and retrieve programmatically. 
-
-
-
-
+  - Microsoft Graph expects a token whose audience is Microsoft Graph. The user's token targets the function API. Each request uses the [on-behalf-of flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow) to obtain a delegated Graph token. The search respects the signed-in user's access and the permissions granted to the app.

@@ -65,6 +65,7 @@ export async function execute({ config, enrollment, api, store, now: fixedNow, c
   const configIdentity = prepared?.configIdentity ?? configDigest(config);
   const enrollmentIdentity = prepared?.enrollmentIdentity ?? enrollmentHash(enrollment);
   const reviewWindow = approvalWindowMs(config);
+  const requireWriteWindow = at => requireThat(time(config.period.end) - time(at) >= 30_000, 'TOO_CLOSE_TO_PERIOD_END');
   const contextAt = value => {
     if (!prepared) return validatePolicy(config, value);
     const current = time(value), start = time(config.period.start), end = time(config.period.end);
@@ -181,15 +182,18 @@ export async function execute({ config, enrollment, api, store, now: fixedNow, c
             requireThat(ctx.slot === member.plan.slot, 'INITIAL_PREVIEW_SLOT_CHANGED_RECAPTURE');
           }
         }
+        let intent;
         if (restore) {
           if (!state) state = {version:1, configDigest:configIdentity, enrollmentHash:enrollmentIdentity, original:renewalOriginal};
           requireThat(sameInherited(current,state.original,config.unit), 'ORIGINAL_INHERITED_SOURCE_CHANGED');
           if (!apply) return receipt({ ok: true, status: 'restore_preview', before: current, after: state.original });
-          state.pending = { kind: 'restore', before: current, slot: state.lastSlot ?? ctx.slot };
+          intent = { kind: 'restore', before: current, slot: state.lastSlot ?? ctx.slot };
         } else {
           if (state?.lastSlot === ctx.slot) return receipt({ ok: true, status: 'duplicate_slot', amount: current.cap.amount });
           const history = config.policy.pattern === 'observed_headroom' ? await api.readHistory(member.userId, historyRange(config, now)) : undefined;
-          const plan = state ? planTarget(config, current, readNow(), history, { startCap: member.startCap }) : member.plan;
+          const plannedAt = readNow();
+          if (history) validateSnapshot(current, config, member.userId, plannedAt);
+          const plan = state ? planTarget(config, current, plannedAt, history, { startCap: member.startCap }) : member.plan;
           requireThat(plan.slot === ctx.slot, 'SLOT_CHANGED_DURING_RUN');
           requireThat(amount(plan.amount) <= amount(config.policy.ceiling), 'TARGET_ABOVE_CEILING');
           if (!state) validateInitialHeadroom(config, current, plan.amount);
@@ -207,8 +211,11 @@ export async function execute({ config, enrollment, api, store, now: fixedNow, c
             await saveState(state);
             return receipt({ ok: true, status: 'held', plan });
           }
-          state.pending = { kind: 'cap', before: current, amount: plan.amount, slot: ctx.slot, plan };
+          intent = { kind: 'cap', before: current, amount: plan.amount, slot: ctx.slot, plan };
         }
+        // A pending operation that can no longer start would block next month's renewal.
+        requireWriteWindow(readNow());
+        state.pending = intent;
         await saveState(state); // Durable intent MUST precede any external mutation.
         return await writePending(state, current, true);
 
@@ -219,7 +226,9 @@ export async function execute({ config, enrollment, api, store, now: fixedNow, c
           if (typeof api.assertMemberActive === 'function') await api.assertMemberActive(member.userId);
           else requireThat((await api.listMembers()).includes(member.userId), 'MEMBER_REMOVED_BEFORE_WRITE');
           const fresh = await api.readSnapshot(member.userId);
-          validateSnapshot(fresh, config, member.userId, readNow());
+          await store.assertLock(key);
+          const checkedAt = readNow();
+          validateSnapshot(fresh, config, member.userId, checkedAt);
           const individualInitial = saved.pending.kind === 'cap' && !saved.last && config.policy.pattern === 'individual_staircase';
           if (individualInitial) validateInitialHeadroom(config, fresh, saved.pending.amount);
           if (newIntent && !saved.last && saved.pending.kind === 'cap') {
@@ -233,8 +242,7 @@ export async function execute({ config, enrollment, api, store, now: fixedNow, c
             requireThat(time(readNow())-time(enrollment.capturedAt)<=reviewWindow,'INITIAL_RESTRICTION_PREVIEW_EXPIRED_CANCEL_AND_REVIEW');
             requireThat(contextAt(readNow()).slot===saved.pending.slot,'INITIAL_RESTRICTION_SLOT_EXPIRED_CANCEL_AND_REVIEW');
           }
-          await store.assertLock(key);
-          requireThat(time(config.period.end) - time(fresh.observedAt) >= 30_000, 'TOO_CLOSE_TO_PERIOD_END');
+          requireWriteWindow(checkedAt);
           const notAfter = saved.pending.kind==='cap' && (saved.pending.plan?.wouldRestrict || individualInitial || (newIntent && !saved.last))
             ? new Date(Math.min(time(enrollment.capturedAt)+reviewWindow,
               time(config.policy.anchor)+(saved.pending.slot+1)*config.policy.intervalHours*HOUR,time(config.period.end))).toISOString()

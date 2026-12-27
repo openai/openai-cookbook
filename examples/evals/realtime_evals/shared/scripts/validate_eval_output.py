@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Mapping
 
@@ -76,8 +78,7 @@ def _required_bool(summary: Mapping[str, object], key: str, summary_path: Path) 
 def _load_results(results_path: Path) -> pd.DataFrame:
     return pd.read_csv(
         results_path,
-        # A single fractional turn would otherwise promote earlier integers to floats.
-        dtype={"example_id": str, "simulation_id": str, "turn_index": str},
+        dtype={"example_id": str},
         keep_default_na=False,
     )
 
@@ -208,7 +209,30 @@ def _validate_walk_results(results: pd.DataFrame, results_path: Path) -> None:
         )
 
 
-def _validate_run_results(results: pd.DataFrame, results_path: Path) -> None:
+def _read_run_results(results_path: Path) -> tuple[int, set[str]]:
+    with results_path.open(encoding="utf-8-sig", newline="") as stream:
+        # Transcripts and tool outputs can exceed the csv module's default limit.
+        previous_limit = csv.field_size_limit()
+        try:
+            csv.field_size_limit(max(previous_limit, results_path.stat().st_size))
+            records = csv.reader(stream, strict=True)
+            return _validate_run_results((row for row in records if row), results_path)
+        except csv.Error as exc:
+            raise ValueError(f"Invalid CSV in {results_path}: {exc}") from exc
+        finally:
+            csv.field_size_limit(previous_limit)
+
+
+def _validate_run_results(
+    records: Iterator[list[str]], results_path: Path
+) -> tuple[int, set[str]]:
+    # Pandas would rename duplicate graders and pad truncated rows with blanks.
+    columns = next(records, [])
+    seen: set[str] = set()
+    for column in columns:
+        if column in seen:
+            raise ValueError(f"Duplicate column `{column}` in {results_path}.")
+        seen.add(column)
     required_columns = {
         "simulation_id",
         "assistant_model",
@@ -223,60 +247,42 @@ def _validate_run_results(results: pd.DataFrame, results_path: Path) -> None:
         "event_log_path",
         "status",
     }
-    missing = required_columns.difference(results.columns)
+    missing = required_columns.difference(seen)
     if missing:
-        raise ValueError(f"Missing required columns in {results_path}: {sorted(missing)}")
+        raise ValueError(
+            f"Missing required columns in {results_path}: {sorted(missing)}"
+        )
 
-    for position in range(len(results)):
-        row_number = position + 2
-        row = results.iloc[position]
-        row_status = str(row.get("status", "")).strip()
+    grade_columns = [name for name in columns if name.endswith("_grade")]
+    scored_columns: set[str] = set()
+    row_count = 0
+    for row_count, fields in enumerate(records, start=1):
+        row_number = row_count + 1
+        if len(fields) != len(columns):
+            raise ValueError(
+                f"Expected {len(columns)} fields in results row {row_number}, "
+                f"found {len(fields)}."
+            )
+        row = dict(zip(columns, fields, strict=True))
+        # Only empty fields represent missing scores. A zero still needs a mean.
+        scored_columns.update(name for name in grade_columns if row[name] != "")
+        row_status = row["status"].strip()
         try:
             parse_integer(row["turn_index"])
         except ValueError as exc:
             raise ValueError(
                 f"`turn_index` in results row {row_number} must be an integer."
             ) from exc
-        _parse_json_list(row.get("tool_calls", "[]"), field_name="tool_calls", row_number=row_number)
-        _parse_json_list(
-            row.get("tool_outputs", "[]"),
-            field_name="tool_outputs",
-            row_number=row_number,
-        )
-        _optional_existing_path(
-            row.get("user_audio_path", ""),
-            row_status=row_status,
-            field_name="user_audio_path",
-            row_number=row_number,
-        )
-        _optional_existing_path(
-            row.get("assistant_audio_path", ""),
-            row_status=row_status,
-            field_name="assistant_audio_path",
-            row_number=row_number,
-        )
-        _optional_existing_path(
-            row.get("event_log_path", ""),
-            row_status=row_status,
-            field_name="event_log_path",
-            row_number=row_number,
-        )
-
-
-def _validate_dynamic_grade_means(
-    results: pd.DataFrame,
-    summary: Mapping[str, object],
-    *,
-    summary_path: Path,
-) -> None:
-    for grade_column in sorted(
-        column for column in results.columns if column.endswith("_grade")
-    ):
-        mean_key = f"{grade_column}_mean"
-        if mean_key not in summary:
-            raise ValueError(
-                f"Missing `{mean_key}` in {summary_path} for results column `{grade_column}`."
+        for field in ("tool_calls", "tool_outputs"):
+            _parse_json_list(row[field], field_name=field, row_number=row_number)
+        for field in ("user_audio_path", "assistant_audio_path", "event_log_path"):
+            _optional_existing_path(
+                row[field],
+                row_status=row_status,
+                field_name=field,
+                row_number=row_number,
             )
+    return row_count, scored_columns
 
 
 def _build_crawl_config(
@@ -403,12 +409,28 @@ def _validate_simulation_settings(
                 ) from exc
 
 
-def _validate_run_summary(summary: Mapping[str, object], summary_path: Path) -> None:
+def _validate_run_summary(
+    summary: Mapping[str, object],
+    summary_path: Path,
+    row_count: int,
+    scored_columns: set[str],
+) -> None:
     parsed_summary = RunEvalRunSummary.from_flat_summary(
         summary,
         _build_run_config(summary, summary_path),
         summary_path=summary_path,
     )
+    if parsed_summary.total_rows != row_count:
+        raise ValueError(
+            f"`total_rows` in {summary_path} is {parsed_summary.total_rows}, "
+            f"but results.csv contains {row_count} rows."
+        )
+    for column in sorted(scored_columns):
+        mean_key = f"{column}_mean"
+        if mean_key not in parsed_summary.grade_means:
+            raise ValueError(
+                f"Missing `{mean_key}` in {summary_path} for results column `{column}`."
+            )
     _validate_simulation_settings(summary, summary_path)
     if parsed_summary.total_rows < parsed_summary.failed_simulations:
         raise ValueError(f"`failed_simulations` cannot exceed `total_rows` in {summary_path}.")
@@ -431,19 +453,17 @@ def validate_output(harness: str, run_dir: Path) -> None:
     if not summary_path.exists():
         raise ValueError(f"Missing summary file: {summary_path}")
 
-    results = _load_results(results_path)
     summary = _load_summary(summary_path)
 
     if harness == "crawl":
-        _validate_crawl_results(results, results_path)
+        _validate_crawl_results(_load_results(results_path), results_path)
         _validate_crawl_summary(summary, summary_path)
     elif harness == "walk":
-        _validate_walk_results(results, results_path)
+        _validate_walk_results(_load_results(results_path), results_path)
         _validate_walk_summary(summary, summary_path)
     elif harness == "run":
-        _validate_run_results(results, results_path)
-        _validate_dynamic_grade_means(results, summary, summary_path=summary_path)
-        _validate_run_summary(summary, summary_path)
+        row_count, scored_columns = _read_run_results(results_path)
+        _validate_run_summary(summary, summary_path, row_count, scored_columns)
     else:
         raise ValueError(f"Unsupported harness: {harness}")
 

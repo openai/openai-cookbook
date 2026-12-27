@@ -7,6 +7,10 @@ Run the same request twice, changing only the final reply. Both runs pass
 [CRAWL](../../../crawl_harness/README.md), the harness for single-turn voice
 evaluations. A separate check catches the false claim.
 
+This example accompanies the [Voice agents guide](https://developers.openai.com/api/docs/guides/voice-agents).
+The fictional date-of-birth check lets you test the grader. A date of birth
+alone is insufficient to authenticate a caller.
+
 ## Start with a correct rejection
 
 Use Python 3.12 or later, [uv](https://docs.astral.sh/uv/), and Bash. Start at
@@ -172,3 +176,11 @@ labeled examples. Two different phrasings can both be correct.
 
 See [Validate graders before scaling runs](../../../../voice_agent_evaluation.md#validate-graders-before-scaling-runs)
 in the voice agent evaluation guide.
+
+## Maintenance
+
+This draft lists [@yseason-oai](https://github.com/yseason-oai) as the owner
+of the verification example. Confirmation and the next review date are pending.
+
+Recheck both replies and all eight scenarios when the OpenAI SDK, model,
+or CRAWL grading rules change.

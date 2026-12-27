@@ -45,6 +45,7 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
         self.sessions.create = AsyncMock(return_value=self.session)
+        self.sessions.retrieve = AsyncMock(return_value=SimpleNamespace(status="idle"))
         self.sessions.delete = AsyncMock()
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
@@ -58,6 +59,15 @@ class BatchTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(
             patch.object(agent, "review_activity", AsyncMock(return_value=[]))
         )
+
+    async def test_failed_connection_cleans_up_before_review(self):
+        (self.inputs / "contract.txt").write_text("Example contract", encoding="utf-8")
+        self.sessions.retrieve.return_value = SimpleNamespace(status="failed")
+        with self.assertRaisesRegex(RuntimeError, "failed"):
+            await agent.review_documents(self.inputs, self.output)
+        self.sessions.stream.assert_not_called()
+        self.executor.return_value.remove.assert_called_once_with(force=True)
+        self.sessions.delete.assert_awaited_once_with("session")
 
     async def test_expiry_after_partial_output_fails_and_cleans_up(self):
         (self.inputs / "contract.txt").write_text("Example contract", encoding="utf-8")

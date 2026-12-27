@@ -11,7 +11,7 @@ dependencies = [
   "bedrock-agentcore==1.30.0",
   "boto3==1.45.8",
   "openai[bedrock]==3.76.1",
-  "openai-agents==0.29.0",
+  "openai-agents==0.30.0",
   "pydantic==2.14.4",
 ]
 

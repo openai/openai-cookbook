@@ -57,7 +57,7 @@ uv run fact_check.py --live --limit 2 --url https://www.nasa.gov/mission/apollo-
 
 1. `check_text` asks the model to extract atomic factual claims from the first 16,000 characters. Review the selected claims against the original article. A short quotation can lose important qualifiers.
 2. Parallel searches for each claim separately. The example passes up to five numbered HTTPS sources to the model. Treat retrieved text as untrusted input.
-3. The model returns a label, a reason and source numbers. Without usable excerpts, the script skips this call and returns `uncertain`. The validator rejects a definitive answer with no citations.
+3. The model returns a label, an explanation and source numbers. `validate_verdict` rejects unknown source numbers and definitive answers without evidence. Without usable excerpts, the result stays uncertain.
 4. Open the cited pages and check dates, context and whether the evidence supports the conclusion. A valid source number only establishes that a result was retrieved. For high-stakes decisions, require independent review.
 
 In `check_text`, the search uses the extracted claim as the query. Here `web` is the authenticated Parallel client. The order of this list determines the source numbers the model can cite.
@@ -79,7 +79,11 @@ def search_sources(web, claim):
 
 Use `--limit` to select one to six claims. Budget for one claim extraction call, up to one search and one verdict call per claim, and a page extraction for URL input.
 
-## Contributors
+**Disclaimer**
+
+This is an educational example. Treat article text and search results as untrusted input. Before accepting arbitrary URLs in a service, restrict destinations and redirects. Review the cited passages for relevance and check claims against independent sources.
+
+**Contributors**
 
 OpenAI, [Cerebras Systems](https://www.cerebras.ai/), and [Parallel Web Systems](https://parallel.ai/) collaborated on this guide. Thanks to the following contributors for their feedback and support.
 

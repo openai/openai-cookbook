@@ -1,8 +1,10 @@
-# Fine-tuning with gpt-oss and Hugging Face Transformers
+# Fine-tuning a Multilingual Reasoner with Hugging Face
 
-By [Edward Beeching](https://huggingface.co/edbeeching), [Quentin Gallouédec](https://huggingface.co/qgallouedec), and [Lewis Tunstall](https://huggingface.co/lewtun)
+Authored by: [Edward Beeching](https://huggingface.co/edbeeching), [Quentin Gallouédec](https://huggingface.co/qgallouedec), and [Lewis Tunstall](https://huggingface.co/lewtun)
 
-Can you ask a question in Spanish and have [gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) reason in German? This example uses [supervised fine-tuning](https://huggingface.co/learn/llm-course/chapter11/1) with Hugging Face’s [TRL library](https://github.com/huggingface/trl) to train an adapter on multilingual conversations. At evaluation time, you change the `reasoning language` instruction while keeping the questions fixed.
+Large reasoning models like [OpenAI o3](https://openai.com/index/introducing-o3-and-o4-mini/) generate a chain-of-thought to improve the accuracy and quality of their responses. The language of the reasoning can differ from the language of the question.
+
+In this example, we show how OpenAI's open-weight reasoning model [OpenAI gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) can be fine-tuned to reason effectively in multiple languages. We'll do this by using the _"reasoning language"_ instruction in the system message, and applying [supervised fine-tuning](https://huggingface.co/learn/llm-course/chapter11/1) with Hugging Face's [TRL library](https://github.com/huggingface/trl) on a multilingual reasoning dataset.
 
 ## Run the example locally
 
@@ -13,7 +15,7 @@ cd examples/gpt-oss
 python3 finetune.py plan
 ```
 
-The plan prints the model, dataset, adapter rank and six expert parameters without importing PyTorch or downloading weights.
+The plan prints the model, dataset and six expert parameters targeted by the adapter. It does not import PyTorch or download weights.
 
 ```text
 openai/gpt-oss-20b
@@ -36,11 +38,17 @@ uv sync --locked --python 3.12 --group training
 .venv/bin/python -c "import torch; print(torch.version.cuda, torch.cuda.is_bf16_supported())"
 ```
 
-Check that the second value is `True` before you train. If your driver requires a different [PyTorch build](https://pytorch.org/get-started/locally/), install it in this environment after syncing. For example, for CUDA 12.8, use `uv pip install --reinstall torch --index-url https://download.pytorch.org/whl/cu128`. This local override changes the locked environment. Running `uv sync --locked --group training` restores the pinned packages.
+Check that the second value is `True` before you train. If your driver requires a different [PyTorch build](https://pytorch.org/get-started/locally/), install it in this environment after syncing. For CUDA 12.8, run the following command.
+
+```bash
+uv pip install --reinstall torch --index-url https://download.pytorch.org/whl/cu128
+```
+
+This local override changes the locked environment. Running `uv sync --locked --group training` restores the pinned packages.
 
 ## Prepare the dataset
 
-Use the training split of [Multilingual Thinking](https://huggingface.co/datasets/HuggingFaceH4/Multilingual-Thinking). Each row contains a list of messages. `SFTTrainer` uses the original tokenizer to apply the model’s chat template.
+Use the training split of [Multilingual Thinking](https://huggingface.co/datasets/HuggingFaceH4/Multilingual-Thinking). Each row contains a list of messages. The conversational dataset goes to `SFTTrainer` with the original tokenizer, so the trainer applies the model’s chat template. Inspect a formatted example before changing the dataset or its roles.
 
 Preview one formatted row with the GPU environment’s Python interpreter. The first call downloads the dataset and tokenizer. Look for the language instruction, the question and the assistant’s response in the formatted conversation.
 
@@ -55,7 +63,16 @@ tokenizer = AutoTokenizer.from_pretrained(MODEL)
 print(tokenizer.apply_chat_template(dataset[0]["messages"], tokenize=False))
 ```
 
-The [Harmony format](https://github.com/openai/harmony) separates message roles from output channels. For example, an `assistant` response can include reasoning in `analysis` and the answer shown to the user in `final`. Check each channel separately when evaluating language adherence.
+The `gpt-oss` models use the [Harmony format](https://github.com/openai/harmony) to represent conversations. The chat template formats each message according to its role and distinguishes the assistant’s output channels.
+
+| Field or channel | Purpose |
+| --- | --- |
+| `developer` | Instructions from the application developer. The examples below supply the reasoning language in a `system` message. |
+| `user` | The user message is used to provide the input to the model. |
+| `assistant` | Output by the model which can either be a tool call or a message output. The output might also be associated with a particular “channel” identifying what the intent of the message is. |
+| `analysis` | These are messages that are being used by the model for its chain-of-thought |
+| `final` | Messages tagged in the final channel are messages intended to be shown to the end-user and represent the responses from the model. |
+| `messages` | The list of messages that combine the content of the above to produce a full conversation. This is the input to the model. |
 
 ## Adapt the model
 
@@ -117,6 +134,8 @@ messages = [
 ]
 ```
 
-Look for Canberra in the answer and German in the reasoning. Switch to Chinese and check whether the language changes while the fact stays the same. Repeat for the question about Canada’s national symbol. Generation uses sampling, so wording can vary. Use held-out examples to measure how often the adapter gets both the language and the answer right.
+Look for Canberra in the answer and German in the reasoning. Switch to Chinese and check whether the language changes while the fact stays the same. Repeat for the question about Canada’s national symbol. Generation uses sampling, so wording can vary.
+
+Review both correctness and language adherence. Two prompts illustrate the workflow. Measure generalization on held-out examples before using the adapter elsewhere.
 
 [View the original notebook and its saved content](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/articles/gpt-oss/fine-tune-transfomers.ipynb).

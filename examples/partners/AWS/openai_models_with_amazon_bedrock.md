@@ -1,8 +1,18 @@
-# Getting started with OpenAI models on Amazon Bedrock
+# Getting Started with OpenAI Models on Amazon Bedrock
 
-Maya wants to know why BrightCart hasn’t delivered her replacement desk. The order system shows no movement for 36 hours. Can the assistant explain the delay without guessing what happened?
+OpenAI models on Amazon Bedrock expose an OpenAI-compatible Responses API surface for production workflows that need text generation, structured outputs, application tools, direct file inputs, response state, prompt caching, and background work. This cookbook keeps the examples concrete by building a support-assistant workflow for **BrightCart**, a fictional retailer handling delayed and damaged-order replacement requests.
 
-Start with a local order lookup. Then follow the same case through the Responses API on Amazon Bedrock. You’ll see where a text-only reply goes wrong, how to check a structured ticket and how to pass the order record back to the model.
+You will use the OpenAI Python SDK for normal application calls and a small raw HTTPS helper when it is useful to inspect the exact request body. The flow starts with setup and a minimal preflight, then layers on response lifecycle, model controls, structured JSON, application tools, file input, state management, caching, background processing, context compaction, operations checks, and cleanup.
+
+You will learn how to:
+
+1. Configure a Bedrock-hosted OpenAI model with Bedrock-specific environment variables.
+2. Verify the Responses endpoint and inspect response schema, usage metadata, and normalized errors.
+3. Send text requests with both raw HTTPS and the OpenAI SDK.
+4. Generate schema-constrained JSON and lighter JSON-mode handoffs.
+5. Call application-managed function tools, parallel tools, and custom text tools.
+6. Send a direct PDF input, continue stateful and stateless conversations, and carry encrypted reasoning context.
+7. Use prompt caching, background mode, compaction, operational smoke checks, and stored-response cleanup.
 
 ## Run the example locally
 
@@ -42,19 +52,29 @@ The promised delivery date changes with the day you run the script. A stale scan
 
 ## 1. Configure Amazon Bedrock
 
-Use a development account and synthetic inputs. Set `AWS_BEARER_TOKEN_BEDROCK` through a secret manager and choose a model available to your account in the selected AWS Region. The full live run makes multiple billable requests, stores responses and starts a background job. It attempts to delete tracked responses on exit. Review the cleanup table in step 8 for failures.
+The live tour makes multiple billable calls, creates stored responses and starts a background task. It attempts to delete tracked responses on exit. Review the cleanup table for failures. Use a development account and synthetic inputs.
 
-From `examples/partners/AWS`, run the full example only if you want to exercise all the live features.
+Set `AWS_BEARER_TOKEN_BEDROCK` through your secret manager. The script builds the regional Bedrock Mantle endpoint from `AWS_REGION`. Pick a model available to your account in that region. For example, run the following from the same directory.
 
 ```bash
 AWS_REGION=us-west-2 BEDROCK_MODEL=openai.gpt-5.4 uv run --python 3.12 --locked --group bedrock bedrock_responses.py --live
 ```
 
-The excerpts below show individual steps and reuse the imports from the offline lookup. Each call to Bedrock can incur additional charges. The saved live results come from the [original notebook](https://github.com/openai/openai-cookbook/blob/91598c2907c417b50952afb17abee706e28a3e19/examples/partners/AWS/openai_models_with_amazon_bedrock.ipynb) and may differ from your run.
+The script prints each request shape and its result. It stops on a failed preflight. After cleanup, any warning in the summary makes the script exit with a nonzero status. A reported cache miss is a valid result. Set `BEDROCK_RESPONSIVENESS_CHECK=0` to skip the additional latency measurements.
 
-### Check the endpoint with one request
+The Python examples below share imports and variables. Run the offline lookup first. Calls to Bedrock in the following examples incur additional charges if you run them separately. The saved results come from the [original notebook](https://github.com/openai/openai-cookbook/blob/91598c2907c417b50952afb17abee706e28a3e19/examples/partners/AWS/openai_models_with_amazon_bedrock.ipynb) and may differ from your run.
 
-The script uses the regional Bedrock Mantle endpoint. Model discovery is optional. An explicit `BEDROCK_MODEL` takes precedence even when the endpoint doesn’t return a model list. This shorter example uses the same defaults and sends only the preflight request.
+### 1.1 Discover available models
+
+The script uses the regional Bedrock Mantle endpoint. Model discovery is optional. An explicit `BEDROCK_MODEL` takes precedence even when the endpoint doesn’t return a model list. Without an explicit model ID, the script prefers `openai.gpt-5.4` when available.
+
+### 1.2 Review the helper functions
+
+The script uses `response_items` to convert SDK output to dictionaries, `output_text` to read message text and `summarize_response` to collect status, item types and token counts. It tracks stored response IDs for cleanup.
+
+### 1.3 Verify the endpoint
+
+The first Responses request asks for a short reply with `store=False`. Here’s how to send just the preflight using the SDK. This excerpt uses the script’s default model if `BEDROCK_MODEL` is unset.
 
 ```python
 import os
@@ -85,9 +105,15 @@ print(response.status, response.output_text.strip())
 completed ok
 ```
 
+### 1.4 Normalize API errors
+
 The script stops if the preflight fails or returns no text. Check the Region, token and model access before retrying. The error summary includes the status code, request ID and whether the error is retryable. The script defaults to zero retries. Set `BEDROCK_MAX_RETRIES` to limit retries for transient failures.
 
-## 2. Compare a raw request with the SDK
+## 2. Make Your First Responses Requests
+
+This section shows the Responses request surface from two angles. First, you inspect and run a raw HTTPS request so the endpoint, headers, and JSON body are visible. Then you use the OpenAI SDK for the same kind of application workflow, which is the path most production code should prefer once configuration is correct.
+
+### 2.1 Inspect the Raw HTTPS Request Shape
 
 Here’s the HTTP body the script posts to `/openai/v1/responses`. The helper adds the bearer token in the authorization header and disables redirects. Keep the token out of logs and shell arguments.
 
@@ -100,11 +126,7 @@ Here’s the HTTP body the script posts to `/openai/v1/responses`. The helper ad
 }
 ```
 
-The saved reply included this sentence.
-
-> I’m sorry, Maya — your replacement order ORDER-8831 is delayed because the carrier reported a temporary transit hold at the regional sorting facility.
-
-The prompt gave the model no carrier information. The “temporary transit hold” is unsupported. Step 4 shows how to supply the actual scan.
+### 2.2 Send the Raw HTTPS Request
 
 For raw JSON, collect the `output_text` parts from message items. A response can contain reasoning or tool calls before the message. With the SDK, `response.output_text` collects the text for you.
 
@@ -113,16 +135,72 @@ def read_text(body):
     return "".join(
         part["text"]
         for item in body["output"]
-        for part in item.get("content", [])
+        for part in item.get("content") or []
         if part["type"] == "output_text"
     )
 ```
 
-The SDK examples also compare `text.verbosity` settings for the same policy question. Verbosity controls the detail in the answer. [Reasoning effort](https://developers.openai.com/api/docs/guides/reasoning) controls how much reasoning the model performs. The script reports reasoning tokens and the returned service tier separately.
+The saved reply included this sentence.
 
-## 3. Validate a structured ticket
+> I’m sorry, Maya — your replacement order ORDER-8831 is delayed because the carrier reported a temporary transit hold at the regional sorting facility.
 
-The live example sends Maya’s ticket with a strict seven-field schema. Here’s the request pattern from `structured_output`. Pass the full `support_triage_schema` defined in that function and the ticket text. All properties are required and extra properties are disallowed.
+The prompt gave the model no carrier information. The “temporary transit hold” is unsupported. Step 4 shows how to supply the actual scan.
+
+### 2.3 Use the OpenAI SDK
+
+The SDK request asks for a three-sentence overview of a BrightCart support assistant. It uses `client.responses.create` with `reasoning={"effort": "low"}`. Read the text from `response.output_text` and the token counts from `response.usage`. In the saved SDK example, a reasoning item preceded the message.
+
+```text
+output_item_types  ['reasoning', 'message']
+input_tokens       177
+output_tokens      129
+total_tokens       306
+```
+
+### 2.4 Create and Retrieve a Response
+
+The lifecycle example sets `store=True`, records the response ID for cleanup and passes the ID to `client.responses.retrieve`. Compare the text and usage with the original response. Step 6.1 shows how to use the stored ID in a follow-up turn.
+
+### 2.5 Add Reasoning Effort, Service Tier, and Prompt Cache Parameters
+
+Model controls travel alongside the normal input. This request combines `reasoning.effort`, `service_tier`, `prompt_cache_key`, and `prompt_cache_retention` so you can see how operational controls and prompt-cache metadata appear in the same response schema as ordinary text output.
+
+This short request shows where to find cache usage. Section 7 compares two requests to check for reuse.
+
+The script selects `prompt_cache_retention` from the model ID. It uses `in_memory` for `openai.gpt-5.4` and `24h` for `openai.gpt-5.5`, which requires extended prompt caching.
+
+## 3. Generate Structured JSON
+
+Structured JSON turns model output into data that application code can parse, validate, and route. This section compares strict schema-constrained output with lighter JSON mode. Use Structured Outputs when your application needs a contract; use JSON mode when valid JSON is enough but the exact schema can remain flexible.
+
+### 3.1 Define the Structured Output Schema
+
+The live example sends Maya’s ticket with a strict seven-field schema. As in `structured_output`, require all seven properties and disallow extra fields.
+
+```python
+fields = {
+    "ticket_id": {"type": "string"},
+    "category": {
+        "type": "string",
+        "enum": ["delivery_delay", "return_exchange", "damaged_item", "billing", "account"],
+    },
+    "priority": {"type": "string", "enum": ["low", "medium", "high", "urgent"]},
+    "customer_sentiment": {"type": "string"},
+    "summary": {"type": "string"},
+    "required_actions": {"type": "array", "items": {"type": "string"}, "minItems": 2},
+    "escalation_needed": {"type": "boolean"},
+}
+support_triage_schema = {
+    "type": "object",
+    "properties": fields,
+    "required": list(fields),
+    "additionalProperties": False,
+}
+```
+
+### 3.2 Validate Schema-Constrained Output
+
+Pass the schema in `text.format`, parse the response and check the result against the ticket.
 
 ```python
 def triage(ticket, support_triage_schema):
@@ -141,9 +219,17 @@ def triage(ticket, support_triage_schema):
         store=False,
     )
     return validate_support_triage(json.loads(response.output_text))
+
+
+ticket = (
+    "Support ticket TICKET-7429: Maya Chen says ORDER-8831 is a replacement for a damaged standing desk. "
+    "The replacement is two days late, the carrier scan has not moved, and she needs the desk before Monday. "
+    "She asks for a supervisor callback and refund options. Triage this ticket for the next support agent."
+)
+print(triage(ticket, support_triage_schema))
 ```
 
-The schema also requires `customer_sentiment` and `summary`. The application checks that `ticket_id` matches `TICKET-7429` and `required_actions` is a list with at least two entries. Here are selected fields and the first two actions from the saved response.
+The application checks that `ticket_id` matches `TICKET-7429` and `required_actions` is a list with at least two entries. Here are selected fields and the first two actions from the saved response.
 
 ```json
 {
@@ -160,11 +246,25 @@ The schema also requires `customer_sentiment` and `summary`. The application che
 
 Try passing a copy with an empty `required_actions` list to `validate_support_triage`. It raises `ValueError: required_actions should contain at least two actions.`
 
+### 3.3 Use JSON Mode
+
 For a more flexible handoff, the script uses `text={"format": {"type": "json_object"}}` and asks for JSON in the prompt. The application then checks for `customer_name`, `order_id`, `issue_summary`, `next_step` and `metrics_to_watch` itself.
 
-## 4. Give the model the order record
+### 3.4 Control Verbosity from Reasoning Effort
 
-The model proposes a function name and arguments. The application decides which calls to execute. The script registers `get_order_status` and `get_customer_profile` but exposes only the order lookup for this request. Here’s a shorter version of the single-call path that stops if the model requests anything unexpected.
+The SDK examples also compare `text.verbosity` settings for the same policy question. Verbosity controls the detail in the answer. [Reasoning effort](https://developers.openai.com/api/docs/guides/reasoning) controls how much reasoning the model performs. The script reports reasoning tokens and the returned service tier separately.
+
+## 4. Add Application-Managed Tools
+
+Function calling lets the model ask your application for data or actions, but your code remains responsible for executing tools and returning results. This section defines local BrightCart tools, then walks through a single function call, multiple independent calls, and a custom text tool. The examples keep tool outputs deterministic so the request loop is easy to inspect.
+
+### 4.1 Define Local Tool Schemas and Functions
+
+The script defines `get_order_status` and `get_customer_profile` for synthetic data. The order lookup requires one string, `order_id`. Set `strict=True` and disallow additional properties so the model can request only the defined arguments.
+
+### 4.2 Call a Function Tool
+
+The model proposes a function name and arguments. The application decides which calls to execute. This request exposes only the order lookup. Here’s a shorter version of the single-call path that stops if the model requests anything unexpected.
 
 ```python
 tools = [
@@ -196,7 +296,7 @@ if json.loads(calls[0]["arguments"]) != {"order_id": "ORDER-8831"}:
 
 tool_output = dispatch_tool_call(calls[0])
 answer = client.responses.create(
-    model=model, input=question + items + [tool_output], store=False
+    model=model, input=question + items + [tool_output], tools=tools, store=False
 )
 print(answer.output_text)
 ```
@@ -205,7 +305,7 @@ Keep the original output items and the matching `call_id` when sending the tool 
 
 The full script also handles endpoints that reject `tool_choice="required"`. It retries with `auto` and uses a local lookup if no function call comes back.
 
-### Check whether both lookups ran
+### 4.3 Handle Multiple Tool Calls
 
 With `parallel_tool_calls=True`, the next example requests `ORDER-8831` and `ORDER-2044`. Here’s what the model actually requested in the saved run.
 
@@ -220,9 +320,15 @@ With `parallel_tool_calls=True`, the next example requests `ORDER-8831` and `ORD
 
 Only one call came back. The script looked up both orders locally and supplied the records to the model. A final comparison can be correct even when the model skipped a call. Check the returned IDs before counting this as a successful parallel request.
 
+### 4.4 Use a Custom Text Tool
+
 The custom tool example makes a similar distinction. `normalize_support_note` accepts free-form text. If the response contains ordinary text instead of a `custom_tool_call`, the script shows the application’s local normalization separately.
 
-## 5. Read a PDF in one request
+## 5. Send Direct File Input
+
+Direct file input is separate from application-managed tools. A file can be included in the current Responses request as an `input_file` item alongside text instructions, which is useful when the model should read the file for this turn without setting up a retrieval index.
+
+### 5.1 Attach a PDF as `input_file`
 
 The live example generates a transcript for `TICKET-7429` in memory. To attach it, encode the PDF and put the file and question in the same user message. This helper takes the transcript lines from `direct_file` in the script.
 
@@ -255,6 +361,19 @@ def extract_ticket(file_lines):
         store=False,
     )
     check_transcript(result.output_text)
+
+
+file_lines = [
+    "BrightCart support transcript",
+    "Ticket: TICKET-7429",
+    "Customer: Maya Chen",
+    "Order: ORDER-8831",
+    "Product: Standing desk replacement",
+    "Issue: Replacement for a damaged item is delayed and carrier scan has not moved",
+    "Customer request: Supervisor callback and refund options",
+    "Policy options: expedited replacement or 15% concession with agent approval after 48-hour delay",
+]
+extract_ticket(file_lines)
 ```
 
 The saved extraction returned the following fields.
@@ -273,7 +392,11 @@ The saved extraction returned the following fields.
 
 `check_transcript` compares the first four fields with known values, ignoring case and surrounding whitespace. It checks only that the last three are populated. Compare the extracted policy with the source before offering a remedy.
 
-## 6. Continue a conversation
+## 6. Manage Conversation State
+
+Conversation state determines how follow-up turns receive prior context. The Responses API supports stored continuation with `previous_response_id`, and applications can also manage state themselves by resending relevant input history. This section compares both patterns, then shows encrypted reasoning context where supported.
+
+### 6.1 Continue with `previous_response_id`
 
 The state example starts a separate ticket, `TICKET-4812`. The first request stores the case. The second passes its ID and a follow-up question. If you run this abbreviated example separately, it deletes the stored response in `finally`.
 
@@ -304,15 +427,23 @@ Order ID: ORDER-8831
 Customer Name: Maya Chen
 ```
 
-If your application owns the history, send the relevant messages with `store=False`. Where supported, `include=["reasoning.encrypted_content"]` lets you carry opaque reasoning items forward with the other response items. Avoid logging their contents.
+### 6.2 Rebuild Stateless Context
 
-For long histories, the script also shows a compact case note. It keeps the order ID, stale scan, approval requirement and next action. The example records this as `documented` because the application supplies the note without calling a compaction endpoint.
+Stateless continuation means the application sends the relevant history on every request. This is a good fit when your product already owns conversation storage, retention policy, or audit requirements. This section sends a short chat history plus a new handoff instruction and prints the summary and token usage.
 
-## 7. Measure prompt cache reuse
+### 6.3 Carry Encrypted Reasoning Context
 
-[Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html#prompt-caching-openai) can reuse matching prefixes of at least 1,024 tokens for `openai.gpt-5.4` and `openai.gpt-5.5`. Put the stable policy first and the changing question last. Both requests use `prompt_cache_key="brightcart-support-policy-v1"`. The script selects `in_memory` retention for GPT-5.4 and `24h` for GPT-5.5 and later.
+Where supported, `include=["reasoning.encrypted_content"]` lets you carry opaque reasoning items forward with the other response items. The application resends those items on the next request. Avoid logging their contents.
 
-The response summary labels `usage.input_tokens_details.cached_tokens` as `cached_input_tokens`. The saved run used the same input twice.
+## 7. Use prompt caching
+
+[Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html#prompt-caching-openai) can reduce input costs and latency by reusing matching prefixes of at least 1,024 tokens for `openai.gpt-5.4` and `openai.gpt-5.5`. Caching is automatic. Put stable instructions first and the customer question last. If the question changes, the earlier policy text can still be eligible for reuse.
+
+### 7.1 Compare two requests with the same cache key
+
+Send the same BrightCart policy and question twice. A shared `prompt_cache_key` helps route related requests, but even identical requests can miss the cache. The first request can also hit a cache populated by an earlier run.
+
+The response summary reads `cached_tokens` from `usage.input_tokens_details` and labels it `cached_input_tokens`. The saved run used the same input twice.
 
 | Request | Input tokens | Cached input tokens | Output tokens |
 | --- | ---: | ---: | ---: |
@@ -333,9 +464,13 @@ print(describe_cache_reuse(first, second)[1])
 Cache miss. The second request reused no input tokens despite the identical prefix.
 ```
 
-A cache key helps route similar requests. A hit still depends on actual reuse. A valid positive count on the second request means `hit` even if the first request also hit the cache. Missing or inconsistent usage can produce `warn`.
+A valid positive count on the second request means `hit` even if the first request also hit the cache. Missing or inconsistent usage can produce `warn`.
 
-## 8. Poll background work and verify cleanup
+## 8. Run Background Work
+
+Background mode starts a response asynchronously and lets the application poll for terminal status.
+
+### 8.1 Submit and Poll a Background Response
 
 The backlog summary runs with `background=True` and `store=True`. The script records the response ID immediately and polls at two-second intervals up to 15 times. This excerpt uses the script’s retrieval helper and stops polling as soon as the status leaves the active states.
 
@@ -362,7 +497,15 @@ The original run recorded this status history.
 
 If the last status is still `queued` or `in_progress`, the polling window ended before the job finished. Check the final status and returned text before using the summary.
 
+## 9. Compact Long-Running Context
+
+For long histories, the script also shows a compact case note. It keeps the order ID, stale scan, approval requirement and next action. The example records this as `documented` because the application supplies the note without calling a compaction endpoint.
+
+## 10. Run Operational Smoke Checks
+
 By default, the script then sends three short prompts to measure response times. Set `BEDROCK_RESPONSIVENESS_CHECK=0` before starting the script to skip these extra calls. Three samples can help diagnose setup problems but can’t establish a latency target.
+
+## 11. Clean Up and Review Results
 
 In `finally` the script attempts to delete each tracked response from the retrieval, continuation and background examples. Check the **Stored response cleanup** table for `deleted`. If cleanup failed or you disabled it with `BEDROCK_CLEANUP_STORED_RESPONSES=0`, use the recorded IDs to review and remove any remaining test responses. The script exits with a nonzero status for `warn` entries in the run summary. A cache `miss` alone is an acceptable result.
 

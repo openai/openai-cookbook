@@ -1,6 +1,6 @@
 # Trigger a Workspace Agent from the API
 
-When a support ticket arrives, a backend worker can ask a saved Workspace Agent to post an update in a team channel. The agent uses the instructions, app connections and approvals you configured in ChatGPT.
+Workspace Agents let teams save repeatable work in ChatGPT: instructions, connected context, app actions, approvals, and output format. API triggers let another system start that saved workflow when work begins outside ChatGPT.
 
 In this example, you send one source event, confirm the trigger was accepted, and verify the result in the agent's destination. The API starts the run. The instructions, app permissions, and approval settings control what happens next.
 
@@ -28,7 +28,13 @@ This preview uses only the standard library. It prints the payload and a deliver
 }
 ```
 
-## Prerequisites for a live trigger
+## What you will build
+
+By the end, you will have a saved Workspace Agent, an API channel with an `agtch_...` trigger ID, and a Python trigger call that can run live against your agent.
+
+## Prerequisites
+
+Before running the live trigger step, you need:
 
 | You need | Use this doc |
 | --- | --- |
@@ -37,6 +43,8 @@ This preview uses only the standard library. It prints the payload and a deliver
 | An API channel on that agent and its `agtch_...` trigger ID | [Trigger workspace agent runs](https://developers.openai.com/workspace-agents/trigger-runs) |
 | A Workspace Agent access token with the Workspace Agents scope | [Authenticate with Workspace Agent access tokens](https://developers.openai.com/workspace-agents/authentication) |
 | A Python environment that can send HTTPS `POST` requests | This example uses Python's standard library. No OpenAI Platform SDK is required. |
+
+One async detail matters: the HTTP request returns before the agent finishes. The destination can be any connected app or surface the agent can write to, such as a channel, document, email, or ticket.
 
 Check the Help Center for current plan and regional availability.
 
@@ -127,7 +135,7 @@ Use a Workspace Agent access token for `https://api.chatgpt.com`, not an OpenAI 
 
 Export `WORKSPACE_AGENT_TRIGGER_ID` and `WORKSPACE_AGENT_ACCESS_TOKEN` securely. To name a specific destination, set `WORKSPACE_AGENT_OUTPUT_DESTINATION` before saving the event. Use a trusted event file and a test destination. The agent may write there and consume workspace credits.
 
-## 5. Save and preview one source event
+## 5. Send one source event
 
 Once you’ve chosen the destination, save a new event from the same directory. The script refuses to overwrite an existing file.
 
@@ -152,15 +160,19 @@ print(request["payload"]["conversation_key"])
 print(request["idempotency_key"])
 ```
 
-Keep the conversation key stable for updates that belong in one conversation. Give each distinct event its own idempotency key and reuse it only for retries of that event.
+Map the source event into plain text before calling the trigger endpoint. The API passes the event to the agent. The agent's saved instructions, app permissions, and approval settings control the write.
+
+Keep the conversation key stable for updates that belong in one conversation. Give each distinct event its own idempotency key and reuse it only for retries of that event. The demo derives both keys from `request_id`. To group distinct events in a single conversation, use a separate conversation identifier in your backend.
 
 ## 6. Trigger the agent from the API
 
-Send the request to the agent’s API channel.
+Endpoint:
 
 ```http
 POST https://api.chatgpt.com/v1/workspace_agents/{id}/trigger
 ```
+
+Required and recommended request fields:
 
 | Location | Field | Required | Description |
 | --- | --- | --- | --- |
@@ -179,7 +191,11 @@ A `202 Accepted` confirms queuing. The conversation link is optional. If deliver
 
 ## 7. Adapt the call for a backend worker
 
-A worker can call `handle_source_event(event, live=True)` instead of running the CLI. If it times out, the API may already have queued the event. The helper distinguishes an unknown outcome from a rejection.
+The live call above is the minimal test. The `handle_source_event` helper wraps the same request shape for a backend worker, scheduled job, or workflow engine.
+
+If the worker times out, the API may already have queued the event. Retry with the original event, `conversation_key`, and `Idempotency-Key` so the retry cannot start a second run.
+
+Calling `delivery_action(event)` sends the saved event to the live agent, which may write to the destination and consume credits. Check for `None` before testing for rejection.
 
 ```python
 from trigger import handle_source_event
@@ -193,6 +209,8 @@ def delivery_action(event):
         return "Verify the destination"
     return f"Check the rejection (HTTP {result['status']})"
 ```
+
+For a live call, use `queued` to decide what to do next.
 
 | `queued` | What the worker received | Next step |
 |---|---|---|
@@ -218,7 +236,9 @@ Search the destination for the request ID printed by the live command. The updat
 Workspace Agent API demo received: DEMO-2f41897292884411b5a9be271248f092
 ```
 
-If you receive `202 Accepted` but no update appears, check the following settings.
+At that point, the end-to-end path is working: trigger, token, sharing, instructions, app permissions, and approval behavior.
+
+If the trigger succeeds but no output appears, check these first:
 
 | Check | What to verify |
 | --- | --- |
@@ -279,6 +299,8 @@ Use API triggers when a business-owned Workspace Agent should do the work, but a
 | Work starts from a form, ticket, CRM record, scheduled job, or backend event. | The source system needs low-latency synchronous behavior. |
 | The result can be written to a connected app, channel, document, or email. | There is no durable destination for the agent output. |
 | Instructions and approval settings can safely control the write behavior. | The workflow is high-impact and lacks review, audit, or rollback paths. |
+
+That is the ownership split: business teams refine the agent in ChatGPT, while engineering keeps the source-system trigger stable.
 
 ## Adapt this pattern
 

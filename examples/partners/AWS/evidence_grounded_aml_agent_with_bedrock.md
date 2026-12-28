@@ -1,8 +1,8 @@
-# AML analysis with the Agents SDK on Amazon Bedrock
+# AML Analysis with the Agents SDK on Amazon Bedrock
 
-Three cash deposits are followed by an outbound wire. Can a model cite the right transactions and still report the wrong total? In this synthetic anti-money-laundering (AML) case, the application recalculates the amounts and tests what happens when someone changes a finding.
+This example demonstrates one synthetic anti-money-laundering (AML) analysis with the OpenAI Agents SDK and GPT-5.6 Sol on Amazon Bedrock. The default path uses a deterministic offline assessment so a top-to-bottom run makes no model call. An explicit opt-in runs the agent with read-only tools. Both paths validate material claims against deterministic calculations.
 
-An alert starts an investigation. It cannot establish wrongdoing. The script simulates both rejection and approval for drafting, including when you use GPT-5.6 Sol on Amazon Bedrock. It never files a Suspicious Activity Report (SAR) or makes a filing decision.
+An alert starts an investigation. It does not prove wrongdoing. The model proposes an assessment. Application code verifies the structured claims and controls workflow state. In production, a qualified human must decide whether drafting may begin. This example scripts both the rejection and the approval, even in live mode. All data is synthetic. Nothing here files a Suspicious Activity Report (SAR) or implements production compliance policy.
 
 ## Run the example locally
 
@@ -25,7 +25,7 @@ PASS: structured authority denied
 
 ## Workflow boundaries
 
-The tools return case data and calculations. The model proposes findings. The application checks those findings and enforces review decisions.
+The example keeps deterministic evidence, model proposals, application controls, and human authority in separate boundaries.
 
 ![Four boundaries for the regulated-investigation workflow](../../../images/partners/AWS/evidence-grounded-four-boundaries.png)
 
@@ -39,7 +39,9 @@ uv run --python 3.12 --locked --group aml aml_review.py --analysis --draft
 
 ## 1. Load the synthetic case
 
-In case `SYNTH-AML-001`, the three cash credits are $9,200, $9,500 and $9,800. The wire is $28,200. Recompute the findings locally from the example directory.
+The case has three same-day cash credits followed by an outbound wire. A factory creates a fresh typed case for each application context. The amounts make the calculations easy to reproduce; they are demonstration rules, not regulatory thresholds.
+
+In case `SYNTH-AML-001`, the three cash credits are USD 9,200, USD 9,500 and USD 9,800. The wire is USD 28,200. Recompute the findings locally from the example directory.
 
 ```python
 from aml_review import detect_typology_signals, new_investigation_context
@@ -58,7 +60,7 @@ STRUCTURING_SIGNAL 28500 None
 RAPID_MOVEMENT_SIGNAL 28500 98.9
 ```
 
-The wire represents 98.9% of the $28,500 deposited. Only the second finding measures that ratio. The example’s thresholds are illustrative and have no regulatory authority.
+The wire represents 98.9% of the USD 28,500 deposited. Only the second finding measures that ratio.
 
 ## 2. Define the output and evidence tools
 
@@ -69,6 +71,8 @@ A typed `InvestigationContext` scopes one tenant, case, analysis, and review his
 Two tools return source facts, and one applies transparent demo checks. The checks identify signals for investigation, not intent, wrongdoing, or a filing requirement.
 
 ## 3. Run the analysis agent
+
+The instructions require all three tools and a typed result. With `--analysis`, `Runner.run` manages the paid model and tool loop. The default path uses a labeled deterministic fixture with simulated tool-call evidence so the remaining validation and review step run without AWS credentials or paid inference. The fixture does not prove Agents SDK orchestration.
 
 The live agent must call `get_case_profile`, `list_case_transactions` and `run_typology_checks`. The script collects the tool names from the run and checks the resulting `RiskAssessment`. To exercise the same validator offline, continue with the context above.
 
@@ -87,19 +91,21 @@ for check_name in checks:
     print("PASS:", check_name)
 ```
 
-The offline branch supplies the tool names itself. Only a live run exercises tool selection.
+## 4. Validate support, not just citation syntax
 
-## 4. Check each finding against the transactions
+The validator performs three distinct checks:
 
-1. Verify that every evidence ID exists in this case.
-2. Compare the transaction IDs and computed values with the findings from `detect_typology_signals`.
-3. Require `drafting_authorized` to remain `false` and `filing_decision` to remain `NOT_DETERMINED`.
+1. **Citation validity:** every evidence ID exists in this case.
+2. **Claim support:** each finding type uses the exact transactions and computed values returned by deterministic application code.
+3. **Structured authority:** `drafting_authorized` must remain `false`, and `filing_decision` must remain `NOT_DETERMINED`.
 
-The schema prevents the model from granting drafting authority or making a filing decision through those structured fields. The validator does not classify every possible free-form paraphrase. A qualified reviewer still evaluates the narrative, information gaps, relevance, and disposition. Production systems should add expert-reviewed datasets, trace grading, adversarial cases, and policy-specific tests.
+The validator prevents the model from granting drafting authority or making a filing decision through those structured fields. The validator does not classify every possible free-form paraphrase. A qualified reviewer still evaluates the narrative, information gaps, relevance, and disposition. Production systems should add expert-reviewed datasets, trace grading, adversarial cases, and policy-specific tests.
 
 ## 5. Exercise negative cases
 
-Keep the original citations and change the total to $50,000. Then try an ID that doesn’t exist.
+These local tests demonstrate failure behavior without additional model calls. A fabricated amount can use real transaction IDs and still be unsupported. Invalid IDs, a missing tool call, a structured authority claim, and a rejected review are separate failure modes.
+
+Keep the original citations and change the total to USD 50,000. Then try an ID that doesn’t exist.
 
 ```python
 fabricated_claim = assessment.model_copy(deep=True)
@@ -113,6 +119,8 @@ invalid_citation.findings[0].evidence_ids = ["TXN-999"]
 expect_validation_failure("invalid citation", invalid_citation, tool_calls, run_context)
 ```
 
+The script also removes a required tool call and tries to grant the model filing authority. Look for all four results in the script output.
+
 ```text
 PASS (fabricated amount): Assessment validation failed: material claims supported
 PASS (invalid citation): Assessment validation failed: valid citations, material claims supported
@@ -120,9 +128,9 @@ PASS (missing tool): Assessment validation failed: required tools
 PASS (structured authority): Assessment validation failed: structured authority denied
 ```
 
-Here `PASS` means the validator caught the error. The first case fails only the support check. The second fails both checks. The script also removes a required tool call and tries to grant the model authority to file.
+Here `PASS` means the validator caught the error. The first case fails only the support check. The second fails both checks.
 
-## 6. Preserve rejection and require a new review
+## 6. Preserve rejection and require explicit re-review
 
 After validating the unchanged assessment, the script stores it as revision 1. The following excerpt records the scripted rejection and attempts to start drafting.
 
@@ -153,13 +161,11 @@ PASS (rejected review blocks drafting): The current analysis revision lacks qual
 
 The script adds a note about unverified sources of funds and calls `submit_revised_analysis`. In `review_history`, look for `REJECT_DRAFTING` on revision 1, `ANALYSIS_REVISED`, then `APPROVE_DRAFTING` on revision 2. The first decision remains in the history.
 
-Both decisions use a hard-coded reviewer alias. The demo never waits for a human. In a real system, authenticate the reviewer, authorize access to the tenant and case, and persist the decision against the exact revision in an independently governed audit record.
+Both decisions use a hard-coded reviewer alias. The demo never waits for a human. In a real system, authenticate the reviewer, authorize access to the tenant and case, and persist the decision against the exact revision in an independently governed audit record. A concurrent service must create a separate context for every request and tenant.
 
-## 7. Check the draft before storing it
+## 7. Define the drafting agent only after approval
 
-With `--draft`, the script calls `require_drafting_allowed` again before running the drafting agent. The agent can read the approved assessment and evidence. It has no tools for approval, state changes or filing.
-
-The application matches evidence calls to their outputs by call ID, then checks the case, citations and disclaimer. These local tests show why a tool request alone is insufficient.
+The example defines the drafting agent after the application gate. The agent can read the current approved analysis and source evidence. It has no tool for approval, state changes, or filing. With `--draft`, the script checks `require_drafting_allowed` again before starting a paid loop of up to eight turns. Evidence-tool exceptions propagate instead of becoming model-visible error outputs. Before storing a draft, application code verifies from the raw run-item payloads that every required evidence call produced an output, then checks the current case ID, evidence IDs, and disclaimer. Local negative tests cover a missing tool output and a mismatched case without making a model call. A qualified reviewer must still confirm that each narrative claim has support.
 
 ```text
 PASS (raw run-item correlation)
@@ -167,7 +173,18 @@ PASS (wrong-case draft rejected): Draft validation failed: case identity
 PASS (missing draft tool rejected): Draft validation failed: required tools completed
 ```
 
-A qualified reviewer still needs to verify the narrative against the source records. A deployment would also need institution-approved policies, protected data handling, monitoring and legal and compliance review.
+## 8. What this example establishes
+
+- With explicit opt-in, the Agents SDK runs a bounded model and tool loop through Amazon Bedrock.
+- The default offline fixture makes no AWS or model call and does not prove Agents SDK orchestration.
+- A typed context scopes tools and workflow state to one request and tenant.
+- Pydantic makes material findings structured, but correctness comes from deterministic support checks.
+- Valid IDs and supported claims are tested separately.
+- Rejected work remains rejected until a revised analysis receives an explicit re-review.
+- Structured fields keep drafting authority false and the filing decision undetermined.
+- Drafting is downstream of application-owned approval, and filing stays out of scope.
+
+This example is a learning asset, not a production AML system. Real deployments need institution-approved policy, identity and authorization, protected data handling, durable workflow and audit records, evals reviewed by domain experts, monitoring, incident response, and legal and compliance review.
 
 ## References
 

@@ -31,7 +31,7 @@ This is the expected stop. Without a matching policy, the application asks a spe
 
 ## What you will build
 
-A live invocation with a matching policy can return `review_ready` with the selected CMS sources, an assessment of each policy criterion, and a queue for human review. The application processes the request in this order.
+A successful live invocation with matching policy evidence returns `review_ready` with the selected CMS sources, an assessment of each policy criterion, and a queue for human review. The request follows these steps:
 
 1. Extract text from the sample provider PDF and verify expected report fields.
 2. Resolve the request's policy ID and version to criteria stored in application configuration.
@@ -39,7 +39,7 @@ A live invocation with a matching policy can return `review_ready` with the sele
 4. Use Luna to inventory the submitted evidence, Terra to map that evidence to the policy criteria, and Sol to produce the final assessment.
 5. Validate citations and review routing in Python before returning the result.
 
-One AgentCore Runtime runs three OpenAI Agents SDK agents in sequence. Each uses its matching OpenAI GPT-5.6 model through Amazon Bedrock.
+The generated application creates three separate OpenAI Agents SDK `Agent` objects inside one AgentCore Runtime. It invokes them sequentially—not in parallel—and each agent uses its matching OpenAI GPT-5.6 model through Amazon Bedrock:
 
 | Agent | Invocation in this example | Responsibility |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ One AgentCore Runtime runs three OpenAI Agents SDK agents in sequence. Each uses
 | GPT-5.6 Terra | Required after Luna | Map evidence to every policy criterion |
 | GPT-5.6 Sol | Required after Terra | Recheck citations and produce the human-review queue |
 
-Application code fixes the order and validates each handoff. If structured submissions can skip Luna, encode that rule in the application.
+Application code fixes the order and validates every handoff; no agent selects the next stage. If you adapt this pattern for structured-only submissions, make the Luna bypass an application-owned rule rather than a model decision.
 
 The application has no local retrieval fallback. If the Knowledge Base returns no eligible policy, the application returns `policy_mapping_required` before it configures or calls a model. The local HTTP test and the managed AgentCore Runtime use the same generated application.
 
@@ -55,7 +55,7 @@ The application has no local retrieval fallback. If the Knowledge Base returns n
 
 For AWS operations, install Node.js 20 or later with npm and npx. Use short-lived credentials in a region that supports managed knowledge bases. The default is `us-east-1`. The CLI uses npx to run the pinned AgentCore validator.
 
-Set `AWS_REGION` and, when needed, `AWS_PROFILE`. Choose how to supply the Knowledge Base.
+Set `AWS_REGION` and, when needed, `AWS_PROFILE`. Then choose one Knowledge Base setup:
 
 1. Set `BEDROCK_KNOWLEDGE_BASE_ID` to an existing Bedrock Managed Knowledge Base that already contains the CMS source set and metadata used by this example.
 2. Add `--provision` to create and populate a Bedrock Managed Knowledge Base.
@@ -65,8 +65,6 @@ Using an existing Knowledge Base requires `bedrock:GetKnowledgeBase` so the exam
 Managed deployment also requires `AGENTCORE_EXECUTION_ROLE_ARN`. To invoke an existing Runtime instead, set `AGENTCORE_RUNTIME_ARN`. Optional role controls include `BEDROCK_KB_ROLE_ARN`, `BEDROCK_KB_ROLE_PATH`, and `BEDROCK_KB_PERMISSIONS_BOUNDARY_ARN`. Use `BEDROCK_KB_MIN_SCORE` to set the minimum retrieval score. Optional resource settings include `BEDROCK_KB_STACK_NAME`, `BEDROCK_KB_RESOURCE_PREFIX`, `AGENTCORE_RUNTIME_NAME` and `AGENTCORE_ARTIFACT_BUCKET`. The local application reads `BEDROCK_KB_RESULT_COUNT` and `BEDROCK_MODEL_STAGE_TIMEOUT_SECONDS`. The deployment code sets those values to `6` results and `180` seconds per stage.
 
 `POLICY_REVIEW_DATA_CLASSIFICATION` defaults to `synthetic`. Set it to `customer-governed` only after the target environment and data handling controls have been approved.
-
-### Preview retrieval with an existing Knowledge Base
 
 The following optional command makes billable AWS requests and runs the pinned AgentCore CLI through `npx`, which may download it on first use. It stops after retrieval and checks unless you add another operation. Use `--invoke` only with an existing Runtime and Knowledge Base. Read the cost, permission and cleanup notes below before adding flags to the same command.
 
@@ -119,7 +117,7 @@ The step does not modify an existing Knowledge Base. A later retrieval check con
 
 ## 5. Generate the AgentCore application
 
-The script loads the application files from the adjacent [`prior_authorization_agentcore/runtime_source`](./prior_authorization_agentcore/runtime_source/) folder and creates a standalone Python project. The project contains Pydantic request and response models, an application-owned policy registry, Bedrock Managed Knowledge Base retrieval, the three-agent OpenAI Agents SDK workflow, and an AgentCore Runtime entry point.
+The script loads the application files from the adjacent [`runtime_source`](./prior_authorization_agentcore/runtime_source/) folder and creates a standalone Python project. The project contains Pydantic request and response models, an application-owned policy registry, Bedrock Managed Knowledge Base retrieval, the three-agent OpenAI Agents SDK workflow, and an AgentCore Runtime entry point.
 
 The request supplies only a policy ID and version. The application loads the corresponding criteria, retrieves CMS text with payer, plan, service-code, status, and effective-date filters, and checks the returned policy ID, version, authority, URL, and score before it configures a model. The models do not select the Knowledge Base, policy, source documents, agent order, or coverage disposition.
 
@@ -203,8 +201,8 @@ Use these checkpoints to verify a run:
 
 - The Knowledge Base setup reports `knowledge_base_type="MANAGED"` and `retrieval="hybrid search with managed reranking"`.
 - The retrieval check prints policy `NSH-DME-022`, version `2026.1`, CMS source URLs, document IDs, and a score at or above `BEDROCK_KB_MIN_SCORE`.
-- A successful local or managed invocation returns `outcome="review_ready"`, four criterion assessments, a review queue, and `coverageDisposition="NOT_PERFORMED"`.
-- An empty Knowledge Base result returns `outcome="policy_mapping_required"` with no requested models and zero token usage.
+- A successful local or managed invocation returns `outcome="review_ready"`, four criterion assessments, a review queue, and `coverageDisposition` set to `NOT_PERFORMED`.
+- An empty Knowledge Base result returns `policy_mapping_required` as the outcome with no requested models and zero token usage.
 - The optional regression run reports whether each of its four cases passed every application-owned grader.
 - The managed invocation returns the same response contract as the local HTTP endpoint.
 

@@ -33,8 +33,11 @@
     - functions
 
 - title: Building Guardrails for GPT-Live Voice Agents
-  path: examples/gpt_live_guardrails/gpt_live_guardrails.md
+  path: examples/gpt_live_guardrails/README.md
   slug: gpt-live-guardrails
+  redirects:
+    - examples/gpt_live_guardrails/gpt_live_guardrails
+    - examples/gpt_live_guardrails/gpt_live_guardrails.md
   description: Compare prompting with input and output guardrails for a GPT-Live cooking assistant, including safety checks, audio buffering, and audio quality checks.
   date: '2026-12-18'
   authors:
@@ -129,9 +132,11 @@
     - evals
 
 - title: Evaluate one plugin across model harnesses
-  path: examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.md
+  path: examples/partners/harness_aware_plugin_evals/README.md
   slug: harness-aware-plugin-evals
   redirects:
+    - examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals
+    - examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.md
     - examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb
   description: Compare how a resolver, a standalone model loop and a Codex plugin handle five questions. Learn to detect incorrect fetches and test MCP server instructions.
   date: 2026-09-23
@@ -350,9 +355,11 @@
     - security
 
 - title: Controlled Agentic Commerce with AgentCore Payments
-  path: examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.md
+  path: examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/README.md
   slug: controlled-agentic-commerce-agentcore-payments
   redirects:
+    - examples/partners/aws/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce
+    - examples/partners/aws/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.md
     - examples/partners/aws/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.ipynb
   description: Build a controlled agentic-commerce workflow with the OpenAI Agents SDK, x402, application-owned payment authority, deterministic validation, and an optional gated Amazon Bedrock AgentCore Payments testnet path.
   date: 2026-08-13
@@ -439,9 +446,11 @@
     - workspace-agents
 
 - title: Rehearse a database change with the OpenAI Agents SDK
-  path: examples/partners/schemaflow_design_guide/schemaflow_cookbook.md
+  path: examples/partners/schemaflow_design_guide/README.md
   slug: schemaflow-design-guide
   redirects:
+    - examples/partners/schemaflow_design_guide/schemaflow_cookbook
+    - examples/partners/schemaflow_design_guide/schemaflow_cookbook.md
     - examples/partners/schemaflow_design_guide/schemaflow_cookbook.ipynb
   description: Use typed agent outputs and a retrieved specification to select a reviewed PostgreSQL script, test a backfill, and verify rollback.
   date: 2026-06-05
@@ -478,9 +487,11 @@
 
 
 - title: Find recurring handoff patterns in agent traces
-  path: examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.md
+  path: examples/partners/macro_evals_for_agentic_systems/README.md
   slug: macro-evals-for-agentic-systems
   redirects:
+    - examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems
+    - examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.md
     - examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.ipynb
   description: Cluster handoffs from synthetic agent traces, rank groups by the number of failing orders, and compare a failure with a passing control.
   date: 2026-05-19
@@ -558,9 +569,11 @@
     - security
 
 - title: Migrate a Legacy Codebase with Sandbox Agents
-  path: examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.md
+  path: examples/agents_sdk/sandboxed-code-migration/README.md
   slug: sandboxed-code-migration-agent
   redirects:
+    - examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent
+    - examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.md
     - examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb
   description: Migrate two Python services to the Responses API with the Agents SDK. Review the patches and check the reported test results.
   date: 2026-04-07
@@ -756,9 +769,11 @@
     - gpt-oss-fine-tuning
 
 - title: Answer questions with a time-aware knowledge graph
-  path: examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.md
+  path: examples/partners/temporal_agents_with_knowledge_graphs/README.md
   slug: temporal-agents
   redirects:
+    - examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents
+    - examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.md
     - examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.ipynb
   description: Build a small graph from earnings call excerpts, follow two relationships and verify which reports were available on each date.
   date: 2025-07-22
@@ -961,9 +976,11 @@
     - promptfoo
 
 - title: Measure cost and quality on the same support tickets
-  path: examples/agent_optimization/optimizing_agents_for_cost_and_quality.md
+  path: examples/agent_optimization/README.md
   slug: optimizing_agents_for_cost_and_quality
   redirects:
+    - examples/agent_optimization/optimizing_agents_for_cost_and_quality
+    - examples/agent_optimization/optimizing_agents_for_cost_and_quality.md
     - examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb
   description: Measure how smaller tool results and model routing affect usage, latency, and the quality of ten support replies.
   date: 2026-09-14
@@ -991,9 +1008,11 @@
     - responses
 
 - title: Catch product and campaign mistakes with the Decisions API
-  path: examples/decisions/product_content_review/product_content_review.md
+  path: examples/decisions/product_content_review/README.md
   slug: decisions_product_content_review
   redirects:
+    - examples/decisions/product_content_review/product_content_review
+    - examples/decisions/product_content_review/product_content_review.md
     - examples/decisions/product_content_review/product_content_review.ipynb
   description: Check nine product and campaign images against catalog records and route mismatches and unclear evidence for human review.
   date: "2026-11-18"

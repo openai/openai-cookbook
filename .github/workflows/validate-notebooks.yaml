@@ -51,9 +51,11 @@ jobs:
       - run: uv sync --project ci --locked --no-build --no-sources --no-install-project
 
       - name: Check the Cookbook registry and author profiles
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           python -I -m unittest discover -s .github/scripts -p test_check_registry.py
-          python -I .github/scripts/check_registry.py
+          python -I .github/scripts/check_registry.py --base "$BASE_SHA"
 
       - name: Check Python notebook cells for unsafe calls
         shell: bash

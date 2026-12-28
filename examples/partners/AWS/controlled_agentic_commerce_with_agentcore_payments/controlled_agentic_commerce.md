@@ -22,7 +22,7 @@ The local run needs no credentials. Look for these counts in the output.
 
 Why two merchant requests for one charge? The first request returns an HTTP `402 Payment Required` challenge. The second presents proof of payment. Both happen inside one tool call, and the scripted model uses its second turn to summarize the report.
 
-## Architecture and payment authority
+## Agentic commerce and payment authority
 
 Four components handle a purchase.
 
@@ -87,7 +87,7 @@ The application checks those terms against its approved policy. If the merchant,
 
 `Runner.run` executes the Agents SDK loop. The scripted model requests `x402_fetch` on its first turn and prepares a typed supplier summary after the tool returns. The application checks that summary against the purchase it actually recorded.
 
-### Use the Responses API directly
+### Using the Responses API directly
 
 The optional `--responses` path exposes the same two arguments, `resource_url` and `purpose`, as a function. The application handles the model’s request and returns a `function_call_output` with the matching call ID. The second model response supplies the summary.
 

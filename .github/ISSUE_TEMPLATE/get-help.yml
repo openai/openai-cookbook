@@ -1,0 +1,29 @@
+name: Get help
+description: Ask a question about a specific Cookbook example or guide.
+title: "[SUPPORT] "
+labels: [support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For general API questions, try the [API documentation](https://developers.openai.com/api/docs) or [developer community](https://community.openai.com/).
+        You can also discuss ideas on [Discord](https://discord.com/invite/openai), [r/OpenAI](https://www.reddit.com/r/OpenAI/), or [r/GPT3](https://www.reddit.com/r/GPT3/).
+        For account or billing questions, visit the [Help Center](https://help.openai.com/).
+        [Report suspected vulnerabilities privately](https://github.com/openai/openai-cookbook/blob/main/SECURITY.md).
+        Keep credentials, personal information, and private logs out of your question.
+
+  - type: input
+    id: location
+    attributes:
+      label: Which example are you using?
+      description: Share the file path or URL and the relevant section, notebook cell, or command.
+    validations:
+      required: true
+
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need help with?
+      description: Describe your goal, what you tried, and which step you have a question about.
+    validations:
+      required: true

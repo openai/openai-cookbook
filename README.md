@@ -31,6 +31,10 @@ For the original code and data, open the [repository snapshot](https://github.co
 
 To grade saved Top-K solutions from the [archived Prompt Optimizer](https://developers.openai.com/cookbook/examples/gpt-5/prompt-optimization-cookbook), use a working copy of its [companion folder](https://github.com/openai/openai-cookbook/tree/fc420a98b6ebef6d7b64a17206ca3317d021fb46/examples/gpt-5/prompt-optimization-cookbook). Replace `scripts/topk_eval.py` there with the [updated evaluator](examples/evaluation/topk/topk_eval.py), which checks submissions before warm-up. Review each script first because the evaluator runs Python without a security sandbox. From that folder, run just the two `evaluate_folder` cells in a fresh CPython 3.12 or later kernel. This replaces the local reports and requires no API key.
 
+## Contributing
+
+Use the [issue forms](https://github.com/openai/openai-cookbook/issues/new/choose) to report a problem, ask about an example, or propose a new recipe. Only repository collaborators can open pull requests. See the [contributor guide](CONTRIBUTING.md) for details and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+
 ## License
 
 MIT License

@@ -1,0 +1,63 @@
+name: Problem report
+description: Report a problem you encountered with a Cookbook example, guide, or page.
+title: "[PROBLEM] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search existing issues](https://github.com/openai/openai-cookbook/issues?q=is%3Aissue) first.
+        Only repository collaborators can open pull requests. You can suggest a correction here without preparing a patch.
+        [Report suspected vulnerabilities privately](https://github.com/openai/openai-cookbook/blob/main/SECURITY.md).
+        Remove credentials, personal information, and private logs from text, screenshots, and notebook output.
+
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Before filing
+      description: |
+        We may close unsolicited audits, scan results without observed impact, and hypothetical issues
+        without investigation. See [the reporting guidelines](https://github.com/openai/openai-cookbook/blob/main/CONTRIBUTING.md#report-a-problem).
+      options:
+        - label: I first encountered this problem while using the Cookbook. I reviewed this report myself.
+          required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: Affected file or page
+      description: Share the file path or URL and the relevant section, notebook cell, or command.
+    validations:
+      required: true
+
+  - type: textarea
+    id: discovery
+    attributes:
+      label: How did you first encounter the problem?
+      description: What were you trying to do, and what did you notice before you started debugging?
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: How did this affect your work?
+      description: What did you expect, what happened instead, and where did you get stuck?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we see the problem?
+      description: |
+        Give the shortest steps you can share. For code, include relevant versions and a sanitized error if available.
+        For a page or guide, point to the broken link or unclear instruction. No paid API call is necessary.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: You can include a suggested correction, a small test, or a redacted screenshot.

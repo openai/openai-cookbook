@@ -1,4 +1,4 @@
-"""Decision rules shared by the notebook and other improvement loops. Standard library only."""
+"""Decision rules shared by the replay and other improvement loops. Standard library only."""
 
 from dataclasses import dataclass
 

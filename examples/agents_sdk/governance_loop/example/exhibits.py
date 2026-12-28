@@ -1,65 +1,18 @@
-"""Small displays for the notebook. All current figures are computed from the run."""
+"""Print the experiment tables and record the evidence behind each decision."""
 
-import re
 from datetime import UTC
 from html import escape
 
 
-def _display_text(value):
-    """Keep dollar amounts in separate text nodes so MathJax cannot pair them."""
-    return re.sub(r"\$\d+(?:[.,]\d+)*", r"<span>\g<0></span>", escape(str(value)))
-
-
 def table(headers, rows):
-    from IPython.display import display
-
-    rows = list(rows)
-
-    def row_html(row, cell):
-        return (
-            "<tr>"
-            + "".join(f"<{cell}>{_display_text(value)}</{cell}>" for value in row)
-            + "</tr>"
-        )
-
-    markup = (
-        "<table><thead>"
-        + row_html(headers, "th")
-        + "</thead><tbody>"
-        + "".join(row_html(row, "td") for row in rows)
-        + "</tbody></table>"
-    )
-    plain = "\n".join(" | ".join(map(str, r)) for r in (headers, *rows))
-    display({"text/plain": plain, "text/html": markup}, raw=True)
+    print()
+    print(" | ".join(headers))
+    for row in rows:
+        print(" | ".join(str(value) for value in row))
 
 
 def note(text):
-    from IPython.display import display
-
-    display(
-        {
-            "text/plain": text,
-            "text/html": f'<p class="reading">{_display_text(text)}</p>',
-        },
-        raw=True,
-    )
-
-
-def expand(label, pairs):
-    from IPython.display import display
-
-    pairs = list(pairs)
-    html = "".join(
-        f"<p><strong>{_display_text(k)}</strong></p><p>{_display_text(v)}</p>"
-        for k, v in pairs
-    )
-    display(
-        {
-            "text/html": f'<details class="examples"><summary>{escape(label)}</summary>{html}</details>',
-            "text/plain": "\n".join(f"{k}\n{v}" for k, v in pairs),
-        },
-        raw=True,
-    )
+    print(text)
 
 
 def decision_basis(decision, evidence, checks):
@@ -118,7 +71,7 @@ def review_file(
     lines = [
         "# Decision ledger for the returns agent",
         datetime.now(UTC).isoformat(timespec="seconds"),
-        "**This notebook cannot approve or deploy changes.** The customer authorizes a refund amount. The loop recommends changes to the agent, and only the service owner can approve a specific version for release. "
+        "**This script cannot approve or deploy changes.** The customer authorizes a refund amount. The loop recommends changes to the agent, and only the service owner can approve a specific version for release. "
         "The service owner reviews the proposed wording, the evidence below and the subsequent audit before deciding.",
         f"After the audit, record human decisions in `{file.with_suffix('.json').name}`. "
         "Future runs read that file, so edits to this report cannot approve changes or lessons.",
@@ -138,6 +91,7 @@ def review_file(
                 "example/reply_reader.py",
                 "example/loop_evals.py",
                 "governance.py",
+                "replay.py",
                 "example/experiment.py",
                 "example/review_history.py",
                 "example/exhibits.py",

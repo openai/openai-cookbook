@@ -367,12 +367,12 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/governance_loop/governing_an_agent_improvement_loop.ipynb",
+    "entry": "examples/agents_sdk/governance_loop/README.md",
     "owner": "@PASFIELD-OAI",
     "stage": "candidate",
     "review_by": "2027-03-31",
     "guide": "https://developers.openai.com/api/docs/guides/promptfoo-evals",
-    "source": "examples/agents_sdk/governance_loop/governance.py",
+    "source": "examples/agents_sdk/governance_loop/replay.py",
     "models": [
       "gpt-6-luna",
       "gpt-6.1-terra"

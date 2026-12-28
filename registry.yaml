@@ -5,7 +5,7 @@
 # authors for each page.
 
 - title: How to govern an agent improvement loop
-  path: examples/agents_sdk/governance_loop/governing_an_agent_improvement_loop.ipynb
+  path: examples/agents_sdk/governance_loop/README.md
   slug: governing-an-agent-improvement-loop
   description: Test whether an improvement loop recommends worthwhile changes, misses failures, or relies on faulty evaluations before giving it more autonomy.
   date: '2026-12-22'

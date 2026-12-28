@@ -1,8 +1,5 @@
 .venv/
 __pycache__/
-.ipynb_checkpoints/
 reviews/
 example/node_modules/
 example/.halo/
-replay.ipynb
-rerun.ipynb

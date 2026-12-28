@@ -72,7 +72,7 @@ def validate_trials(versions, tests, results):
 
 
 def validate_development(drafts, trials):
-    """Derive versions from the current proposals, not cached notebook state."""
+    """Derive versions from the current proposals, not cached state."""
     versions = {
         key: {"original": p.parent, "proposal": p.draft} for key, p in drafts.items()
     }
@@ -96,7 +96,7 @@ def development_evidence(record, drafts):
 
 
 def prepare_experiment():
-    """Load the cases and make the standalone Promptfoo modules available to Jupyter."""
+    """Load the cases and make the standalone Promptfoo modules available to the replay."""
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     packets = load("development")

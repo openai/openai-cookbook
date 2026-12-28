@@ -358,5 +358,44 @@ class SavedTrials(unittest.TestCase):
         )
 
 
+class ReplayTests(unittest.TestCase):
+    def test_cli_replays_saved_decisions_without_opt_in(self):
+        import os
+        import shutil
+        import subprocess
+        import sys
+
+        root = Path(__file__).resolve().parents[1]
+        env = dict(os.environ, GOVERNANCE_LIVE="1")
+        env.pop("OPENAI_API_KEY", None)
+        with TemporaryDirectory() as tmp:
+            checkout = Path(tmp)
+            for name in ("replay.py", "governance.py"):
+                shutil.copy(root / name, checkout)
+            shutil.copytree(
+                root / "example",
+                checkout / "example",
+                ignore=shutil.ignore_patterns("node_modules", "__pycache__", ".halo"),
+            )
+            run = subprocess.run(
+                [sys.executable, "replay.py"],
+                cwd=checkout,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn(
+                "56 distinct trials, 8 decisions, 3 observed gains.", run.stdout
+            )
+            (ledger,) = (checkout / "reviews").glob("*.md")
+            self.assertEqual(
+                json.loads(ledger.with_suffix(".json").read_bytes()),
+                json.loads((root / "example/saved-review.json").read_bytes()),
+            )
+            for topic in ("Appeal of a denied return", "Remaining refund balance"):
+                self.assertIn(f"{topic} | Hold | Matched | Gain unproven", run.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

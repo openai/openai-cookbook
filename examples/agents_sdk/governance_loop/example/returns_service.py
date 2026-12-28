@@ -60,7 +60,7 @@ def version(obj):
 
 
 async def ask(agent, data):
-    # The analyst agents have no tools, shared session or access to the notebook.
+    # The analyst agents have no tools, shared session or access to the replay script.
     return await Runner.run(agent, json.dumps(data), run_config=runtime(), max_turns=1)
 
 

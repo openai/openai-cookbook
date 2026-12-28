@@ -2,17 +2,10 @@
 name = "cookbook-governance-loop"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pyyaml>=6.0.3,<7"]
-
-[project.optional-dependencies]
-notebook = [
+dependencies = [
     "openai-agents>=0.30.0,<0.31",
     "openai>=3.76.1,<4",
     "pydantic>=2.14.4,<3",
-    "ipython>=9.19.1,<10",
-    "ipykernel>=7.4.0,<8",
-    "nbformat>=5.11.1,<6",
-    "nbclient>=0.11.0,<0.12",
-    "nbconvert>=7.17.2,<8",
+    "pyyaml>=6.0.3,<7",
     "socksio>=1.0.0,<2",
 ]

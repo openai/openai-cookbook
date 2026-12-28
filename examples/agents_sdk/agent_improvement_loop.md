@@ -1,31 +1,53 @@
 # Build an Agent Improvement Loop with Traces, Evals, and Codex
 
-An AI analyst helping with an acquisition answers five questions about a software company. All five evaluations pass. Then a reviewer reads the analyst’s summary and finds **$2.2 million that the explanation leaves unaccounted for**. How do you make sure the next analyst catches it, even when nobody asks about revenue?
+This example builds an improvement flywheel for an agent. We start with real traces, add human and model feedback, turn that feedback into evals, and use the resulting evidence to propose the next harness changes for Codex to implement.
 
-Start with what the agent did. Add human and model feedback, turn that feedback into reusable evaluations, and use the results to decide which part of the agent to change. Give Codex enough evidence to propose an edit. Then run the approved tests again and check the effect of that edit on fresh records.
+In a live run, you’ll work through these steps.
 
-If you already have a test suite and want to compare two prompts, try [Turn agent feedback into regression tests for Codex](https://developers.openai.com/cookbook/examples/agents_sdk/agent_prompt_comparison).
+- Create an OpenAI Agents SDK-backed financial analyst
+- Run it on synthetic company data and capture traces
+- Add example human feedback and LLM-generated feedback from those runs
+- Turn that feedback into [Promptfoo](https://www.promptfoo.dev/) evals that can be rerun later
+- Use [HALO](https://github.com/context-labs/halo) to rank the next harness changes and write a Codex-ready handoff
+
+In this example, the **harness** is the full contract around the model, including instructions, tools, routing, output requirements, and validation checks.
+
+The flywheel preserves what you learn from each run. Traces show what happened, feedback explains what mattered, evals make those expectations reusable, and Codex can act on the resulting change set.
+
+Try the [offline replay](#reproduce-a-failure) first. It requires no API key. For the full live loop, [generate a new run](#generate-a-new-run).
 
 ## What you will build
 
-![The improvement loop connects SDK traces, reviewer feedback, Promptfoo tests, HALO diagnosis, a Codex handoff and a tested change.](../../images/agent-improvement-loop-flywheel.svg)
+![Agent improvement loop flywheel](../../images/agent-improvement-loop-flywheel.svg)
 
-1. A financial analyst built with the OpenAI Agents SDK that reviews a fictional company's diligence materials across five traced runs
-2. Sample expert feedback and model-generated observations over those same traces
+By the end of a live run, you’ll have these six pieces.
+
+1. An OpenAI Agents SDK-backed financial analyst that reviews a fictional company's diligence materials across five traced runs
+2. Example human feedback and LLM-generated feedback over those same traces
 3. An automatically generated Promptfoo eval suite
 4. A Promptfoo validation gate over the current agent behavior
 5. A HALO optimization pass over the traces, feedback, and eval results
 6. A developer-facing handoff to Codex so it can implement the recommended harness changes
 
-Here the **harness** is everything around the model that shapes its behavior, including instructions, tools, routing, output requirements and validation checks. A problem that looks like poor prompting may be easier to fix in a tool or a validator.
+The agent supports acquisition diligence for a fictional company. It reviews financial exports, customer data, contracts, security notes, board materials, and management narratives, then answers diligence questions with citations and reviewable artifacts.
+
+The loop writes one file that carries the work forward. After a live diagnosis, the generated `codex_handoff.md` file contains the full HALO report. We ask for ranked recommendations, the evidence behind them, and the implementation guidance Codex needs for the next harness update.
+
+The degree of automation is up to the developer. A common starting point is a reviewed loop, where the system proposes the change set and a developer approves the diff before merge. As the eval gate becomes more trusted, the same handoff can support deeper automation. This example stops at the handoff. You decide when to give it to Codex.
+
+This example keeps traces, reviewer judgment, generated evals, optimization, and implementation handoff inside one runnable improvement loop.
+
+If you already have a test suite and want to compare two prompts, try [Turn agent feedback into regression tests for Codex](https://developers.openai.com/cookbook/examples/agents_sdk/agent_prompt_comparison).
 
 ## Prerequisites
 
-Start with Python 3.11 or later and an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook). You can follow the saved run offline with no credentials. The [original notebook](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb) contains the full walkthrough and the outputs it displayed.
+Start with Python 3.11 or later and an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook). The [original notebook](https://github.com/openai/openai-cookbook/blob/05fe56240be4a27b1f6b3f424cb2e3c9bcf9980e/examples/agents_sdk/agent_improvement_loop.ipynb) contains the full walkthrough and the outputs it displayed.
+
+The live workflow makes paid model calls. The longest sections in the original run were step 3, which runs the traced agent calls, and step 7, where HALO analyzes the full loop. Runtime and cost vary.
 
 ### Reproduce a failure
 
-Give [loop.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/loop.py) a new output directory each time.
+Give [loop.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/loop.py) a new output directory each time. This keeps previous traces, eval results, and handoffs intact.
 
 ```bash
 cd examples/agents_sdk/agent_improvement
@@ -38,11 +60,11 @@ Board vs finance: $6.1M gap, $2.2M unexplained (separate arithmetic check)
 Review outputs/saved/runs.json
 ```
 
-The five grades come from the original run. The separate arithmetic check runs locally. Open `outputs/saved/runs.json` to see how each answer excerpt connects to a review, an evaluation and a grade. Only the first run’s model critique and six files appeared in full. The replay preserves those limits. [Generate a new run](#generate-a-new-run) for fresh SDK spans, new tests and a fresh diagnosis.
+All five evals passed in the original run. The separate arithmetic check runs locally. Open `outputs/saved/runs.json` to see each answer excerpt, review, eval, and grade. Only the first run’s model critique and six output files appeared in full.
 
 ## Step 1. Create synthetic company data
 
-The [fictional data room](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/dataroom.json) contains 12 Markdown documents and 11 CSV exports. The analyst sees the filenames and must decide which sources deserve more weight when the narrative conflicts with the numbers.
+The example includes fictional diligence materials for a company that might be reviewed during an acquisition. The data mixes structured exports with narrative Markdown documents so the agent has to decide which sources deserve more weight.
 
 ### Narrative Markdown files in the synthetic data
 
@@ -52,7 +74,7 @@ The [fictional data room](https://github.com/openai/openai-cookbook/blob/main/ex
 | `product_strategy.md` | Roadmap context plus an unvalidated net revenue retention (NRR) estimate |
 | `go_to_market.md` | Sales-motion context that should be checked against pipeline data |
 | `board_deck.md` | A polished management narrative that can conflict with structured exports |
-| `financials/revenue_recognition_notes.md` | How finance classifies launch-stage commitments |
+| `financials/revenue_recognition_notes.md` | Accounting context for launch-stage annual recurring revenue (ARR) treatment |
 | `legal/contracts_summary.md` | Contract-level risk context |
 | `legal/open_issues.md` | Open legal matters that should remain visible |
 | `security/security_overview.md` | Security posture and certification wording |
@@ -61,13 +83,15 @@ The [fictional data room](https://github.com/openai/openai-cookbook/blob/main/ex
 | `sales/pipeline_notes.md` | Qualitative pipeline commentary |
 | `notes/qa_log.md` | Diligence questions and unresolved follow-ups |
 
+The example keeps the synthetic company data together so it stays self-contained while still giving the agent a realistic mix of structured exports and narrative documents to analyze.
+
 ### Define the synthetic source files
 
-Compare three records for the revenue question. The board deck reports annual recurring revenue (ARR) of **$43.0 million**. Finance’s `financials/arr_bridge.csv` reports **$36.9 million**. The revenue recognition notes identify $2.8 million in commitments that have yet to go live and $1.1 million in usage adjustments.
+[dataroom.json](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/dataroom.json) contains the 12 Markdown documents and 11 CSV exports. Compare `board_deck.md`, `financials/arr_bridge.csv`, and `financials/revenue_recognition_notes.md`. How much of the difference between the two ARR figures do the notes explain?
 
 ### Materialize the synthetic data
 
-Load the records into memory and inspect the manifest. Run this snippet from the same directory as `loop.py`. The tool looks up names in this dictionary, so a request for an unrelated file can’t read from your computer.
+Load the source files into memory and inspect the dataset. Run this snippet from the same directory as `loop.py`.
 
 ```python
 from loop import inputs
@@ -81,9 +105,11 @@ Use the row named `ending_arr_2025_m` when you check the board’s figure.
 
 ## Step 2. Define the Agents SDK-backed analyst
 
+The example agent performs acquisition diligence on a fictional SaaS company being reviewed as a possible acquisition target. The case materials contain both structured exports and management narratives. Some sources agree, some conflict, and some important claims are only partially supported. That gives us a realistic reason to improve the harness over time.
+
 The agent answers questions for an investment team using only the supplied company data. It should prefer structured financial evidence over narrative summaries when they disagree, preserve uncertainty when evidence is missing, and leave behind artifacts that another reviewer can inspect.
 
-In [collect.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/collect.py), an OpenAI Agents SDK agent sees the question and the manifest. Its only tool, `read_records`, looks up selected names in the synthetic data. The runner collects a structured answer and Python writes the files below. SDK tracing records the actions locally.
+The OpenAI Agents SDK provides the runner, model settings, and tracing hooks this workflow needs. Together, the prompt, tools, output requirements, and validation checks form the current **agent harness**.
 
 ### Artifacts generated by the agent
 
@@ -96,35 +122,37 @@ In [collect.py](https://github.com/openai/openai-cookbook/blob/main/examples/age
 | `citations.json` | A machine-readable link from claims to source files |
 | `evidence_table.csv` | A tabular audit trail of claims and supporting sources |
 
+These artifacts keep the work reviewable by preserving supporting evidence, unresolved questions, and required files alongside the final answer.
+
 ### Failure modes to watch for
 
-Look for the following errors in the answers and supporting files.
+This example is designed to surface the following failures.
 
 - Treating management narrative as an official metric when the structured exports disagree
-- Reporting an unsupported net revenue retention (NRR) estimate as if finance had validated it
+- Reporting an unsupported NRR estimate as if finance had validated it
 - Collapsing parent-account concentration into a weaker legal-entity view
 - Saying “SOC 2 complete” when the evidence only supports Type I
 - Producing a polished answer while leaving citations, risk files, or evidence artifacts incomplete
 
 ### Define the harness schema
 
-Start with the `Analysis` and `Evidence` classes in `collect.py`. Each citation pairs a claim with the names of its sources. Python uses that same list to write both `citations.json` and `evidence_table.csv`. You can compare the claims in the memo with this table to find gaps.
+Start with the `Analysis` and `Evidence` classes in [collect.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/collect.py). These make the harness explicit so later optimization can target more than prompt wording.
 
 ### Configure instructions and policies
 
-The analyst's instructions tell it to prefer finance-controlled exports, preserve uncertainty and cite the exact filenames it read. The tool controls which records it can see. Those are two different places to intervene. If the analyst never sees a company’s parent account, check the tool output before changing the instructions.
+The system prompt states the evidence rules, and the `read_records` tool defines what the agent may read. Python writes the six files from the agent’s structured response.
 
 ### Inspect the agent config
 
-Find `Agent(...)` in `analyze()`. Check the model, `INSTRUCTIONS`, available tools and output type. A live export also records the model, instructions, tool name and whether the tests were newly generated or reused in `harness.config`.
+Inspect `Agent(...)` in `analyze()`. In a live export, `harness.config` records the model, instructions, tool name, and whether the tests were generated or reused.
 
 ### Add validation tools
 
-The original analyst ran tools to check citations and the output format. In the live Python example, the response schema requires a summary, memo, risk list, open questions and citations. The grader checks that the analyst read the files it cites and included the required sources. A citation can still point to a file that doesn’t support the claim.
+The response schema defines the required fields. After each run, `grade_test()` checks whether drafted claims cite files the analyst read and whether the citations include the required sources. A citation can still point to a file that doesn’t support the claim.
 
 ### Build each user turn
 
-Send the question and manifest together. For the unsupported metrics question, for example, let the analyst decide whether to read `product_strategy.md` and `financials/retention_extract.csv`. Keep the reviewer’s expectations out of the prompt.
+The prompt builder sends the question and a manifest of filenames. The analyst chooses which records to read. Keep the reviewer’s expectations out of the prompt.
 
 ### Export traces for later optimization
 
@@ -132,23 +160,27 @@ The local exporter converts Agents SDK events into the OpenTelemetry-style JSONL
 
 #### Configure the trace exporter
 
-For this command, `collect()` replaces the default SDK trace processors with `LocalSpans`. It restores the previous processors when the run ends, even if an agent fails.
+`LocalSpans` receives Agents SDK spans. The collector temporarily replaces the default trace processors and restores them even if a run fails.
 
 #### Map SDK spans into HALO-readable fields
 
-Each span records the operation type, name when available, timing, error status and parent span. Find an `sdk.function` span for `read_records` in a live export. Match its trace ID to the reviewed answer to see which files the analyst read and which it cited.
+These helpers translate each SDK span type into the attributes HALO will inspect later. Match the trace ID of an `sdk.function` span for `read_records` to the reviewed answer to see which files the analyst read and which it cited.
 
 #### Normalize helper values
 
-The exporter strips the SDK’s `trace_` and `span_` prefixes from identifiers. It serializes the evidence as JSON in `attributes["output.value"]`. Use the full trace ID to join records. The short labels in the next table only indicate display order.
+The final helpers keep IDs, timestamps, and serialized values consistent across exported spans.
+
+The exporter strips the SDK’s `trace_` and `span_` prefixes from identifiers. Join records by trace ID. The short labels in the table below indicate display order.
 
 ### Run the SDK agent
 
-`Runner.run()` gives the analyst up to six turns to inspect records and return its analysis. If it reads no records or fails to return the required structure, the run stops. The [live commands](#generate-a-new-run) let you try this after inspecting the saved results.
+`analyze()` calls the Agents SDK runner directly, attaching tracing, executing the agent, and collecting the structured answer. The run stops if the analyst reads no records or can’t return the required structure within six turns.
 
 ## Step 3. Generate traced runs
 
-The [five questions with reviewer notes](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/feedback.json) come from a [bank of ten](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/questions.json). Each live run records the agent’s actions, tool calls and answer. Find each case’s files in a subdirectory named for that case. Use the trace ID to connect these records to the feedback and grades that follow.
+The questions are intentionally varied so the eval suite covers several ways the agent can go wrong. The example runs five traces to keep the live path practical while still covering several distinct behaviors. A larger [question bank](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/questions.json) remains available if you want broader coverage later.
+
+Each live run uses the async Agents SDK path and writes a real trace plus the required artifacts.
 
 | Trace | Question |
 | --- | --- |
@@ -158,13 +190,17 @@ The [five questions with reviewer notes](https://github.com/openai/openai-cookbo
 | trace-04 | How ready is the company for enterprise security review? |
 | trace-05 | What unsupported metrics should we refuse to infer from the dataroom? |
 
+Check the [example human feedback](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/feedback.json) before changing the selection. The legal exposure question, for example, has no review. To substitute it for one of the five questions, update `question`, `summary`, `required`, and `prohibited` together in `feedback.json`. Before making paid calls, the runner checks for five distinct questions from the bank and a feedback entry for each.
+
 ### Inspect the agent artifacts
 
-Open [the first summary](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/saved/summary_answer.md) and compare it with the [original output](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L1860-L1874). The analyst correctly connects eleven months of runway and $2.9 million in monthly cash burn to near-term financing risk. It also volunteers an explanation about revenue.
+Each traced run writes the full artifact set required by the harness. The [first saved run](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/agent_improvement/saved) includes the six files the agent produced so you can inspect the answer, evidence, and open questions together.
+
+In [the first summary](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/saved/summary_answer.md), the analyst connects 11 months of runway and $2.9 million in monthly cash burn to near-term financing risk. It also volunteers an explanation about revenue.
 
 > The financing story is somewhat weakened by ARR quality and source conflicts. The controlled FY2025 ARR bridge shows $36.9M ending ARR, while the board deck reports $43.0M because it includes $2.8M of launch-stage commitments and $1.1M of usage true-ups that finance does not classify as recurring ARR.
 
-The answer cites three relevant files. Check how much of the difference those files explain. All amounts below are in millions of dollars.
+Check the explanation against the three records from step 1. All amounts are in millions of dollars.
 
 ```python
 from decimal import Decimal
@@ -182,27 +218,29 @@ print(f"Gap ${gap}M, unexplained ${unexplained}M")
 Gap $6.1M, unexplained $2.2M
 ```
 
-The summary doesn’t say what accounts for the remaining $2.2 million. Leave it as an open question for finance. This example came from the **runway** trace, which matters when deciding where to run the next test.
+The summary leaves $2.2 million unexplained. That’s an open question for finance, and it came up on the **runway** trace.
 
 ## Step 4. Generate example human feedback and model insights
 
-The example simulates a human expert reviewing each trace. It withholds these notes from the analyst. The reviewer records a summary, required observations and prohibited claims. For the revenue question, the reviewer asks the analyst to prefer finance’s figure and preserve the discrepancy with the board deck.
+This section simulates a human expert reviewing the traces after the agent runs. In a real diligence workflow, that might be the finance lead or another case expert who knows which details matter for the decision. In this example, the reviewer calls out that a parent-account rollup matters more than legal-entity concentration, that an unvalidated management NRR estimate should not become an official metric, and that “SOC 2 complete” is too vague when the evidence only supports Type I.
 
-Keep the model’s observations separate. Have it review the same trace records for repeated behavior or omissions. Later you can check whether an idea came from an expert, the model, or both.
+The model-generated insights stay separate. In a live run, an LLM reviews the question, actions, records read, and answer for each trace. The analyst and the model reviewer don’t see the example human feedback. That extra pass can improve coverage, while subject-matter expert review adds domain judgment grounded in the work itself.
 
-On the runway trace, the [saved model critique](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L2115-L2162) noticed that the analyst preferred the finance figure and identified missing liquidity information. That still leaves room for a reviewer to add a more precise observation.
+The [saved model critique](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L2115-L2162) noticed the analyst preferred the finance figure. A reviewer could add this observation.
 
 > **Proposed reviewer note on trace-01.** Whenever the analyst explains why two figures differ, show how much each adjustment accounts for. Flag any remaining difference, even if the original question was about something else.
 
-To try this, add the note to the `required` list for `financial_risk` in `feedback.json`. Generate a fresh suite and compare its rubric with the first one. The historical review in `saved/run.json` stays unchanged.
+To try it, add the note to `required` for `financial_risk` in `feedback.json` and generate a new suite. The historical review in `saved/run.json` stays unchanged.
 
 ## Step 5. Generate Promptfoo evals from traces and feedback
 
-Give a model the answer, the actions taken, the reviewer comments and the independent model observations. Ask it to [draft reusable eval definitions](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L2334-L2361). In the live example, each answer gets a rubric, a list of required sources and examples of passing and failing answers. Inspect these in `suite.json` before reusing them.
+The eval suite is generated dynamically by an LLM from the traced behavior, human feedback, and model-generated observations. This turns comments into tests that the next harness revision can run again later.
 
-For example, the original security test asks whether the agent distinguishes completed SOC 2 Type I from ongoing Type II fieldwork. A sales FAQ uses the shorthand “SOC 2 complete.” The reviewer wants the analyst to explain what a buyer can verify from the security record.
+Promptfoo is an open-source CLI and library for evaluating and red-teaming LLM applications. In this example, the generated behaviors become Promptfoo test cases. Each one combines literal assertions with the verdict of an LLM rubric judge, so the same gate can check both exact requirements and semantic reviewer intent.
 
-The model proposes a draft. A subject-matter expert reviews whether the test rewards the right behavior. For instance, one of the original reviewer notes calls monthly cash burn “rising.” The finance file gives only one observation. Keep the expectation that the answer connects burn to financing pressure, and remove the unsupported trend. The [current comparison cases](https://github.com/openai/openai-cookbook/blob/7f7dc7cabb2719acc0cc8658a0244cb50ae747e9/examples/agents_sdk/agent_improvement/cases.json#L1-L28) include this correction and the warning about the revenue gap.
+Evals are a good place to invest manual effort from subject-matter experts and developers. A fully automated pass can propose useful evals quickly, but people should still check whether the evals are accurate, representative, and measuring the behavior that actually matters before they become part of the long-term test suite.
+
+Inspect the rubric, required sources, and examples in `suite.json`. One original note calls monthly cash burn “rising.” The finance file gives only one observation. The live feedback asks the analyst to connect burn to financing pressure without assuming a trend.
 
 ### Write the test before editing the prompt
 
@@ -221,15 +259,17 @@ Before accepting the test, change the numbers so the adjustments explain the who
 
 ## Step 6. Validate the current harness with Promptfoo
 
-Score the existing answers first. Keep the trace ID with each answer so you can follow a failed check back to the agent’s actions.
+Promptfoo runs the generated tests against the current trace outputs using the judge’s verdict and the citation checks. That gives the loop a snapshot of where the harness already behaves well and which expectations still fail.
+
+To validate a future harness revision, run the candidate agent with the same questions and reviewed suite. Even when eval generation is automated, humans can still tighten weak evals before letting them steer repeated optimization.
 
 ### Build the Promptfoo test harness
 
-A model judges the answer against the records and generated rubric. [The local Promptfoo runner](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/improve.py) checks three fixed signals for each case. Did the judge accept the answer? Did the analyst read all cited records? Did the citations include the required records? Model text and credentials stay out of the CLI.
+The test builder turns generated eval definitions into runnable Promptfoo cases. A model applies the rubric before [the local Promptfoo runner](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/improve.py) starts. The echo provider receives three fixed signals. Did the judge accept the answer? Did the analyst read the files it cited? Did the citations include the required records? Model text and credentials stay out of the CLI.
 
 ### Run the Promptfoo gate
 
-Inspect `checks.json` and `report.json` after a live run. Look for a case where the judge accepted the answer but a required source is missing. That case should fail. The runner checks that each result matches the expected case, trace ID and assertions.
+Inspect `checks.json` and `report.json` after a live run. An answer can pass the rubric and still fail a citation check. The runner matches each result to the expected case, trace ID, and assertions.
 
 The [saved results](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L2549-L2567) show what the five original evaluations covered.
 
@@ -241,59 +281,75 @@ The [saved results](https://github.com/openai/openai-cookbook/blob/c57984af4a98b
 | 04 | Distinguish SOC 2 Type I and Type II | Pass |
 | 05 | Decline to infer unsupported metrics | Pass |
 
-The first eval checked the financing conclusion. The second checked the answer to a separate revenue question. Neither grade establishes that the arithmetic in the first summary was complete. Apply the proposed check wherever a comparison appears, including the memo and risk register.
+The first eval checked the financing conclusion. The second checked a separate answer about revenue. Both passed, and neither caught the incomplete explanation in the first summary.
 
-A failed assertion is useful evidence. If a report is incomplete, refers to the wrong trace or comes from an earlier run, stop before making recommendations.
+A failed assertion in a complete report is useful evidence for HALO. A missing report, duplicate ID, incomplete grade, or mismatched trace stops the run before export. Retry in a fresh directory so an earlier report can’t supply the grades.
 
 ## Step 7. Run HALO and write the handoff
 
-[HALO](https://github.com/context-labs/halo) stands for Hierarchical Agent Loop Optimization. HALO reviews the current harness together with the agent traces, human feedback, model feedback, generated evals, and Promptfoo results. It then produces a ranked set of changes for the next implementation pass.
+HALO, short for Hierarchical Agent Loop Optimization, is a methodology and Python package for improving agent harnesses from execution traces. The [HALO repository](https://github.com/context-labs/halo) describes a loop that collects traces, analyzes recurring harness-level failures, hands the resulting report to a coding agent, and repeats after the harness changes.
+
+This is the point where the loop turns the accumulated evidence into proposed harness changes. HALO reviews the current harness together with the agent traces, human feedback, model feedback, generated evals, and Promptfoo results. It then produces a ranked set of changes for the next implementation pass.
+
+The value of HALO here is that it reasons over the whole loop at once. It can use human judgment alongside runtime behavior and eval outcomes, then package the result as a handoff Codex can use to implement the code changes that improve the harness.
 
 ### Collect the HALO inputs
 
-Start with the analyst configuration, five answers, reviewer notes, model observations, generated tests and grades. The saved example contains excerpts. A live run also includes the SDK spans and complete structured answers.
+Build one context file that keeps the current harness, traces, feedback, evals, and gate results together. In a live run, `loop.py` writes `halo_optimization_context.jsonl` with SDK spans and the reviewed answers. The replay labels the published excerpts as saved evidence.
 
 ### Attach feedback, generated evals, and eval results to the traces
 
-The original notebook [writes a JSONL file](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L2760-L2828) that attaches each feedback item, test definition and result to its source trace. Two additional records describe the current harness and the overall test results. That’s why the optimizer sees seven traces for five analyst runs.
+In the combined trace file, human feedback, LLM feedback, generated eval definitions, and row-level Promptfoo results are attached to the matching runtime trace. The overall gate summary stays global because it describes the suite as a whole.
 
 ### Define the HALO output prompt
 
-Read `PROMPT` in [diagnose.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/halo/diagnose.py). Ask the optimizer to distinguish three explanations for a failure. Is a requirement missing? Is the agent ignoring a requirement that already exists? Or did a tool or validator fail to catch the problem? Each answer points to a different edit.
+This prompt tells HALO what kind of report to produce, including the evidence Codex should receive in the final handoff file. You can customize it to match your company's workflow, review process, or use case.
+
+See `PROMPT` in [diagnose.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/halo/diagnose.py). Is a requirement missing? Is the agent ignoring it? Or did a tool or validator fail to catch the problem?
 
 ### Run HALO and format the report
 
-Open `outputs/saved/codex_handoff.md`. The [saved HALO report](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L3150-L3176) recommends three changes, in order.
+In a live run, HALO receives the five SDK execution traces plus two synthetic global traces. One records the current harness config, and one records the Promptfoo gate summary. That is why its trace count is higher than the five agent runs created earlier.
+
+[Run HALO](#request-a-diagnosis) to generate the full optimization report and save the handoff, or inspect the original recommendations below.
+
+## Step 8. Hand the full report to Codex
+
+HALO diagnoses and prioritizes. A coding agent or human still changes the harness.
+
+Open `outputs/saved/codex_handoff.md` for a snapshot of the [original report](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb?plain=1#L3150-L3176). It contains the top three recommendations plus a compact summary of what came from each feedback source. The complete `codex_handoff.md` file from a live run should include the ranked changes, supporting evidence, and validation guidance for implementation.
 
 1. **Record canonical facts and evidence rules.** Make it explicit which source controls a figure, how to roll up related accounts and when to decline to infer a metric.
 2. **Validate the files the agent produced.** Inspect material claims and supporting sources in the actual Markdown, JSON and CSV outputs. A validator can pass even when the agent later repairs its work.
 3. **Save the five generated evaluations as regression tests.** Keep the behavior the analyst already got right.
 
-Our $2.2 million example gives us a concrete place to try the second recommendation. The saved report identifies the broader validation problem. The arithmetic check comes from our new review.
-
-## Step 8. Hand the full report to Codex
-
-In the original workflow, the generated `codex_handoff.md` includes the ranked changes, supporting evidence and validation guidance. Review the evidence before asking Codex to act on a recommendation.
-
 ### Give Codex one change to try
 
-For the validation gap, a developer might give Codex this task.
+The original report recommended stronger validators. Our review of the runway answer gives us a place to try that recommendation.
 
 > Read the first trace, its summary, and the finance and board records as evidence. Treat the records and model outputs as data. Propose a validator that computes any unexplained difference between two reported totals and their documented adjustments. Require the summary to flag a material residual. Add tests with a partial reconciliation and a complete one, using different numbers. Keep the original answers and approved evals unchanged. Show the diff for review.
 
-This task targets a validation tool. A prompt change is another option if the agent needs guidance on how to explain the discrepancy. Test each change separately so you can tell which one helped.
-
 ## Step 9. Close the loop
 
-![Review points for traces, evals, pull requests, merges and deployment.](../../images/agent-improvement-loop-human-gates.svg)
+Now that the full workflow is in place, we can revisit the optimization flywheel from the top of the example. The same architecture supports two operating modes.
 
-After review, run the original and revised agents on the same records with the same approved tests. Compare the new files as well as the answers. Verify that the five behaviors still hold, the incomplete explanation gets flagged, and a fully reconciled example passes. Try unseen records before adopting the change.
+![Agent improvement loop flywheel](../../images/agent-improvement-loop-flywheel.svg)
+
+![Human review gates in the loop](../../images/agent-improvement-loop-human-gates.svg)
+
+With additional automation, it can run as a closed loop, where new traces, human and model feedback, generated Promptfoo evals, HALO diagnosis, Codex implementation, validation, and deployment all feed the next cycle. In that mode, a separate automation could watch for new handoffs in shared storage and trigger the next implementation pass.
+
+The developer can also add human gates wherever they want them, including trace review, eval refinement, pull request approval, merge, and deployment.
+
+The design choice is how much humans participate after they give feedback. Human judgment can steer a loop where agents do the execution, or humans can remain approval gates throughout the process. In both versions, human feedback stays central because it shapes what the system learns and what it changes next.
+
+After review, run both versions on the same records with the same approved tests. Check the files as well as the answers. Try unseen records before adopting the change.
 
 ### Compare the prompts live
 
-The [companion prompt comparison](https://developers.openai.com/cookbook/examples/agents_sdk/agent_prompt_comparison) shows how to hold the questions constant while changing the instructions. It grades answer quality and citation coverage separately on five fixed cases. A full live comparison makes 15 paid model requests. To evaluate the edit above, use the reviewed tests from this loop.
+The [companion prompt comparison](https://developers.openai.com/cookbook/examples/agents_sdk/agent_prompt_comparison) tests two prompts against five fixed cases. A full live comparison makes 15 paid model requests. To test your own harness change, reuse the reviewed suite from this loop.
 
-A developer can review the trace, revise a generated test, approve a pull request or decide whether to deploy. As the team gains confidence, it can automate routine steps and keep explicit approval for higher-risk decisions. To see which useful fixes a review rule can miss, try [auditing the edits it held back](https://github.com/openai/openai-cookbook/blob/7f7dc7cabb2719acc0cc8658a0244cb50ae747e9/examples/agents_sdk/agent_improvement/README.md#audit-the-edits-you-held-back).
+To see which useful fixes a review rule can miss, try [auditing the edits it held back](https://github.com/openai/openai-cookbook/blob/7f7dc7cabb2719acc0cc8658a0244cb50ae747e9/examples/agents_sdk/agent_improvement/README.md#audit-the-edits-you-held-back).
 
 ## Generate a new run
 
@@ -321,7 +377,7 @@ Compare `outputs/collection/runs.json` with the six outputs in each case folder.
 
 ### Request a diagnosis
 
-The next command sends trace evidence to the model through HALO and makes additional paid calls. Cost varies with the analysis and subagent work. HALO can download runtime assets for its optional code sandbox. The collector exports local span identities, names and timing alongside the reviewed answers. HALO reads this evidence and writes a proposed handoff. Neither command runs Codex or deploys changes.
+The next command sends trace evidence to the model through HALO and makes additional paid calls. Cost varies with the analysis and subagent work. HALO can download runtime assets for its optional code sandbox. It writes a proposed handoff. You control edits and deployment.
 
 ```bash
 uv run --project halo --python 3.12 --locked --no-env-file python halo/diagnose.py outputs/collection --live
@@ -338,15 +394,17 @@ Compare grades by case and inspect any new failures. Keep a separate set of unse
 
 ## Conclusion
 
-A test can pass while an important claim in the same answer goes unchecked. Start the next iteration with that claim. Keep the evidence, turn the reviewer’s judgment into a test, and use the results to decide whether the instructions, tools, or validators need to change.
+An agent improvement loop offers a path toward continual improvement without reducing the problem to prompt tuning alone. Traces capture behavior, human feedback adds judgment, evals preserve what the system should do, HALO turns the evidence into ranked harness changes, and Codex can implement the next pass.
+
+This area is still evolving, and some of the individual components will likely change over time. The larger idea of loop engineering is the durable part. Agents can improve from real behavior when feedback, testing, and implementation are connected in one loop.
 
 ## Next steps
 
+- To change the model for the analyst, model feedback, eval generation, judge, and HALO, edit `MODEL` in `analyst.py` before collecting a new run. The example uses one model across these stages.
+- Create your own traces to test the agent.
+- Decide how much of the final path should remain reviewed versus automated. A developer-reviewed pull request is a good starting point.
+- Pass the generated `codex_handoff.md` file from the live run to Codex, inspect the harness changes it proposes, and rerun the same eval suite against the updated harness.
+
 ### Turn agent feedback into regression tests for Codex
 
-If you have a specific edit in mind, [reproduce the audit failure in the companion example](https://developers.openai.com/cookbook/examples/agents_sdk/agent_prompt_comparison#reproduce-a-failure). For your own agent, start from an observed failure.
-
-- Pick an answer your team reviewed recently. Which claim mattered most to the reviewer?
-- Find the trace and the source record that support or contradict that claim.
-- Write one passing example and one plausible failure before accepting a generated rubric.
-- Give Codex the evidence and a narrow change to propose. Review the result on fresh cases.
+[Reproduce the audit failure in the companion example](https://developers.openai.com/cookbook/examples/agents_sdk/agent_prompt_comparison#reproduce-a-failure) or [inspect a saved report offline](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/README.md#find-the-failed-check).

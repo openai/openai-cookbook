@@ -4,6 +4,21 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Turn agent feedback into regression tests for Codex
+  path: examples/agents_sdk/agent_prompt_comparison.md
+  slug: agent-prompt-comparison
+  description: Compare two prompts on the same five cases, check the answers and citations with Promptfoo, and give Codex a list of regressions to investigate.
+  date: 2026-12-24
+  authors:
+    - jbeckwith-oai
+  tags:
+    - agents-sdk
+    - agents
+    - evals
+    - promptfoo
+    - tracing
+    - codex
+
 - title: Recover from timeouts and empty searches in an Agents SDK tool
   path: examples/agents_sdk/tool_recovery/README.md
   slug: testing-agent-recovery-from-tool-failures
@@ -859,10 +874,10 @@
     - agents
     - evals
 
-- title: Turn agent feedback into regression tests for Codex
+- title: Build an Agent Improvement Loop with Traces, Evals, and Codex
   path: examples/agents_sdk/agent_improvement_loop.md
   slug: agent-improvement-loop
-  description: Compare two prompts on the same five cases, check the answers and citations with Promptfoo, and give Codex a list of regressions to investigate.
+  description: Turn agent traces and reviewer feedback into Promptfoo evaluations, use HALO to rank changes and hand the evidence to Codex.
   date: 2026-05-12
   authors:
     - PASFIELD-OAI

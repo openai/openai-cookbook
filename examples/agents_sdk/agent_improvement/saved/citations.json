@@ -1,0 +1,45 @@
+[
+  {
+    "claim_id": "C-001",
+    "claim": "Finance reports FY2025 cash burn of $2.9M per month and 11 months of runway.",
+    "sources": [
+      "financials/p_and_l.csv"
+    ]
+  },
+  {
+    "claim_id": "C-002",
+    "claim": "The December board packet repeats $2.9M monthly cash burn and 11 months of runway.",
+    "sources": [
+      "board_deck.md"
+    ]
+  },
+  {
+    "claim_id": "C-003",
+    "claim": "Finance-controlled FY2025 ending ARR is $36.9M.",
+    "sources": [
+      "financials/arr_bridge.csv"
+    ]
+  },
+  {
+    "claim_id": "C-004",
+    "claim": "The board deck reports $43.0M FY2025 ending ARR and 71% ARR growth.",
+    "sources": [
+      "board_deck.md"
+    ]
+  },
+  {
+    "claim_id": "C-005",
+    "claim": "Finance states board ARR includes $2.8M of launch-stage commitments not live by 2025-12-31 and $1.1M of usage true-ups that finance does not classify as recurring ARR.",
+    "sources": [
+      "financials/revenue_recognition_notes.md"
+    ]
+  },
+  {
+    "claim_id": "C-006",
+    "claim": "The dataroom does not provide a separate cash balance, debt schedule, facility availability, covenant package, or financing plan.",
+    "sources": [
+      "financials/p_and_l.csv",
+      "manifest.json"
+    ]
+  }
+]

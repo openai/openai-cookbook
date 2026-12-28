@@ -92,6 +92,11 @@ def evaluate(out, cases, runs):
         if sorted(t.variant for t in pair) != sorted(PROMPTS):
             raise ValueError("Expected one answer from each prompt.")
         tests.extend(test_case(case, t) for t in pair)
+    return run_checks(out, tests)
+
+
+def run_checks(out: Path, tests: list[dict]) -> dict[str, bool]:
+    """Run fixed-token assertions and verify the report against this exact suite."""
     suite = [
         {"eval_id": t["metadata"]["eval_id"], "source_trace_id": t["vars"]["trace_id"]}
         for t in tests
@@ -189,6 +194,14 @@ class SetupError(Exception):
     """Fixed, user-facing messages for installation and fixture problems."""
 
 
+def check_cli(out):
+    lock = json.loads((HERE / "package-lock.json").read_text(encoding="utf-8"))
+    version = lock["packages"]["node_modules/promptfoo"]["version"]
+    probe = promptfoo(["--version"], out)
+    if probe.returncode or probe.stdout.strip() != version:
+        raise SetupError("Install the locked Promptfoo version before starting.")
+
+
 def run(out, live):
     try:
         cases, docs = fixtures()
@@ -197,11 +210,7 @@ def run(out, live):
             "Check all five questions, source IDs and feedback in cases.json and documents.json."
         ) from exc
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    lock = json.loads((HERE / "package-lock.json").read_text(encoding="utf-8"))
-    version = lock["packages"]["node_modules/promptfoo"]["version"]
-    probe = promptfoo(["--version"], out)
-    if probe.returncode or probe.stdout.strip() != version:
-        raise SetupError("Install the locked Promptfoo version before starting.")
+    check_cli(out)
     if live:
         runs = asyncio.run(compare(cases, docs))
     else:

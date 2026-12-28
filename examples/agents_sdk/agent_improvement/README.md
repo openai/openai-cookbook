@@ -2,6 +2,8 @@
 
 Inspect a saved Promptfoo report to see why an agent failed a check. Then use a refund example to see which fixes a review rule would miss. You need Python 3.11 or later. Both exercises use the standard library and run offline without an API key.
 
+To discover what to test, follow the [agent improvement loop](https://developers.openai.com/cookbook/examples/agents_sdk/agent_improvement_loop). To evaluate an edit against fixed tests, see the [prompt comparison](https://developers.openai.com/cookbook/examples/agents_sdk/agent_prompt_comparison).
+
 ## Find the failed check
 
 From an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), run the [replay script](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/replay.py).
@@ -59,7 +61,7 @@ Wesley Pasfield's [proposal in #3470](https://github.com/openai/openai-cookbook/
 
 ## Inspect a new run
 
-Return to `examples/agents_sdk/agent_improvement` in your checkout for the rest of this guide. Open `../agent_improvement_loop.md` for the [full walkthrough](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement_loop.md). Use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Use a new output directory each time.
+Return to `examples/agents_sdk/agent_improvement` in your checkout for the rest of this guide. Open `../agent_prompt_comparison.md` for the [prompt comparison](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_prompt_comparison.md). Use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Use a new output directory each time.
 
 ```bash
 npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
@@ -84,16 +86,31 @@ python3 replay.py outputs/live/report.json
 
 Look for ten results. Match each trace ID with the answer and grader explanation in `outputs/live/traces.json`. Review the proposed priorities in `outputs/live/codex_handoff.md` before asking Codex to change a prompt. A missing handoff means the comparison didn't finish. Check the fixtures and CLI installation before retrying.
 
+## Inspect a trace-driven improvement loop
+
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/) to inspect the [published notebook’s saved results](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb). Run these commands in `examples/agents_sdk/agent_improvement`.
+
+```bash
+python3 loop.py --out outputs/saved
+uv run --project halo --python 3.12 --locked --no-env-file python halo/diagnose.py outputs/saved
+```
+
+Look for five passing grades and an unexplained $2.2 million. The second command installs HALO separately and checks its index without calling a model. The five case records contain the published answer excerpts, feedback, generated expectations, examples and grades. Only the first trace had a displayed model critique and six saved artifacts. Inspect those in [saved](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/agent_improvement/saved). The historical handoff contains the published recommendations and evidence summary. This replay cannot recover the original SDK spans.
+
+For fresh traces and a new diagnosis, follow the [paid run instructions](https://developers.openai.com/cookbook/examples/agents_sdk/agent_improvement_loop#generate-a-new-run). The collector uses the same locked Promptfoo installation as the comparison. HALO uses a separate Python 3.12 environment because it pins older SDK versions. Only the exported JSONL file crosses between the two environments.
+
 ## Run the local tests
 
-The first two commands test replay and the refund audit with the standard library. The last uses uv and Python 3.14 for the comparison tests. All three run without API calls.
+The first two commands test replay and the refund audit with the standard library. The next two exercise the comparison and trace collection with scripted responses. The final command checks the isolated HALO integration. All tests run without paid calls.
 
 ```bash
 python3 ../test_agent_improvement_workspace.py
 python3 -m unittest -v test_audit
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_loop.py -v
+uv run --no-env-file --python 3.14 --locked python -m unittest -v test_improvement
+uv run --project halo --python 3.12 --no-env-file --locked python -m unittest discover -s halo -v
 ```
 
 ## Maintenance
 
-The live comparison is a candidate pending a maintainer and review date. CI runs all three test suites, Ruff, and the local Promptfoo demo. Repeat the live comparison when changing dependencies, models, prompts, or test cases. If maintenance stops, identify a replacement and update links to both the replay and the comparison.
+The improvement loop and live comparison are candidates pending a maintainer and review date. CI exercises the offline paths, Ruff and the local Promptfoo demo. Repeat the live workflows when changing dependencies, models, prompts, or test cases. If maintenance stops, identify a replacement and update links to both the replay and the comparison.

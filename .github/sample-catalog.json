@@ -314,6 +314,29 @@
     "stage": "candidate",
     "review_by": null,
     "guide": "https://developers.openai.com/api/docs/guides/promptfoo-evals",
+    "source": "examples/agents_sdk/agent_improvement/loop.py",
+    "models": [
+      "gpt-6.3-astra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/agent_improvement/pyproject.toml",
+      "examples/agents_sdk/agent_improvement/uv.lock",
+      "examples/agents_sdk/agent_improvement/package.json",
+      "examples/agents_sdk/agent_improvement/package-lock.json",
+      "examples/agents_sdk/agent_improvement/halo/pyproject.toml",
+      "examples/agents_sdk/agent_improvement/halo/uv.lock"
+    ],
+    "tests": [
+      "examples/agents_sdk/agent_improvement/test_improvement.py",
+      "examples/agents_sdk/agent_improvement/halo/test_diagnose.py"
+    ]
+  },
+  {
+    "entry": "examples/agents_sdk/agent_prompt_comparison.md",
+    "owner": null,
+    "stage": "candidate",
+    "review_by": null,
+    "guide": "https://developers.openai.com/api/docs/guides/promptfoo-evals",
     "source": "examples/agents_sdk/agent_improvement/improve.py",
     "models": [
       "gpt-6.3-astra"

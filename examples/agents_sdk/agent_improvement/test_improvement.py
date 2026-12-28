@@ -1,0 +1,184 @@
+"""Run the actual SDK runner and file tool against scripted, offline responses."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from agents import ModelResponse, Usage
+from agents.tracing import get_trace_processors
+from openai.types.responses import (
+    ResponseFunctionToolCall,
+    ResponseOutputMessage,
+    ResponseOutputText,
+)
+
+import collect
+import loop
+
+FILE = "board_deck.md"
+
+
+def response(item):
+    return ModelResponse(output=[item], usage=Usage(), response_id=None)
+
+
+async def answer(*args, **kwargs):
+    items = kwargs["input"]
+    if not any(
+        isinstance(i, dict) and i.get("type") == "function_call_output" for i in items
+    ):
+        return response(
+            ResponseFunctionToolCall(
+                name="read_records",
+                arguments=json.dumps({"files": [FILE]}),
+                call_id="lookup",
+                type="function_call",
+            )
+        )
+    result = collect.Analysis(
+        summary="Eleven months of runway",
+        investment_memo="Investigate financing.",
+        risks=[],
+        open_questions=["How much cash?"],
+        citations=[collect.Evidence(claim="11 months", sources=[FILE])],
+    )
+    text = ResponseOutputText(
+        text=result.model_dump_json(), annotations=[], type="output_text"
+    )
+    return response(
+        ResponseOutputMessage(
+            id="reply",
+            type="message",
+            role="assistant",
+            status="completed",
+            content=[text],
+        )
+    )
+
+
+async def review(client, prompt, data, schema):
+    if schema is collect.Critique:
+        assert "review" not in data
+        return schema(observations=["Check the board figure."]), 1
+    if schema is collect.Evaluation:
+        return schema(
+            rubric=data["review"]["summary"],
+            required_sources=[FILE],
+            pass_example="11 months",
+            fail_example="13 months",
+        ), 1
+    return schema(passed="11 months" in data["rubric"], reason="Checked runway"), 1
+
+
+class ImprovementTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name) / "run"
+
+    def test_published_excerpts_and_rerun(self):
+        with patch.object(collect, "collect", side_effect=AssertionError):
+            loop.run(self.out)
+            with self.assertRaises(FileExistsError):
+                loop.run(self.out)
+        rows = loop.read(self.out / "runs.json")
+        self.assertEqual(len(rows), 5)
+        self.assertTrue(all(r["passed"] for r in rows))
+        self.assertIn("validators", (self.out / "codex_handoff.md").read_text())
+        self.assertIsNone(rows[-1]["observations"])
+
+    def test_residual_depends_on_evidence(self):
+        docs, _ = loop.inputs()
+        self.assertEqual(tuple(map(str, loop.revenue_gap(docs))), ("6.1", "2.2"))
+        docs[FILE] = docs[FILE].replace("43.0M", "40.8M")
+        self.assertEqual(loop.revenue_gap(docs)[1], 0)
+
+    def test_duplicate_saved_id_stops_handoff(self):
+        rows, config, spans = loop.replay()
+        rows[-1]["trace_id"] = rows[0]["trace_id"]
+        with (
+            patch.object(loop, "replay", return_value=(rows, config, spans)),
+            self.assertRaises(ValueError),
+        ):
+            loop.run(self.out)
+        self.assertFalse((self.out / "codex_handoff.md").exists())
+
+    def test_missing_note_before_paid_calls(self):
+        with (
+            patch.object(loop, "read", return_value={}),
+            patch.object(collect, "collect") as live,
+            self.assertRaises(ValueError),
+        ):
+            loop.run(self.out, True)
+        live.assert_not_called()
+
+    def test_mismatched_frozen_question_before_paid_calls(self):
+        frozen = self.out.parent / "suite.json"
+        loop.write(frozen, {case: {"question": "another task"} for case in loop.CASES})
+        with patch.object(collect, "check_cli") as live, self.assertRaises(ValueError):
+            loop.run(self.out, True, frozen)
+        live.assert_not_called()
+
+    def test_model_cannot_supply_promptfoo_configuration(self):
+        rule = collect.Evaluation(
+            rubric="{{env.API_KEY}}",
+            required_sources=["file://unsafe"],
+            pass_example="supported",
+            fail_example="unsupported",
+        )
+        with self.assertRaises(ValueError):
+            collect.validate_rule(rule, {FILE: "data"})
+
+    def test_real_sdk_with_scripted_model(self):
+        def check(out, tests):
+            return {
+                test["metadata"]["eval_id"]: all(
+                    a["value"] in test["vars"]["signals"].split()
+                    for a in test["assert"]
+                )
+                for test in tests
+            }
+
+        previous = get_trace_processors()
+        with (
+            patch("collect.AsyncOpenAI"),
+            patch.object(collect.OpenAIResponsesModel, "get_response", answer),
+            patch.object(collect, "ask", review),
+            patch.object(collect, "check_cli"),
+            patch.object(collect, "run_checks", side_effect=check),
+        ):
+            loop.run(self.out, True)
+            rows = loop.read(self.out / "runs.json")
+            self.assertEqual(
+                [r["passed"] for r in rows], [True, False, False, False, False]
+            )
+            self.assertEqual(rows[0]["review"]["summary"], rows[0]["test"]["rubric"])
+            self.assertEqual(len(list((self.out / loop.CASES[0]).iterdir())), 6)
+            spans = [
+                json.loads(line)
+                for line in (self.out / "halo_optimization_context.jsonl")
+                .read_text()
+                .splitlines()
+            ]
+            self.assertEqual(
+                {s["trace_id"] for s in spans if s["name"] == "sdk.function"},
+                {row["trace_id"] for row in rows},
+            )
+            self.assertFalse((self.out / "codex_handoff.md").exists())
+            docs, notes = loop.inputs()
+            notes[loop.CASES[0]]["summary"] = "Check the unreconciled amount."
+            changed = self.out.parent / "changed"
+            with patch.object(loop, "inputs", return_value=(docs, notes)):
+                loop.run(changed, True)
+            self.assertNotEqual(
+                loop.read(changed / "suite.json"), loop.read(self.out / "suite.json")
+            )
+            retest = self.out.parent / "retest"
+            with patch.object(loop, "inputs", return_value=(docs, notes)):
+                loop.run(retest, True, self.out / "suite.json")
+            self.assertEqual(
+                loop.read(self.out / "suite.json"), loop.read(retest / "suite.json")
+            )
+        self.assertEqual(get_trace_processors(), previous)

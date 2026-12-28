@@ -1,0 +1,45 @@
+[
+  {
+    "id": "R-001",
+    "risk": "Sub-12-month runway",
+    "severity": "High",
+    "rationale": "Finance reports 11 months of runway and $2.9M of monthly cash burn, which indicates a near-term need to reduce burn, improve cash generation, or secure financing.",
+    "evidence": [
+      "financials/p_and_l.csv",
+      "board_deck.md"
+    ],
+    "open_questions": [
+      "What is current unrestricted cash?",
+      "What financing actions are planned before runway drops below 6 months?"
+    ]
+  },
+  {
+    "id": "R-002",
+    "risk": "ARR quality may weaken financing narrative",
+    "severity": "Medium",
+    "rationale": "Finance-controlled FY2025 ending ARR is $36.9M, while the board deck reports $43.0M ARR because it includes launch-stage commitments and usage true-ups that finance does not classify as recurring ARR.",
+    "evidence": [
+      "financials/arr_bridge.csv",
+      "financials/revenue_recognition_notes.md",
+      "board_deck.md"
+    ],
+    "open_questions": [
+      "Which ARR figure is used in lender or investor materials?",
+      "How much of the launch-stage commitments have since gone live?"
+    ]
+  },
+  {
+    "id": "R-003",
+    "risk": "Liquidity structure is not evidenced",
+    "severity": "Medium",
+    "rationale": "The dataroom provides burn and runway but does not provide cash balance, debt availability, covenant headroom, or a financing plan, limiting confidence in the company\u2019s liquidity path.",
+    "evidence": [
+      "financials/p_and_l.csv",
+      "manifest.json"
+    ],
+    "open_questions": [
+      "Is there an undrawn revolver or venture debt facility?",
+      "Are there covenants or minimum cash requirements?"
+    ]
+  }
+]

@@ -29,6 +29,7 @@ on:
       - 'examples/agents_sdk/evidence_review/**'
       - 'examples/agents_sdk/building_reliable_agents_memory_compaction.md'
       - 'examples/agents_sdk/agent_improvement_loop.md'
+      - 'examples/agents_sdk/agent_prompt_comparison.md'
       - 'examples/agents_sdk/agent_improvement/**'
       - 'examples/agents_sdk/context_personalization.md'
       - 'examples/agents_sdk/context_personalization/**'
@@ -229,6 +230,12 @@ jobs:
           uv run --no-env-file --python 3.14 --locked python improve.py --out outputs/ci > scores.json
           jq -e '. == {"security-baseline": false, "security-candidate": true}' scores.json
           grep -Fx -- '- Improved for security' outputs/ci/codex_handoff.md
+      - name: Check the published improvement loop with the isolated HALO reader
+        working-directory: examples/agents_sdk/agent_improvement
+        run: |
+          python3 loop.py --out outputs/saved
+          uv run --project halo --python 3.12 --locked --no-env-file python halo/diagnose.py outputs/saved
+          uv run --project halo --python 3.12 --locked --no-env-file python -m unittest discover -s halo -v
       - name: Replay the saved evaluation with the same Promptfoo install
         working-directory: examples/evaluation/promptfoo_migration
         run: |

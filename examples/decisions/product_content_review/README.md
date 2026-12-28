@@ -65,7 +65,9 @@ The script recommends inspection if either answer indicates a mismatch. Otherwis
 
 ## Compare live answers with the examples
 
-Set `OPENAI_API_KEY` in your environment for a project with access to the Decisions API. The live command sends nine paid requests to `gpt-6-luna` using the bundled fictional records and [verified images](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/images/provenance.json). It creates no remote files to remove. The script checks the [records](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/cases.json), manifest and image hashes before sending any requests. If a file has changed, restore the bundled copy. Earlier calls may incur charges even if a later call fails. Each run starts at case 01.
+Set `OPENAI_API_KEY` in your environment for a project with access to the Decisions API. A complete live run sends nine paid requests to `gpt-6-luna` using the bundled fictional records and images. It creates no remote files to remove.
+
+The script checks the hashes of the [records](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/cases.json) and the [image manifest](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/images/provenance.json) before the first request. It then verifies each case’s PNGs before sending that case. If a file has changed, restore the bundled copy. Earlier requests may still incur charges, and each run starts at case 01.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python review.py --live

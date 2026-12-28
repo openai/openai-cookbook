@@ -1,6 +1,7 @@
 """Run the actual SDK runner and file tool against scripted, offline responses."""
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,6 +27,9 @@ def response(item):
 
 async def answer(*args, **kwargs):
     items = kwargs["input"]
+    schema = kwargs["output_schema"].output_type
+    if schema is not collect.Analysis:
+        return message(review(json.loads(items[0]["content"]), schema))
     if not any(
         isinstance(i, dict) and i.get("type") == "function_call_output" for i in items
     ):
@@ -44,6 +48,10 @@ async def answer(*args, **kwargs):
         open_questions=["How much cash?"],
         citations=[collect.Evidence(claim="11 months", sources=[FILE])],
     )
+    return message(result)
+
+
+def message(result):
     text = ResponseOutputText(
         text=result.model_dump_json(), annotations=[], type="output_text"
     )
@@ -58,18 +66,18 @@ async def answer(*args, **kwargs):
     )
 
 
-async def review(client, prompt, data, schema):
+def review(data, schema):
     if schema is collect.Critique:
         assert "review" not in data
-        return schema(observations=["Check the board figure."]), 1
+        return schema(observations=["Check the board figure."])
     if schema is collect.Evaluation:
         return schema(
             rubric=data["review"]["summary"],
             required_sources=[FILE],
             pass_example="11 months",
             fail_example="13 months",
-        ), 1
-    return schema(passed="11 months" in data["rubric"], reason="Checked runway"), 1
+        )
+    return schema(passed="11 months" in data["rubric"], reason="Checked runway")
 
 
 class ImprovementTests(unittest.TestCase):
@@ -114,6 +122,31 @@ class ImprovementTests(unittest.TestCase):
             loop.run(self.out, True)
         live.assert_not_called()
 
+    def test_model_defaults_and_inheritance(self):
+        with patch.dict(os.environ, clear=True):
+            self.assertEqual(set(collect.role_models().values()), {"gpt-6.3-astra"})
+            os.environ["OPENAI_ANALYSIS_MODEL"] = "reviewer"
+            self.assertEqual(
+                collect.role_models(),
+                {
+                    "agent": "gpt-6.3-astra",
+                    "analysis": "reviewer",
+                    "eval_generation": "reviewer",
+                    "judge": "reviewer",
+                    "halo": "reviewer",
+                },
+            )
+
+    def test_empty_model_stops_before_paid_calls(self):
+        with (
+            patch.dict(os.environ, OPENAI_JUDGE_MODEL="  "),
+            patch("collect.AsyncOpenAI") as client,
+            patch.object(collect, "check_cli"),
+            self.assertRaisesRegex(ValueError, "OPENAI_JUDGE_MODEL"),
+        ):
+            loop.run(self.out, True)
+        client.assert_not_called()
+
     def test_mismatched_frozen_question_before_paid_calls(self):
         frozen = self.out.parent / "suite.json"
         loop.write(frozen, {case: {"question": "another task"} for case in loop.CASES})
@@ -141,15 +174,33 @@ class ImprovementTests(unittest.TestCase):
                 for test in tests
             }
 
+        calls = []
+
+        async def record_model(model, *args, **kwargs):
+            calls.append(model.model)
+            return await answer(*args, **kwargs)
+
         previous = get_trace_processors()
         with (
+            patch.dict(
+                os.environ,
+                OPENAI_AGENT_MODEL="analyst",
+                OPENAI_ANALYSIS_MODEL="reviewer",
+                OPENAI_EVAL_GENERATION_MODEL="writer",
+                OPENAI_JUDGE_MODEL="grader",
+                OPENAI_HALO_MODEL="optimizer",
+            ),
             patch("collect.AsyncOpenAI"),
-            patch.object(collect.OpenAIResponsesModel, "get_response", answer),
-            patch.object(collect, "ask", review),
+            patch.object(collect.OpenAIResponsesModel, "get_response", record_model),
             patch.object(collect, "check_cli"),
             patch.object(collect, "run_checks", side_effect=check),
         ):
             loop.run(self.out, True)
+            self.assertEqual(
+                calls,
+                ["analyst", "analyst", "reviewer", "writer", "grader"]
+                * len(loop.CASES),
+            )
             rows = loop.read(self.out / "runs.json")
             self.assertEqual(
                 [r["passed"] for r in rows], [True, False, False, False, False]
@@ -169,6 +220,10 @@ class ImprovementTests(unittest.TestCase):
             self.assertFalse((self.out / "codex_handoff.md").exists())
             docs, notes = loop.inputs()
             (config,) = [s for s in spans if s["name"] == "harness.config"]
+            self.assertEqual(
+                json.loads(config["attributes"]["output.value"])["models"],
+                collect.role_models(),
+            )
             self.assertEqual(
                 json.loads(config["attributes"]["output.value"])["manifest"], list(docs)
             )
@@ -195,8 +250,14 @@ class ImprovementTests(unittest.TestCase):
                 loop.read(changed / "suite.json"), loop.read(self.out / "suite.json")
             )
             retest = self.out.parent / "retest"
+            calls.clear()
+            os.environ["OPENAI_AGENT_MODEL"] = "alternate"
             with patch.object(loop, "inputs", return_value=(docs, notes)):
                 loop.run(retest, True, self.out / "suite.json")
+            self.assertEqual(
+                calls,
+                ["alternate", "alternate", "reviewer", "grader"] * len(loop.CASES),
+            )
             self.assertEqual(
                 loop.read(self.out / "suite.json"), loop.read(retest / "suite.json")
             )

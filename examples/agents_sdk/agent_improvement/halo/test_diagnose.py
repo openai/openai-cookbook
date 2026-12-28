@@ -66,6 +66,24 @@ class DiagnosisTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 diagnose.verify(self.path)
 
+    def test_diagnosis_uses_exported_halo_model_or_legacy_model(self):
+        for config, expected in [
+            ({"models": {"agent": "analyst", "halo": "optimizer"}}, "optimizer"),
+            ({"model": "original"}, "original"),
+        ]:
+            out = self.out / expected
+            out.mkdir()
+            with (
+                patch.object(
+                    diagnose, "verify", return_value={"mode": "live", **config}
+                ),
+                patch.object(
+                    diagnose, "diagnose", return_value="Check sources."
+                ) as paid,
+            ):
+                diagnose.run(out, True)
+            paid.assert_called_once_with(out / self.path.name, expected)
+
     def test_only_final_report_reaches_handoff(self):
         events = [
             SimpleNamespace(final=False, item=None),

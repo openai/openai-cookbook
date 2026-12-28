@@ -144,7 +144,7 @@ The system prompt states the evidence rules, and the `read_records` tool defines
 
 ### Inspect the agent config
 
-Inspect `Agent(...)` in `analyze()`. In a live export, `harness.config` records the model, instructions, tool name, and whether the tests were generated or reused.
+Inspect `Agent(...)` in `analyze()`. In a live export, `harness.config` records the model for each role, instructions, tool name, and whether the tests were generated or reused.
 
 ### Add validation tools
 
@@ -365,7 +365,19 @@ Expect five reviewed runs and two context records. The collector and HALO use di
 
 ### Collect traces and draft tests
 
-Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-6.3-astra`. Each `--live` command incurs charges. The collector runs five analyst tasks with up to six turns each, plus a critique, test draft and judgment per question. It sends synthetic records, answers and reviewer feedback to OpenAI. Use only the supplied synthetic data. Keep the reports private and remove local outputs after review.
+Set `OPENAI_API_KEY` in your environment for a project with access to the models you choose. Each `--live` command incurs charges. The collector runs five analyst tasks with up to six turns each, plus a critique, test draft and judgment per question. It sends synthetic records, answers and reviewer feedback to OpenAI. Use only the supplied synthetic data. Keep the reports private and remove local outputs after review.
+
+By default, all five roles use `gpt-6.3-astra`. To choose a model for each stage of the loop, set any of these environment variables before collecting traces. HALO reads its model from the exported configuration.
+
+| Role | Environment variable | Default |
+| --- | --- | --- |
+| Analyst | `OPENAI_AGENT_MODEL` | `gpt-6.3-astra` |
+| Model feedback | `OPENAI_ANALYSIS_MODEL` | `gpt-6.3-astra` |
+| Eval generation | `OPENAI_EVAL_GENERATION_MODEL` | Same as model feedback |
+| Judge | `OPENAI_JUDGE_MODEL` | Same as model feedback |
+| HALO diagnosis | `OPENAI_HALO_MODEL` | Same as model feedback |
+
+Choose an analyst model that supports function calling and structured outputs. The feedback, eval generation and judge models need structured outputs and support for low reasoning effort.
 
 ```bash
 npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
@@ -373,7 +385,7 @@ uv run --no-env-file --python 3.14 --locked python loop.py --live --out outputs/
 python3 replay.py outputs/collection/report.json
 ```
 
-Compare `outputs/collection/runs.json` with the six outputs in each case folder. Read the judge’s reasons. The same model plays several roles and can repeat its own mistakes. Check the generated examples against each rubric and the original records.
+Compare `outputs/collection/runs.json` with the six outputs in each case folder. Read the judge’s reasons. When the same model plays several roles, it can repeat its own mistakes. Check the generated examples against each rubric and the original records.
 
 ### Request a diagnosis
 
@@ -384,6 +396,8 @@ uv run --project halo --python 3.12 --locked --no-env-file python halo/diagnose.
 ```
 
 Review `outputs/collection/codex_handoff.md` against the cited evidence. Ask Codex for one change as in step 8. After you approve an edit, rerun the agent against the same questions and reviewed tests. This paid run skips test generation.
+
+You can also test a lower-cost analyst as your only change. For example, if your project has access to `gpt-5.4-mini`, prefix the `uv run` command below with `OPENAI_AGENT_MODEL=gpt-5.4-mini`. Leave the other model settings unchanged to keep the same judge. The `--suite` flag reuses the reviewed criteria. Use a fresh output directory for each run.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python loop.py --live --suite outputs/collection/suite.json --out outputs/revision
@@ -400,7 +414,7 @@ This area is still evolving, and some of the individual components will likely c
 
 ## Next steps
 
-- To change the model for the analyst, model feedback, eval generation, judge, and HALO, edit `MODEL` in `analyst.py` before collecting a new run. The example uses one model across these stages.
+- [Choose the model for each stage of the loop](#collect-traces-and-draft-tests) and compare the results on the same eval suite.
 - Create your own traces to test the agent.
 - Decide how much of the final path should remain reviewed versus automated. A developer-reviewed pull request is a good starting point.
 - Pass the generated `codex_handoff.md` file from the live run to Codex, inspect the harness changes it proposes, and rerun the same eval suite against the updated harness.

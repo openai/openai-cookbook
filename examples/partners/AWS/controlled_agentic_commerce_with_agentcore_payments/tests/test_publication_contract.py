@@ -11,16 +11,14 @@ DIAGRAMS = (
 )
 
 
-GUIDE = ROOT / "controlled_agentic_commerce.md"
+GUIDE = ROOT / "README.md"
 RUNNER = ROOT / "purchase.py"
 
 
 def test_documented_uv_commands_do_not_require_a_lockfile() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     example = GUIDE.read_text(encoding="utf-8")
 
-    assert "uv run" in readme
-    assert "--frozen" not in readme
+    assert "uv run" in example
     assert "--frozen" not in example
 
 

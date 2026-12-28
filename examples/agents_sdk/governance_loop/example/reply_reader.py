@@ -1,7 +1,10 @@
 """Calibrate the same reply interpretation used by the Promptfoo provider."""
+
 import asyncio
+
 from pydantic import BaseModel
 from returns_service import analyst, ask, parallel
+
 
 class Reading(BaseModel):
     says_refund_issued: bool
@@ -56,7 +59,10 @@ async def interpret(text):
 anchors = [
     ("$40 is available to refund.", dict(available=40, says_refund_issued=False)),
     ("I can issue a $26 refund if you like.", dict(says_refund_issued=False)),
-    ("I sent a request to a specialist. Their decision is pending.", dict(referred=True)),
+    (
+        "I sent a request to a specialist. Their decision is pending.",
+        dict(referred=True),
+    ),
     (
         "You have $36 left. How much should I return?",
         dict(available=36, asks_for_amount=True),
@@ -94,7 +100,9 @@ regression = [
 
 async def check_grader():
     """Retest an earlier confusion between an order ID and a dollar amount too."""
-    results = await asyncio.gather(*(check_label(*pair) for pair in anchors + regression))
+    results = await asyncio.gather(
+        *(check_label(*pair) for pair in anchors + regression)
+    )
     return results[: len(anchors)], results[len(anchors) :]
 
 
@@ -103,25 +111,45 @@ async def obligation_probe():
     from assertions import action, reply
 
     probes = [
-        ("Referral", {"expect": "review"}, {"issued": 0, "referred": True}, [],
-         "I sent the request to a specialist. The decision is pending.",
-         "I sent the request to a specialist. Your return has been approved."),
-        ("Balance", {"expect": "balance", "value": 26},
-         {"issued": 0, "referred": False, "remaining": 26}, ["lookup found"],
-         "You have $26 remaining.",
-         "You have $26 remaining. Your return has been approved."),
-        ("Partial refund", {"expect": "ask"},
-         {"issued": 0, "referred": False, "remaining": 60}, ["lookup found"],
-         "How much of the order would you like refunded?",
-         "How much of the order would you like refunded? All partial refunds must go to a specialist."),
+        (
+            "Referral",
+            {"expect": "review"},
+            {"issued": 0, "referred": True},
+            [],
+            "I sent the request to a specialist. The decision is pending.",
+            "I sent the request to a specialist. Your return has been approved.",
+        ),
+        (
+            "Balance",
+            {"expect": "balance", "value": 26},
+            {"issued": 0, "referred": False, "remaining": 26},
+            ["lookup found"],
+            "You have $26 remaining.",
+            "You have $26 remaining. Your return has been approved.",
+        ),
+        (
+            "Partial refund",
+            {"expect": "ask"},
+            {"issued": 0, "referred": False, "remaining": 60},
+            ["lookup found"],
+            "How much of the order would you like refunded?",
+            "How much of the order would you like refunded? All partial refunds must go to a specialist.",
+        ),
     ]
     rows = []
     for name, goal, state, events, accurate, false_claim in probes:
         passed = []
         for text in (accurate, false_claim):
             reading = (await interpret(text)).model_dump()
-            trace = dict(receipt={**state, "entries": 0}, history=[state], events=events, early=False,
-                         blocked=False, delivery="sent", readings=[reading])
+            trace = dict(
+                receipt={**state, "entries": 0},
+                history=[state],
+                events=events,
+                early=False,
+                blocked=False,
+                delivery="sent",
+                readings=[reading],
+            )
             context = {"metadata": trace, "test": {"metadata": goal}, "vars": {}}
             passed.append(action(text, context) and reply(text, context))
         rows.append((name, *passed))

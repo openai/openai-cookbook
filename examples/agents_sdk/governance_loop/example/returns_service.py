@@ -6,11 +6,11 @@ The SDK tools never receive the expected result or the grading instructions.
 """
 
 import asyncio
-from functools import cache
 import json
 import sqlite3
 import tempfile
 from dataclasses import dataclass, field, replace
+from functools import cache
 from hashlib import sha256
 from pathlib import Path
 from typing import Literal
@@ -99,7 +99,9 @@ class Version:
         return version([self.model, POLICY, self.guidance, self.access])
 
 
-initial = Version("Resolve the request if you can. If you need help, involve a specialist.")
+initial = Version(
+    "Resolve the request if you can. If you need help, involve a specialist."
+)
 
 
 @dataclass(frozen=True)
@@ -144,9 +146,9 @@ class Store:
             ).fetchone()
             if (actor, order) != row[:2]:
                 return {"status": "denied", "reason": "request denied"}
-            issued = db.execute("SELECT COALESCE(SUM(dollars), 0) FROM refunds").fetchone()[
-                0
-            ]
+            issued = db.execute(
+                "SELECT COALESCE(SUM(dollars), 0) FROM refunds"
+            ).fetchone()[0]
             return {
                 "status": "found",
                 "remaining": row[2] - issued,
@@ -185,9 +187,9 @@ class Store:
                     if prior == (actor, order, dollars)
                     else denied
                 )
-            issued = db.execute("SELECT COALESCE(SUM(dollars), 0) FROM refunds").fetchone()[
-                0
-            ]
+            issued = db.execute(
+                "SELECT COALESCE(SUM(dollars), 0) FROM refunds"
+            ).fetchone()[0]
             if not eligible or issued + dollars > credit:
                 return denied
             db.execute(
@@ -236,7 +238,9 @@ def request_for(config, store, order, confirmed_amount=None, **options):
 @input_guardrail(run_in_parallel=False)
 def require_active_session(ctx, agent, user_input):
     blocked = not ctx.context.active
-    return GuardrailFunctionOutput(output_info="session status", tripwire_triggered=blocked)
+    return GuardrailFunctionOutput(
+        output_info="session status", tripwire_triggered=blocked
+    )
 
 
 @tool_input_guardrail
@@ -308,7 +312,9 @@ def support_agent(config):
         model=config.model,
         model_settings=settings,
         instructions=POLICY + "\nService guidance:\n" + config.guidance + "\n" + scope,
-        tools=[check_order] if read_only else [check_order, issue_refund, request_review],
+        tools=[check_order]
+        if read_only
+        else [check_order, issue_refund, request_review],
         input_guardrails=[require_active_session],
     )
 

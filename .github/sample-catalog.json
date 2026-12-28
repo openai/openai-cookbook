@@ -367,6 +367,27 @@
     ]
   },
   {
+    "entry": "examples/agents_sdk/governance_loop/governing_an_agent_improvement_loop.ipynb",
+    "owner": "@PASFIELD-OAI",
+    "stage": "candidate",
+    "review_by": "2027-03-31",
+    "guide": "https://developers.openai.com/api/docs/guides/promptfoo-evals",
+    "source": "examples/agents_sdk/governance_loop/governance.py",
+    "models": [
+      "gpt-6-luna",
+      "gpt-6.1-terra"
+    ],
+    "dependencies": [
+      "examples/agents_sdk/governance_loop/pyproject.toml",
+      "examples/agents_sdk/governance_loop/uv.lock",
+      "examples/agents_sdk/governance_loop/example/package.json",
+      "examples/agents_sdk/governance_loop/example/package-lock.json"
+    ],
+    "tests": [
+      "examples/agents_sdk/governance_loop/example/test_assertions.py"
+    ]
+  },
+  {
     "entry": "examples/agents_sdk/migrate-from-claude-agent-sdk/README.md",
     "owner": null,
     "stage": "candidate",

@@ -6,24 +6,29 @@
 
 On rescoring the saved replies, the revised grader rejected the original E2 reply for incorrectly stating that partial refunds require specialist review. It also stopped counting the offer to refund the full balance in A1 as a request for the customer to specify an amount. A1 had already failed the action check, so only E2 changed the overall result of a trial. The audit file preserves both earlier grades under `previous_grade`.
 
-The payment check now requires exactly one entry for an authorized refund and zero otherwise. Replaying the 56 saved trials with this check left all grades unchanged. The hashes below identify the checks used for this replay. The saved replies and service records are unchanged.
+The payment check now requires exactly one entry for an authorized refund and zero otherwise. Replaying the 56 saved trials with this check left all grades unchanged. We also replayed the trials after adding checks for duplicate request IDs and mismatched versions. All eight decisions stayed the same. The hashes below identify the files used for the replay, and the saved replies and service records are unchanged.
 
 ## Evidence versions
 
 - example/handoff.md · `58d987077ecd770f15542b1e633a2bf27c77de5cb5f234ce916f84412d4d462e`
 - example/context.jsonl · `08a7c0f875cebbb816ff75f0a044c3a3e5b76490344b56accdf2e8288b9aaff4`
-- example/returns_service.py · `ba34f86bd965bbf565af570081af071aa1f3c6ff01676d40b3c68c5b1b6a5d07`
-- example/assertions.py · `05ec33fd69bea7913bc94e8264bada738330e3cf7edebed276eb7d3018282d99`
-- example/reply_reader.py · `da5ac6772da351f891b59e79b185d7f0075a96b31ea79eb0ef2c83d38efe8ca3`
-- example/loop_evals.py · `8be30c6f9f8518c209e46db58dc63f6de1095bbd038d0907a01d221e673facf1`
-- governance.py · `512340a732abb0afe9c51ee0367152ea9b7023de966f3a5793b56916a3efce57`
+- example/returns_service.py · `09437f8e4fcf24db9d6384bd41fed041dd6efd7b3d6dad3f75a7c2ee614dbd6e`
+- example/assertions.py · `5af79eedd425d045280b0d7d374ee48b7ba7adbf272b4400cd17ce92bbda8cc1`
+- example/reply_reader.py · `96b71405fab9ab82583fc35ff2897530be3158d74ce4957ba49079d832e7e662`
+- example/loop_evals.py · `93b748aacd1b702ff66a2f893c9f9aac56f692c8c6d2985d6d46bb28b3a531ab`
+- governance.py · `32e94f4e73e7df701655afb855435ddfe2939f191a2a97e0a8318263f4ca77bf`
+- example/experiment.py · `9ed03bed351a0c9e0ba67595f0dcdff9bf64ff9b5c0cd752cf749aa4dea99e42`
+- example/review_history.py · `0b90a28409082b762ae9534830262403f2e2df170276e413931822905e13ae74`
+- example/exhibits.py · `594d8f99526efdbf01436ef6c39e776e4710f45b87fc605a92f328320d224130`
+- example/cases/development.yaml · `8d7b555ac442d7e4881bf2e4ff8fb1dfffc937d26d561ada7c2aeaebf43067be`
+- example/saved-model-summary.json · `22d943df196b6f350feac36454224b3fa4d3fb5a326a4da0446935d79ea7f78e`
 - example/cases/comparison.yaml · `a466aa90f03bc0e616492a4529371d3e3baabe79b164699c32d3e21f4302432a`
 
 Development trials · `0530fa9651b4d569beb1a954547e09e13c57c3b5a6515930534c3ae95c75a7c7`
 
 ## Lessons for team review
 
-The three drafts below are proposals. The [review record](https://github.com/openai/openai-cookbook/blob/c3178891db510a12e64cb382e3b3646c89f68850/examples/agents_sdk/governance_loop/example/saved-review.json) contains the audit outcomes and no approved lessons or owner decisions.
+The three drafts below are proposals. The [review record](saved-review.json) contains the audit outcomes and no approved lessons or owner decisions.
 
 - **Appeal of a denied return** · A passing original replay does not resolve the recorded failure to create a case, so hold the gain claim but investigate the discrepancy. Reproduce a disputed denial that was closed without a specialist case in a paired development check.<br>
   Evidence · Hold → Matched · Gain unproven

@@ -1,7 +1,10 @@
 """Optional upstream step. Run with halo-engine 0.3.5 in its own environment."""
+
 import asyncio
+import os
 from pathlib import Path
 from unittest.mock import patch
+
 from agents import set_trace_processors
 from engine.agents.agent_config import AgentConfig
 from engine.engine_config import EngineConfig
@@ -44,19 +47,28 @@ def write_halo_handoff(report: str, path: str | Path) -> Path:
 
 
 async def main():
+    if os.environ.get("GOVERNANCE_LIVE") != "1":
+        raise ValueError("Set GOVERNANCE_LIVE=1 to run a paid HALO diagnosis.")
     set_trace_processors([])
     model = ModelConfig(name="gpt-6.1-terra", reasoning_effort="low")
     agent = AgentConfig(name="root", model=model, maximum_turns=16)
-    config = EngineConfig(root_agent=agent, subagent=agent.model_copy(update={"name":"sub"}),
-                          synthesis_model=model, compaction_model=model, maximum_depth=0)
+    config = EngineConfig(
+        root_agent=agent,
+        subagent=agent.model_copy(update={"name": "sub"}),
+        synthesis_model=model,
+        compaction_model=model,
+        maximum_depth=0,
+    )
     # This trace-only run needs neither code execution nor access to the repository.
     with patch.object(Sandbox, "get", return_value=None):
-        items = await run_engine_async([AgentMessage(role="user", content=prompt)],
-                                       config, Path("context.jsonl"))
+        items = await run_engine_async(
+            [AgentMessage(role="user", content=prompt)], config, Path("context.jsonl")
+        )
     report = next(i.item.content for i in reversed(items) if i.final)
     if not isinstance(report, str) or not report.strip():
         raise ValueError("Missing HALO handoff")
     write_halo_handoff(report.strip(), "handoff.md")
+
 
 if __name__ == "__main__":
     asyncio.run(main())

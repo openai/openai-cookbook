@@ -80,7 +80,11 @@ payload = request(data, case, hashes)
 response = client.decisions.create(**payload)
 ```
 
-Look for `"source": "model"` in the JSON output. Compare the recommended actions with the table. Compare the named choices with the offline output. Only live results include model confidence values. For any disagreement, compare the [submitted images](https://github.com/openai/openai-cookbook/tree/main/examples/decisions/product_content_review/images) with the reference. For example, the model can flag a blurred disclosure as missing. Inspect the text region before asking for a correction. A confidence value alone can't tell you whether the text is legible. The [tests](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/test_product_content_review.py) show how malformed results affect routing.
+Look for `"source": "model"` in the JSON output. Compare the actions with the table and the named choices with the offline output. Only live results include model confidence values. For any disagreement, compare the [submitted images](https://github.com/openai/openai-cookbook/tree/main/examples/decisions/product_content_review/images) with the reference.
+
+Case 08 shows why the distinction matters. In the [recorded November 2026 response](https://github.com/openai/openai-cookbook/blob/a4c3c4697537f1640e84d48a6394825df6cb6577/examples/decisions/product_content_review/images/screenshots/case_08.png), the model marked both the backpack and the disclosure as `mismatch`. The question wording has since changed. The current fixture expects `match` for the product and `insufficient_evidence` for the disclosure. Compare the blurred strip in case 08 with the blank area in case 07. Which image lets you conclude that the disclosure is missing?
+
+A confidence value alone can't tell you whether the text is legible. The [tests](https://github.com/openai/openai-cookbook/blob/main/examples/decisions/product_content_review/test_product_content_review.py) show how malformed results affect routing.
 
 ## Test and lint
 

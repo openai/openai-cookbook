@@ -77,6 +77,31 @@ The SDK runs with retries disabled and `store=False`. Each run starts with a fre
 
 The [regression tests](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/test_temporal_agents.py) build a second graph that never received the Q3 disclosure. Its answer for October 23 must match the complete graph’s answer, including the dates and source IDs returned by the tool. The tests also reverse ingestion order and reject a future citation, a wrong amount and an extra tool argument.
 
+Test the first step of the lookup, too. The July 25 call describes a launch that happened “last month.” From the example directory, ask which company launched EPYC using only the reports available on each day.
+
+```bash
+uv run --no-env-file --python 3.14 --locked python - <<'PY'
+import sqlite3
+from contextlib import closing
+from datetime import date
+
+from graph import issuer_for, load_examples, populate
+from temporal_agents import HERE
+
+with closing(sqlite3.connect(":memory:")) as db:
+    populate(db, *load_examples(HERE))
+    for day in (date(2017, 7, 24), date(2017, 7, 25)):
+        try:
+            result = issuer_for(db, "EPYC", day)
+        except LookupError:
+            print(day, "No evidence yet")
+        else:
+            print(day, result["issuer"], result["source"])
+PY
+```
+
+Expect `2017-07-24 No evidence yet` followed by `2017-07-25 AMD s3`. An earlier answer of AMD would identify the right company using evidence the graph didn’t have yet.
+
 The six excerpts come from four calls in the [earnings call dataset](https://huggingface.co/datasets/jlh-ibm/earnings_call) used by the [original notebook](https://github.com/openai/openai-cookbook/blob/b5521a531be298393de15fc74f814ae0330b5c1d/examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.ipynb). That version describes semantic chunking, entity resolution and open-ended retrieval over a larger corpus. This exercise uses a fixed query plan so you can test each decision directly.
 
 In `excerpts.json`, the `transcript` number matches the filename in the [historical snapshot](https://github.com/openai/openai-cookbook/tree/b5521a531be298393de15fc74f814ae0330b5c1d/examples/partners/temporal_agents_with_knowledge_graphs/transcripts). Keep the historical serialized files out of the runtime. The sample reads only JSON.

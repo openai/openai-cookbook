@@ -23,6 +23,10 @@ uv run --no-env-file --python 3.14 --locked python compare.py --out outputs/repl
 
 The estimates cover ten replies per configuration. They exclude the grader. Each reply takes one request for a tool call and one to draft the response. Latency covers both calls, including the local lookup. With ten tickets, the nearest-rank 95th percentile is just the slowest ticket. Set latency targets with a larger sample.
 
+Which configuration costs less per passing reply? Divide the total drafting cost, including failed attempts, by the number of replies that passed both checks. Using the unrounded estimates in `summary.json`, the full record costs 0.92¢ per pass, the compact record 1.00¢ and the routed configuration 0.57¢. Compact records lowered estimated drafting costs slightly, but one fewer reply passed.
+
+For a support team, follow the ticket through resolution. Include retries, tools, escalations and human review in total cost, then divide by the number of verified resolutions. A draft can pass both checks while the customer still needs help.
+
 ## Keep the answer key out of the request
 
 Use [tickets.json](https://github.com/openai/openai-cookbook/blob/main/examples/agent_optimization/tickets.json) for inputs. Each message already has a record bound to the shopper. The model can call one read-only function with no arguments. A shopper cannot select another record by putting an order ID in the message. The local fixture stands in for authentication and authorization.

@@ -58,7 +58,11 @@ Read `examples` to compare a failed run with a passing run when both exist. The 
 
 Each window shows up to three handoffs before the first warning or error status event, or the final three if neither status appeared. The script ignores span events. The window describes timing. It doesn't show which event caused the failure.
 
-For a follow-up, open the matching `trace_bundles/<run_id>.json` members in the archive. Compare the tradeoffs that the two orders presented, the decision the policy required, and the final recommendation. Review the original grading rationale in `data/eval_labels.jsonl`. Turn a confirmed mistake and its passing control into a regression pair.
+Open the matching `trace_bundles/<run_id>.json` files in the archive. Compare `review_packet.recommended_action` with `review_packet.decision.decision`. Then look up each run’s `final_decision_quality` score and rationale in `data/eval_labels.jsonl`.
+
+For example, search for the run IDs starting with `run_0099f287` and `run_25791bbb`. Both orders had a wheel and trim conflict. Both review packets recommended `request_changes`, and the simulation automatically approved both. The first decision failed with a score of 0.10. The second passed with 0.82.
+
+Would you accept either approval? Check the policy and both grading rationales. Once you have a confirmed mistake and a comparable order that followed policy, use the pair in a regression test.
 
 ## Try a different representation
 

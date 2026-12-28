@@ -111,6 +111,8 @@ The scope example sends two questions in one Decisions trigger. One asks whether
 
 The application matches decisions to the transcript event that initiated them. A late answer cannot override a newer decision. If both checks fire, it interrupts once and gives the off-topic redirect priority. The assistant can paraphrase the guidance sent with `session.commentary.append`.
 
+What if the caller needs to hear an allergy warning exactly as written? You can play an approved recording with [`session.output_audio.fixture.play`](https://developers.openai.com/api/reference/resources/live/primary-websocket#session.output_audio.fixture.play). Keep the clip short. Live limits it to 30 seconds and drops caller input during playback. The `session.output_audio.fixture.played` event tells you the server finished mixing the audio. The caller’s device may still have audio buffered.
+
 <iframe src="recorded-example/example2_demo.html" title="Off-topic requests and attempts to override instructions" width="100%" height="950" loading="lazy" sandbox="allow-scripts" style="border:0;"></iframe>
 
 ## Ask the caller to repeat unclear speech

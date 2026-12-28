@@ -6,14 +6,33 @@ The OpenAI Cookbook is a community resource for practical patterns, runnable exa
 
 ## Choose an issue or a pull request
 
-- For a problem with an existing example or the Cookbook site, open a [problem report](https://github.com/openai/openai-cookbook/issues/new/choose). Name the affected file or page, describe the problem and the expected behavior, and include a small reproduction or screenshot when useful.
+- [Report a problem](https://github.com/openai/openai-cookbook/issues/new?template=problem-report.yml) you encountered with a recipe or the Cookbook site.
+- [Ask a question about a specific example](https://github.com/openai/openai-cookbook/issues/new?template=get-help.yml) and link to the step you need help with. For general API or account questions, [find the right place for help](#find-the-right-place-for-help).
 - For a new example or guide, follow the [new Cookbook submission steps](#before-opening-a-pr-for-a-new-cookbook).
-- For other ideas, open a [feature request](https://github.com/openai/openai-cookbook/issues/new/choose).
-- For a focused correction to existing content, you can open a pull request directly. Search existing issues and pull requests first, and link a related issue if there is one.
+- For other ideas, open a [feature request](https://github.com/openai/openai-cookbook/issues/new?template=feature_request.yml).
+
+Only repository collaborators can open pull requests. If you're a collaborator, you can submit focused corrections to existing content directly. Search existing issues and pull requests first and link any related issue.
+
+**Report suspected vulnerabilities privately** by following [SECURITY.md](SECURITY.md). Keep security details out of public issues and pull requests.
+
+## Report a problem
+
+We welcome firsthand reports from readers and developers, including people following a guide or trying an example offline. Search [existing issues](https://github.com/openai/openai-cookbook/issues?q=is%3Aissue) first. If someone has reported the same problem, add any new details there.
+
+1. Link to the page or file and identify the section, notebook cell, or command.
+2. Describe what you were trying to do and how you first noticed the problem.
+3. Explain what you expected, what happened instead, and how it affected your work.
+4. Share the shortest steps that show the problem. For a broken link or unclear instruction, point to the exact text. You don't need to make a paid API call or prepare a patch.
+
+Use synthetic data. Remove credentials, personal information, and private logs from reports, screenshots, and notebook output.
+
+You can use AI tools to investigate a problem or write a report. Review the report yourself and describe what you observed before you started debugging. A mock or a failing test can help reproduce the problem.
+
+Please don't submit unsolicited code audits, findings based solely on automated or AI-driven scans, or hypothetical edge cases you haven't encountered. Maintainers may close these reports without investigation or further comment. Repeatedly ignoring these guidelines may lead to restrictions on participation.
 
 ## Before opening a PR for a new Cookbook
 
-1. Share the proposal in the Cookbook maintainers' review channel on Slack. Describe the use case and what readers will learn beyond existing examples. If you lack access, open or reuse a [feature request](https://github.com/openai/openai-cookbook/issues/new/choose) and wait for a maintainer to confirm they shared the proposal.
+1. Share the proposal in the Cookbook maintainers' review channel on Slack. Describe the use case and what readers will learn beyond existing examples. If you lack access, open or reuse a [feature request](https://github.com/openai/openai-cookbook/issues/new?template=feature_request.yml) and wait for a maintainer to confirm they shared the proposal.
 2. List each credited author's Cookbook ID under `authors` in [`registry.yaml`](registry.yaml). Check that each author has a profile with a working picture. To add or update a Cookbook profile, set `name`, `website`, and `avatar` under the same ID in [`authors.yaml`](authors.yaml). If the site manages that profile, ask a site maintainer to update it.
 3. Confirm with each author whether the OpenAI employee badge should appear. Ask a site maintainer to verify eligibility and make any badge changes. Keep private review links and verification details out of public issues and PRs.
 4. [Choose a tag](#choose-cookbook-tags) for the OpenAI capability the recipe teaches.

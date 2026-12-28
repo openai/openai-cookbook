@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/openai/openai-cookbook/blob/main/SECURITY.md
+    about: Follow the security policy to report a suspected vulnerability.
+  - name: Get help with OpenAI products
+    url: https://github.com/openai/openai-cookbook/blob/main/CONTRIBUTING.md#find-the-right-place-for-help
+    about: Find support for the API, Codex, your account, or billing.

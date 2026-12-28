@@ -28,8 +28,28 @@ class DiagnosisTests(unittest.TestCase):
 
     def test_index_and_prevent_paid_replay(self):
         self.assertEqual(diagnose.verify(self.path)["mode"], "saved")
+        self.assertFalse(any(s["name"] == "source.record" for s in self.records))
         with patch.object(diagnose, "diagnose") as paid, self.assertRaises(ValueError):
             diagnose.run(self.out, True)
+        paid.assert_not_called()
+
+    def test_missing_source_stops_paid_diagnosis(self):
+        docs, notes = loop.inputs()
+        rows, _, _ = loop.replay()
+        spans = [loop.span(row["trace_id"], "sdk.function", {}) for row in rows]
+        config = {"mode": "live", "manifest": list(docs)}
+        out = self.out / "live"
+        out.mkdir()
+        loop.export(out, rows, config, spans, notes, docs)
+        path = out / self.path.name
+        self.assertEqual(diagnose.verify(path), config)
+        spans.remove(next(s for s in spans if s["name"] == "source.record"))
+        path.write_text("".join(json.dumps(s) + "\n" for s in spans), encoding="utf-8")
+        with (
+            patch.object(diagnose, "diagnose") as paid,
+            self.assertRaisesRegex(ValueError, "Incomplete source records"),
+        ):
+            diagnose.run(out, True)
         paid.assert_not_called()
 
     def test_reject_duplicate_dropped_and_mismatched(self):

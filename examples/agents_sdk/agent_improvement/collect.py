@@ -276,6 +276,7 @@ def collect(out, docs, notes, suite):
             "model": MODEL,
             "instructions": INSTRUCTIONS,
             "tool": "read_records",
+            "manifest": list(docs),
             "suite": "frozen" if frozen else "generated",
         },
         processor.records,

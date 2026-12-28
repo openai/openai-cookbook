@@ -99,6 +99,8 @@ Look for five passing grades and an unexplained $2.2 million. The second command
 
 For fresh traces and a new diagnosis, follow the [paid run instructions](https://developers.openai.com/cookbook/examples/agents_sdk/agent_improvement_loop#generate-a-new-run). The collector uses the same locked Promptfoo installation as the comparison. HALO uses a separate Python 3.12 environment because it pins older SDK versions. Only the exported JSONL file crosses between the two environments.
 
+The live export includes all 23 synthetic files as `source.record` spans under `harness.config`. Compare them with each answer’s `read` list to see which files the analyst missed. This lets HALO check the answer and the grade against the same evidence.
+
 ## Run the local tests
 
 The first two commands test replay and the refund audit with the standard library. The next two exercise the comparison and trace collection with scripted responses. The final command checks the isolated HALO integration. All tests run without paid calls.

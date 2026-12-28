@@ -168,6 +168,25 @@ class ImprovementTests(unittest.TestCase):
             )
             self.assertFalse((self.out / "codex_handoff.md").exists())
             docs, notes = loop.inputs()
+            (config,) = [s for s in spans if s["name"] == "harness.config"]
+            self.assertEqual(
+                json.loads(config["attributes"]["output.value"])["manifest"], list(docs)
+            )
+            sources = [s for s in spans if s["name"] == "source.record"]
+            self.assertEqual(len(sources), len(docs))
+            exported = {}
+            for source in sources:
+                self.assertEqual(source["trace_id"], config["trace_id"])
+                self.assertEqual(source["parent_span_id"], config["span_id"])
+                record = json.loads(source["attributes"]["output.value"])
+                exported[record["filename"]] = record["content"]
+            self.assertEqual(exported, docs)
+            reviewed = [
+                json.loads(s["attributes"]["output.value"])
+                for s in spans
+                if s["name"] == "reviewed_run"
+            ]
+            self.assertEqual([r["read"] for r in reviewed], [[FILE]] * len(rows))
             notes[loop.CASES[0]]["summary"] = "Check the unreconciled amount."
             changed = self.out.parent / "changed"
             with patch.object(loop, "inputs", return_value=(docs, notes)):

@@ -112,7 +112,7 @@ def replay():
     )
 
 
-def export(out, rows, config, spans, feedback):
+def export(out, rows, config, spans, feedback, docs):
     ids = {r["trace_id"] for r in rows}
     if (
         len(ids) != len(CASES)
@@ -134,7 +134,19 @@ def export(out, rows, config, spans, feedback):
         "total": len(rows),
         "traces": {r["case"]: r["trace_id"] for r in rows},
     }
-    spans.append(span(uuid4().hex, "harness.config", config))
+    harness = span(uuid4().hex, "harness.config", config)
+    spans.append(harness)
+    if config["mode"] == "live":
+        # HALO truncates long attributes. Keep each file independently readable.
+        for filename, content in docs.items():
+            spans.append(
+                span(
+                    harness["trace_id"],
+                    "source.record",
+                    {"filename": filename, "content": content},
+                    parent=harness["span_id"],
+                )
+            )
     spans.append(span(uuid4().hex, "evaluation.summary", summary))
     write(out / "runs.json", rows)
     with (out / "halo_optimization_context.jsonl").open(
@@ -158,7 +170,7 @@ def run(out, live=False, suite=None):
     else:
         rows, config, spans = replay()
         feedback = {row["case"]: row["review"] for row in rows}
-    summary = export(out, rows, config, spans, feedback)
+    summary = export(out, rows, config, spans, feedback, docs)
     if not live:
         report = (HERE / "saved/recommendations.txt").read_text(encoding="utf-8")
         with (out / "codex_handoff.md").open("x", encoding="utf-8") as stream:

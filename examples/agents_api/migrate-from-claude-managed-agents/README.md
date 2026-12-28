@@ -90,9 +90,7 @@ In the test, `tool` is the request body the SDK sent back. Unpacking a single ev
 (sent,) = tool["events"]
 self.assertEqual((sent["turn_id"], sent["call_id"]), ("turn_1", "call_1"))
 self.assertTrue(sent["success"])
-self.assertEqual(
-    json.loads(sent["output"]), {"order_id": "A104", "status": "shipped"}
-)
+self.assertEqual(json.loads(sent["output"]), {"order_id": "A104", "status": "shipped"})
 ```
 
 ## Map calls from Claude Managed Agents to the OpenAI Agents API
@@ -121,12 +119,14 @@ In the live path, `sessions` is `client.beta.agents.sessions`. These excerpts fr
 ```python
 lookups = []
 
+
 def lookup(args):
     if lookups:
         raise ValueError("No additional lookup allowed.")
     result = lookup_order(args)
     lookups.append(result["order_id"])
     return result
+
 
 agent = {
     "model": model,

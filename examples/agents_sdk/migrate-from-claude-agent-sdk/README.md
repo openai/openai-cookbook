@@ -119,11 +119,13 @@ In `flight_migration.py`, the policy tool inside `recommend` uses the caller's `
 ```python
 calls = []
 
+
 @function_tool
 def search_flights() -> list[dict]:
     """List the fixed route's fares, including non-refundable flights."""
     calls.append("search")
     return [asdict(f) for f in FLIGHTS]
+
 
 @function_tool
 def check_travel_policy() -> list[str]:

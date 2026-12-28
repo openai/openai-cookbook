@@ -275,7 +275,14 @@ def is_expected_response(endpoint: str, body: dict, data: object) -> bool:
     items = data.get("data" if endpoint == "embeddings" else "choices")
     if not isinstance(items, list) or not items:
         return False
-    if endpoint == "embeddings" and len(items) != len(as_input_batch(body["input"])):
+    if endpoint == "embeddings":
+        expected_count = len(as_input_batch(body["input"]))
+    else:
+        expected_count = body.get("n", 1)
+        if endpoint == "completions":
+            # The API returns n choices per prompt even when best_of is larger.
+            expected_count *= len(as_input_batch(body["prompt"]))
+    if len(items) != expected_count:
         return False
     return all(isinstance(item, dict) for item in items)
 

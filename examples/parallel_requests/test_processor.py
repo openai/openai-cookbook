@@ -498,6 +498,51 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             [[{"model": "test", "input": value}, result] for value, _, result in cases],
         )
 
+    async def test_completion_choice_counts_without_replay(self):
+        def reply(count):
+            return {"choices": [{"index": i} for i in range(count)]}
+
+        chat = {
+            "messages": [
+                {"role": "system", "content": "Be brief."},
+                {"role": "user", "content": "Hello"},
+            ],
+            "max_completion_tokens": 10,
+        }
+        cases = [
+            ("completions", {"prompt": "hello", "n": 2}, 2),
+            ("completions", {"prompt": ["a", "b"]}, 2),
+            ("completions", {"prompt": ["a", "b", "c"], "n": 2}, 6),
+            ("completions", {"prompt": [0, 1], "best_of": 2}, 1),
+            ("completions", {"prompt": [[0], [1, 2]], "n": 2, "best_of": 3}, 4),
+            ("chat/completions", chat, 1),
+            ("chat/completions", chat | {"n": 2}, 2),
+        ]
+        error = ["Unexpected response."]
+        for i, (endpoint, params, expected) in enumerate(cases):
+            with (
+                self.subTest(endpoint=endpoint, params=params),
+                self.assertLogs(level="ERROR"),
+            ):
+                row = {"model": "test", **params}
+                self.input.write_text((json.dumps(row) + "\n") * 3, encoding="utf-8")
+                self.output = self.input.with_name(f"output-{i}")
+                self.post.reset_mock()
+                self.post.side_effect = [
+                    response(data=reply(count))
+                    for count in (expected - 1, expected, expected + 1)
+                ]
+                failures = await self.process(
+                    request_url=f"https://api.openai.com/v1/{endpoint}",
+                    save_filepath=self.output,
+                    concurrency=1,
+                )
+                self.assertEqual(self.post.call_count, 3)
+                self.assertEqual(
+                    self.results(), [[row, error], [row, reply(expected)], [row, error]]
+                )
+                self.assertEqual(failures, 2)
+
     async def test_nonfinite_success_responses_do_not_stop_other_rows(self):
         numbers = ("NaN", "Infinity", "-Infinity", "1e400", "-1e400", "0.25", "1e-3")
         rows = [{"model": "test", "input": str(i)} for i in range(len(numbers))]

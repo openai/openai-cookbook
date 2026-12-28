@@ -209,8 +209,8 @@ requires-dist = [
     { name = "nbclient", marker = "extra == 'notebook'", specifier = ">=0.11.0,<0.12" },
     { name = "nbconvert", marker = "extra == 'notebook'", specifier = ">=7.17.2,<8" },
     { name = "nbformat", marker = "extra == 'notebook'", specifier = ">=5.11.1,<6" },
-    { name = "openai", marker = "extra == 'notebook'", specifier = ">=3.66.0,<4" },
-    { name = "openai-agents", marker = "extra == 'notebook'", specifier = ">=0.26.1,<0.27" },
+    { name = "openai", marker = "extra == 'notebook'", specifier = ">=3.76.1,<4" },
+    { name = "openai-agents", marker = "extra == 'notebook'", specifier = ">=0.30.0,<0.31" },
     { name = "pydantic", marker = "extra == 'notebook'", specifier = ">=2.14.4,<3" },
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
     { name = "socksio", marker = "extra == 'notebook'", specifier = ">=1.0.0,<2" },
@@ -701,7 +701,7 @@ wheels = [
 
 [[package]]
 name = "openai"
-version = "3.66.0"
+version = "3.76.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -711,14 +711,14 @@ dependencies = [
     { name = "sniffio" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2a/bc/3c0d9bae5d46d714a40b39477eb205e2fac3fef76945865d01994b4e4c63/openai-3.66.0.tar.gz", hash = "sha256:2764e304af68a61827c3f27f9e6aaf613fbdcad7c37a34b098f5a51e5fe4c934", size = 2444727, upload-time = "2026-12-07T20:10:32.089Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b5/6e/ef3676470109552dd10d01c767ac68cb1cdcf8cef4c0ec08509b9920d43c/openai-3.76.1.tar.gz", hash = "sha256:04d08c01d7ed55cee7adb92476b4832f17f153e361acd8c7beb7f719cde89201", size = 2804357, upload-time = "2026-12-23T03:13:13.377Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/48/5b/4e59853072e27be02f6b5f8f4b0a5e0cec5ef3505b385358f77e2137d243/openai-3.66.0-py3-none-any.whl", hash = "sha256:8c7436cd737cc08dc33f6154f284065ebed17643ece9558982efa908fb76e794", size = 2511728, upload-time = "2026-12-07T20:10:29.642Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/61/ece77de9ae7836ad65189d32c01ad19cb646e65fb3255d77ba7e7c919796/openai-3.76.1-py3-none-any.whl", hash = "sha256:7f19d5b371e35f9b95d78b1c2102ce50081dae78ff322d920bdc5b1a9de25eb8", size = 2812457, upload-time = "2026-12-23T03:13:11.474Z" },
 ]
 
 [[package]]
 name = "openai-agents"
-version = "0.26.1"
+version = "0.30.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -735,9 +735,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/15/26/c2b2d05c2f7e32992bb26853b5b5c5425e1060332d15908018b83d51583c/openai_agents-0.26.1.tar.gz", hash = "sha256:2abb7f9ead00f3ca03dad16c91365ba653252a72efac98cd0badfdacd2c94a35", size = 7137665, upload-time = "2026-11-30T18:59:40.637Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ad/2d/80b705d2e932e3b66d83c829e0e05aa9e6484366fc01aeea619f9b4cdbb7/openai_agents-0.30.0.tar.gz", hash = "sha256:9070b0b252d378b6eabb878919dce19c544f2b51df22b11e7986d9bbc9840dde", size = 7987236, upload-time = "2026-12-24T08:37:04.805Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f9/37/7748a59a57581609b187c9a5666e7e086379aad9fe83182288c928823bf6/openai_agents-0.26.1-py3-none-any.whl", hash = "sha256:f65ed8e430331741267ffde8ed307c4f240e86f43d279debc2ecdf76aabc0fed", size = 1244114, upload-time = "2026-11-30T18:59:38.608Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/e7/c6854f1c58ae95c521bb403c62a97e511c0a2e2db0fdd1a06fa859e63235/openai_agents-0.30.0-py3-none-any.whl", hash = "sha256:2f4fdc86959b1ead3ab3e01c5d7213c6067f883d3fad9da39ba8294c407f6d23", size = 1425227, upload-time = "2026-12-24T08:37:02.846Z" },
 ]
 
 [[package]]

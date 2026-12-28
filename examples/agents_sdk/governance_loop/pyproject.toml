@@ -6,8 +6,8 @@ dependencies = ["pyyaml>=6.0.3,<7"]
 
 [project.optional-dependencies]
 notebook = [
-    "openai-agents>=0.26.1,<0.27",
-    "openai>=3.66.0,<4",
+    "openai-agents>=0.30.0,<0.31",
+    "openai>=3.76.1,<4",
     "pydantic>=2.14.4,<3",
     "ipython>=9.19.1,<10",
     "ipykernel>=7.4.0,<8",

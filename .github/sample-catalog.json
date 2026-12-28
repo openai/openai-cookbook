@@ -1061,7 +1061,7 @@
     ]
   },
   {
-    "entry": "examples/responses/run_budget/README.md",
+    "entry": "articles/per_run_spending_controller_responses_api.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,

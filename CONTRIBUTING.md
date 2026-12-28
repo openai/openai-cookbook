@@ -49,7 +49,7 @@ focused on the problem it fixes.
 1. **Owner.** Name the maintainer or team that agreed to review changes and fix regressions. Ask before naming someone. Author credit alone doesn't imply ownership.
 2. **Models and tests.** Use a supported model for the task and check the [shutdown dates](https://developers.openai.com/api/docs/deprecations). Include a repeatable offline test of the result and a failure case. Document how to run any live checks separately.
 3. **Purpose.** Link to the [developer guide](https://developers.openai.com/) the sample supports. Say what the reader can do after running it and why they need this example.
-4. **One source.** Keep reusable logic in ordinary source files. Link to or import that code from the walkthrough. Use notebooks when the interactive steps help readers understand the result.
+4. **One source.** Keep runnable code in standalone source files and link to them from the walkthrough. Readers and CI should be able to run the same example without Jupyter.
 5. **Reproducibility.** List runtime versions and dependencies. Show a command that works from a clean checkout and describe the expected output.
 6. **Safe defaults.** Use synthetic or public data and environment variables for secrets. Make paid calls and external writes explicit opt-ins. Explain costs, permissions and cleanup before the first live command.
 7. **Simplicity.** Keep only the dependencies and setup the example needs. Prefer a short working path through the task.
@@ -63,8 +63,10 @@ service logs out of the pull request.
 
 ### Place and publish content
 
-- Put notebooks, Python scripts, and their related assets in `examples/<topic>/`. Put long-form guides in `articles/` and shared diagrams or screenshots in `images/`.
-- Add an entry to [`registry.yaml`](registry.yaml) for new or relocated content that should appear on [cookbook.openai.com](https://cookbook.openai.com/). Match its `path` to the file. The registry schema requires `title`, `path`, `slug`, `tags`, and `authors`; also provide an accurate description and publication date.
+- Write walkthroughs in Markdown (`.md`) or MDX (`.mdx`). Do not add new Jupyter notebooks (`.ipynb`) or register notebooks for publication.
+- Put the guide, runnable source files, tests, and related assets in `examples/<topic>/`. See [Replay an agent evaluation](examples/agents_sdk/agent_improvement/README.md) for an example. Put long-form guides in `articles/` and shared diagrams or screenshots in `images/`.
+- Add an entry to [`registry.yaml`](registry.yaml) for new or relocated content on the [Cookbook site](https://developers.openai.com/cookbook). Set `path` to the Markdown or MDX guide. Include `title`, `slug`, `tags`, `authors`, a description, and the publication date.
+- If the guide also appears in the [sample catalog](.github/sample-catalog.json), set `entry` to the guide path and `source` to the runnable source file.
 - Keep large datasets outside the repository and explain how readers can obtain them.
 
 #### Choose Cookbook tags
@@ -120,7 +122,11 @@ Start in the example directory and check its README for the supported Python ver
 
 Development groups and optional extras use different flags. The [realtime evals project](examples/evals/realtime_evals/README.md#test-and-visualize-locally) uses `uv run --locked --group dev ty check`. The [AWS runtime](examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/README.md) uses `uv run --locked --extra dev ty check` from its `runtime-agent` directory.
 
-For notebooks, follow the example's kernel instructions. If none are provided, run `uv run --with jupyterlab jupyter lab` from the repository root. When a notebook installs packages, target its running kernel. For example, this cell installs the OpenAI SDK into the kernel's environment.
+Run the documented offline tests and include a repeatable check for new utilities. Report any checks you skipped.
+
+### Maintain an existing notebook
+
+For the remaining notebooks, follow the example's kernel instructions. If none are provided, run `uv run --with jupyterlab jupyter lab` from the repository root. When a notebook installs packages, target its running kernel. For example, this cell installs the OpenAI SDK into the kernel's environment.
 
 ```python
 import subprocess
@@ -129,7 +135,7 @@ import sys
 subprocess.run(["uv", "pip", "install", "--python", sys.executable, "openai"], check=True)
 ```
 
-Run the documented offline tests and include a repeatable check for new utilities. For executable notebook changes, run the notebook from top to bottom with live steps disabled and clear execution counts before committing. For prose-only edits, preserve code, outputs, and execution counts. Report any checks you skipped.
+For executable notebook changes, run the notebook from top to bottom with live steps disabled and clear execution counts before committing. For prose-only edits, preserve code, outputs, and execution counts.
 
 #### Check the repository
 
@@ -166,7 +172,7 @@ the working directory or show how to get there from the repository root. Use
 `bash` for Bash commands and put plain output in a separate `text` block so
 readers can copy the commands on their own.
 
-Read credentials from environment variables such as `OPENAI_API_KEY`; never commit API keys, tokens, or other secrets. List required variables and setup steps in the example. If an example calls an external service, explain the dependency and any credentials or cost involved. Mock responses or make service-dependent cells clearly opt-in where practical.
+Read credentials from environment variables such as `OPENAI_API_KEY`. Never commit API keys, tokens, or other secrets. List required variables and setup steps in the example. If an example calls an external service, explain the dependency and any credentials or cost involved. Mock responses or make live calls clearly opt-in where practical.
 
 ### Open a pull request
 

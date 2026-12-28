@@ -8,7 +8,9 @@ Base [problem reports](CONTRIBUTING.md#report-a-problem) on what the user person
 
 ## Project Structure & Module Organization
 
-The cookbook is organized around runnable examples and reference articles for OpenAI APIs. Place notebooks and Python scripts under `examples/<topic>/`, grouping related assets inside topic subfolders (for example, `examples/agents_sdk/`). Narrative guides and long-form docs live in `articles/`, and shared diagrams or screenshots belong in `images/`. Update `registry.yaml` whenever you add content so it appears on the [Cookbook site](https://developers.openai.com/cookbook), and add new author metadata in `authors.yaml` if you want custom attribution. Keep large datasets outside the repo and document how to fetch them in the notebook.
+**Do not add new Jupyter notebooks (`.ipynb`) or register notebooks for publication.** Write Cookbook walkthroughs in Markdown (`.md`) or MDX (`.mdx`). Keep runnable code in standalone source files alongside the guide, as in [Replay an agent evaluation](examples/agents_sdk/agent_improvement/README.md). Link to the code and show the offline command and expected result so readers can run the example without Jupyter.
+
+Group example guides, source files, tests, and related assets under `examples/<topic>/` (for example, `examples/agents_sdk/`). Narrative guides and long-form docs live in `articles/`, and shared diagrams or screenshots belong in `images/`. Keep large datasets outside the repo and document how to fetch them in the guide.
 
 ## Build, Test, and Development Commands
 
@@ -16,7 +18,7 @@ Follow the [contributor guide](CONTRIBUTING.md#prepare-and-validate-your-change)
 
 - Keep examples independent. Use the example's working directory, Python version, and documented development dependencies. Use `--locked` for projects with a committed `uv.lock`. Preserve inline dependencies in standalone scripts.
 - Run [repository checks](CONTRIBUTING.md#check-the-repository) from the root with `uv run --project ci --locked`. Use the Ruff version in `ci/uv.lock` for examples without their own linter. Keep the flags in example READMEs consistent with [CI](.github/scripts/test_examples.sh). Avoid repeating tool version pins in prose.
-- For notebooks, use the documented kernel and target it with `uv pip install --python` and `sys.executable`. Validate changed notebooks from the root with `uv run --project ci --locked python .github/scripts/check_notebooks.py`.
+- When maintaining an existing notebook, use the documented kernel and target it with `uv pip install --python` and `sys.executable`. Validate changed notebooks from the root with `uv run --project ci --locked python .github/scripts/check_notebooks.py`.
 
 ### Python and Node.js dependency versions
 
@@ -39,11 +41,13 @@ For projects with a lockfile, [declare compatible ranges](CONTRIBUTING.md#choose
 
 ## Coding Style & Naming Conventions
 
-Write Python to PEP 8 with four-space indentation, descriptive variable names, and concise docstrings that explain API usage choices. Pair each Markdown walkthrough with its runnable example, as in [the Workspace Agent trigger](examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md). Prefer numbered steps for multi-part workflows. Store secrets in environment variables such as `OPENAI_API_KEY`; never hard-code keys inside notebooks.
+Write Python to PEP 8 with four-space indentation, descriptive variable names, and concise docstrings that explain API usage choices. Prefer numbered steps for multi-part workflows. Read secrets from environment variables such as `OPENAI_API_KEY`. Never hard-code keys in examples.
 
 ## Testing Guidelines
 
-For executable notebook changes, run the notebook top to bottom with live steps disabled and clear execution counts. Preserve code and outputs for editorial changes. Include repeatable offline tests for Python utilities. Mock external services or gate them behind explicit opt-in flags. Report what you ran and any checks you skipped.
+Run the offline command in the guide and check the result against the documented output. Include repeatable offline tests for Python utilities. Mock external services or gate them behind explicit opt-in flags. Report what you ran and any checks you skipped.
+
+If you change executable code in an existing notebook, run it top to bottom with live steps disabled and clear execution counts. Preserve code and outputs for editorial changes.
 
 ## Commit & Pull Request Guidelines
 
@@ -53,15 +57,18 @@ Before a pull request is merged, run the repository's `docs-editor` skill on eve
 
 ## Metadata & Publication Workflow
 
-New or relocated content must have an entry in `registry.yaml` with an accurate path, date, and tag set so the static site generator includes it. When collaborating, coordinate author slugs in `authors.yaml` to avoid duplicates, and run `uv run --project ci --locked python -c 'import yaml; yaml.safe_load(open("registry.yaml"))'` to catch syntax errors before submitting.
+For new or relocated content on the [Cookbook site](https://developers.openai.com/cookbook), point `path` in `registry.yaml` at the Markdown or MDX guide and check the date and tags. If the guide also appears in `.github/sample-catalog.json`, use the same guide path for `entry` and the runnable source file for `source`.
+
+Add new author profiles to `authors.yaml` and coordinate author slugs to avoid duplicates. Run `uv run --project ci --locked python .github/scripts/check_registry.py` to validate publication metadata before submitting.
 
 ## Review Guidelines
 
 These are considered priority 0 issues for this repo, in addition to the normal priority for possible issues.
-- Verify file, function, and notebook names follow the repo's naming conventions and clearly describe their purpose.
-- Scan prose and markdown for typos, broken links, and inconsistent formatting before approving.
+- Request changes if a PR adds a new `.ipynb` file or registers a notebook. Ask for a Markdown or MDX guide and a standalone runnable example.
+- Verify file and function names follow the repo's naming conventions and clearly describe their purpose.
+- Scan prose and Markdown for typos, broken links, and inconsistent formatting before approving.
 - Check that code identifiers remain descriptive (no leftover placeholder names) and that repeated values are factored into constants when practical.
-- Ensure notebooks or scripts document any required environment variables instead of hard-coding secrets or keys.
+- Ensure examples document any required environment variables and never hard-code secrets or keys.
 - Confirm metadata files (`registry.yaml`, `authors.yaml`) stay in sync with new or relocated content.
 
 ## Recent Learnings

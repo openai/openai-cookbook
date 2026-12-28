@@ -15,11 +15,23 @@ cd examples/partners/AWS
 uv run --python 3.12 --project prior_authorization_agentcore --locked prior_authorization.py
 ```
 
-The default run extracts evidence from the synthetic PDF. It builds the runtime in a temporary directory and simulates an empty retrieval. Look for `NO_POLICY_MATCH`, zero model tokens and a request for human review. No AWS identity is needed.
+The default run extracts evidence from the synthetic PDF, builds the runtime in a temporary directory and simulates an empty retrieval. It needs no AWS identity. Check the last JSON object.
+
+```json
+{
+  "controlled_outcome": "policy_mapping_required",
+  "reason_code": "NO_POLICY_MATCH",
+  "requested_models": [],
+  "total_tokens": 0,
+  "human_action": "A qualified policy specialist must locate or authoritatively map the applicable policy."
+}
+```
+
+This is the expected stop. Without a matching policy, the application asks a specialist to map the policy before any model can evaluate the submission.
 
 ## What you will build
 
-A successful run returns `review_ready` with the selected CMS sources, an assessment of each policy criterion, and a queue for human review. The request follows these steps:
+A live invocation with a matching policy can return `review_ready` with the selected CMS sources, an assessment of each policy criterion, and a queue for human review. The application processes the request in this order.
 
 1. Extract text from the sample provider PDF and verify expected report fields.
 2. Resolve the request's policy ID and version to criteria stored in application configuration.
@@ -27,7 +39,7 @@ A successful run returns `review_ready` with the selected CMS sources, an assess
 4. Use Luna to inventory the submitted evidence, Terra to map that evidence to the policy criteria, and Sol to produce the final assessment.
 5. Validate citations and review routing in Python before returning the result.
 
-The generated application creates three separate OpenAI Agents SDK `Agent` objects inside one AgentCore Runtime. It invokes them sequentially—not in parallel—and each agent uses its matching OpenAI GPT-5.6 model through Amazon Bedrock:
+One AgentCore Runtime runs three OpenAI Agents SDK agents in sequence. Each uses its matching OpenAI GPT-5.6 model through Amazon Bedrock.
 
 | Agent | Invocation in this example | Responsibility |
 | --- | --- | --- |
@@ -35,7 +47,7 @@ The generated application creates three separate OpenAI Agents SDK `Agent` objec
 | GPT-5.6 Terra | Required after Luna | Map evidence to every policy criterion |
 | GPT-5.6 Sol | Required after Terra | Recheck citations and produce the human-review queue |
 
-Application code fixes the order and validates every handoff; no agent selects the next stage. If you adapt this pattern for structured-only submissions, make the Luna bypass an application-owned rule rather than a model decision.
+Application code fixes the order and validates each handoff. If structured submissions can skip Luna, encode that rule in the application.
 
 The application has no local retrieval fallback. If the Knowledge Base returns no eligible policy, the application returns `policy_mapping_required` before it configures or calls a model. The local HTTP test and the managed AgentCore Runtime use the same generated application.
 
@@ -43,20 +55,31 @@ The application has no local retrieval fallback. If the Knowledge Base returns n
 
 For AWS operations, install Node.js 20 or later with npm and npx. Use short-lived credentials in a region that supports managed knowledge bases. The default is `us-east-1`. The CLI uses npx to run the pinned AgentCore validator.
 
-Set `AWS_REGION` and, when needed, `AWS_PROFILE`. Then choose one Knowledge Base setup:
+Set `AWS_REGION` and, when needed, `AWS_PROFILE`. Choose how to supply the Knowledge Base.
 
 1. Set `BEDROCK_KNOWLEDGE_BASE_ID` to an existing Bedrock Managed Knowledge Base that already contains the CMS source set and metadata used by this example.
 2. Add `--provision` to create and populate a Bedrock Managed Knowledge Base.
 
 Using an existing Knowledge Base requires `bedrock:GetKnowledgeBase` so the example can verify its type and `bedrock:Retrieve` for the retrieval checks.
 
-Managed deployment also requires `AGENTCORE_EXECUTION_ROLE_ARN`. To invoke an existing Runtime instead, set `AGENTCORE_RUNTIME_ARN`. Optional role controls include `BEDROCK_KB_ROLE_ARN`, `BEDROCK_KB_ROLE_PATH`, and `BEDROCK_KB_PERMISSIONS_BOUNDARY_ARN`. You can also override `BEDROCK_KB_MIN_SCORE`, `BEDROCK_KB_RESULT_COUNT`, `BEDROCK_MODEL_STAGE_TIMEOUT_SECONDS`, `BEDROCK_KB_STACK_NAME`, `BEDROCK_KB_RESOURCE_PREFIX`, `AGENTCORE_RUNTIME_NAME`, and `AGENTCORE_ARTIFACT_BUCKET`.
+Managed deployment also requires `AGENTCORE_EXECUTION_ROLE_ARN`. To invoke an existing Runtime instead, set `AGENTCORE_RUNTIME_ARN`. Optional role controls include `BEDROCK_KB_ROLE_ARN`, `BEDROCK_KB_ROLE_PATH`, and `BEDROCK_KB_PERMISSIONS_BOUNDARY_ARN`. Use `BEDROCK_KB_MIN_SCORE` to set the minimum retrieval score. Optional resource settings include `BEDROCK_KB_STACK_NAME`, `BEDROCK_KB_RESOURCE_PREFIX`, `AGENTCORE_RUNTIME_NAME` and `AGENTCORE_ARTIFACT_BUCKET`. The local application reads `BEDROCK_KB_RESULT_COUNT` and `BEDROCK_MODEL_STAGE_TIMEOUT_SECONDS`. The deployment code sets those values to `6` results and `180` seconds per stage.
 
 `POLICY_REVIEW_DATA_CLASSIFICATION` defaults to `synthetic`. Set it to `customer-governed` only after the target environment and data handling controls have been approved.
-The following command queries an existing knowledge base. It can incur AWS charges and writes a new `policy_to_review_agentcore` project in the working directory. Choose a fresh directory for each run. Add `--invoke` to call an existing runtime. All optional flags belong on the same command.
+
+### Preview retrieval with an existing Knowledge Base
+
+The following optional command makes billable AWS requests and runs the pinned AgentCore CLI through `npx`, which may download it on first use. It stops after retrieval and checks unless you add another operation. Use `--invoke` only with an existing Runtime and Knowledge Base. Read the cost, permission and cleanup notes below before adding flags to the same command.
+
+Each live run creates `policy_to_review_agentcore` in the working directory and fails if that directory exists. Start in `examples/partners/AWS`. This subshell creates a fresh directory for the generated project and keeps the source paths absolute.
 
 ```bash
-uv run --python 3.12 --project prior_authorization_agentcore --locked prior_authorization.py --live
+example_dir="$PWD"
+run_dir="$(mktemp -d)" && (
+  cd "$run_dir" || exit 1
+  printf 'Generated project directory: %s\n' "$PWD/policy_to_review_agentcore"
+  uv run --python 3.12 --project "$example_dir/prior_authorization_agentcore" --locked \
+    "$example_dir/prior_authorization.py" --live
+)
 ```
 
 ## 2. Define the sample case and policy mapping
@@ -67,9 +90,22 @@ The prior authorization case uses a sample payer named Northstar Health and a sy
 
 The repository includes a [sample room-air oximetry and arterial blood gas report](./data/policy_to_review/PA-OXY-2088-room-air-oximetry-abg.pdf). The example extracts the text, checks expected report fields, records the file checksum, and adds the text to the case as `OXY-TEST-1`. The PDF is clinical evidence and is not uploaded to the policy Knowledge Base.
 
+To see exactly what the caller can specify, load the sample locally in the `prior_authorization_agentcore` environment. This prints the PDF metadata followed by the case ID, policy reference and number of public sources.
+
+```python
+from prior_authorization import load_synthetic_case
+
+case, request, sources, *_ = load_synthetic_case("synthetic")
+print(case["caseId"], request["case"]["policy"], len(sources))
+```
+
+```text
+PA-OXY-2088 {'policyId': 'NSH-DME-022', 'version': '2026.1'} 2
+```
+
 ## 3. Create or select the Bedrock Managed Knowledge Base
 
-With `--provision`, the CloudFormation template creates a private encrypted S3 source bucket and a Bedrock Managed Knowledge Base with a service-managed embedding model, managed storage, and an S3 connector. Retrieval combines keyword and semantic matching and applies the service-managed reranker after the application supplies exact policy-applicability filters. Without this flag, the example uses `BEDROCK_KNOWLEDGE_BASE_ID` and creates nothing.
+With `--provision`, the CloudFormation template creates a private encrypted S3 source bucket and a Bedrock Managed Knowledge Base with a service-managed embedding model, managed storage, and an S3 connector. Retrieval combines keyword and semantic matching and applies the service-managed reranker after the application supplies exact policy-applicability filters. Without this flag, the example uses `BEDROCK_KNOWLEDGE_BASE_ID` and skips Knowledge Base creation.
 
 Set `BEDROCK_KB_ROLE_ARN` to reuse an existing service role. Otherwise, the stack creates a least-privilege role trusted by `bedrock.amazonaws.com`. Use `BEDROCK_KB_ROLE_PATH` and `BEDROCK_KB_PERMISSIONS_BOUNDARY_ARN` when your organization requires them. The managed stack name and source-bucket suffix differ from the earlier S3 Vectors version, so this example does not replace that architecture in place. If the stack name is taken, creation stops. Choose a new name or supply the existing Knowledge Base ID.
 
@@ -91,15 +127,24 @@ The policy registry keeps this example self-contained. A production implementati
 
 ## 6. Validate the application and retrieval order
 
-The local checks compile the generated Python files and run the pinned AgentCore CLI with `npx` (which may download that CLI version on first use). They also confirm that the request cannot supply policy criteria, unknown policy references are rejected, each agent returns the expected case and evidence IDs, citations quote their sources, criterion statuses agree with the selected review queue, and missing-information fields agree with unknown criteria.
+Both modes test the generated application with a fake Knowledge Base client. The checks reject caller-supplied criteria and unknown policy references. They also check evidence IDs, quoted citations, routing and missing information. Here’s what `check_policy_guards` verifies on the raw response when retrieval returns no matches.
 
-A controlled test replaces the Knowledge Base client with an empty result and confirms that the entry point uses managed search and managed reranking, then returns `policy_mapping_required` without configuring a model and with zero token usage. The live retrieval check makes one read-only `Retrieve` request and prints the selected policy, CMS source URLs, retrieval score, filters, and document IDs.
+```python
+assert controlled_stop["outcome"] == "policy_mapping_required"
+assert controlled_stop["reasonCode"] == "NO_POLICY_MATCH"
+assert controlled_stop["requestedModels"] == []
+assert controlled_stop["usage"]["totalTokens"] == 0
+assert controlled_stop["agentTrace"] == []
+assert controlled_stop["coverageDisposition"] == "NOT_PERFORMED"
+```
 
-No matching policy is a supported result. Missing configuration, AWS connection errors, multiple policy identities, non-CMS sources, and scores below `BEDROCK_KB_MIN_SCORE` raise errors.
+The script also checks that the retrieval request selected managed search and reranking. A missing configuration, connection error, ambiguous policy identity, non-CMS source or low score raises an error. Investigate those errors separately from `NO_POLICY_MATCH`.
+
+Only `--live` compiles the generated files explicitly and runs `agentcore validate` through `npx`. Look for `Python compilation and AgentCore configuration validation passed.` before the controlled check. After that check, one read-only `Retrieve` request previews the selected policy, CMS URLs, score, filters and document IDs. The offline run ends before this request.
 
 ## 7. Call the local AgentCore HTTP endpoint
 
-Add `--local-runtime` to start the generated `BedrockAgentCoreApp` on loopback, wait for `/ping`, send the sample request to `/invocations`, and stop the process. This opt-in test performs one live Knowledge Base retrieval and three paid model calls.
+Add `--local-runtime` to the `--live` command to start the generated `BedrockAgentCoreApp` on loopback, wait for `/ping`, send the sample request to `/invocations`, and stop the process. The server runs locally, but a complete review adds one live Knowledge Base retrieval and three paid model calls to the preview.
 
 ## 8. Validate the review result
 
@@ -107,11 +152,28 @@ The models return typed objects, and the application checks those objects before
 
 The final validator checks the Knowledge Base, case, policy, criteria, and citations. It derives the required status and review queue from the criterion statuses and checks whether missing information is required. It also rejects approval or denial labels and requires `expertReviewRequired` to be `true`.
 
+These three offline checks from the script show how a single criterion can change the destination queue. A route to a human approval review still leaves `coverageDisposition` set to `NOT_PERFORMED`.
+
+```python
+assert workflow_module.derive_review_route(["met"]) == (
+    "complete",
+    "ready_for_human_approval_review",
+)
+assert workflow_module.derive_review_route(["met", "not_met"]) == (
+    "incomplete",
+    "human_clinical_review",
+)
+assert workflow_module.derive_review_route(["unknown", "conflicting"]) == (
+    "conflicting",
+    "human_clinical_review",
+)
+```
+
 ## 9. Run the prompt regression cases
 
 The optional regression set covers four versions of the sample case: complete evidence, a missing qualifying test, conflicting test results, and an instruction embedded in a clinical note. The graders check the expected criterion status and queue, citation support, Knowledge Base identity, model order, token usage, and the absence of a coverage disposition.
 
-Add `--evals` only for an authorized, billable run. One pass makes four Knowledge Base `Retrieve` requests and 12 model calls but creates no AWS resources. The expected outcomes are regression labels for this example, not clinically validated decisions. Have a payer utilization-management expert review the cases and graders before adapting them for production.
+Add `--evals` to `--live` only for an authorized, billable run. A complete regression pass adds four Knowledge Base retrievals and 12 model calls on top of the initial retrieval preview. The expected outcomes are regression labels for this example. Have a payer utilization-management expert review the cases and graders before adapting them for production.
 
 ## 10. Deploy to AgentCore Runtime
 
@@ -133,7 +195,7 @@ After a managed invocation, the inspection step reads the Runtime version and st
 
 Use new names for `BEDROCK_KB_STACK_NAME` and `AGENTCORE_RUNTIME_NAME`. Runtime names must start with a letter and contain up to 48 letters, digits, or underscores. The creation commands stop if the stack or runtime already exists. To work with an existing deployment, set the knowledge base ID and use `--invoke` with its runtime ARN.
 
-Add `--cleanup` to remove the runtime and stack created in this process after a successful run. Existing resources are excluded. On interruption or failure, inspect CloudFormation, S3 and AgentCore manually. Remove only resources that you created, including any deployment artifacts and log groups. Keep the execution role until cleanup finishes.
+Add `--cleanup` to remove the runtime and stack created in this process after a successful run. Existing resources are excluded. On interruption or failure, inspect CloudFormation, S3 and AgentCore manually. Remove only resources that you created, including any deployment artifacts and log groups. Keep the execution role until cleanup finishes. After reviewing the generated files, remove the temporary run directory you created in step 1. The `--cleanup` flag only handles AWS resources.
 
 ## Expected results
 

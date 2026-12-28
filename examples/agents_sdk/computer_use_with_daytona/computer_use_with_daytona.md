@@ -1,14 +1,8 @@
-# Computer Use Agents in Daytona Sandboxes
+# Computer use agents in Daytona sandboxes
 
-Plenty of useful work still lives behind browser UIs with no public API: third-party dashboards, admin panels, form-heavy workflows. The [Agents SDK](https://openai.github.io/openai-agents-python/)'s Computer Use tool lets an agent see and control a desktop. In this cookbook, we use a [Daytona](https://www.daytona.io/) sandbox as the source of that desktop.
+A conference registration form mixes text fields, dropdowns and checkboxes. To complete it, an agent has to scroll through five sections, submit the form and find the confirmation screen.
 
-The Computer Use tool needs just a handful of primitives to drive a desktop: screenshot, click, type, scroll, press keys. A Daytona sandbox wraps a Linux desktop (browser included) in a Python SDK that exposes exactly those primitives. A thin adapter implementing the Agents SDK's `AsyncComputer` interface plugs the sandbox into the tool.
-
-The agent loop runs in this example while the sandbox does the actual clicking and typing. As a demo, in this cookbook we have an agent fill out a web form. The form itself is served inside the sandbox on `localhost:8080`, and the whole session is recorded to an `.mp4` available in the linked recording.
-
-The same pattern works for any task you'd describe as "open an app, navigate somewhere, interact with the screen": testing UI flows end-to-end, driving legacy desktop software, or any workflow that only exists as a human-facing interface.
-
-Below you can watch an agent drive the sandbox to fill out a multi-section form.
+The [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) runs on your machine. A [Daytona](https://www.daytona.io/) sandbox hosts the form, the browser and the Linux desktop. The `DaytonaAsyncComputer` adapter sends keyboard and mouse actions to that desktop and returns screenshots to the agent.
 
 [Watch the original form-filling recording](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/computer_use_with_daytona/registration.mp4).
 
@@ -21,29 +15,50 @@ cd examples/agents_sdk/computer_use_with_daytona
 uv run --python 3.12 --locked register.py
 ```
 
-The preview reads the bundled HTML and fictional applicant and prints the shortcut translation. It never creates a desktop.
+The preview checks the bundled form and fictional applicant, then translates a keyboard shortcut without creating a desktop.
 
-## The computer-use adapter
+```text
+Form and applicant loaded. Shortcut translation: ['control', 'down']
+```
 
-The Agents SDK's [Computer Use tool](https://platform.openai.com/docs/guides/tools-computer-use) works against any object that implements the `AsyncComputer` interface: a screenshot method that returns a base64 PNG, plus `click`, `double_click`, `scroll`, `type`, `keypress`, `move`, `drag`, and `wait`. The harness drives this interface; the model never talks to Daytona directly.
+## Translate actions and return screenshots
 
-Daytona's desktop sandbox exposes a matching API under `sandbox.computer_use.*`: `screenshot.take_full_screen()`, `mouse.click/move/scroll/drag`, `keyboard.type/press`, plus `start()` / `stop()` for the underlying Xvfb and VNC processes. The `DaytonaAsyncComputer` class in the script is the adapter between the two.
+The [computer use tool](https://developers.openai.com/api/docs/guides/tools-computer-use) passes keys in press order. For a shortcut, Daytona expects the primary key first and a list of modifiers second. Try the translation locally in the example environment.
 
-## The form, the data, and the prompt
+```python
+from register import _normalize_key
 
-The form we'll fill lives in `form.html` in this folder. It is a single-page HTML registration form with five fieldsets: personal info, professional details, conference preferences, travel/accommodation, and additional info. The fields cover text inputs, emails, phone, dates, `<select>` dropdowns, radio groups, multi-select checkbox groups with a maximum limit, and a textarea. It also includes client-side validation and a confirmation view, so we can visually tell the run succeeded.
+*modifiers, key = ["Control", "ArrowDown"]
+print(_normalize_key(key), [_normalize_key(m) for m in modifiers])
+```
 
-We tell the agent what to do in three parts:
+```text
+down ['control']
+```
 
-- `APPLICANT_DATA`: the facts the agent must enter, loaded from `fake_applicant_data.txt` in this folder.
-- `INSTRUCTIONS`: the system prompt, guidance on filling the form.
-- `TASK`: the short user turn that kicks off the run.
+The adapter passes these arguments to `keyboard.press`. To see the result of an action, the SDK calls this method on `DaytonaAsyncComputer`. An empty image stops the run before the next model turn.
 
-We also pin the sandbox snapshot and the server port here. The snapshot `daytonaio/sandbox:0.6.0` is the Daytona-published image with a desktop environment and a browser preinstalled.
+```python
+async def screenshot(self) -> str:
+    response = await self._sandbox.computer_use.screenshot.take_full_screen()
+    if not response.screenshot:
+        raise RuntimeError("Daytona returned an empty screenshot")
+    return response.screenshot
+```
+
+## Define success for the form
+
+`TASK` supplies the fictional applicant from `fake_applicant_data.txt`. The last two steps of `INSTRUCTIONS` give the agent an observable stopping condition.
+
+```text
+4. Click "Complete Registration".
+5. When you see the "Registration Complete!" confirmation, take a screenshot
+   and say DONE.
+```
 
 ## Create a disposable desktop
 
-Set `DAYTONA_API_KEY` and `OPENAI_API_KEY` in your environment. The live run creates a billed sandbox, shares screenshots with the model and saves a video locally. Use only the supplied fictional data. Never put credentials or personal information into the form. Review the snapshot and network policy before running the example.
+Set `DAYTONA_API_KEY` and `OPENAI_API_KEY` in your environment. The live run creates a billed sandbox, sends screenshots to the model, records a trace and saves a video locally. Model calls also incur charges. Use only the supplied fictional data. Never put credentials or personal information into the form. Review the snapshot and network policy before running the example.
 
 ```bash
 uv run --python 3.12 --locked register.py --live
@@ -51,30 +66,43 @@ uv run --python 3.12 --locked register.py --live
 
 ## Serve the form inside the sandbox
 
-We upload `form.html` into the sandbox and serve it with `python3 -m http.server` on port 8080. Two small details:
+The script starts a desktop from `daytonaio/sandbox:0.6.0` and uploads the bytes of `form.html` to `/home/daytona/form/index.html`. It binds the server to `127.0.0.1:8080` inside the sandbox. Redirecting output to `/tmp/httpd.log` lets `sandbox.process.exec` return while the server keeps running.
 
-1. The Daytona Python SDK uploads bytes, not paths, so we read `form.html` on the host and push the bytes to `/home/daytona/form/index.html`.
-2. `sandbox.process.exec(...)` waits for the child's stdout/stderr pipes to close, so a naive `python3 -m http.server &` would hang even though the shell exits — the backgrounded server keeps those pipes open. Redirecting stdout/stderr to a log file closes the inherited pipes, so `exec` returns immediately and the server keeps running.
+The script polls the server before starting the recording. Look for these lines in a live run.
 
-## Run the agent
+```text
+Form uploaded to /home/daytona/form/index.html
+HTTP server started on port 8080
+```
 
-This is the main event. We:
+## Run the agent and stop the recording
 
-1. Enter the `DaytonaAsyncComputer` context manager, which starts the sandbox's computer-use processes (Xvfb, window manager, VNC).
-2. Start a session recording. `sandbox.computer_use.recording.start(...)` returns a handle we need later to stop and download.
-3. Build the `Agent` with a single tool, `ComputerTool(computer=computer)`, and run it with `Runner.run(...)` inside a `trace(...)` block so the run shows up in the OpenAI [traces dashboard](https://platform.openai.com/traces).
-4. In a `finally` block, stop the recording and download it locally, using the filename Daytona reports (currently an `.mp4`).
+Inside `fill_form`, the adapter starts the desktop processes. This excerpt shows how the script limits the agent to 50 turns and stops the recording if the run raises an exception.
 
-`max_turns=50` is a generous ceiling for a form this size; a good run will come in well under that.
+```python
+async def record_run(sandbox):
+    async with DaytonaAsyncComputer(sandbox) as computer:
+        recording = await sandbox.computer_use.recording.start("form-fill")
+        try:
+            with trace("Daytona form-fill demo"):
+                agent = Agent(
+                    name="Form filler",
+                    instructions=INSTRUCTIONS,
+                    tools=[ComputerTool(computer=computer)],
+                    model="gpt-5.4",
+                )
+                result = await Runner.run(agent, TASK, max_turns=50)
+                print(result.final_output)
+        finally:
+            await sandbox.computer_use.recording.stop(recording.id)
+```
+
+The full script also downloads the video in `finally` before leaving the desktop context. To diagnose an unexpected action, compare the recording with the matching run in the [traces dashboard](https://platform.openai.com/traces).
 
 ## Verify the recording and clean up
 
-Check the video in the newly created `daytona-recording-*` directory for the confirmation screen. A model response alone cannot establish success. The script requests sandbox deletion even if upload, browser automation or recording fails. Verify deletion in Daytona after an interruption and remove local recordings when finished.
+Open `daytona-recording-*/form-fill.mp4` under the working directory and look for `Registration Complete!`. A model response alone cannot establish success. The script requests sandbox deletion even if upload, browser automation or recording fails. Verify deletion in Daytona after an interruption and remove local recordings when finished.
 
-## Where to take this next
-
-- **Other kinds of forms.** This pattern works for any web form the agent can reach from a browser. Swap `form.html` for a different page, or drop the HTTP server and point the agent at an external URL.
-- **Other backends.** `AsyncComputer` is the portable interface here. If you swap the adapter and the sandbox for a different CUA-capable desktop, the rest of the example stays the same.
-- **Evals.** Verification can run inside the sandbox: compare the submitted payload against `APPLICANT_DATA` and you have a deterministic form-filling eval.
+For a stricter check, capture the submitted fields inside the sandbox and compare them with `APPLICANT_DATA`. A confirmation screen alone can’t tell you whether the agent selected the right conference sessions.
 
 [View the original notebook and its saved content](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.ipynb).

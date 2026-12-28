@@ -1,10 +1,8 @@
-# Fine-tuning a Multilingual Reasoner with Hugging Face
+# Fine-tuning with gpt-oss and Hugging Face Transformers
 
-Authored by: [Edward Beeching](https://huggingface.co/edbeeching), [Quentin Gallouédec](https://huggingface.co/qgallouedec), and [Lewis Tunstall](https://huggingface.co/lewtun)
+By [Edward Beeching](https://huggingface.co/edbeeching), [Quentin Gallouédec](https://huggingface.co/qgallouedec), and [Lewis Tunstall](https://huggingface.co/lewtun)
 
-Large reasoning models like [OpenAI o3](https://openai.com/index/introducing-o3-and-o4-mini/) generate a chain-of-thought to improve the accuracy and quality of their responses. However, most of these models reason in English, even when a question is asked in another language.
-
-In this example, we show how OpenAI's open-weight reasoning model [OpenAI gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) can be fine-tuned to reason effectively in multiple languages. We'll do this by adding a new _"reasoning language"_ option to the model's system prompt, and applying [supervised fine-tuning](https://huggingface.co/learn/llm-course/chapter11/1) with Hugging Face's [TRL library](https://github.com/huggingface/trl) on a multilingual reasoning dataset.
+Can you ask a question in Spanish and have [gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) reason in German? This example uses [supervised fine-tuning](https://huggingface.co/learn/llm-course/chapter11/1) with Hugging Face’s [TRL library](https://github.com/huggingface/trl) to train an adapter on multilingual conversations. At evaluation time, you change the `reasoning language` instruction while keeping the questions fixed.
 
 ## Run the example locally
 
@@ -15,7 +13,19 @@ cd examples/gpt-oss
 python3 finetune.py plan
 ```
 
-The plan prints the model, dataset and six expert parameters targeted by the adapter. It does not import PyTorch or download weights.
+The plan prints the model, dataset, adapter rank and six expert parameters without importing PyTorch or downloading weights.
+
+```text
+openai/gpt-oss-20b
+HuggingFaceH4/Multilingual-Thinking
+LoRA rank 8
+7.mlp.experts.gate_up_proj
+7.mlp.experts.down_proj
+15.mlp.experts.gate_up_proj
+15.mlp.experts.down_proj
+23.mlp.experts.gate_up_proj
+23.mlp.experts.down_proj
+```
 
 ## Prepare a GPU environment
 
@@ -30,29 +40,59 @@ Check that the second value is `True` before you train. If your driver requires 
 
 ## Prepare the dataset
 
-Use the training split of [Multilingual Thinking](https://huggingface.co/datasets/HuggingFaceH4/Multilingual-Thinking). Each row contains a list of messages. The conversational dataset goes to `SFTTrainer` with the original tokenizer, so the trainer applies the model’s chat template. Inspect a formatted example before changing the dataset or its roles.
+Use the training split of [Multilingual Thinking](https://huggingface.co/datasets/HuggingFaceH4/Multilingual-Thinking). Each row contains a list of messages. `SFTTrainer` uses the original tokenizer to apply the model’s chat template.
 
-The `gpt-oss` models were trained on the Harmony response format for defining conversation structures, generating reasoning output and structuring function calls. The format is designed to mimic the OpenAI Responses API, and the table below summarizes the different message types used in the dataset:
+Preview one formatted row with the GPU environment’s Python interpreter. The first call downloads the dataset and tokenizer. Look for the language instruction, the question and the assistant’s response in the formatted conversation.
 
-| Field or channel | Purpose |
-| --- | --- |
-| `developer` | The developer message is used to provide custom instructions for the model (what we usually call the `system` role). |
-| `user` | The user message is used to provide the input to the model. |
-| `assistant` | Output by the model which can either be a tool call or a message output. The output might also be associated with a particular “channel” identifying what the intent of the message is. |
-| `analysis` | These are messages that are being used by the model for its chain-of-thought |
-| `final` | Messages tagged in the final channel are messages intended to be shown to the end-user and represent the responses from the model. |
-| `messages` | The list of messages that combine the content of the above to produce a full conversation. This is the input to the model. |
+```python
+from datasets import load_dataset
+from transformers import AutoTokenizer
+
+from finetune import DATASET, MODEL
+
+dataset = load_dataset(DATASET, split="train")
+tokenizer = AutoTokenizer.from_pretrained(MODEL)
+print(tokenizer.apply_chat_template(dataset[0]["messages"], tokenize=False))
+```
+
+The [Harmony format](https://github.com/openai/harmony) separates message roles from output channels. For example, an `assistant` response can include reasoning in `analysis` and the answer shown to the user in `final`. Check each channel separately when evaluating language adherence.
 
 ## Adapt the model
 
 The example loads [gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) with eager attention and dequantizes the MXFP4 weights. Low-rank adaptation (LoRA) trains a small set of weights while keeping the base model frozen. The rank is 8 and the scaling parameter is 16. In addition to linear layers, the configuration targets the gate/up and down projections of the experts in layers 7, 15 and 23.
 
+The expert projections are parameters, so `train` names them explicitly alongside the linear modules. Here’s how the script applies the plan to the loaded base model.
+
+```python
+from peft import LoraConfig, get_peft_model
+
+from finetune import TARGETS
+
+
+def add_adapter(model):
+    config = LoraConfig(
+        r=8,
+        lora_alpha=16,
+        target_modules="all-linear",
+        target_parameters=TARGETS,
+    )
+    model = get_peft_model(model, config)
+    model.print_trainable_parameters()
+    return model
+```
+
 ## Train and save a local adapter
 
-First exercise one optimizer step. Inspect the loss and check that the output includes `adapter_config.json`. The second command trains for one epoch. The microbatch size is four and gradients accumulate over four batches, giving 16 examples per update on one GPU. Reduce the microbatch size if memory is tight.
+Run one optimizer step first. Check that the trainable parameter count is nonzero, the loss is finite and the script saves the adapter configuration.
 
 ```bash
 .venv/bin/python finetune.py train --max-steps 1 --output pilot
+test -f pilot/adapter_config.json
+```
+
+If those checks pass, start a fresh one-epoch run. The script refuses to overwrite an existing directory. It accumulates gradients across four batches of four examples each, giving 16 examples per update on one GPU. If memory is tight, reduce `per_device_train_batch_size` in `SFTConfig`.
+
+```bash
 .venv/bin/python finetune.py train --output multilingual
 ```
 
@@ -67,6 +107,16 @@ Run inference in a new process so the training state releases its GPU memory. Th
 .venv/bin/python finetune.py evaluate --output multilingual --language Chinese
 ```
 
-Review both correctness and language adherence. Two prompts illustrate the workflow. Measure generalization on held-out examples before using the adapter elsewhere.
+For the first question, `evaluate` builds these messages in the German run.
+
+```python
+language = "German"
+messages = [
+    {"role": "system", "content": f"reasoning language: {language}"},
+    {"role": "user", "content": "¿Cuál es la capital de Australia?"},
+]
+```
+
+Look for Canberra in the answer and German in the reasoning. Switch to Chinese and check whether the language changes while the fact stays the same. Repeat for the question about Canada’s national symbol. Generation uses sampling, so wording can vary. Use held-out examples to measure how often the adapter gets both the language and the answer right.
 
 [View the original notebook and its saved content](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/articles/gpt-oss/fine-tune-transfomers.ipynb).

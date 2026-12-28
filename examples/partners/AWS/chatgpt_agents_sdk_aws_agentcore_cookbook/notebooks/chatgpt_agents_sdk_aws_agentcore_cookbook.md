@@ -1,17 +1,8 @@
 # Build a ChatGPT plugin with the OpenAI Agents SDK and Amazon Bedrock AgentCore
 
-In this cookbook, you'll build a private flight assistant for a fictional airline and learn how to connect ChatGPT to an OpenAI Agents SDK workflow backed by Amazon Bedrock. The sample airline is called **Eliza Airlines**; its `ELZ` flights use sample data and cannot be booked, changed, or canceled.
+Ask ChatGPT to find a flight from Dallas Love Field (DAL) to Chicago Midway (MDW), then check the first flight’s status. The private plugin exposes three read-only tools for fictional Eliza Airlines flights. It can search and retrieve status, but it can’t book, change or cancel a flight.
 
-By the end, you'll know how to:
-
-- expose read-only tools to ChatGPT and validate their inputs and outputs;
-- connect a private tool server through OpenAI Secure MCP Tunnel;
-- run an Agents SDK workflow with a Bedrock model and display its results in a ChatGPT widget;
-- check the integration locally, evaluate fresh agent responses, and verify where traces arrive.
-
-The default path runs the agent on your workstation. You'll start with checks that need no cloud credentials, then choose whether to run the agent with Bedrock and connect it to ChatGPT. An existing Amazon Bedrock AgentCore Runtime is an optional hosting alternative; this example does not deploy one.
-
-A joint cookbook by Eliza and OpenAI.
+Start with the sample data on your workstation. You can then connect ChatGPT through OpenAI Secure MCP Tunnel, run the OpenAI Agents SDK with Amazon Bedrock and display the result in a widget. If your team already operates an AgentCore Runtime, you can use it for hosting. This example doesn’t deploy one.
 
 ## Run the example locally
 
@@ -22,7 +13,27 @@ cd examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks
 uv run --project ../runtime-agent --python 3.12 --locked --extra dev python ../runtime-agent/flight_demo.py
 ```
 
-The deterministic tools search DAL to MDW and check the status of the first match. Look for `get_live_status`, flight `ELZ1234` and the same travel date. No AWS or OpenAI credentials are needed.
+The local check calls the flight tools directly without AWS or OpenAI credentials. The date defaults to 45 days from today in UTC. To repeat a check with the same date, set `COOKBOOK_DEMO_TRAVEL_DATE` to a future date in `YYYY-MM-DD` format. Here’s one run.
+
+```json
+{
+  "provider": "agentcore-runtime",
+  "executionMode": "local",
+  "action": "get_live_status",
+  "data": {
+    "flight": {
+      "flightNumber": "ELZ1234",
+      "origin": "DAL",
+      "destination": "MDW",
+      "travelDate": "2027-02-11",
+      "status": "ON_TIME",
+      "summary": "Mock live status is on time."
+    }
+  }
+}
+```
+
+Check that `ELZ1234` and the travel date match the first search result. `get_live_status` is the action name. The status comes from sample data.
 
 ## How the pieces fit together
 
@@ -60,9 +71,39 @@ npm --prefix ../mcp-adapter ci
 
 ## 2. Follow a request through the agent
 
-A **schema** defines the fields and values a request or response accepts. [RuntimeRequest](../runtime-agent/schemas.py) validates the action and its arguments before any tool runs. For `search_flights`, it requires an origin, destination, and travel date.
+[RuntimeRequest](../runtime-agent/schemas.py) validates the action and arguments before a tool runs. In `flight_demo.py`, `check_flight` uses the flight number and origin from the first match for the second call. The Python request uses `flight_number`, while the serialized response uses `flightNumber`.
 
-[build_agent](../runtime-agent/agent.py) maps that action to a function tool, a Python function exposed to the model through the Agents SDK. It supplies only the tool for the requested action and tells the model to call it once. The core configuration in `agent.py` is:
+```python
+from agent import run_deterministic
+from demo_date import demo_travel_date
+from schemas import RuntimeRequest
+
+date = demo_travel_date()
+search = RuntimeRequest(
+    action="search_flights", origin="DAL", destination="MDW", travel_date=date
+)
+result = run_deterministic(search, execution_mode="local").model_dump(
+    mode="json", by_alias=True
+)
+flights = result["data"]["flights"]
+if not flights or any(f["travelDate"] != date for f in flights):
+    raise ValueError("No matching flights for the demo date")
+first = flights[0]
+status = RuntimeRequest(
+    action="get_live_status",
+    flight_number=first["flightNumber"],
+    origin=first["origin"],
+    travel_date=date,
+)
+answer = run_deterministic(status, execution_mode="local").model_dump(
+    mode="json", by_alias=True
+)
+print(answer["data"]["flight"]["status"])
+```
+
+This excerpt runs in the `runtime-agent` environment and prints `ON_TIME`. The script also checks that the status belongs to the selected flight and date before returning it.
+
+[build_agent](../runtime-agent/agent.py) maps that action to a function tool, a Python function exposed to the model through the Agents SDK. It supplies only the tool for the requested action and tells the model to call it once. The agent stops as soon as the selected tool returns.
 
 ```python
 Agent(
@@ -83,13 +124,23 @@ Here, `tools` contains the selected function and `tool_choice` is its name. `sto
 
 By default, `build_bedrock_model()` uses the Amazon Bedrock model ID `openai.gpt-oss-120b`. To select a different model, set `OPENAI_AGENTS_MODEL` in the runtime environment. If you pass a model directly to `build_agent()`, it uses that model.
 
-The sample date defaults to UTC today plus 45 days. Set `COOKBOOK_DEMO_TRAVEL_DATE` to pin it for repeatable checks.
-
 Run the [developer checks](../README.md#developer-checks) for the agent and adapter. The local command calls the deterministic implementation directly. The production path uses the Agents SDK to select the tool and return its result.
 
 ## 3. Call the runtime HTTP interface locally
 
-Add `--http` to the local flight command to start a temporary server on an available loopback port. The script checks `/ping` and posts a status request to `/invocations`. A response tagged `deployed` identifies the interface, even when the server runs on your workstation. The server stops at the end of the check.
+From the `notebooks` directory, start a temporary server on an available loopback port. The script checks `/ping` and posts a status request to `/invocations`.
+
+```bash
+uv run --project ../runtime-agent --python 3.12 --locked --extra dev python ../runtime-agent/flight_demo.py --http
+```
+
+After the JSON above, look for this line.
+
+```text
+Local HTTP check passed.
+```
+
+The check requires a healthy server, the same flight data and an HTTP response tagged `deployed`. That tag identifies the runtime interface even when the server runs locally. The server stops at the end of the check.
 
 ## 4. Check the MCP adapter and widget
 
@@ -128,7 +179,15 @@ RUN_PROMPTFOO_AGENT_EVALUATION=1 uv run --project ../runtime-agent --python 3.12
 
 The example passes only the required settings and credentials to the evaluation process and summarizes the new report. Reports stay in the ignored `runtime-agent/evals/results/` directory. Promptfoo sharing, telemetry, and remote generation are disabled.
 
-A passing report does not confirm trace delivery. Run the trace smoke command and use its **correlation ID**, an identifier shared by records from the same invocation, with the [AWS trace checker](../docs/tracing-and-publication.md#trace-verification-is-a-separate-step). Allow for ingestion delay. In dual mode, a verifier must also find the matching ID in OpenAI Traces; the example does not use an undocumented trace-query API.
+### Verify trace delivery
+
+After building the adapter and configuring credentials, run one representative status request from `notebooks`. This command uses the selected local or hosted route and can incur AWS and model charges.
+
+```bash
+npm --prefix ../runtime-agent run --silent trace:run
+```
+
+Use `correlation_id` and `started_at` from that run with the [AWS trace checker](../README.md#generate-and-verify-one-trace). Allow time for ingestion. If the reported tracing mode is `unknown`, ask the Runtime owner to confirm the mode. In dual mode, also find the matching ID in OpenAI Traces.
 
 [AgentCore Evaluations](../docs/aws-evaluation.md) provides an optional AWS-native alternative. It invokes a dedicated non-production Runtime, waits for completed CloudWatch spans, and scores them with built-in evaluators. Those evaluators need prompt, response, and tool content, so the Runtime owner must approve and enable content capture there. Evaluation runs separately from ordinary ChatGPT requests.
 
@@ -159,13 +218,7 @@ The tunnel client opens the connection outbound. Keep the MCP server on loopback
 
 A successful test gives you a working private plugin connection. Before a public release, your team still needs to arrange a public service endpoint and resolve operating and publishing ownership, licensing, privacy and security reviews, and any required submission approval. The repository's MIT License covers the code; it does not provide release approval. See [publication requirements](../docs/tracing-and-publication.md#private-testing-is-not-public-distribution).
 
-## Conclusion
-
-You have followed a flight request through validated MCP inputs, an Agents SDK workflow, and a widget that displays the result in ChatGPT. The example shows how a private tool server can use a Bedrock model while keeping credentials out of the widget.
-
-The local checks validate the sample logic and integration contracts without cloud credentials. The optional live steps let you evaluate fresh agent responses, verify trace delivery, and test the private ChatGPT connection in your environment.
-
-To adapt the example:
+## Adapt the flight assistant
 
 1. Replace the sample functions in [tools.py](../runtime-agent/tools.py) with read-only calls to an approved service, such as an inventory or order-status API.
 2. Update the [Python schemas](../runtime-agent/schemas.py), [MCP tool registrations](../mcp-adapter/server.ts), [MCP response schemas](../mcp-adapter/schemas/flight.ts), and [widget](../mcp-adapter/widget/flight-widget.ts) together. Preserve strict validation, read-only annotations, and credential isolation.
@@ -175,8 +228,6 @@ To adapt the example:
 Stop the MCP server and tunnel client when you finish testing; see the [operating instructions](../README.md#10-everyday-operation). The [architecture guide](../docs/openai-agentkit-cookbook.md) and [AWS IAM guide](../docs/aws-iam.md) cover the hosting and access decisions for your own service.
 
 ## Contributors
-
-This cookbook is a joint collaboration between OpenAI and Eliza.
 
 - [Rohan Awasthi](https://www.linkedin.com/in/rohan-awasthi-4a5208233/) (Eliza)
 - [Chuck Hernandez](https://www.linkedin.com/in/chuck-hernandez/) (Eliza)

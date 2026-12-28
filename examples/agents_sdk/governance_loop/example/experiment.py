@@ -71,6 +71,30 @@ def validate_trials(versions, tests, results):
                 )
 
 
+def validate_development(drafts, trials):
+    """Derive versions from the current proposals, not cached notebook state."""
+    versions = {
+        key: {"original": p.parent, "proposal": p.draft} for key, p in drafts.items()
+    }
+    validate_trials(versions, development_requests(), trials)
+
+
+def development_evidence(record, drafts):
+    """Load only the trials saved with the recommendation, before the audit."""
+    from hashlib import sha256
+
+    data = record.with_suffix(".development.json").read_bytes()
+    digest = sha256(data).hexdigest()
+    if (
+        f"Development trials · `{digest}`"
+        not in record.read_text(encoding="utf-8").splitlines()
+    ):
+        raise ValueError("Development trials do not match this decision ledger.")
+    trials = json.loads(data)
+    validate_development(drafts, trials)
+    return trials
+
+
 def prepare_experiment():
     """Load the cases and make the standalone Promptfoo modules available to Jupyter."""
     if str(root) not in sys.path:

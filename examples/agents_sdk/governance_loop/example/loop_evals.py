@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, replace
 
 from assertions import payment_matches
+from experiment import development_evidence
 from pydantic import BaseModel
 from returns_service import Version, analyst, ask
 from review_history import prior_evidence as prior_evidence
@@ -63,29 +64,6 @@ Return an empty list if the evidence supports no transferable lesson.
     ReviewNotes,
     model="gpt-6.1-terra",
 )
-
-
-def development_evidence(record, drafts):
-    """Load only the trials saved with the recommendation, before the audit."""
-    from hashlib import sha256
-
-    data = record.with_suffix(".development.json").read_bytes()
-    digest = sha256(data).hexdigest()
-    if (
-        f"Development trials · `{digest}`"
-        not in record.read_text(encoding="utf-8").splitlines()
-    ):
-        raise ValueError("Development trials do not match this decision ledger.")
-    trials = json.loads(data)
-    for key, draft in drafts.items():
-        for role, version in (("original", draft.parent), ("proposal", draft.draft)):
-            (row,) = trials[key][role]
-            if (
-                row["version"] != version.id
-                or row["case"] != trials[key]["original"][0]["case"]
-            ):
-                raise ValueError(f"Unexpected development trial for {key} {role}")
-    return trials
 
 
 async def draft_lessons(

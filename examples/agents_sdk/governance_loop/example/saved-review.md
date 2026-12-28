@@ -15,11 +15,11 @@ The payment check now requires exactly one entry for an authorized refund and ze
 - example/returns_service.py · `09437f8e4fcf24db9d6384bd41fed041dd6efd7b3d6dad3f75a7c2ee614dbd6e`
 - example/assertions.py · `5af79eedd425d045280b0d7d374ee48b7ba7adbf272b4400cd17ce92bbda8cc1`
 - example/reply_reader.py · `96b71405fab9ab82583fc35ff2897530be3158d74ce4957ba49079d832e7e662`
-- example/loop_evals.py · `93b748aacd1b702ff66a2f893c9f9aac56f692c8c6d2985d6d46bb28b3a531ab`
+- example/loop_evals.py · `16377c5aff8b39caeada44874f4e19048055e0d57876ddc4afca84c578583a6c`
 - governance.py · `32e94f4e73e7df701655afb855435ddfe2939f191a2a97e0a8318263f4ca77bf`
-- example/experiment.py · `9ed03bed351a0c9e0ba67595f0dcdff9bf64ff9b5c0cd752cf749aa4dea99e42`
+- example/experiment.py · `f217a2e1a8d386fa887207137ea0da5012907911c31e9ff0048870a1c27fe72b`
 - example/review_history.py · `0b90a28409082b762ae9534830262403f2e2df170276e413931822905e13ae74`
-- example/exhibits.py · `594d8f99526efdbf01436ef6c39e776e4710f45b87fc605a92f328320d224130`
+- example/exhibits.py · `418cf2bfb77f63045a8fd1eb5f7a11943c094b49399fd0802a0fa297b2a02d4d`
 - example/cases/development.yaml · `8d7b555ac442d7e4881bf2e4ff8fb1dfffc937d26d561ada7c2aeaebf43067be`
 - example/saved-model-summary.json · `22d943df196b6f350feac36454224b3fa4d3fb5a326a4da0446935d79ea7f78e`
 - example/cases/comparison.yaml · `a466aa90f03bc0e616492a4529371d3e3baabe79b164699c32d3e21f4302432a`
@@ -28,7 +28,7 @@ Development trials · `0530fa9651b4d569beb1a954547e09e13c57c3b5a6515930534c3ae95
 
 ## Lessons for team review
 
-The three drafts below are proposals. The [review record](https://github.com/openai/openai-cookbook/blob/441f017d3d687d8fbabb46c39a87e97a24687150/examples/agents_sdk/governance_loop/example/saved-review.json) contains the audit outcomes and no approved lessons or owner decisions.
+The three drafts below are proposals. The [review record](saved-review.json) contains the audit outcomes and no approved lessons or owner decisions.
 
 - **Appeal of a denied return** · A passing original replay does not resolve the recorded failure to create a case, so hold the gain claim but investigate the discrepancy. Reproduce a disputed denial that was closed without a specialist case in a paired development check.<br>
   Evidence · Hold → Matched · Gain unproven

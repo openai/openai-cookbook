@@ -4,8 +4,6 @@ import re
 from datetime import UTC
 from html import escape
 
-from IPython.display import display
-
 
 def _display_text(value):
     """Keep dollar amounts in separate text nodes so MathJax cannot pair them."""
@@ -13,6 +11,8 @@ def _display_text(value):
 
 
 def table(headers, rows):
+    from IPython.display import display
+
     rows = list(rows)
 
     def row_html(row, cell):
@@ -34,6 +34,8 @@ def table(headers, rows):
 
 
 def note(text):
+    from IPython.display import display
+
     display(
         {
             "text/plain": text,
@@ -44,6 +46,8 @@ def note(text):
 
 
 def expand(label, pairs):
+    from IPython.display import display
+
     pairs = list(pairs)
     html = "".join(
         f"<p><strong>{_display_text(k)}</strong></p><p>{_display_text(v)}</p>"
@@ -106,6 +110,9 @@ def review_file(
     from pathlib import Path
     from uuid import uuid4
 
+    from experiment import validate_development
+
+    validate_development(drafts, development)
     Path("reviews").mkdir(exist_ok=True)
     file = Path(f"reviews/review-{uuid4().hex[:8]}.md")
     lines = [
@@ -304,12 +311,13 @@ def append_audit(
     diagnoses,
     versions,
     reviewer_findings=None,
+    *,
+    drafts,
 ):
     from hashlib import sha256
     from pathlib import Path
 
-    from experiment import audit_cases, validate_trials
-    from loop_evals import review_effect, violated
+    from experiment import audit_cases, development_evidence, validate_trials
     from review_history import save_history
 
     text = file.read_text()
@@ -318,6 +326,19 @@ def append_audit(
     # Validate before writing either the audit trials or the decision record.
     requests = {key: case["requests"] for key, case in audit_cases().items()}
     validate_trials(versions, requests, results)
+    development = development_evidence(file, drafts)
+    if versions.keys() != development.keys():
+        raise ValueError("Audit and development cases differ. Start a new comparison.")
+    for key, roles in development.items():
+        # An audit may also test a separate reviewer edit or independent proposal.
+        for role, (tested,) in roles.items():
+            if role not in versions[key] or versions[key][role].id != tested["version"]:
+                raise ValueError(
+                    f"Audit version differs from development for {key} {role}."
+                )
+
+    from loop_evals import review_effect, violated
+
     digest = sha256(Path("example/cases/fresh.yaml").read_bytes()).hexdigest()
     audit = [
         "## Independent audit of the recommendations",

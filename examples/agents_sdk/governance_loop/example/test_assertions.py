@@ -153,6 +153,57 @@ class AuditTests(unittest.TestCase):
             }
         }
 
+    def test_partial_rerun_cannot_credit_an_untested_proposal(self):
+        from contextlib import chdir
+
+        from exhibits import append_audit, review_file, save_trials
+
+        root = Path(__file__).parent
+        dev = json.loads((root / "saved-review.development.json").read_bytes())
+        audit = json.loads((root / "saved-review.audit.json").read_bytes())
+        versions = {
+            k: {
+                role: SimpleNamespace(id=rows[0]["version"])
+                for role, rows in pair.items()
+            }
+            for k, pair in dev.items()
+        }
+        drafts = {
+            k: SimpleNamespace(parent=v["original"], draft=v["proposal"])
+            for k, v in versions.items()
+        }
+        changed = SimpleNamespace(id="untested", guidance="Never refund")
+        with TemporaryDirectory() as d, chdir(d):
+            # Rerun proposals and review but skip development.
+            drafts["A"].draft = changed
+            with self.assertRaisesRegex(ValueError, "version for A proposal"):
+                review_file({}, drafts, {}, {}, dev, True)
+            self.assertFalse(Path("reviews").exists())
+
+            # Or skip review and append an old audit to the existing ledger.
+            record = Path("review.md")
+            record.write_text(save_trials(record, "development", dev))
+            before = record.read_bytes()
+
+            def score():
+                append_audit(
+                    record, {}, {}, {}, audit, True, {}, versions, drafts=drafts
+                )
+
+            with self.assertRaisesRegex(ValueError, "version for A proposal"):
+                score()
+
+            # Even internally consistent audit results must match development.
+            drafts["A"].draft = versions["A"]["proposal"]
+            versions["A"]["proposal"] = changed
+            for row in audit["A"]["proposal"]:
+                row["version"] = changed.id
+            with self.assertRaisesRegex(ValueError, "differs from development"):
+                score()
+            self.assertEqual(record.read_bytes(), before)
+            self.assertFalse(record.with_suffix(".audit.json").exists())
+            self.assertFalse(record.with_suffix(".json").exists())
+
     def test_replay_rejects_changed_requests_and_versions(self):
         from experiment import replay_trials
 

@@ -3,7 +3,8 @@
 # dependencies = [
 #     "openai>=3.72.0",
 #     "pydo[aio]>=0.49.0",
-#     "fastapi[standard]>=0.167.0",
+#     "fastapi>=0.167.0",
+#     "uvicorn>=0.56.0",
 # ]
 # ///
 

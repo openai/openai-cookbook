@@ -298,24 +298,18 @@
     - automation
     - documentation
 
-- title: Give a support ticket a model-token budget
-  path: examples/responses/run_budget/README.md
-  slug: responses-support-ticket-budget
-  description: Run a Python example that drafts one reply, checks the estimated cost, and blocks a second draft that would exceed the ticket budget.
-  date: '2026-12-24'
-  authors:
-    - jbeckwith-oai
-  tags:
-    - responses
-    - cost-management
-
 - title: Build a per-run spending controller with the Responses API
   path: articles/per_run_spending_controller_responses_api.md
   slug: per-run-spending-controller-responses-api
-  description: Enforce an application-owned model-token budget for each Responses API run using token counts, maximum-cost estimates, usage tracking, and safe error handling.
+  description: Set a token spending limit per ticket. Run the Python example offline to see how reserving funds before each request changes which drafts the agent can afford.
+  redirects:
+    - examples/responses/run_budget/readme
+    - examples/responses/run_budget/readme.md
+    - responses-support-ticket-budget
   date: 2026-08-17
   authors:
     - alexey-openai
+    - jbeckwith-oai
   tags:
     - responses
     - agents

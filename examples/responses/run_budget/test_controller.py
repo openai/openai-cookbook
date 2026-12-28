@@ -1,6 +1,7 @@
 """Exercise the budget controller without making requests."""
 
 import io
+import json
 import os
 import sys
 import unittest
@@ -66,6 +67,52 @@ class BudgetTests(unittest.TestCase):
         self.assertEqual(result["spent_usd"], "0.01")
         self.assertEqual(result["pending_usd"], "0")
         self.assertEqual(result["second_request"], "blocked")
+
+    def test_offline_budget_thresholds(self):
+        for limit, drafts, spent, second in [
+            ("0.0000001", 0, "0", "skipped"),
+            ("0.0145", 0, "0", "skipped"),
+            ("0.0145999", 0, "0", "skipped"),
+            ("0.0146", 1, "0.01", "blocked"),
+            ("0.0245", 1, "0.01", "blocked"),
+            ("0.0245999", 1, "0.01", "blocked"),
+            ("0.0246", 2, "0.02", "completed"),
+            ("0.0246001", 2, "0.02", "completed"),
+        ]:
+            with (
+                self.subTest(limit=limit),
+                patch.object(c, "OpenAI") as sdk,
+                patch.object(
+                    c.OfflineResponses, "create", wraps=c.OfflineResponses().create
+                ) as create,
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                c.main(["--budget-usd", limit])
+                sdk.assert_not_called()
+                self.assertEqual(create.call_count, drafts)
+                result = json.loads(output.getvalue())
+                self.assertEqual(result["budget_usd"], limit)
+                self.assertEqual(result["spent_usd"], spent)
+                self.assertEqual(result["pending_usd"], "0")
+                self.assertEqual(result["second_request"], second)
+                self.assertEqual(result["reply"] is None, drafts == 0)
+
+    def test_offline_budget_rejects_invalid_values_and_live_calls(self):
+        with (
+            patch.dict(os.environ, OPENAI_API_KEY="placeholder"),
+            patch.object(c, "OpenAI") as sdk,
+            redirect_stderr(io.StringIO()),
+        ):
+            for value in ("0", "-1", "nan", "0.00000001", "1/0"):
+                with self.subTest(value=value), self.assertRaises(SystemExit):
+                    c.main(["--budget-usd", value])
+            with self.assertRaises(SystemExit):
+                c.main(["--live", "--confirm-rates", "--budget-usd", "1"])
+            sdk.assert_not_called()
+        with self.assertRaises(ValueError):
+            c.demo(self.client, budget_usd=Fraction(1))
+        self.client.responses.input_tokens.count.assert_not_called()
+        self.create.assert_not_called()
 
     def test_opt_in_and_key_required(self):
         with (
@@ -233,6 +280,20 @@ class BudgetTests(unittest.TestCase):
         self.assertTrue(self.budget.blocked)
         self.assertEqual(self.budget.pending, 0)
         self.assertEqual(self.budget.spent, Fraction("0.001064"))
+
+    def test_empty_reply_records_known_cost_and_stops(self):
+        for text in ("", "  \n", None):
+            with self.subTest(text=text):
+                self.create.reset_mock()
+                self.reply.output_text = text
+                budget = c.RunBudget(2 * self.ceiling)
+                with self.assertRaises(c.UncertainCharge):
+                    c._send(self.client, 28, budget)
+                self.assertEqual(budget.spent, Fraction("0.001064"))
+                self.assertEqual(budget.pending, 0)
+                with self.assertRaises(c.UncertainCharge):
+                    c._send(self.client, 28, budget)
+                self.create.assert_called_once()
 
     def test_atomic_reservation_and_no_double_settlement(self):
         def try_reserve(_):

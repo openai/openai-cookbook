@@ -7,7 +7,12 @@
     "additionalProperties": false,
     "required": ["entry", "owner", "stage", "review_by", "guide", "source", "models", "dependencies", "tests"],
     "properties": {
-      "entry": {"$ref": "#/$defs/path"},
+      "entry": {
+        "anyOf": [
+          {"$ref": "#/$defs/path"},
+          {"type": "string", "$ref": "#/$defs/singleLine", "pattern": "^articles/[a-zA-Z0-9_./-]+[.]mdx?$"}
+        ]
+      },
       "owner": {"type": ["string", "null"], "$ref": "#/$defs/singleLine", "pattern": "^@[A-Za-z0-9-]+(/[A-Za-z0-9-]+)?$"},
       "stage": {"enum": ["candidate", "maintained", "deprecated"]},
       "review_by": {"type": ["string", "null"], "format": "date"},

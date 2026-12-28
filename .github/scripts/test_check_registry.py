@@ -40,10 +40,10 @@ class RegistryTests(unittest.TestCase):
     def write_entries(self, *entries):
         self.registry.write_text(yaml.safe_dump(list(entries)), encoding="utf-8")
 
-    def check(self, expected_status=1):
+    def check(self, expected_status=1, *, previous=()):
         output = io.StringIO()
         with redirect_stdout(output):
-            status = check_registry.main(self.root)
+            status = check_registry.main(self.root, previous=previous)
         self.assertEqual(status, expected_status, output.getvalue())
         return output.getvalue()
 
@@ -195,6 +195,45 @@ class RegistryTests(unittest.TestCase):
                 errors = self.check()
                 self.assertIn("redirects", errors)
                 self.assertIn("already used", errors)
+
+    def test_notebook_conversion_preserves_the_file_url(self):
+        previous = [dict(ARTICLE, path="Guide.ipynb")]
+        self.assertIn("/cookbook/guide.ipynb", self.check(previous=previous))
+        self.write_entries(dict(ARTICLE, redirects=["guide.ipynb"]))
+        self.check(0, previous=previous)
+
+    def test_move_requires_html_markdown_and_existing_aliases(self):
+        previous = [dict(ARTICLE, path="AWS/Guide.mdx", redirects=["legacy.ipynb"])]
+        paths = ["aws/guide", "aws/guide.md", "aws/guide.mdx", "legacy.ipynb"]
+        self.write_entries(dict(ARTICLE, redirects=paths))
+        self.check(0, previous=previous)
+        for missing in paths:
+            with self.subTest(missing=missing):
+                self.write_entries(
+                    dict(ARTICLE, redirects=[p for p in paths if p != missing])
+                )
+                self.assertIn(f"/cookbook/{missing}", self.check(previous=previous))
+
+    def test_alias_cannot_switch_guides_or_be_shadowed(self):
+        first = dict(ARTICLE, redirects=["old.ipynb"])
+        other = dict(ARTICLE, slug="other", path="other.md")
+        self.write_entries(ARTICLE, dict(other, redirects=["/OLD.ipynb/"]))
+        self.assertIn("old.ipynb", self.check(previous=[first, other]))
+        for alias in ("/OLD.ipynb/", "GUIDE", "Guide.md"):
+            with self.subTest(alias=alias):
+                self.write_entries(first, dict(other, redirects=[alias]))
+                self.assertIn("already used", self.check())
+
+    def test_slug_rename_keeps_the_public_paths_together(self):
+        previous = [dict(ARTICLE, redirects=["old.ipynb"])]
+        self.write_entries(dict(ARTICLE, slug="renamed", redirects=["/Old.ipynb/"]))
+        self.check(0, previous=previous)
+        self.write_entries(dict(ARTICLE, slug="renamed"))
+        self.assertIn("old.ipynb", self.check(previous=previous))
+
+    def test_removed_entry_cannot_drop_its_public_urls(self):
+        self.write_entries()
+        self.assertIn("/cookbook/guide.md", self.check(previous=[ARTICLE]))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,9 @@
 """Validate Cookbook publication metadata without loading the published content."""
 
+import argparse
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -70,6 +72,48 @@ def resolve_file(root, name):
     return relative.as_posix()
 
 
+def published_paths(entry):
+    """Mirror the developers site's lowercase page, Markdown and redirect paths."""
+    source = entry["path"].lower().strip("/")
+    page = source.rsplit(".", 1)[0]
+    aliases = {alias.lower().strip("/") for alias in entry.get("redirects", [])}
+    return page, {page, f"{page}.md", source} | (aliases - {""})
+
+
+def check_published_paths(entries, previous):
+    errors = []
+    owners = {}
+    for entry in entries:
+        slug = entry["slug"]
+        _, paths = published_paths(entry)
+        for path in sorted(paths):
+            owner = owners.setdefault(path, slug)
+            if owner != slug:
+                errors.append(
+                    f"registry.yaml: /cookbook/{path} for {slug!r} already used by {owner!r}"
+                )
+
+    slugs = set(owners.values())
+    for entry in previous:
+        page, paths = published_paths(entry)
+        # A slug can change without changing any public URL. In that case
+        # the old page and all its aliases must still reach the same guide.
+        slug = entry["slug"]
+        expected = slug if slug in slugs else owners.get(page)
+        for path in sorted(paths):
+            if path not in owners:
+                errors.append(
+                    f"registry.yaml: missing /cookbook/{path} for {slug!r}. "
+                    f"Keep {path!r} in the replacement guide's redirects."
+                )
+            elif expected is not None and owners[path] != expected:
+                errors.append(
+                    f"registry.yaml: /cookbook/{path} belongs to {expected!r}, "
+                    f"but now points to {owners[path]!r}"
+                )
+    return errors
+
+
 def check_entries(entries, root):
     errors = []
     files = {}
@@ -101,7 +145,7 @@ def check_entries(entries, root):
     return errors
 
 
-def check_file(root, name):
+def check_file(root, name, *, previous=()):
     filename = f"{name}.yaml"
     path = root / filename
     try:
@@ -130,11 +174,14 @@ def check_file(root, name):
     ]
     if name == "registry" and not errors:
         errors.extend(check_entries(data, root))
+        errors.extend(check_published_paths(data, previous))
     return errors
 
 
-def main(root=ROOT):
-    errors = check_file(root, "registry") + check_file(root, "authors")
+def main(root=ROOT, *, previous=()):
+    errors = check_file(root, "registry", previous=previous) + check_file(
+        root, "authors"
+    )
     if errors:
         for error in errors:
             # Keep contributor-controlled text on one line and escape legacy Actions commands.
@@ -145,4 +192,15 @@ def main(root=ROOT):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--base", help="Protect Cookbook URLs published at this Git revision"
+    )
+    args = parser.parse_args()
+    previous = ()
+    if args.base:
+        registry = subprocess.check_output(
+            ["git", "show", "--end-of-options", f"{args.base}:registry.yaml"], cwd=ROOT
+        )
+        previous = yaml.load(registry, Loader=MetadataLoader)
+    raise SystemExit(main(previous=previous))

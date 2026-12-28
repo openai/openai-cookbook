@@ -1,5 +1,11 @@
 # Repository Guidelines
 
+## Contributing to the Cookbook
+
+Only repository collaborators can open pull requests against `openai/openai-cookbook`. If the user isn't a collaborator, help them [choose an issue form](CONTRIBUTING.md#choose-an-issue-form) to report a problem, ask about an example, or propose a recipe. Keep suspected vulnerabilities private and follow [SECURITY.md](SECURITY.md).
+
+Base [problem reports](CONTRIBUTING.md#report-a-problem) on what the user personally encountered and how it affected their work. Don't file issues from automated scans alone or use issues to request that maintainers cherry-pick a patch.
+
 ## Project Structure & Module Organization
 
 The cookbook is organized around runnable examples and reference articles for OpenAI APIs. Place notebooks and Python scripts under `examples/<topic>/`, grouping related assets inside topic subfolders (for example, `examples/agents_sdk/`). Narrative guides and long-form docs live in `articles/`, and shared diagrams or screenshots belong in `images/`. Update `registry.yaml` whenever you add content so it appears on the [Cookbook site](https://developers.openai.com/cookbook), and add new author metadata in `authors.yaml` if you want custom attribution. Keep large datasets outside the repo and document how to fetch them in the notebook.
@@ -41,7 +47,7 @@ For executable notebook changes, run the notebook top to bottom with live steps 
 
 ## Commit & Pull Request Guidelines
 
-Before opening a PR for a new example or guide, complete the [Cookbook submission checklist](CONTRIBUTING.md#before-opening-a-pr-for-a-new-cookbook).
+When preparing a pull request for a [repository collaborator](CONTRIBUTING.md#for-repository-collaborators), link any related issue. For a new example or guide, complete the [Cookbook submission checklist](CONTRIBUTING.md#before-opening-a-pr-for-a-new-cookbook) first.
 
 Before a pull request is merged, run the repository's `docs-editor` skill on every changed article, Markdown or MDX file, and notebook Markdown cell. For editorial notebook changes, preserve code cells, outputs, execution counts, attachments, cell order, and metadata. Fix safe issues, rerun the relevant checks, and resolve or explicitly document all remaining P0 and P1 findings in the pull request.
 

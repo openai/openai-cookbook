@@ -7,6 +7,7 @@ body:
     attributes:
       value: |
         [Search existing issues](https://github.com/openai/openai-cookbook/issues?q=is%3Aissue) first.
+        Only repository collaborators can open pull requests. You can suggest a correction here without preparing a patch.
         [Report suspected vulnerabilities privately](https://github.com/openai/openai-cookbook/blob/main/SECURITY.md).
         Remove credentials, personal information, and private logs from text, screenshots, and notebook output.
 

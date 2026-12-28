@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         [Search for an existing proposal](https://github.com/openai/openai-cookbook/issues?q=is%3Aissue) first.
-        For a new recipe, follow the [Cookbook submission steps](https://github.com/openai/openai-cookbook/blob/main/CONTRIBUTING.md#before-opening-a-pr-for-a-new-cookbook).
+        Use this form to propose a new recipe or improvement. Only repository collaborators can open pull requests.
         [Report suspected vulnerabilities privately](https://github.com/openai/openai-cookbook/blob/main/SECURITY.md).
 
   - type: textarea

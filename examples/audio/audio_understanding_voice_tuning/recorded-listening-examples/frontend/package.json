@@ -20,6 +20,6 @@
     "vite": "^8.4.5"
   },
   "dependencies": {
-    "@fontsource/noto-sans-devanagari": "^5.3.2"
+    "@fontsource/noto-sans-devanagari": "^6.0.0"
   }
 }

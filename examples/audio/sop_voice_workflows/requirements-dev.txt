@@ -1,3 +1,0 @@
--r requirements.txt
-pytest==9.0.3
-jsonschema==4.23.0

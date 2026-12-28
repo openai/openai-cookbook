@@ -39,7 +39,7 @@ class AuditEventType(StrEnum):
 
 class AuditEvent(FrozenModel):
     sequence: int = Field(ge=1)
-    occurred_at: datetime
+    occurred_at: AwareDatetime
     request_id: str
     event_type: AuditEventType
     detail: dict[str, Any] = Field(default_factory=dict)
@@ -53,7 +53,7 @@ class CommercePolicy(FrozenModel):
     approval_threshold: Decimal = Field(ge=0)
     currency: Literal["USDC"] = "USDC"
     network: Literal["eip155:84532"] = "eip155:84532"
-    session_expires_at: datetime
+    session_expires_at: AwareDatetime
 
 
 class PurchaseRequest(FrozenModel):
@@ -64,6 +64,13 @@ class PurchaseRequest(FrozenModel):
 
 
 class ApprovalGrant(FrozenModel):
+    """Record approval for a request ID, resource URL, and purpose.
+
+    The policy engine checks scope, amount, currency, and validity dates.
+    The grant is unsigned. The engine neither authenticates ``approved_by``
+    nor enforces single use. Verify approval before supplying the grant.
+    """
+
     approval_id: str = Field(min_length=1)
     request_id: str = Field(min_length=1)
     resource_url: HttpUrl
@@ -71,8 +78,8 @@ class ApprovalGrant(FrozenModel):
     maximum_amount: Decimal = Field(gt=0)
     currency: Literal["USDC"] = "USDC"
     approved_by: str = Field(min_length=1)
-    approved_at: datetime
-    expires_at: datetime
+    approved_at: AwareDatetime
+    expires_at: AwareDatetime
 
 
 class ResourceInfo(FrozenModel):

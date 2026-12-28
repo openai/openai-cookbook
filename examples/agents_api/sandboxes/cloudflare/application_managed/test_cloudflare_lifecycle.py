@@ -6,6 +6,7 @@
 """Run with uv run test_cloudflare_lifecycle.py. Set RUN_LIVE_CLOUDFLARE=1 for a paid run."""
 
 import importlib.util
+import json
 import os
 import unittest
 from pathlib import Path
@@ -25,6 +26,19 @@ def turn(status, child=None):
     return SimpleNamespace(
         type=f"agent.session.turn.{status}", turn=SimpleNamespace(subagent_id=child)
     )
+
+
+class RuntimeTests(unittest.TestCase):
+    def test_sandbox_shim_matches_sdk(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = json.loads((root / "package.json").read_text(encoding="utf-8"))
+        version = manifest["dependencies"]["@cloudflare/sandbox"]
+        dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn(
+            f"COPY --from=docker.io/cloudflare/sandbox:{version} "
+            "/usr/local/bin/sandbox-shim /usr/local/bin/sandbox-shim",
+            dockerfile.splitlines(),
+        )
 
 
 class LifecycleTests(unittest.IsolatedAsyncioTestCase):
@@ -57,6 +71,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         self.sessions.delete = AsyncMock()
+        self.sessions.retrieve = AsyncMock(return_value=SimpleNamespace(status="idle"))
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
         worker = self.patch("httpx").AsyncClient.return_value.__aenter__.return_value
@@ -75,13 +90,37 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.cleanup.assert_awaited_once()
         self.sessions.delete.assert_awaited_once_with("session")
 
-    async def test_complete_turn_reads_plan_and_cleans_up(self):
+    async def test_waits_for_executor_then_reads_plan_and_cleans_up(self):
+        self.sessions.retrieve.side_effect = [
+            SimpleNamespace(
+                status="requires_action",
+                required_actions=[SimpleNamespace(type="environment_connection")],
+            ),
+            SimpleNamespace(status="idle"),
+        ]
         self.events.__aiter__.return_value = [
             turn("completed"),
             SimpleNamespace(type="agent.session.idle"),
         ]
-        await self.example.main()
+        with patch("asyncio.sleep") as sleep:
+            await self.example.main()
+        sleep.assert_awaited_once()
+        self.sessions.stream.assert_called_once()
         self.read.assert_awaited_once()
+        self.cleanup.assert_awaited_once()
+        self.sessions.delete.assert_awaited_once_with("session")
+
+    async def test_unrelated_action_stops_before_input_and_cleans_up(self):
+        self.sessions.retrieve.return_value = SimpleNamespace(
+            status="requires_action",
+            required_actions=[
+                SimpleNamespace(type="environment_connection"),
+                SimpleNamespace(type="approval"),
+            ],
+        )
+        with self.assertRaisesRegex(RuntimeError, "requires_action"):
+            await self.example.main()
+        self.sessions.stream.assert_not_called()
         self.cleanup.assert_awaited_once()
         self.sessions.delete.assert_awaited_once_with("session")
 

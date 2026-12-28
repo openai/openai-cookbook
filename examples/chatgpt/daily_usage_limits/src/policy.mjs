@@ -104,6 +104,10 @@ export function validateConfig(config, now) {
   }
   return context;
 }
+export function validateSnapshotAge(observedAtMs, nowMs) {
+  const age = nowMs - observedAtMs;
+  requireThat(age >= 0 && age <= 60_000, 'SNAPSHOT_NOT_FRESH');
+}
 export function validateSnapshot(snapshot, config, userId, now) {
   requireThat(snapshot.workspaceId === config.workspaceId && snapshot.userId === userId, 'IDENTITY_MISMATCH');
   requireThat(snapshot.unit === config.unit && snapshot.cap.unit === config.unit, 'UNIT_TRANSITION_REQUIRES_REENROLLMENT');
@@ -112,9 +116,10 @@ export function validateSnapshot(snapshot, config, userId, now) {
   requireThat(['limited', 'unlimited', 'unset'].includes(snapshot.cap.type), 'CAP_TYPE_INVALID');
   if (snapshot.cap.type === 'limited') capAmount(snapshot.cap.amount, config.unit);
   if (snapshot.cap.expiresAt) requireThat(time(snapshot.cap.expiresAt) === time(config.period.end), 'CAP_EXPIRY_PERIOD_MISMATCH');
-  const age = time(now) - time(snapshot.observedAt);
-  requireThat(age >= 0 && age <= 60_000, 'SNAPSHOT_NOT_FRESH');
-  requireThat(time(snapshot.observedAt) >= time(config.period.start) && time(snapshot.observedAt) < time(config.period.end), 'SNAPSHOT_OUTSIDE_PERIOD');
+  const observedAt = time(snapshot.observedAt), current = time(now);
+  validateSnapshotAge(observedAt, current);
+  // The whole read must fall within the same confirmed counter period.
+  requireThat(observedAt >= time(config.period.start) && current < time(config.period.end), 'SNAPSHOT_OUTSIDE_PERIOD');
 }
 export function historyRange(config, now) {
   const end = Math.floor(time(now) / DAY) * DAY;

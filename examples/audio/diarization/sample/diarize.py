@@ -3,30 +3,32 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 
 from openai import OpenAI
 
 # Resolve this app's helpers even when a launcher omits the script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from audio_tools import AudioTools, check_dependencies
-from common import (
+from audio_tools import AudioTools, check_dependencies  # noqa: E402
+from common import (  # noqa: E402
     audio_item,
     clip_audio,
     digest,
     duration,
+    frame_info,
     log_event,
     next_anchors,
     normalize_audio,
+    number,
+    offset_segment,
     parse_transcript,
     save_json,
     text_item,
     validate_segments,
 )
-
 
 PROMPT = """Transcribe and diarize TARGET using your hearing. Return only JSON:
 {"segments": [{"speaker": "S1", "start": 0.0, "end": 1.2, "text": "..."}]}.
@@ -72,7 +74,8 @@ def run_window(client, target, examples, known_ids, out, options):
         ]
     content += [
         text_item(
-            f"TARGET follows: {length:.3f} seconds. Start its timestamps at zero."
+            # Seven decimal places preserve even one frame at 16 kHz.
+            f"TARGET follows: {length:.7f} seconds. Start its timestamps at zero."
         ),
         audio_item(target),
     ]
@@ -97,8 +100,18 @@ def run_window(client, target, examples, known_ids, out, options):
         if review:
             choice = "auto"
             if not tools.target_replays:
+                # A required replay needs a tool call, audio time and a
+                # subsequent model call to review the saved clip.
+                if (
+                    tools.calls >= tools.max_calls
+                    or not tools.has_replay_budget()
+                    or turn == options.max_calls
+                ):
+                    raise RuntimeError(
+                        "Insufficient budget to replay and review the target audio."
+                    )
                 choice = {"type": "function", "name": "replay_audio"}
-            elif turn == options.max_calls or tools.calls >= options.max_tool_calls:
+            elif turn == options.max_calls or tools.calls >= tools.max_calls:
                 choice = "none"
             request.update(
                 tools=tools.schemas, parallel_tool_calls=False, tool_choice=choice
@@ -208,14 +221,23 @@ def run_window(client, target, examples, known_ids, out, options):
 
 
 def run_recording(client, audio, out, options):
+    total_frames, sample_rate = frame_info(audio)
+    window_seconds = options.window_seconds
+    if not number(window_seconds) or window_seconds < 1 / sample_rate:
+        raise ValueError(
+            "Each window must be finite and span at least one audio frame."
+        )
+
+    length = total_frames / sample_rate
+    frames_per_window = min(window_seconds, length) * sample_rate
+
     out = Path(out)
-    out.mkdir(parents=True, exist_ok=False)
-    length = duration(audio)
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
     metadata = {
         "requested_model": options.model,
         "audio_sha256": digest(audio),
         "duration_seconds": length,
-        "window_seconds": options.window_seconds,
+        "window_seconds": window_seconds,
         "enabled_tools": options.tools,
         "limits_per_window": {
             k: getattr(options, k)
@@ -230,9 +252,12 @@ def run_recording(client, audio, out, options):
     }
     save_json(out / "run.json", metadata)
     anchors, known_ids, segments, windows = {}, set(), [], []
-    start, index = 0, 0
-    while start < length:
-        end = min(start + options.window_seconds, length)
+    start_frame, index = 0, 0
+    while start_frame < total_frames:
+        # Round each absolute boundary once so fractional windows don't drift.
+        end_frame = min(round((index + 1) * frames_per_window), total_frames)
+        start = start_frame / sample_rate
+        end = end_frame / sample_rate
         folder = out / f"window-{index:03d}"
         folder.mkdir()
         target = clip_audio(audio, start, end)
@@ -241,7 +266,7 @@ def run_recording(client, audio, out, options):
             folder / "input.json",
             {
                 "start_in_recording": start,
-                "duration_seconds": end - start,
+                "duration_seconds": (end_frame - start_frame) / sample_rate,
                 "target_sha256": digest(target),
                 "speaker_examples_in_recording": anchors,
             },
@@ -255,10 +280,7 @@ def run_recording(client, audio, out, options):
                 if last.exists()
                 else []
             )
-            segments.extend(
-                {**s, "start": s["start"] + start, "end": s["end"] + start}
-                for s in partial
-            )
+            segments.extend(offset_segment(s, start, end) for s in partial)
             status = "partial" if windows or last.exists() else "failed"
             error = {
                 "type": type(exc).__name__,
@@ -284,9 +306,7 @@ def run_recording(client, audio, out, options):
             }
             save_json(out / "transcript.json", result)
             return result
-        segments.extend(
-            {**s, "start": s["start"] + start, "end": s["end"] + start} for s in rows
-        )
+        segments.extend(offset_segment(s, start, end) for s in rows)
         known_ids.update(s["speaker"] for s in rows)
         anchors = next_anchors(anchors, rows, start)
         windows.append(
@@ -296,7 +316,7 @@ def run_recording(client, audio, out, options):
             out / "transcript.json",
             {**metadata, "status": "running", "windows": windows, "segments": segments},
         )
-        start, index = end, index + 1
+        start_frame, index = end_frame, index + 1
     result = {
         **metadata,
         "status": "complete",
@@ -307,15 +327,17 @@ def run_recording(client, audio, out, options):
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("audio", help="Local WAV, MP3, M4A, or FLAC file")
     parser.add_argument(
         "--out",
         default="outputs/run",
         help="New output directory; existing directories are not overwritten",
     )
-    parser.add_argument("--model", default=os.environ.get("OPENAI_AUDIO_MODEL"))
+    parser.add_argument(
+        "--model", default=os.environ.get("OPENAI_AUDIO_MODEL", "gpt-6.3-astra")
+    )
     parser.add_argument(
         "--tools",
         default="replay",
@@ -330,11 +352,11 @@ def main():
     parser.add_argument(
         "--reasoning-effort", choices=["low", "medium", "high"], default="medium"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     args.tools = list(dict.fromkeys(args.tools.split(",")))
-    if not args.model or not os.environ.get("OPENAI_API_KEY"):
+    if not args.model.strip() or not os.environ.get("OPENAI_API_KEY", "").strip():
         parser.error(
-            "Set OPENAI_API_KEY and OPENAI_AUDIO_MODEL to an enabled audio understanding model."
+            "Set OPENAI_API_KEY and choose a model with audio input and tool support."
         )
     if "replay" not in args.tools or set(args.tools) - {
         "replay",
@@ -343,9 +365,9 @@ def main():
         "align",
     }:
         parser.error("Use replay and, optionally, vad,speakers,align.")
-    if not 0 < args.window_seconds <= 240 or args.max_calls < 3:
+    if not 1 <= args.window_seconds <= 240 or args.max_calls < 3:
         parser.error(
-            "Use windows of 0–240 seconds and at least 3 model calls per window."
+            "Use windows of 1–240 seconds and at least 3 model calls per window."
         )
     if (
         not 1 <= args.max_tool_calls <= 100

@@ -1,0 +1,30 @@
+name: Validate data analyst
+
+on:
+  pull_request:
+    paths:
+      - 'examples/agents_api/apps/data_analyst/**'
+      - '.github/workflows/validate-data-analyst.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: examples/agents_api/apps/data_analyst
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm start -- --help
+      - run: npm run build

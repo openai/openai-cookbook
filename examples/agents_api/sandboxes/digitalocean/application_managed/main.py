@@ -10,10 +10,14 @@
 
 import asyncio
 import os
+import sys
 from pathlib import Path
 
 from openai import AsyncOpenAI
 from pydo.aio import Client
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+from examples.agents_api.executor_connection import wait_for_executor
 
 WORKSPACE = "/workspace"
 MANIFEST = Path(__file__).resolve().parents[1] / "environment.yaml"
@@ -51,6 +55,7 @@ async def main() -> None:
                 sandbox_id = response["session"]["session_id"]
                 print(f"Sandbox: {sandbox_id}", flush=True)
 
+                await wait_for_executor(client, session.id)
                 async with client.beta.agents.sessions.stream(
                     session.id,
                     input="Write a five-step plan to migrate a synchronous Python service "

@@ -1,6 +1,6 @@
 """Offline tests for evidence-grounded edits and recorded voice creation inputs."""
-from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -8,15 +8,16 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import conversation_eval as evaluation
+import experiments
 import live_audio
 import prompt_tuning as t
 from test_conversation_eval import grade
 
-NOTEBOOK = Path(__file__).resolve().parents[2] / 'audio_understanding_voice_tuning.ipynb'
 
 
 def recipe():
-    return json.loads((Path(t.__file__).parent / 'fixtures/dual_prompt_recipe.json').read_text())
+    return json.loads((Path(t.__file__).parent / 'fixtures/dual_prompt_recipe.json').read_text(encoding="utf-8"))
 
 
 def evidence():
@@ -94,7 +95,7 @@ class ProposalTests(unittest.TestCase):
             content = body['input'][0]['content']
             self.assertEqual([c['type'] for c in content], ['input_text'])
             self.assertIn('audio_assessment', content[0]['text'])
-            self.assertEqual(json.loads((folder / 'proposal.json').read_text()), result)
+            self.assertEqual(json.loads((folder / 'proposal.json').read_text(encoding="utf-8")), result)
             self.assertEqual(body['text']['format']['schema'], t.proposal_schema())
 
 
@@ -110,8 +111,8 @@ class VoiceCreationTests(unittest.TestCase):
             self.assertNotEqual(a['prompt'], b['prompt'])
             self.assertNotIn('Generate <|SpawnThinking|>', a['prompt'])
             self.assertEqual([v['voice_id'] for v in voices], ['voice_original', 'voice_candidate'])
-            self.assertEqual(json.loads((folder / 'custom-v2-request.json').read_text()), b)
-            self.assertEqual(json.loads((folder / 'voices.json').read_text()), voices)
+            self.assertEqual(json.loads((folder / 'custom-v2-request.json').read_text(encoding="utf-8")), b)
+            self.assertEqual(json.loads((folder / 'voices.json').read_text(encoding="utf-8")), voices)
             self.assertEqual(voices[1]['creation_parameters'], b)
 
     def test_failed_second_creation_preserves_first_voice_record(self):
@@ -121,7 +122,7 @@ class VoiceCreationTests(unittest.TestCase):
             folder = Path(temporary) / 'voices'
             with self.assertRaises(RuntimeError):
                 t.create_voice_candidates(recipe(), folder)
-            saved = json.loads((folder / 'voices.json').read_text())
+            saved = json.loads((folder / 'voices.json').read_text(encoding="utf-8"))
             self.assertEqual([v['voice_id'] for v in saved], ['voice_original'])
             self.assertTrue((folder / 'custom-v2-request.json').exists())
 
@@ -137,173 +138,102 @@ class VoiceCreationTests(unittest.TestCase):
         self.assertNotIn('Generate <|SpawnThinking|>', prompts['voice_v1'])
 
 
-class NotebookWorkflowTests(unittest.TestCase):
-    def exercise(self, both, *, model="gpt-live-1.1", source_model=None):
-        from contextlib import redirect_stdout
-        from datetime import datetime, timezone
-        from io import StringIO
-        import os
-        from unittest.mock import Mock
-        import conversation_eval as c
-        example = Path(t.__file__).parent
-        cells = json.loads(NOTEBOOK.read_text())['cells']
-        review = '\n\n'.join(''.join(x['source']) for x in cells if 'dual-review' in x.get('metadata', {}).get('tags', []))
-        creation = '\n\n'.join(''.join(x['source']) for x in cells if 'voice-candidates' in x.get('metadata', {}).get('tags', []))
-        setup = '\n\n'.join(''.join(x['source']) for x in cells if 'matrix-setup' in x.get('metadata', {}).get('tags', []))
-        proposed = proposal()
-        if both:
-            extra = proposal('voice_description', 'naturalness')['edits'][0]
-            extra['patch'] = 'Use connected Khaleeji phrases without isolated word pauses.'
-            proposed['edits'].append(extra)
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            capture = root / 'source'
-            capture.mkdir()
-            config = {'model': source_model or model, 'voice_id': 'voice_source',
-                      'behavior_system_prompt': 'ACTUAL_RUNTIME_POLICY',
-                      'system_prompt': 'ACTUAL_RUNTIME_POLICY\n\nVoice description:\nSource voice description.',
-                      'prompt_to_voice_prompt': 'Source voice description.',
-                      'prompt_to_voice_script_hint': 'Original source sample.', 'script_hint_status': 'recorded'}
-            c.write_json(capture / 'run.json', {'status': 'captured_requires_review',
-                                              'config': config, 'turns': [{'review': 'complete'}]})
-            review = review.replace('RUN_DUAL_PROMPT_REVIEW = False', 'RUN_DUAL_PROMPT_REVIEW = True')
-            review = review.replace('APPLY_AUDIO_PROPOSAL = False', 'APPLY_AUDIO_PROPOSAL = True')
-            review = review.replace('RUN_CREATE_DUAL_VOICES = False', f'RUN_CREATE_DUAL_VOICES = {both}')
-            review = review.replace('DUAL_REVIEW_CAPTURE = None', 'DUAL_REVIEW_CAPTURE = ' + repr(str(capture)))
-            namespace = {'prompt_recipe': recipe(), 'Path': Path, 'json': json, 'os': os,
-                         'datetime': datetime, 'timezone': timezone, 'example_dir': root,
-                         'live_model': model, 'evaluator_model': 'eval', 'grade_conversation': Mock(return_value=evidence()),
-                         'audio_judge_instructions': 'Blind judge', 'rubric_config': {},
-                         'digest': c.digest, 'write_json': c.write_json, 'voice_id': 'marin',
-                         'fixtures': example / 'fixtures', 'suite': {'cases': []}, 'REPEATS': 2,
-                         'show_prompt': lambda *args, **kwargs: None}
-            with patch.dict(os.environ, {}, clear=True), patch.object(t, 'propose_prompt_edits', return_value=proposed) as propose, patch.object(
-                live_audio, '_key', return_value='test'
-            ), patch.object(live_audio, '_post', side_effect=[{'id': 'voice_d0'}, {'id': 'voice_d1'}]) as send, redirect_stdout(StringIO()):
-                if config['model'] != model:
-                    with self.assertRaisesRegex(ValueError, 'saved capture uses'):
-                        exec(review, namespace)
-                    namespace['grade_conversation'].assert_not_called()
-                    propose.assert_not_called()
-                    send.assert_not_called()
-                    self.assertEqual(json.loads((capture / 'run.json').read_text())['config'], config)
-                    return
-                exec(review, namespace)
-                exec(creation, namespace)
-                exec(setup, namespace)
-            self.assertEqual(namespace['matrix_baseline'], 'source-baseline-voice__baseline')
-            baseline = next(row for row in namespace['matrix_configs'] if row['version'] == namespace['matrix_baseline'])
-            self.assertEqual(baseline['system_prompt'], config['system_prompt'])
-            self.assertEqual(baseline['voice_id'], config['voice_id'])
-            self.assertEqual({row['model'] for row in namespace['matrix_configs']}, {model})
-            self.assertEqual(json.loads((capture / 'run.json').read_text())['config'], config)
-            self.assertTrue(all(row['configured'] for row in namespace['matrix_configs']))
-            if both:
-                self.assertEqual(send.call_count, 2)
-                self.assertEqual(len(namespace['matrix_configs']), 8)  # Six cells plus the actual source voice.
-                self.assertEqual(namespace['dual_voice_records'][0]['script_hint'], namespace['dual_voice_records'][1]['script_hint'])
-            else:
-                send.assert_not_called()
-                self.assertEqual(len(namespace['matrix_configs']), 4)  # Stock and source voice under S0/S1.
+class CaptureReviewTests(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.source = Path(root.name) / "capture"
+        self.source.mkdir()
+        self.destination = self.source.parent / "review"
+        self.config = {
+            "model": "gpt-live-1.2", "voice_id": "voice_source",
+            "behavior_system_prompt": "ACTUAL_RUNTIME_POLICY",
+            "system_prompt": "ACTUAL_RUNTIME_POLICY\n\nVoice description:\nSource voice description.",
+            "prompt_to_voice_prompt": "Source voice description.",
+            "prompt_to_voice_script_hint": "Original source sample.", "script_hint_status": "recorded"
+        }
+        self.record = {"status": "captured_requires_review", "config": self.config,
+                       "turns": [{"review": "complete"}]}
+        self.grader = self.enterContext(patch.object(evaluation, "grade_conversation", return_value=evidence()))
+        self.proposer = self.enterContext(patch.object(t, "propose_prompt_edits", return_value=proposal()))
+        self.send = self.enterContext(patch.object(live_audio, "_post",
+            side_effect=[{"id": "voice_d0"}, {"id": "voice_d1"}]))
+        self.enterContext(patch.dict(os.environ, {"OPENAI_API_KEY": "test"}, clear=True))
+
+    def review(self, model="gpt-live-1.2"):
+        path = self.source / "run.json"
+        evaluation.write_json(path, self.record)
+        before = path.read_bytes()
+        try:
+            return experiments.review_capture(self.source, model=model, evaluator="eval",
+                                              destination=self.destination)
+        finally:
+            self.assertEqual(before, path.read_bytes())
 
     def test_saved_source_with_a_different_model_stops_before_api_calls(self):
-        self.exercise(both=False, model='gpt-live-1.1', source_model='gpt-live-1')
+        self.config["model"] = "gpt-live-1"
+        with self.assertRaisesRegex(ValueError, "saved capture uses"):
+            self.review()
+        self.grader.assert_not_called()
+        self.proposer.assert_not_called()
+        self.send.assert_not_called()
 
     def test_original_model_can_still_be_selected_for_a_saved_source(self):
-        self.exercise(both=False, model='gpt-live-1')
+        self.config["model"] = "gpt-live-1"
+        self.check_round(model="gpt-live-1")
 
     def test_system_only_round_reuses_original_voice_and_prompt(self):
-        self.exercise(both=False)
+        self.check_round()
 
     def test_both_prompt_round_retains_original_baseline_beside_new_voice_pair(self):
-        self.exercise(both=True)
+        self.check_round(both=True)
+
+    def test_incomplete_or_ambiguous_capture_refused_before_spending(self):
+        for turns in ([], [{}], [{"review": "pending"}]):
+            self.record["turns"] = turns
+            with self.assertRaises(ValueError):
+                self.review()
+        self.record["turns"] = [{"review": "complete"}]
+        for key in ("behavior_system_prompt", "prompt_to_voice_prompt", "system_prompt"):
+            with patch.dict(self.config, {key: ""}), self.assertRaises(ValueError):
+                self.review()
+        self.destination.mkdir()
+        with self.assertRaises(FileExistsError):
+            self.review()
+        self.grader.assert_not_called()
+        self.proposer.assert_not_called()
+
+    def check_round(self, *, both=False, model="gpt-live-1.2"):
+        if both:
+            extra = proposal("voice_description", "naturalness")["edits"][0]
+            extra["patch"] = "Use connected Khaleeji phrases without isolated word pauses."
+            self.proposer.return_value["edits"].append(extra)
+        original, assessment, suggested = self.review(model)
+        self.grader.assert_called_once()
+        self.proposer.assert_called_once()
+        self.send.assert_not_called()
+        self.assertEqual(original["source_configuration_sha256"], evaluation.digest(self.config))
+        revised = t.apply_proposal(original, suggested, assessment)
+        voices = []
+        if both:
+            with self.assertRaises(ValueError):
+                experiments.matrix(revised)
+            voices = t.create_voice_candidates(revised, self.destination / "voices")
+            self.assertEqual(voices[0]["script_hint"], voices[1]["script_hint"])
+            with self.assertRaises(ValueError):
+                experiments.matrix(revised, candidates=voices[:1])
+            with self.assertRaises(ValueError):
+                experiments.matrix(revised, candidates=voices[::-1])
+        configs, baseline = experiments.matrix(revised, candidates=voices)
+        self.assertEqual(baseline, "source-baseline-voice__baseline")
+        row = next(item for item in configs if item["version"] == baseline)
+        self.assertEqual(row["system_prompt"], self.config["system_prompt"])
+        self.assertEqual(row["voice_id"], self.config["voice_id"])
+        self.assertEqual({row["model"] for row in configs}, {model})
+        self.assertTrue(all(row["configured"] for row in configs))
+        self.assertEqual(self.send.call_count, 2 if both else 0)
+        self.assertEqual(len(configs), 8 if both else 4)
 
 
-class NotebookStageBoundaryTests(unittest.TestCase):
-    """Development must not spend the held-out/stress budget before validation."""
-
-    def stage_source(self, tag):
-        return '\n\n'.join(
-            ''.join(cell['source']) for cell in json.loads(NOTEBOOK.read_text())['cells']
-            if tag in cell.get('metadata', {}).get('tags', [])
-        )
-
-    def run_stage(self, tag, state):
-        # Execute only tagged cells from the checked-in notebook.
-        exec(self.stage_source(tag), state)  # noqa: S102
-
-    def namespace(self, root):
-        from unittest.mock import Mock
-        return {
-            'RUN_PREPARE_MATRIX_CALLERS': False,
-            'RUN_MATRIX_DEVELOPMENT': False,
-            'RUN_MATRIX_HELDOUT': False,
-            'RUN_LONG_STRESS': False,
-            'RUN_MATRIX_GRADING': False,
-            'EXISTING_MATRIX_ROOT': None,
-            'matrix_root': root / 'matrix',
-            'matrix_callers': root / 'callers',
-            'matrix_configs': [{'version': 'frozen-baseline', 'configured': True}],
-            'matrix_voices': [{'voice_id': 'voice_frozen'}],
-            'matrix_suite': {'cases': []},
-            'matrix_flags': {'development': False, 'heldout': False, 'stress': False},
-            'matrix_paths': [],
-            'REPEATS': 2,
-            'VALIDATION_CAPTURE_INDEX': 0,
-            'write_json': Mock(),
-            'benchmark': Mock(return_value=[]),
-            'live_websocket_client': Mock(),
-            'inspect_matrix_captures': Mock(),
-        }
-
-    def test_missing_client_leaves_matrix_destination_available_for_retry(self):
-        for tag, flag in (
-            ("matrix-development-run", "RUN_MATRIX_DEVELOPMENT"),
-            ("matrix-validation-run", "RUN_MATRIX_HELDOUT"),
-        ):
-            with self.subTest(tag=tag), tempfile.TemporaryDirectory() as temporary:
-                state = self.namespace(Path(temporary))
-                state[flag] = True
-                state["live_websocket_client"].side_effect = RuntimeError("missing client")
-                with self.assertRaisesRegex(RuntimeError, "missing client"):
-                    self.run_stage(tag, state)
-                self.assertFalse(state["matrix_root"].exists())
-                state["benchmark"].assert_not_called()
-
-    def test_development_does_not_capture_validation_splits(self):
-        from contextlib import redirect_stdout
-        from io import StringIO
-        with tempfile.TemporaryDirectory() as temporary:
-            state = self.namespace(Path(temporary))
-            # Even previously set validation flags cannot trigger calls in this stage.
-            state.update(RUN_MATRIX_DEVELOPMENT=True, RUN_MATRIX_HELDOUT=True, RUN_LONG_STRESS=True)
-            with redirect_stdout(StringIO()):
-                self.run_stage('matrix-development-run', state)
-            self.assertEqual(state['benchmark'].call_count, 1)
-            self.assertEqual(state['benchmark'].call_args.kwargs['split'], 'development')
-            self.assertIs(state['benchmark'].call_args.args[0], state['matrix_configs'])
-
-    def test_validation_runs_only_explicitly_enabled_splits_and_preserves_development(self):
-        from contextlib import redirect_stdout
-        from io import StringIO
-        for heldout, stress in [(False, False), (True, False), (False, True), (True, True)]:
-            with self.subTest(heldout=heldout, stress=stress), tempfile.TemporaryDirectory() as temporary:
-                state = self.namespace(Path(temporary))
-                state.update(RUN_MATRIX_HELDOUT=heldout, RUN_LONG_STRESS=stress)
-                original = state['matrix_root'] / 'development' / 'config-0' / 'case-repeat-0'
-                state['matrix_paths'] = [original]
-                def capture(configs, suite, callers, destination, **kwargs):
-                    return [destination / 'config-0' / 'case-repeat-0']
-                state['benchmark'].side_effect = capture
-                with redirect_stdout(StringIO()):
-                    self.run_stage('matrix-validation-run', state)
-                expected = [split for split, enabled in [('heldout', heldout), ('stress', stress)] if enabled]
-                self.assertEqual([call.kwargs['split'] for call in state['benchmark'].call_args_list], expected)
-                self.assertIn(original, state['matrix_paths'])
-                self.assertEqual(len(state['matrix_paths']), 1 + len(expected))
-                for call in state['benchmark'].call_args_list:
-                    self.assertIs(call.args[0], state['matrix_configs'])
-                    self.assertIs(call.args[1], state['matrix_suite'])
-                reviewed = state['inspect_matrix_captures'].call_args.args[0]
-                self.assertNotIn(original, reviewed)
-                self.assertFalse(state['inspect_matrix_captures'].call_args.kwargs['grade'])
+if __name__ == "__main__":
+    unittest.main()

@@ -1,10 +1,10 @@
 """Optional CPU tools. Results are evidence; only the audio understanding model edits the transcript."""
 
-from functools import lru_cache
 import io
 import os
-from pathlib import Path
 import wave
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -32,7 +32,7 @@ def pcm(audio):
 def vad_model():
     from silero_vad import load_silero_vad
 
-    return load_silero_vad()
+    return load_silero_vad(onnx=True)
 
 
 @lru_cache

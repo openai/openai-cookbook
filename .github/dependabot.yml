@@ -1,0 +1,71 @@
+version: 2
+updates:
+  # Run weekly checks together. GitHub schedules security updates separately.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+
+  # Refresh lockfiles without raising compatible minimum versions.
+  # Batch routine updates and review each major upgrade across examples.
+  - package-ecosystem: npm
+    directories:
+      - "/examples/**/*"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    versioning-strategy: increase-if-necessary
+    groups:
+      npm-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+        # The sandbox package and the Docker shim must match.
+        exclude-patterns: ["@cloudflare/sandbox"]
+      npm-major:
+        group-by: dependency-name
+        update-types: ["major"]
+
+  - package-ecosystem: docker
+    directories:
+      - "/examples/**/*"
+    # Dockerfile discovery also matches Python helpers such as dockerfile_writer.py.
+    exclude-paths:
+      - "**/*.py"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    groups:
+      docker-images:
+        group-by: dependency-name
+
+  - package-ecosystem: uv
+    directories:
+      # GitHub rejects Dependabot PRs for uv manifests under .github/.
+      - "/ci"
+      - "/examples/**/*"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 20
+    versioning-strategy: increase-if-necessary
+    groups:
+      uv-routine:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+        # Check speech detection and forced alignment separately.
+        exclude-patterns: ["torch", "torchaudio"]
+      uv-major:
+        group-by: dependency-name
+        update-types: ["major"]

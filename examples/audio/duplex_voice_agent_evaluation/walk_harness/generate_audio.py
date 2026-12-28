@@ -7,9 +7,11 @@ import asyncio
 import json
 import os
 from collections.abc import Sequence
+from contextlib import AsyncExitStack
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from openai import AsyncOpenAI
@@ -77,17 +79,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def _condition_audio(
     pcm: bytes,
     *,
-    condition: AudioCondition,
-    seed: int,
+    processor: AudioRealismProcessor,
     frame_ms: int,
-    realism: AudioRealism,
 ) -> tuple[bytes, dict[str, object]]:
     if frame_ms <= 0:
         raise ValueError("--frame-ms must be greater than zero")
     frame_bytes = DEFAULT_SAMPLE_RATE_HZ * frame_ms // 1_000 * 2
     if frame_bytes <= 0:
         raise ValueError("--frame-ms must produce at least one PCM16 audio frame")
-    processor = AudioRealismProcessor(condition, seed, realism)
     transformed = bytearray()
     for offset in range(0, len(pcm), frame_bytes):
         frame = pcm[offset : offset + frame_bytes]
@@ -144,6 +143,18 @@ class PlannedRecording:
     recording: Recording
     path: Path
 
+    def reusable_source(self, realism: AudioRealism) -> Path | None:
+        if self.original is None:
+            return None
+        source = resolve_recording_path(self.source_dataset, self.original)
+        if source == self.path or not source.is_file():
+            return None
+        if self.original.condition == "clean" or (
+            self.original.condition == self.recording.condition and not realism.model_fields_set
+        ):
+            return source
+        return None
+
 
 def _recording_destination(output_data: Path, recording: Recording) -> Path:
     """Only the output dataset's audio/ subtree is an approved WAV write root."""
@@ -179,6 +190,8 @@ def _check_recording_ownership(plans: list[PlannedRecording], catalogs: list[tup
             raise ValueError(f"Recording destination collision for scenario {owner!r}: {plan.path}")
         if plan.path.exists() and owner not in owners.get(key, set()):
             raise ValueError(f"Recording destination has no matching scenario owner: {plan.path}")
+        if plan.path.exists() and not plan.path.is_file():
+            raise ValueError(f"Recording destination must be a regular file: {plan.path}")
         planned[key] = owner
 
 
@@ -302,68 +315,66 @@ async def generate(args: argparse.Namespace, client: AsyncOpenAI | None = None) 
     if derived:
         artifact_path(output_data.parent, output_data.name)
 
-    owned_client = False
-    generated = 0
-    try:
-        for plan in plans:
-            index, scenario = plan.index, plan.scenario
-            source_id, varied_condition = plan.source_id, plan.varied_condition
-            original, source_dataset = plan.original, plan.source_dataset
-            recording, path = plan.recording, plan.path
-            condition, realism = recording.condition, default_realism
-            if path.is_file() and not args.force:
-                previous = previous_recordings.get(scenario.id)
-                if previous is not None and resolve_recording_path(output_data, previous) == path:
-                    recording.metadata = previous.model_copy(deep=True).metadata
-                print(f"EXISTS {scenario.id:16} {path}", flush=True)
-                continue
+    pending: list[tuple[PlannedRecording, Path | None]] = []
+    for plan in plans:
+        if plan.path.is_file() and not args.force:
+            read_mono_wav(plan.path, sample_rate_hz=DEFAULT_SAMPLE_RATE_HZ)
+            previous = previous_recordings.get(plan.scenario.id)
+            if previous is not None and resolve_recording_path(output_data, previous) == plan.path:
+                plan.recording.metadata = previous.model_copy(deep=True).metadata
+            print(f"EXISTS {plan.scenario.id:16} {plan.path}", flush=True)
+            continue
+        pending.append((plan, plan.reusable_source(default_realism)))
 
-            source = resolve_recording_path(source_dataset, original) if original is not None else None
-            reusable_source = (
-                source is not None
-                and source.is_file()
-                and source != path
-                and (
-                    original.condition == "clean" or (original.condition == condition and not realism.model_fields_set)
-                )
-            )
-            if reusable_source:
+    if not pending and not derived:
+        return 0
+
+    # Process all reusable recordings before paid TTS. Keep the original indices
+    # for deterministic seeds and the original scenario order in the dataset.
+    pending.sort(key=lambda item: item[1] is None)
+    staged: list[tuple[PlannedRecording, Path, float]] = []
+    async with AsyncExitStack() as stack:
+        private_directory(output_data.parent)
+        scratch = Path(stack.enter_context(TemporaryDirectory(dir=output_data.parent, prefix=".walk-")))
+        for plan, source in pending:
+            index, varied_condition = plan.index, plan.varied_condition
+            original, recording = plan.original, plan.recording
+            condition = recording.condition
+            # Load any background recording before requesting speech.
+            processor = None
+            if source is None or original is None or original.condition != condition or condition == "clean":
+                seed = args.seed + index if varied_condition is not None else args.seed
+                processor = AudioRealismProcessor(condition, seed, default_realism)
+            if source is not None:
                 pcm = read_mono_wav(source, sample_rate_hz=DEFAULT_SAMPLE_RATE_HZ)
                 source_kind = "existing_recording"
             else:
                 if client is None:
                     if not os.getenv("OPENAI_API_KEY", "").strip():
                         raise ValueError("OPENAI_API_KEY is required to synthesize missing caller recordings")
-                    client = AsyncOpenAI(timeout=45, max_retries=2)
-                    owned_client = True
+                    client = await stack.enter_async_context(AsyncOpenAI(timeout=45, max_retries=2))
                 response = await client.audio.speech.create(
                     model=args.model,
                     voice=args.voice,
-                    input=scenario.input.text,
+                    input=plan.scenario.input.text,
                     instructions="Speak naturally and conversationally, like a restaurant customer.",
                     response_format="pcm",
                 )
                 pcm = response.content
                 if not pcm or len(pcm) % 2:
-                    raise RuntimeError(f"TTS returned invalid PCM16 audio for {scenario.id}")
+                    raise RuntimeError(f"TTS returned invalid PCM16 audio for {plan.scenario.id}")
                 source_kind = "synthetic_speech"
 
-            if reusable_source and original.condition == condition and condition != "clean":
+            if processor is not None:
+                conditioned, realism_metadata = _condition_audio(pcm, processor=processor, frame_ms=args.frame_ms)
+            else:
                 conditioned = pcm
-                previous_generation = original.metadata.get("generation")
+                previous_generation = recording.metadata.get("generation")
                 realism_metadata = (
                     previous_generation.get("audio_realism", {}) if isinstance(previous_generation, dict) else {}
                 )
-            else:
-                conditioned, realism_metadata = _condition_audio(
-                    pcm,
-                    condition=condition,
-                    seed=args.seed + index if varied_condition is not None else args.seed,
-                    frame_ms=args.frame_ms,
-                    realism=realism,
-                )
 
-            if derived or condition != "clean" or realism.model_fields_set:
+            if derived or condition != "clean" or default_realism.model_fields_set:
                 generation: dict[str, Any] = {
                     "source": source_kind,
                     "audio_realism": realism_metadata,
@@ -372,16 +383,14 @@ async def generate(args: argparse.Namespace, client: AsyncOpenAI | None = None) 
                     generation["tts_model"] = args.model
                     generation["tts_voice"] = args.voice
                 if varied_condition is not None:
-                    generation["source_scenario_id"] = source_id
+                    generation["source_scenario_id"] = plan.source_id
                 recording.metadata["generation"] = generation
 
-            write_mono_wav(_recording_destination(output_data, recording), conditioned, DEFAULT_SAMPLE_RATE_HZ)
+            temporary = write_mono_wav(scratch / f"{index}.wav", conditioned, DEFAULT_SAMPLE_RATE_HZ)
             seconds = len(conditioned) / (DEFAULT_SAMPLE_RATE_HZ * 2)
-            print(f"CREATED {scenario.id:16} {condition:17} {seconds:5.2f}s {path}", flush=True)
-            generated += 1
+            staged.append((plan, temporary, seconds))
 
         if derived:
-            private_directory(output_data.parent)
             preserved = []
             for previous in retained:
                 previous_payload = existing_payloads[previous.id]
@@ -400,18 +409,20 @@ async def generate(args: argparse.Namespace, client: AsyncOpenAI | None = None) 
                 generated_payloads.append(scenario_payload)
 
             payload = {"schema_version": dataset.schema_version, "scenarios": [*preserved, *generated_payloads]}
-            private_write_text(
-                artifact_path(output_data.parent, output_data.name),
-                json.dumps(payload, indent=2) + "\n",
-                encoding="utf-8",
-            )
+            private_write_text(scratch / "scenarios.json", json.dumps(payload, indent=2) + "\n")
+
+        # Publish only after all reads, synthesis, conditioning and serialization succeed.
+        for plan, temporary, seconds in staged:
+            path = _recording_destination(output_data, plan.recording)
+            private_directory(path.parent)
+            temporary.replace(path)
+            print(f"CREATED {plan.scenario.id:16} {plan.recording.condition:17} {seconds:5.2f}s {path}", flush=True)
+        if derived:
+            (scratch / "scenarios.json").replace(artifact_path(output_data.parent, output_data.name))
             for path in obsolete_paths:
                 artifact_path(output_data.parent, path.relative_to(output_data.parent)).unlink(missing_ok=True)
             print(f"DATASET {output_data}", flush=True)
-    finally:
-        if owned_client and client is not None:
-            await client.close()
-    return generated
+    return len(staged)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

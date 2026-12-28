@@ -8,23 +8,32 @@ from types import SimpleNamespace
 import pytest
 
 from assistants.errors import LiveResponseError
+from shared.metrics.interaction import build_ticks, compute_interaction_metrics
 from shared.single_turn.response import ResponseCollector
 from shared.single_turn.runtime import CallerAudioCompletion
 
 
-def collector(completion: CallerAudioCompletion | None = None) -> ResponseCollector:
+class ClockedCollector(ResponseCollector):
+    now_ms: int = 0
+
+    def timeline_clock_ms(self) -> int:
+        return self.now_ms
+
+
+def collector(completion: CallerAudioCompletion | None = None) -> ClockedCollector:
     observer = SimpleNamespace(executions=[], snapshot=lambda: {"unchanged": True})
-    state = ResponseCollector(
+    return ClockedCollector(
         chunk_ms=20, sample_rate_hz=24_000, tool_observer=observer, caller_audio_completion=completion
     )
-    state.now_ms = 0
-    state.timeline_clock_ms = lambda: state.now_ms
-    return state
 
 
-def speech(state: ResponseCollector, text: str) -> None:
-    pcm = (1000).to_bytes(2, "little", signed=True) * 480
+def audio_delta(state: ResponseCollector, samples: int, *, amplitude: int = 1000) -> None:
+    pcm = amplitude.to_bytes(2, "little", signed=True) * samples
     state.observe({"type": "session.output_audio.delta", "delta": base64.b64encode(pcm).decode()}, 0)
+
+
+def speech(state: ClockedCollector, text: str) -> None:
+    audio_delta(state, 480)
     state.observe(
         {
             "type": "session.output_transcript.delta",
@@ -36,7 +45,7 @@ def speech(state: ResponseCollector, text: str) -> None:
     )
 
 
-def settled(state: ResponseCollector, *, pending_tools: bool = False) -> bool:
+def settled(state: ClockedCollector, *, pending_tools: bool = False) -> bool:
     state.now_ms += 1000
     state.last_meaningful_event_at = 0
     return state.is_complete(pending_tools=pending_tools)
@@ -140,6 +149,51 @@ def test_audio_and_user_relative_latency_are_preserved() -> None:
     assert result["input_transcript"] == "Request"
 
 
+# At 24 kHz, 24 consecutive splits cover every sample position within a millisecond.
+@pytest.mark.parametrize("sample_shift", range(-12, 12))
+def test_continuous_speech_across_deltas_excludes_overlapping_request(sample_shift: int) -> None:
+    state = collector()
+    timeline = state.event_timeline
+    timeline.add_audio("user", 0, 200, True)
+    packets = (1200 + sample_shift, 1200 - sample_shift, 2400)
+    for arrival_ms, samples in zip((100, 137, 177), packets, strict=True):
+        state.now_ms = arrival_ms
+        audio_delta(state, samples)
+
+    assert timeline.speech_intervals("assistant") == ((100, 300),)
+    ticks = build_ticks(timeline, 20, state.sample_rate_hz)
+    metrics = compute_interaction_metrics(ticks, tick_ms=20, timeline=timeline)
+    assert metrics["response_exclusion_reasons"] == {"assistant_active_at_request_end": 1}
+    assert metrics["counts"]["response_count"] == metrics["counts"]["response_total"] == 0
+    assert metrics["response_rate"] is None
+    assert metrics["response_latency_ms"] is None
+
+
+def test_real_one_millisecond_gap_between_deltas_is_preserved() -> None:
+    state = collector()
+    timeline = state.event_timeline
+    timeline.add_audio("user", 0, 101, True)
+    audio_delta(state, 1199)
+    audio_delta(state, 1201)
+    state.now_ms = 101
+    audio_delta(state, 480)
+
+    assert timeline.speech_intervals("assistant") == ((0, 100), (101, 121))
+    ticks = build_ticks(timeline, 20, state.sample_rate_hz)
+    metrics = compute_interaction_metrics(ticks, tick_ms=20, timeline=timeline)
+    assert metrics["counts"]["response_count"] == metrics["counts"]["response_total"] == 1
+    assert metrics["response_latency_ms"] == 0
+
+
+def test_first_speech_offset_includes_a_sample_crossing_a_millisecond_boundary() -> None:
+    state = collector()
+    audio_delta(state, 479, amplitude=0)
+    audio_delta(state, 1)
+
+    assert state.event_timeline.speech_intervals("assistant") == ((19, 20),)
+    assert state.result(20)["first_assistant_speech_offset_ms"] == 19
+
+
 def test_continuing_silent_pcm_does_not_block_a_completed_answer() -> None:
     state = collector()
     speech(state, "Answer")
@@ -170,7 +224,7 @@ def test_queued_future_speech_still_blocks_completion_after_a_silent_gap() -> No
     assert state.is_complete(pending_tools=False)
 
 
-def backend_event(state: ResponseCollector, kind: str, response_id: str = "r1", **fields) -> None:
+def backend_event(state: ClockedCollector, kind: str, response_id: str = "r1", **fields) -> None:
     event = {"type": f"response.{kind}", "response_id": response_id, **fields}
     if kind in {"created", "completed"}:
         event["response"] = {"id": response_id}

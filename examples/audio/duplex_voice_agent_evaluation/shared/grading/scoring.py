@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Literal, get_args
 
 from shared.grading.matching import expected_arguments_match, unique_expected_matches
@@ -86,23 +86,98 @@ def _coverage(matched: int, expected: int) -> float:
     return round(matched / expected, 4) if expected else 1.0
 
 
+type _InvocationKey = tuple[str, str, str | int]
+
+
+def _invocation_key(event: AgentEvent) -> _InvocationKey:
+    """Prefer execution IDs, then output item IDs shared by hosted tool events."""
+    if event.call_id:
+        return (event.name, "call", event.call_id)
+    if event.item_id:
+        return (event.name, "item", event.item_id)
+    return (event.name, "time", event.timestamp_ms)
+
+
+def _payload_rank(value: Any) -> int:
+    """An explicit empty payload still carries more evidence than a missing field."""
+    if value is None:
+        return 0
+    return 1 if value in ("", {}, []) else 2
+
+
+def _merge_tool_projections(events: list[AgentEvent]) -> AgentEvent:
+    if len(events) == 1:
+        return events[0]
+
+    # Rank the original events before filling gaps. An inferred argument must never
+    # compete with an explicit execution argument, even when the executor sent {}.
+    ranked = sorted(
+        events,
+        key=lambda event: (
+            event.event_type in {"tool.completed", "tool.failed"},
+            bool(event.error),
+            _payload_rank(event.result),
+            _payload_rank(event.arguments),
+            -event.timestamp_ms,
+        ),
+        reverse=True,
+    )
+    return replace(
+        ranked[0],
+        arguments=next((event.arguments for event in ranked if event.arguments is not None), None),
+        result=next((event.result for event in ranked if event.result is not None), None),
+    )
+
+
 def unique_tool_invocations(events: list[AgentEvent]) -> list[AgentEvent]:
     """Collapse duplicate terminal tool projections emitted for the same invocation."""
-    unique: dict[tuple[str, str, str | int], AgentEvent] = {}
+    groups: dict[tuple[_InvocationKey, str], list[AgentEvent]] = {}
     for event in events:
         if event.kind != "tool" or event.status not in {"completed", "failed"}:
             continue
-        key = (event.name, event.status, event.call_id or event.timestamp_ms)
-        current = unique.get(key)
-        has_more_arguments = current is not None and (
-            current.arguments in (None, "", {}, []) and event.arguments not in (None, "", {}, [])
+        key = (_invocation_key(event), event.status)
+        groups.setdefault(key, []).append(event)
+    unique = (_merge_tool_projections(group) for group in groups.values())
+    return sorted(unique, key=lambda event: event.timestamp_ms)
+
+
+def _tool_evidence(events: list[AgentEvent]) -> list[AgentEvent]:
+    """Use executor outcomes for grading, retaining calls for status='any'."""
+    pending = [event for event in events if event.status not in {"completed", "failed"}]
+    terminal = unique_tool_invocations(events)
+    # A completed output item can still fail at execution. Merge within each
+    # status first so a failure never inherits arguments from a generated call.
+    executed = {_invocation_key(event) for event in terminal if event.event_type in {"tool.completed", "tool.failed"}}
+    return [
+        event
+        for event in [*pending, *terminal]
+        if not event.event_type.startswith("response.output_item.") or _invocation_key(event) not in executed
+    ]
+
+
+def _prohibited_tool_names(scenario: Scenario, evidence: list[AgentEvent]) -> list[str]:
+    return [
+        expectation.name
+        for expectation in scenario.expected.tools.prohibited
+        if any(_matches_expected_tool(event, expectation) for event in evidence)
+    ]
+
+
+def _matched_required_tool_indices(
+    expected_tools: list[ExpectedToolCall], observed_tools: list[AgentEvent]
+) -> set[int]:
+    """Match each invocation once, including when both called and completed events qualify."""
+    invocations: dict[_InvocationKey, list[AgentEvent]] = {}
+    for event in observed_tools:
+        invocations.setdefault(_invocation_key(event), []).append(event)
+    return {
+        index
+        for index, _ in unique_expected_matches(
+            expected_tools,
+            list(invocations.values()),
+            lambda expected, events: any(_matches_expected_tool(event, expected) for event in events),
         )
-        has_execution_result = current is not None and (
-            current.result in (None, "", {}, []) and event.result not in (None, "", {}, [])
-        )
-        if current is None or has_more_arguments or has_execution_result:
-            unique[key] = event
-    return sorted(unique.values(), key=lambda event: event.timestamp_ms)
+    }
 
 
 def _task_progress(
@@ -113,6 +188,7 @@ def _task_progress(
     records: list[dict[str, Any]] = []
     prior_evidence: set[str] = set()
     prior_tools: set[int] = set()
+    required = scenario.expected.tools.required
     prior_assistant_text = ""
     prior_boundary_ms = -1
 
@@ -124,15 +200,17 @@ def _task_progress(
         matched, missing = _evidence_progress(scenario, assistant_text)
         observed_events = [event for event in timeline.agent_events if event.timestamp_ms <= end_ms]
         observed_tools = [event for event in observed_events if event.kind == "tool"]
-        matched_tools = {
-            index
-            for index, expected in enumerate(scenario.expected.tools.required)
-            if any(_matches_expected_tool(event, expected) for event in observed_tools)
-        }
+        evidence = _tool_evidence(observed_tools)
+        # Match previously satisfied requirements first so richer evidence alone
+        # cannot move a call to a new slot. The matcher can still reassign calls.
+        order = sorted(range(len(required)), key=lambda index: index not in prior_tools)
+        matches = _matched_required_tool_indices([required[index] for index in order], evidence)
+        matched_tools = {order[index] for index in matches}
         delegation_observed = any(event.kind == "delegation" for event in observed_events)
         requirements_satisfied = (
             not missing
-            and len(matched_tools) == len(scenario.expected.tools.required)
+            and len(matched_tools) == len(required)
+            and not _prohibited_tool_names(scenario, evidence)
             and (not scenario.expected.requires_delegation or delegation_observed)
             and not (scenario.expected.forbids_delegation and delegation_observed)
         )
@@ -156,16 +234,12 @@ def _task_progress(
             "tool_calls": [
                 event.model_dump() for event in observed_tools if prior_boundary_ms < event.timestamp_ms <= end_ms
             ],
-            "new_matched_tool_calls": [
-                scenario.expected.tools.required[index].name for index in sorted(matched_tools - prior_tools)
-            ],
-            "matched_tool_calls": [scenario.expected.tools.required[index].name for index in sorted(matched_tools)],
+            "new_matched_tool_calls": [required[index].name for index in sorted(matched_tools - prior_tools)],
+            "matched_tool_calls": [required[index].name for index in sorted(matched_tools)],
             "missing_tool_calls": [
-                expected.name
-                for index, expected in enumerate(scenario.expected.tools.required)
-                if index not in matched_tools
+                expected.name for index, expected in enumerate(required) if index not in matched_tools
             ],
-            "tool_call_coverage": _coverage(len(matched_tools), len(scenario.expected.tools.required)),
+            "tool_call_coverage": _coverage(len(matched_tools), len(required)),
             "delegation_required": scenario.expected.requires_delegation,
             "delegation_prohibited": scenario.expected.forbids_delegation,
             "delegation_observed": delegation_observed,
@@ -174,11 +248,39 @@ def _task_progress(
         }
         records.append(record)
         prior_evidence.update(matched)
-        prior_tools.update(matched_tools)
+        prior_tools = matched_tools
         prior_assistant_text = assistant_text
         prior_boundary_ms = end_ms
 
     return records
+
+
+def requirement_timing(turns: list[dict[str, Any]]) -> dict[str, int | float | None]:
+    """Credit the first turn from which requirements stayed satisfied."""
+    completion_index = None
+    for index in reversed(range(len(turns))):
+        if not turns[index]["task"]["requirements_satisfied"]:
+            break
+        completion_index = index
+    completion_turn = turns[completion_index] if completion_index is not None else None
+    post_requirement_turns = turns[completion_index + 1 :] if completion_index is not None else None
+
+    return {
+        "turns_to_requirements": sum(
+            turn.get("action") not in {"BACKCHANNEL", "STOP"} for turn in turns[: completion_index + 1]
+        )
+        if completion_index is not None
+        else None,
+        "seconds_to_requirements": round(int(completion_turn["window_end_ms"]) / 1_000, 3)
+        if completion_turn is not None
+        else None,
+        "post_requirement_caller_turns": len(post_requirement_turns) if post_requirement_turns is not None else None,
+        "post_requirement_substantive_caller_turns": sum(
+            turn.get("action") not in {"BACKCHANNEL", "STOP"} for turn in post_requirement_turns
+        )
+        if post_requirement_turns is not None
+        else None,
+    }
 
 
 def _efficiency_metrics(
@@ -188,6 +290,8 @@ def _efficiency_metrics(
     turns: list[dict[str, Any]],
     assistant_turns: int,
     user_turns: int,
+    tool_evidence: list[AgentEvent],
+    requirements_satisfied: bool,
 ) -> dict[str, Any]:
     ends = [
         *(item.end_ms for item in timeline.fragments),
@@ -195,13 +299,8 @@ def _efficiency_metrics(
         *(item.end_ms for item in timeline.turns),
         *(item.timestamp_ms for item in timeline.agent_events),
     ]
-    completion_index = next(
-        (index for index, turn in enumerate(turns) if turn["task"]["requirements_satisfied"]),
-        None,
-    )
-    completion_turn = turns[completion_index] if completion_index is not None else None
     observed_tools = [event for event in timeline.agent_events if event.kind == "tool"]
-    unique_tools = unique_tool_invocations(observed_tools)
+    unique_tools = [event for event in tool_evidence if event.status in {"completed", "failed"}]
     completed_tools = [event for event in unique_tools if event.status == "completed"]
     unexpected_completed_tools = [
         event
@@ -233,7 +332,6 @@ def _efficiency_metrics(
         response_episodes += int(has_assistant_response)
     substantive_turns = len(substantive_utterances)
     task_turns = substantive_turns + response_episodes + closing_turns
-    post_requirement_turns = turns[completion_index + 1 :] if completion_index is not None else None
 
     delegation_ids = {
         str(item.get("delegation", item.get("item", {})).get("id") or item.get("id") or f"delegation-{index}")
@@ -252,20 +350,7 @@ def _efficiency_metrics(
         "closing_turns": closing_turns,
         "backchannel_count": sum(item.action == "BACKCHANNEL" for item in utterances),
         "delegation_count": len(delegation_ids),
-        "turns_to_requirements": sum(
-            turn.get("action") not in {"BACKCHANNEL", "STOP"} for turn in turns[: completion_index + 1]
-        )
-        if completion_index is not None
-        else None,
-        "seconds_to_requirements": round(int(completion_turn["window_end_ms"]) / 1_000, 3)
-        if completion_turn is not None
-        else None,
-        "post_requirement_caller_turns": len(post_requirement_turns) if post_requirement_turns is not None else None,
-        "post_requirement_substantive_caller_turns": sum(
-            turn.get("action") not in {"BACKCHANNEL", "STOP"} for turn in post_requirement_turns
-        )
-        if post_requirement_turns is not None
-        else None,
+        **requirement_timing(turns if requirements_satisfied else []),
         "tool_event_count": len(observed_tools),
         "completed_tool_event_count": sum(event.status == "completed" for event in observed_tools),
         "failed_tool_event_count": sum(event.status == "failed" for event in observed_tools),
@@ -312,27 +397,20 @@ def build_result(
     delegation_ok = (not scenario.expected.requires_delegation or delegation_observed) and not (
         scenario.expected.forbids_delegation and delegation_observed
     )
-    observed_tools = [event for event in timeline.agent_events if event.kind == "tool"]
-    matched_tools = [
-        expectation
-        for expectation in scenario.expected.tools.required
-        if any(_matches_expected_tool(event, expectation) for event in observed_tools)
-    ]
+    tool_evidence = _tool_evidence([event for event in timeline.agent_events if event.kind == "tool"])
+    matched_tools = _matched_required_tool_indices(scenario.expected.tools.required, tool_evidence)
     missing_tools = [
         expectation.name
-        for expectation in scenario.expected.tools.required
-        if not any(_matches_expected_tool(event, expectation) for event in observed_tools)
+        for index, expectation in enumerate(scenario.expected.tools.required)
+        if index not in matched_tools
     ]
-    prohibited_tools = [
-        expectation.name
-        for expectation in scenario.expected.tools.prohibited
-        if any(_matches_expected_tool(event, expectation) for event in observed_tools)
-    ]
-    passed = completed and not missing and delegation_ok and not missing_tools and not prohibited_tools
+    prohibited_tools = _prohibited_tool_names(scenario, tool_evidence)
+    requirements_satisfied = not missing and delegation_ok and not missing_tools and not prohibited_tools
+    passed = completed and requirements_satisfied
     task_metrics = {
         "task_completed": passed,
         "conversation_completed": completed,
-        "requirements_satisfied": not missing and delegation_ok and not missing_tools and not prohibited_tools,
+        "requirements_satisfied": requirements_satisfied,
         "evidence_coverage": _coverage(len(matched), len(scenario.expected.diagnostic_terms)),
         "matched_evidence_count": len(matched),
         "expected_evidence_count": len(scenario.expected.diagnostic_terms),
@@ -365,7 +443,9 @@ def build_result(
     turns = _task_progress(scenario, timeline, turn_metrics or [])
     assistant_turns = len([turn for turn in timeline.turns if turn.role == "assistant"])
     user_turns = len([turn for turn in timeline.turns if turn.role == "user"])
-    efficiency_metrics = _efficiency_metrics(scenario, timeline, actions, turns, assistant_turns, user_turns)
+    efficiency_metrics = _efficiency_metrics(
+        scenario, timeline, actions, turns, assistant_turns, user_turns, tool_evidence, requirements_satisfied
+    )
     return EvalResult(
         scenario_id=scenario.id,
         caller_mode=caller_mode,

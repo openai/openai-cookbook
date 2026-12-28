@@ -1,3 +1,5 @@
+"""Check a local migration bundle. Never execute commands or code from it."""
+
 from __future__ import annotations
 
 import argparse
@@ -5,140 +7,199 @@ import json
 from pathlib import Path
 from typing import Any
 
-EXAMPLE_ROOT = Path(__file__).resolve().parent
+from agents.apply_diff import apply_diff
 
-EXPECTED_PATCH_MARKERS = {
-    "support_reply_service": [
-        "customer_support_bot/client.py",
-        "customer_support_bot/replies.py",
-    ],
-    "case_summary_service": [
-        "case_summary_service/client.py",
-        "case_summary_service/summaries.py",
-    ],
+EXAMPLE_ROOT = Path(__file__).resolve().parent
+TEST_COMMAND = "python -m unittest discover -s tests -t ."
+# Only these checked-in files may supply input to the patch reader.
+SERVICES = {
+    "support_reply_service": ("customer_support_bot", "replies"),
+    "case_summary_service": ("case_summary_service", "summaries"),
 }
 
 
+def read_file(path: Path) -> str:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Expected a regular file at {path}.")
+    return path.read_text(encoding="utf-8")
+
+
+def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    # A later "passed" must never hide an earlier "failed" for the same field.
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate field in JSON artifact.")
+    return fields
+
+
 def read_json(path: Path) -> dict[str, Any]:
-    with path.open(encoding="utf-8") as handle:
-        payload = json.load(handle)
+    payload = json.loads(read_file(path), object_pairs_hook=unique_fields)
     if not isinstance(payload, dict):
         raise ValueError(f"{path} must contain a JSON object.")
     return payload
 
 
-def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    events: list[dict[str, Any]] = []
-    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        if not line.strip():
-            continue
-        payload = json.loads(line)
-        if not isinstance(payload, dict):
-            raise ValueError(f"{path}:{line_number} must contain a JSON object.")
-        events.append(payload)
-    return events
+def check_patch(task_name: str, patch: str, changed_files: list[str]) -> None:
+    """Reconstruct edits to the four known fixture files in memory."""
+    package, module = SERVICES[task_name]
+    client = f"repo/{package}/client.py"
+    expected = {
+        client,
+        f"repo/{package}/{module}.py",
+        "repo/tests/test_client.py",
+        f"repo/tests/test_{module}.py",
+    }
+    if (
+        not isinstance(changed_files, list)
+        or not all(isinstance(path, str) for path in changed_files)
+        or sorted(changed_files) != sorted(expected)
+    ):
+        raise ValueError("Expected the two application files and their two tests.")
+
+    # Match the SDK's line boundaries. Other Unicode separators are file content.
+    lines = patch.split("\n")
+    if not lines or lines[0] != "*** Begin Patch" or lines[-1] != "*** End Patch":
+        raise ValueError("Expected one complete apply_patch patch.")
+    updates: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in lines[1:-1]:
+        if line.startswith("*** ") and line != "*** End of File":
+            name = line.removeprefix("*** Update File: ")
+            if name not in expected or name in updates:
+                raise ValueError("Expected one update per fixture file.")
+            current = []
+            updates[name] = current
+        elif current is not None:
+            current.append(line)
+            if line == "*** End of File":
+                current = None
+        else:
+            raise ValueError("Expected a file update before the edit.")
+    if updates.keys() != expected:
+        raise ValueError("Patch and changed files disagree.")
+
+    for name, diff in updates.items():
+        source = EXAMPLE_ROOT / "repo_fixtures" / task_name / name.removeprefix("repo/")
+        original = read_file(source)
+        try:
+            # The SDK consumes one final LF. Preserve any blank context before it.
+            updated = apply_diff(original, "\n".join(diff) + "\n")
+        except ValueError:
+            raise ValueError(f"Patch does not apply to {name}.") from None
+        if updated == original:
+            raise ValueError(f"No change to {name}.")
+        if name == client and (
+            "responses.create" not in updated
+            or ".output_text" not in updated
+            or "chat.completions.create" in updated
+        ):
+            raise ValueError("Expected the client to use Responses and output_text.")
 
 
-def require_output(path: Path) -> None:
-    if not path.exists():
-        raise FileNotFoundError(
-            f"Missing {path}. Run the full migration agent before running artifact evals."
-        )
-    if path.stat().st_size == 0:
-        raise ValueError(f"{path} is empty.")
+def validate_migration_artifacts(
+    output_dir: Path, *, task_name: str | None = None
+) -> dict[str, Any]:
+    if output_dir.is_symlink() or not output_dir.is_dir():
+        raise ValueError("Expected a local task directory.")
+    task_name = task_name or output_dir.name
+    if task_name not in SERVICES:
+        raise ValueError("Choose a bundled service directory.")
+    package, _ = SERVICES[task_name]
+    result = read_json(output_dir / "migration_result.json")
+    for stage, command in (
+        ("baseline_test", TEST_COMMAND),
+        ("check", f"python -m compileall -q {package} tests"),
+        ("final_test", TEST_COMMAND),
+    ):
+        if result.get(f"{stage}_command") != command:
+            raise ValueError(f"Unexpected {stage} command. Check the migration brief.")
+        if result.get(f"{stage}_result") != "passed":
+            raise ValueError(f"Missing an explicit pass for {stage}. Check the report.")
 
-
-def require_contains(text: str, marker: str, *, artifact: str) -> None:
-    if marker not in text:
-        raise ValueError(f"Expected {artifact} to contain {marker!r}.")
-
-
-def require_result_value(result: dict[str, Any], field: str, marker: str) -> None:
-    value = result.get(field)
-    if not isinstance(value, str) or marker not in value:
-        raise ValueError(f"Expected result[{field!r}] to contain {marker!r}.")
-
-
-def validate_migration_artifacts(output_dir: Path, *, task_name: str | None = None) -> None:
-    report_path = output_dir / "migration_report.md"
-    patch_path = output_dir / "migration.patch"
-    result_path = output_dir / "migration_result.json"
-    audit_path = output_dir / "migration_audit.jsonl"
-
-    for path in [report_path, patch_path, result_path, audit_path]:
-        require_output(path)
-
-    result = read_json(result_path)
-    patch = patch_path.read_text(encoding="utf-8")
-    report = report_path.read_text(encoding="utf-8")
-    audit_events = read_jsonl(audit_path)
-
-    require_result_value(result, "baseline_test_command", "unittest")
-    require_result_value(result, "check_command", "compileall")
-    require_result_value(result, "final_test_command", "unittest")
-
-    final_test_result = str(result.get("final_test_result", "")).lower()
-    if "pass" not in final_test_result and "ok" not in final_test_result:
-        raise ValueError("Expected final_test_result to describe a passing test run.")
-
-    changed_files = result.get("changed_files")
-    if not isinstance(changed_files, list) or not changed_files:
-        raise ValueError("Expected result['changed_files'] to be a non-empty list.")
-
-    require_contains(patch, "responses.create", artifact=str(patch_path))
-    require_contains(patch, "output_text", artifact=str(patch_path))
-    for marker in EXPECTED_PATCH_MARKERS.get(task_name or "", []):
-        require_contains(patch, marker, artifact=str(patch_path))
-    require_contains(patch, "tests/", artifact=str(patch_path))
-
-    require_contains(report.lower(), "responses", artifact=str(report_path))
-    require_contains(report.lower(), "test", artifact=str(report_path))
-
-    if not any(event.get("event") == "host_artifacts_written" for event in audit_events):
-        raise ValueError("Expected audit log to include a host_artifacts_written event.")
+    for key, filename in (
+        ("migration_patch", "migration.patch"),
+        ("migration_report", "migration_report.md"),
+    ):
+        text = result.get(key)
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or read_file(output_dir / filename) != text.strip() + "\n"
+        ):
+            raise ValueError(f"{filename} is empty or disagrees with the result.")
+    check_patch(
+        task_name, result["migration_patch"].strip(), result.get("changed_files", [])
+    )
+    report = result["migration_report"].lower()
+    if "responses" not in report or "test" not in report:
+        raise ValueError("Expected a report covering Responses and tests.")
+    audit = read_file(output_dir / "migration_audit.jsonl")
+    events = [
+        json.loads(line, object_pairs_hook=unique_fields)
+        for line in audit.split("\n")
+        if line.strip()
+    ]
+    if (
+        not events
+        or not all(isinstance(event, dict) for event in events)
+        or events[-1].get("event") != "host_artifacts_written"
+    ):
+        raise ValueError("Expected the host to finish writing the artifacts.")
+    return result
 
 
 def validate_output_root(output_dir: Path) -> None:
-    batch_summary_path = output_dir / "batch_summary.json"
-    if not batch_summary_path.exists():
+    batch = output_dir / "batch_summary.json"
+    if not batch.exists() and not batch.is_symlink():
         validate_migration_artifacts(output_dir)
         return
 
-    batch_summary = read_json(batch_summary_path)
-    task_summaries = batch_summary.get("task_summaries")
-    if not isinstance(task_summaries, list) or not task_summaries:
-        raise ValueError("Expected batch_summary.json to include task_summaries.")
-
-    for summary in task_summaries:
+    tasks = read_json(batch).get("task_summaries")
+    if not isinstance(tasks, list) or not tasks:
+        raise ValueError("Expected one or more task summaries.")
+    seen: set[str] = set()
+    for summary in tasks:
         if not isinstance(summary, dict):
-            raise ValueError("Each task summary must be a JSON object.")
-        task_name = summary.get("task_name")
-        task_output_dir = summary.get("output_dir")
-        if not isinstance(task_name, str) or not isinstance(task_output_dir, str):
-            raise ValueError("Each task summary must include task_name and output_dir.")
-        validate_migration_artifacts(Path(task_output_dir), task_name=task_name)
+            raise ValueError("Expected a task summary object.")
+        name = summary.get("task_name")
+        if not isinstance(name, str) or name not in SERVICES or name in seen:
+            raise ValueError("Unknown or duplicate task in the batch summary.")
+        seen.add(name)
+        # Resolve from the caller's directory. Never open a path supplied by the summary.
+        task_dir = output_dir.absolute() / name
+        for key, path in (
+            ("output_dir", task_dir),
+            ("report_path", task_dir / "migration_report.md"),
+            ("patch_path", task_dir / "migration.patch"),
+        ):
+            if summary.get(key) != str(path):
+                raise ValueError(f"Unexpected {key} for {name}.")
+        result = validate_migration_artifacts(task_dir, task_name=name)
+        for key in ("changed_files", "final_test_result"):
+            if summary.get(key) != result[key]:
+                raise ValueError(f"Batch summary disagrees with {name} on {key}.")
+    if seen != {name for name in SERVICES if (output_dir / name).exists()}:
+        raise ValueError("A service directory is missing from the batch summary.")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Validate generated migration-agent artifacts.")
+    parser = argparse.ArgumentParser(
+        description="Check the two bundled migration fixtures."
+    )
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=EXAMPLE_ROOT / "outputs",
-        help=(
-            "Directory containing batch_summary.json or a single task's "
-            "migration_report.md, migration.patch, migration_result.json, "
-            "and migration_audit.jsonl."
-        ),
+        help="A campaign directory or one of its service directories.",
     )
     args = parser.parse_args()
-
     try:
         validate_output_root(args.output_dir)
-    except Exception as exc:
-        raise SystemExit(f"Artifact eval failed: {exc}") from exc
-
-    print(f"Migration artifact evals passed for {args.output_dir}")
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"Artifact check failed: {exc}") from None
+    print(
+        "Artifact checks passed. Review the patches and rerun tests in a fresh sandbox."
+    )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,12 @@
+[project]
+name = "cookbook-partners-aws-prior-authorization-agentcore"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "bedrock-agentcore>=1.19.0,<2",
+    "boto3>=1.45.8,<2",
+    "openai[bedrock]>=3.76.1,<4",
+    "openai-agents>=0.30.0,<0.31",
+    "pydantic>=2.14.4,<3",
+    "pypdf>=7.4.1,<8",
+]

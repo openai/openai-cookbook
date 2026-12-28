@@ -1,0 +1,36 @@
+{
+  "duration_seconds": 70.3,
+  "status": "complete",
+  "segments": [
+    {
+      "speaker": "S1",
+      "start": 0.0,
+      "end": 9.2,
+      "text": "Thanks for joining. I would like to understand where your support handoff breaks down today."
+    },
+    {
+      "speaker": "S2",
+      "start": 9.3,
+      "end": 22.4,
+      "text": "The biggest issue is that escalation notes are inconsistent. Managers spend Monday morning reconstructing what happened from call recordings."
+    },
+    {
+      "speaker": "S1",
+      "start": 22.5,
+      "end": 38.1,
+      "text": "So the priority is reliable call summaries, who committed to what, and enough evidence that the team trusts the handoff."
+    },
+    {
+      "speaker": "S2",
+      "start": 38.2,
+      "end": 55.0,
+      "text": "Exactly. We also need risks called out, especially compliance-sensitive promises, and we need to push action items into our CRM."
+    },
+    {
+      "speaker": "S1",
+      "start": 55.1,
+      "end": 70.3,
+      "text": "I will send a prototype that includes speaker-aware transcripts, action items with evidence, and a redaction pass before CRM sync."
+    }
+  ]
+}

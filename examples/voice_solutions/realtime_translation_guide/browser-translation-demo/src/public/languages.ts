@@ -1,0 +1,15 @@
+export const languages = {
+  es: "Spanish",
+  pt: "Portuguese",
+  fr: "French",
+  ja: "Japanese",
+  ru: "Russian",
+  zh: "Chinese",
+  de: "German",
+  ko: "Korean",
+  hi: "Hindi",
+  id: "Indonesian",
+  vi: "Vietnamese",
+  it: "Italian",
+  en: "English",
+};

@@ -1,5 +1,4 @@
 """Offline checks for matched comparisons, provenance and late-call denominators."""
-from copy import deepcopy
 import csv
 from io import StringIO
 import json
@@ -70,7 +69,7 @@ class MatrixTests(unittest.TestCase):
             ], [{'key': 'baseline', 'system_prompt': 'Behavior'}], model='gpt-live-1.1')
 
     def test_long_fixture_has_two_persistent_25_turn_cases_and_late_switches(self):
-        suite = json.loads((Path(c.__file__).parent / 'fixtures/long_conversation_suite.json').read_text())
+        suite = json.loads((Path(c.__file__).parent / 'fixtures/long_conversation_suite.json').read_text(encoding="utf-8"))
         self.assertEqual(len(suite['cases']), 2)
         for case in suite['cases']:
             self.assertEqual(len(case['turns']), 25)

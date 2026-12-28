@@ -1,0 +1,29 @@
+{
+  "name": "data-analyst",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "devEngines": {
+    "runtime": { "name": "node", "version": "26.x" }
+  },
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "start": "node main.ts",
+    "test": "node --test *.test.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build"
+  },
+  "dependencies": {
+    "openai": "^7.82.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.9",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

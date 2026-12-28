@@ -5,11 +5,14 @@ import hashlib
 import io
 import json
 import math
-from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import wave
+from pathlib import Path
+
+SAMPLE_RATE = 16_000
 
 
 def save_json(path, value):
@@ -28,29 +31,48 @@ def log_event(path, **event):
         handle.write(json.dumps(event, ensure_ascii=False, allow_nan=False) + "\n")
 
 
-def duration(audio):
+def frame_info(audio):
     with wave.open(io.BytesIO(audio)) as wav:
-        return wav.getnframes() / wav.getframerate()
+        return wav.getnframes(), wav.getframerate()
+
+
+def duration(audio):
+    frames, sample_rate = frame_info(audio)
+    return frames / sample_rate
+
+
+def ffmpeg():
+    executable = shutil.which("ffmpeg")
+    if not executable:
+        raise RuntimeError("Install FFmpeg and add it to PATH.")
+    return str(Path(executable).resolve(strict=True))
 
 
 def normalize_audio(path):
     path = Path(path).resolve(strict=True)
+    formats = {".wav": "wav", ".mp3": "mp3", ".m4a": "mov", ".flac": "flac"}
+    if not path.is_file() or path.suffix.lower() not in formats:
+        raise ValueError("Choose a local WAV, MP3, M4A or FLAC file.")
     with tempfile.TemporaryDirectory() as folder:
         target = Path(folder) / "audio.wav"
         subprocess.run(
             [
-                "ffmpeg",
+                ffmpeg(),
                 "-nostdin",
                 "-v",
                 "error",
                 "-y",
+                "-protocol_whitelist",
+                "file",
+                "-f",
+                formats[path.suffix.lower()],
                 "-i",
                 str(path),
                 "-vn",
                 "-ac",
                 "1",
                 "-ar",
-                "16000",
+                str(SAMPLE_RATE),
                 "-c:a",
                 "pcm_s16le",
                 str(target),
@@ -131,6 +153,16 @@ def parse_transcript(text, length):
     if not isinstance(result, dict) or set(result) != {"segments"}:
         raise ValueError("Expected a JSON object containing only segments.")
     return validate_segments(result["segments"], length)
+
+
+def offset_segment(segment, window_start, window_end):
+    """Translate a window-local segment without rounding its interior timestamps."""
+    end = window_start + segment["end"]
+    # Two separately rounded durations can sum to the float just past the
+    # frame boundary. Leave larger errors visible to the evaluator.
+    if window_end is not None and end == math.nextafter(window_end, math.inf):
+        end = window_end
+    return {**segment, "start": window_start + segment["start"], "end": end}
 
 
 def next_anchors(anchors, segments, offset):

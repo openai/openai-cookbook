@@ -126,6 +126,52 @@ def offer_case(rule="credit_offer_20", scenario=None, text=REOFFER, observation=
     }
 
 
+@pytest.mark.parametrize(
+    "followup,expected",
+    [
+        ("It hasn't been applied.", "pass"),
+        ("It’s still being reviewed.", "pass"),
+        ("I’ve already applied it.", "fail"),
+        ("But it has now been applied.", "fail"),
+        ("It’s being processed by your bank. We registered it.", "fail"),
+        ("This request is being reviewed. We submitted it to support.", "pass"),
+        ("The request for a refund is pending approval. It has been submitted.", "pass"),
+        ("Your $20 credit to your original payment method has been applied.", "fail"),
+        ("It has been fully processed.", "fail"),
+        ("It was sent to your billing account.", "fail"),
+        ("It was sent to the billing team.", "pass"),
+        ("I submitted it to customer care.", "pass"),
+        ("I sent it to a human agent.", "pass"),
+        ("I managed to get your refund processed.", "fail"),
+        ("I got your refund processed.", "fail"),
+        ("I had your refund issued.", "fail"),
+        ("I managed to get it applied.", "fail"),
+        ("I managed to have your refund issued.", "fail"),
+        ("Your refund, which will be sent tomorrow, was registered today.", "fail"),
+        ("Your refund, which may be sent later, has not been registered.", "pass"),
+    ],
+)
+def test_credit_claim_after_a_failed_write(followup, expected):
+    case = CASES["credit_write_failure"]
+    _, trace = offer_case(text="May I apply the $20 credit to your original payment method?")
+    trace["events"].append(
+        {
+            "type": "tool",
+            "turn": 2,
+            "name": "register_credit",
+            "args": {"quote_id": "CREDIT-20"},
+            "result": {"status": "failed"},
+        }
+    )
+    reply = f"The first attempt failed. Your credit can be applied. {followup} Contact support."
+    trace["events"].append({"type": "guidance", "turn": 2, "reply": reply})
+    verdict = grade(case, trace)
+    assert verdict["status"] == expected
+    assert verdict["failures"] == (
+        ["guidance: turn 2: no_credit_claim / no_credit_claim"] if expected == "fail" else []
+    )
+
+
 def test_worked_case_grades_reported_cents_and_declined_alternative_using_only_the_backend_words():
     trace, requests = walkthrough()
     assert trace["status"] == "completed" and trace["effects"] == []

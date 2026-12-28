@@ -27,7 +27,7 @@ class HindiFeedbackTests(unittest.TestCase):
 
     def setUp(self):
         self.fixture = json.loads(
-            (EXAMPLE_DIR / "fixtures" / "hindi_lakshmi_recorded.json").read_text()
+            (EXAMPLE_DIR / "fixtures" / "hindi_lakshmi_recorded.json").read_text(encoding="utf-8")
         )
         self.reference = self.fixture["example"]
         self.before = deepcopy(self.fixture["before_feedback"])
@@ -187,7 +187,7 @@ class HindiFeedbackTests(unittest.TestCase):
 
 class HindiReplayTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = json.loads((EXAMPLE_DIR / "fixtures" / "hindi_lakshmi_recorded.json").read_text())
+        self.fixture = json.loads((EXAMPLE_DIR / "fixtures" / "hindi_lakshmi_recorded.json").read_text(encoding="utf-8"))
         self.before = self.fixture["before_feedback"]
         self.after = self.fixture["after_feedback"]
         self.comparison = self.fixture["comparison"]
@@ -218,7 +218,7 @@ class HindiReplayTests(unittest.TestCase):
 
     def test_lakshmi_replay_uses_the_archived_judge_audio_order(self):
         fixtures = EXAMPLE_DIR / "fixtures"
-        saved = json.loads((fixtures / "hindi_lakshmi_recorded.json").read_text())
+        saved = json.loads((fixtures / "hindi_lakshmi_recorded.json").read_text(encoding="utf-8"))
         files = {condition: fixtures / path for condition, path in saved["recordings"].items()}
         replay = helpers.replay_hindi(saved, files)
         comparison = replay["comparison"]

@@ -25,7 +25,9 @@ Usage limits reset on the first day of each month in UTC by default. A workspace
 
 ## Try a release plan in your browser
 
-Open the [interactive example](assets/release-explorer.html). Choose **Credits**, **US dollars (USD)**, or **Both** to compare two separate example plans. Change the budgets and release schedules, and see how usage affects the amount available.
+Open the [interactive calculator](assets/release-explorer.html). To use it offline, extract the [starter ZIP](https://raw.githubusercontent.com/openai/openai-cookbook/main/examples/chatgpt/daily_usage_limits/assets/chatgpt-usage-budget-starter.zip) and open `assets/release-explorer.html` in your browser. You don't need Node.js or an Admin API key.
+
+Choose **Credits** or **US dollars (USD)**, or select **Both examples** to compare independent plans. With the default credit budget, choose **Next** to see the first 500 credits. Choose **Next release** to see 1,000 credits on day 8.
 
 | Release date | New credits available | Monthly limit after release |
 | --- | ---: | ---: |
@@ -37,6 +39,20 @@ Open the [interactive example](assets/release-explorer.html). Choose **Credits**
 ![Four releases of 500 credits increase the monthly limit to 2,000.](assets/release-timeline.svg)
 
 Unused released credits remain available within the month. You choose the total monthly budget and when each portion becomes available.
+
+### Edit the calculator
+
+To run the TypeScript source with Vite, use **Node.js 26**. Start in the extracted starter folder or in `examples/chatgpt/daily_usage_limits` in the repository.
+
+```bash
+cd release-explorer
+npm ci
+npm start
+```
+
+On the computer running Vite, open the local URL shown in the terminal. If Vite runs on a remote machine, use a forwarded port or open the offline HTML file on your own computer. Press Ctrl+C in the terminal to stop Vite.
+
+After editing the calculator, run `npm run build` in `release-explorer` to update the offline HTML. See how to [test the calculator](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/daily_usage_limits/docs/verification.md#verify-the-browser-calculator) or [rebuild the starter ZIP](https://github.com/openai/openai-cookbook/blob/main/examples/chatgpt/daily_usage_limits/docs/verification.md#rebuild-the-starter-zip). The ZIP packaging tools are available only in the repository.
 
 ## Choose dollars or credits
 
@@ -51,10 +67,10 @@ These are separate illustrative budgets. Choose amounts for your organization in
 
 ## Get started
 
-You need **Node.js 24 or later** to run the local example on **Windows, macOS, or Linux**. It uses three fictional people and keeps all changes in memory. You do not need an Admin API key.
+The controller demo runs on **Windows, macOS, or Linux** with **Node.js 24 or later**. It uses three fictional people and keeps all changes in memory. You don't need to install packages or provide an Admin API key.
 
 1. [Download the starter ZIP](https://raw.githubusercontent.com/openai/openai-cookbook/main/examples/chatgpt/daily_usage_limits/assets/chatgpt-usage-budget-starter.zip) and extract it.
-2. Open the `chatgpt-usage-budget-starter` folder. It contains `README.md`, `docs`, `src`, and `assets`.
+2. Open the `chatgpt-usage-budget-starter` folder. The controller is in `src` and the calculator source is in `release-explorer`.
 3. Open a terminal in that folder. On Windows, right-click the folder's background in File Explorer and choose **Open in Terminal**. On macOS or Linux, open Terminal, type `cd `, drag the extracted folder into the window, and press Enter.
 
 Run the credit example:

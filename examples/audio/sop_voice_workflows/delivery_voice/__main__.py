@@ -23,7 +23,7 @@ def make_application(bundle, send, http):
 
 
 async def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
         "--mic",
@@ -126,4 +126,4 @@ if __name__ == "__main__":
             f"Could not run Blossom Store ({type(error).__name__}). Check the inputs, dependencies, and receipt.",
             file=sys.stderr,
         )
-        raise SystemExit(1)
+        raise SystemExit(1) from None

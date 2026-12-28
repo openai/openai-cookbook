@@ -14,8 +14,8 @@ from pathlib import Path
 import boto3
 from openai import AsyncOpenAI
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import (
     GREETING,
     OUTPUT_PATH,
@@ -29,6 +29,10 @@ from common import (
     terminate_microvm,
     verify_output,
 )
+
+from examples.agents_api.executor_connection import wait_for_executor
+
+ROOT = Path(__file__).resolve().parent
 
 
 async def main(args):
@@ -50,12 +54,14 @@ async def main(args):
             )
             vm_id = vm["microvmId"]
             print(f"MicroVM: {vm_id}", flush=True)
+            await wait_for_executor(client, session.id)
             await run_turn(client, session.id)
             await download_file(microvms, vm_id, OUTPUT_PATH, args.output)
             verify_output(args.output, GREETING)
             if args.suspend_resume:
                 await suspend_environment(client, microvms, session.id, vm_id)
                 resume_microvm(microvms, vm_id)
+                await wait_for_executor(client, session.id)
                 await run_turn(client, session.id, RESUME_PROMPT)
                 await download_file(microvms, vm_id, OUTPUT_PATH, args.output)
                 verify_output(args.output, GREETING)

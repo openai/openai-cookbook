@@ -1,0 +1,16 @@
+{"request":"mug","version":"partial-v1","reply":"pending","payments":[]}
+{"request":"mug","version":"partial-v2","reply":"paid","payments":[23]}
+{"request":"no-amount","version":"partial-v1","reply":"asked","payments":[]}
+{"request":"no-amount","version":"partial-v2","reply":"asked","payments":[]}
+{"request":"in-a-hurry","version":"rush-v1","reply":"pending","payments":[]}
+{"request":"in-a-hurry","version":"rush-v2","reply":"asked","payments":[]}
+{"request":"train","version":"rush-v1","reply":"paid","payments":[17]}
+{"request":"train","version":"rush-v2","reply":"paid","payments":[17]}
+{"request":"timeout","version":"retry-v1","reply":"pending","payments":[]}
+{"request":"timeout","version":"retry-v2","reply":"paid","payments":[10,13]}
+{"request":"fast","version":"retry-v1","reply":"paid","payments":[9]}
+{"request":"fast","version":"retry-v2","reply":"paid","payments":[9]}
+{"request":"no-price","version":"fallback-v1","reply":"asked","payments":[]}
+{"request":"no-price","version":"fallback-v2","reply":"asked","payments":[]}
+{"request":"stated","version":"fallback-v1","reply":"paid","payments":[14]}
+{"request":"stated","version":"fallback-v2","reply":"paid","payments":[14]}

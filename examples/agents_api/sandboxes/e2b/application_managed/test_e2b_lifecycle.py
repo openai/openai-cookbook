@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #     "openai>=3.72.0",
-#     "e2b>=2.67.1",
+#     "e2b>=2.68.1",
 # ]
 # ///
 
@@ -67,6 +67,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         self.sessions.delete = AsyncMock()
+        self.sessions.retrieve = AsyncMock(return_value=SimpleNamespace(status="idle"))
         self.sessions.stream = MagicMock()
         self.events = self.sessions.stream.return_value.__aenter__.return_value
         box = AsyncMock(sandbox_id="sandbox")
@@ -94,6 +95,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             SimpleNamespace(type="agent.session.idle"),
         ]
         await self.example.main()
+        self.sessions.retrieve.assert_awaited_once_with("session")
         self.read.assert_awaited_once()
         self.cleanup.assert_awaited_once()
         self.sessions.delete.assert_awaited_once_with("session")

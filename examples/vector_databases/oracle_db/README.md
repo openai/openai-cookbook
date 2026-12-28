@@ -5,7 +5,7 @@ search and durable agent memory.
 
 ## Files in this folder
 
-- `deep_research_openai_agents.ipynb` - builds a deep-research agent with the
+- [Deep research walkthrough](deep_research_openai_agents.md) - builds a deep-research agent with the
   OpenAI Agents SDK, Oracle-backed session persistence, durable memory, and
   Tavily web search
 - `oracle_vector_search_langchain.ipynb` - demonstrates semantic search with
@@ -91,14 +91,10 @@ ORACLE_DSN=localhost:1521/FREEPDB1
 ```
 
 ## Python dependencies
-Install the required packages using pip:
+Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to install the dependencies in the virtual environment you use for the notebook.
 
 ```bash
-pip install langchain
-pip install langchain-openai
-pip install langchain-oracledb
-pip install oracledb
-pip install python-dotenv
+uv pip install langchain langchain-openai langchain-oracledb oracledb python-dotenv numpy
 ```
 
 
@@ -144,6 +140,6 @@ Once this example is working, you can extend it by:
 For additional information, please refer to the documentation:
 
 [![LangChain Oracle Vector Store](https://img.shields.io/badge/LangChain-Oracle%20Vector%20Store-blue)](https://docs.langchain.com/oss/python/integrations/vectorstores/oracle)
-[![LangChain OpenAI Embeddings](https://img.shields.io/badge/LangChain-OpenAI%20Embeddings-green)](https://docs.langchain.com/oss/python/integrations/text_embedding/openai)
+[![LangChain OpenAI Embeddings](https://img.shields.io/badge/LangChain-OpenAI%20Embeddings-green)](https://docs.langchain.com/oss/python/integrations/embeddings/openai)
 [![Oracle Database Vector Search](https://img.shields.io/badge/Oracle-Database%20Vector%20Search-red)](https://docs.oracle.com/en/database/oracle/oracle-database/26/vecse/)
 

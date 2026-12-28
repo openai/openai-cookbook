@@ -1,9 +1,40 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
-from typing import Any, Literal
+from enum import StrEnum
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, Field
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+    field_validator,
+)
+
+DEFAULT_APP_PORT = 8421
+DEPLOYMENT_ID = re.compile(r"[\w-]+")
+TCP_PORT_MIN = 1
+TCP_PORT_MAX = 65535
+_STORED_RECORD = object()
+
+
+def _validate_port(
+    value: object, handler: ValidatorFunctionWrapHandler, info: ValidationInfo
+) -> int:
+    if isinstance(value, bool):
+        raise ValueError("A port cannot be a boolean")
+    # Older managers wrote out-of-range integers. Keep them visible for cleanup.
+    if info.context is _STORED_RECORD and isinstance(value, int):
+        return value
+    return handler(value)
+
+
+TCPPort = Annotated[
+    int, Field(ge=TCP_PORT_MIN, le=TCP_PORT_MAX), WrapValidator(_validate_port)
+]
 
 
 def now_iso() -> str:
@@ -18,11 +49,23 @@ class CreateDeploymentRequest(BaseModel):
     project_id: str
     name: str | None = None
     target: Literal["local-process", "local-docker"] = "local-docker"
-    port: int | None = None
+    port: TCPPort | None = None
     sandbox_backend: str = "docker"
 
 
-class Project(BaseModel):
+class _PortRecord(BaseModel):
+    port: TCPPort = DEFAULT_APP_PORT
+
+    @classmethod
+    def from_store(cls, record: object) -> Self:
+        return cls.model_validate(record, context=_STORED_RECORD)
+
+    @property
+    def has_valid_port(self) -> bool:
+        return TCP_PORT_MIN <= self.port <= TCP_PORT_MAX
+
+
+class Project(_PortRecord):
     id: str
     name: str
     path: str
@@ -31,7 +74,6 @@ class Project(BaseModel):
     executor_entrypoint: str | None = None
     run_command: list[str] = Field(default_factory=list)
     app_url: str | None = None
-    port: int = 8421
     package_manager: str = "uv"
     dependencies: list[str] = Field(default_factory=list)
     required_env: list[str] = Field(default_factory=list)
@@ -43,13 +85,36 @@ class Project(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
-class Deployment(BaseModel):
+class DeploymentError(StrEnum):
+    CHANGE_FAILED = "Could not update the deployment. Check the manager logs."
+    START_FAILED = "Could not start the deployment. Check the manager logs."
+    CLEANUP_FAILED = "Cleanup failed. Stop the deployment before retrying."
+    CLEANUP_INCOMPLETE = (
+        "The previous cleanup is incomplete. Stop the deployment before retrying."
+    )
+    UNHEALTHY = "The deployment is unhealthy. Stop it before restarting."
+    PORT_IN_USE = "The deployment port is already in use."
+    NO_COMMAND = "The project does not have a runnable command."
+    BUILD_FAILED = "Docker build failed. Check the deployment's build.log under state/deployments/."
+    CONTAINER_CONFLICT = (
+        "Could not prepare the container. Check Docker and whether another "
+        "container already uses this name."
+    )
+    RUN_FAILED = "Docker run failed. Check the deployment logs."
+    RUN_FAILED_WITH_LOG = (
+        "Docker run failed. Check state/deployments/<deployment-id>/run.log "
+        "on the manager host."
+    )
+    EXITED = "The deployment exited before readiness. Check the deployment logs."
+    TIMED_OUT = "Deployment startup timed out. Check the deployment logs."
+
+
+class Deployment(_PortRecord):
     id: str
     project_id: str
     name: str
     target: Literal["local-process", "local-docker"]
     status: Literal["draft", "starting", "running", "stopped", "failed"] = "draft"
-    port: int = 8421
     sandbox_backend: str = "docker"
     requires_docker_socket: bool = False
     process_pid: int | None = None
@@ -60,10 +125,22 @@ class Deployment(BaseModel):
     dockerfile_path: str | None = None
     data_path: str | None = None
     app_url: str | None = None
-    error: str | None = None
+    error: DeploymentError | None = None
     created_at: str = Field(default_factory=now_iso)
     started_at: str | None = None
     stopped_at: str | None = None
+
+    @field_validator("error", mode="before")
+    @classmethod
+    def _read_legacy_error(cls, value: object, info: ValidationInfo) -> object:
+        # Older stores can contain raw exceptions and command output.
+        if (
+            info.context is _STORED_RECORD
+            and isinstance(value, str)
+            and value not in DeploymentError
+        ):
+            return DeploymentError.CHANGE_FAILED
+        return value
 
 
 class TimelineEvent(BaseModel):
@@ -95,6 +172,7 @@ class SessionInfo(BaseModel):
     expense_id: str
     status: str
     event_count: int
+    error_count: int = 0
     trace_id: str | None = None
     trace_url: str | None = None
     started_at: str | None = None

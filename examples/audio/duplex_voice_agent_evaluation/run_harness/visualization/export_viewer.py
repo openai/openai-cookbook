@@ -19,7 +19,7 @@ from shared.paths import package_path, require_external_output
 from shared.private_files import private_write_text
 from shared.reporting.compat import normalize_run_configuration, normalize_run_observability
 
-TEMPLATE_DIR = package_path("run_harness", "visualization", "templates")
+VIEWER_INDEX = package_path("run_harness", "visualization", "dist", "index.html")
 WAVEFORM_POINTS = 480
 SPEECH_GAP_MS = 80
 INTERACTION_COUNT_KEYS = (
@@ -170,7 +170,7 @@ def _overlap_segments(ticks: list[dict[str, Any]]) -> list[dict[str, int]]:
                 start_ms, end_ms = max(int(left_start), int(right_start)), min(int(left_end), int(right_end))
                 if start_ms >= end_ms:
                     continue
-                if overlaps and start_ms <= overlaps[-1]["endMs"] + SPEECH_GAP_MS:
+                if overlaps and start_ms <= overlaps[-1]["endMs"]:
                     overlaps[-1]["endMs"] = max(overlaps[-1]["endMs"], end_ms)
                 else:
                     overlaps.append({"startMs": start_ms, "endMs": end_ms})
@@ -291,7 +291,10 @@ def _turn_rows(turns: list[dict[str, Any]], tracks: dict[str, list[dict[str, Any
 
 
 def _transcript_rows(
-    transcript: object, turns: list[dict[str, Any]], tracks: dict[str, list[dict[str, Any]]]
+    transcript: object,
+    turns: list[dict[str, Any]],
+    tracks: dict[str, list[dict[str, Any]]],
+    overlaps: list[dict[str, int]],
 ) -> list[dict[str, Any]]:
     """Keep timestamped speech separate from caller-centered scoring windows."""
     legacy_rows = _turn_rows(turns, tracks)
@@ -342,13 +345,9 @@ def _transcript_rows(
             latencies = [item["responseLatencyMs"] for item in annotations if "responseLatencyMs" in item]
             if len(latencies) == 1:
                 row["responseLatencyMs"] = latencies[0]
-        # Measure overlap using acoustic intervals rather than an entire turn window.
-        opposite = tracks["assistant" if row["role"] == "caller" else "caller"]
-        own = tracks[row["role"]]
+        # Display tracks bridge brief pauses; only measured overlap counts as simultaneous speech.
         row["overlapMs"] = sum(
-            max(0, min(row["endMs"], a["endMs"], b["endMs"]) - max(row["startMs"], a["startMs"], b["startMs"]))
-            for a in own
-            for b in opposite
+            max(0, min(row["endMs"], span["endMs"]) - max(row["startMs"], span["startMs"])) for span in overlaps
         )
     return rows
 
@@ -396,6 +395,7 @@ def _scenario_view(run_directory: Path, row: dict[str, Any]) -> dict[str, Any]:
         },
     }
     tracks = {"caller": _speech_segments(ticks, "user"), "assistant": _speech_segments(ticks, "assistant")}
+    overlaps = _overlap_segments(ticks)
     event_path = _run_artifact(
         run_directory,
         artifacts.get("events") or "__missing_events__.jsonl",
@@ -446,8 +446,8 @@ def _scenario_view(run_directory: Path, row: dict[str, Any]) -> dict[str, Any]:
         "audioData": "data:audio/wav;base64," + base64.b64encode(audio_path.read_bytes()).decode("ascii"),
         "waveform": waveform,
         "tracks": tracks,
-        "overlaps": _overlap_segments(ticks),
-        "turns": _transcript_rows(details.get("transcript"), turns, tracks),
+        "overlaps": overlaps,
+        "turns": _transcript_rows(details.get("transcript"), turns, tracks, overlaps),
         "toolEvents": tool_events,
         "toolCalls": tool_calls,
         "delegationEvents": delegation_events,
@@ -514,111 +514,23 @@ def build_view_data(results_path: Path, scenario_id: str | None = None) -> dict[
     }
 
 
+def viewer_index() -> Path:
+    """Locate the same Vite build in a checkout or installed wheel."""
+    if not VIEWER_INDEX.is_file():
+        raise FileNotFoundError(
+            "Missing RUN viewer. From duplex_voice_agent_evaluation, run "
+            "'npm --prefix frontend ci' and 'npm --prefix frontend run build' with Node.js 26."
+        )
+    return VIEWER_INDEX
+
+
 def _render_html(data: dict[str, Any]) -> str:
-    css = (TEMPLATE_DIR / "viewer.css").read_text(encoding="utf-8")
-    javascript = (TEMPLATE_DIR / "viewer.js").read_text(encoding="utf-8")
+    html = viewer_index().read_text(encoding="utf-8")
+    slot = '<script id="viewer-data" type="application/json">'
+    if html.count(slot + "</script>") != 1:
+        raise ValueError("Expected one empty viewer-data script in the RUN viewer build")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>Voice Evals · RUN conversation</title>
-  <style>{css}</style>
-</head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#timeline" aria-label="Voice Evals conversation viewer">
-        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-        <span>VOICE EVALS</span>
-      </a>
-      <div class="topbar-context"><span class="context-label">EVALUATION</span><span>RUN</span></div>
-      <span class="run-state" id="run-state">READY</span>
-    </header>
-
-    <main>
-      <section class="overview" aria-labelledby="scenario-heading">
-        <div class="overview-copy">
-          <h1 id="scenario-heading">Conversation timeline</h1>
-          <p class="scenario-id" id="scenario-id"></p>
-        </div>
-        <div class="overview-controls">
-          <label class="scenario-picker">SCENARIO
-            <select id="scenario-select" aria-label="Select scenario"></select>
-          </label>
-          <span class="result-pill" id="scenario-status"></span>
-        </div>
-      </section>
-
-      <section class="timeline-panel" id="timeline" data-timeline aria-label="Conversation audio timeline">
-        <div class="timeline-toolbar">
-          <div class="transport">
-            <button class="play-button" id="play-button" type="button" aria-label="Play conversation">
-              <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg>
-              <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
-            </button>
-            <span class="time-readout">
-              <span id="current-time">0:00</span><span>/</span><span id="duration">0:00</span>
-            </span>
-          </div>
-          <div class="timeline-legend">
-            <span><i class="legend-dot caller"></i>Caller</span>
-            <span><i class="legend-dot assistant"></i>Agent</span>
-            <span><i class="legend-dot overlap"></i>Overlap</span>
-          </div>
-          <button class="speed-button" id="speed-button" type="button" aria-label="Playback speed">1×</button>
-        </div>
-
-        <div class="timeline-stage" id="timeline-stage" tabindex="0" aria-label="Seek conversation timeline">
-          <div class="time-ruler" id="time-ruler"></div>
-          <div class="track" data-track="caller">
-            <div class="track-label"><span>CALLER</span><small>Left channel</small></div>
-            <div class="track-canvas" id="caller-track"></div>
-          </div>
-          <div class="track events-track" data-track="events">
-            <div class="track-label"><span>EVENTS</span><small>Delegations · tools</small></div>
-            <div class="track-canvas" id="events-track"></div>
-          </div>
-          <div class="track" data-track="assistant">
-            <div class="track-label"><span>AGENT</span><small>Right channel</small></div>
-            <div class="track-canvas" id="assistant-track"></div>
-          </div>
-          <div class="playhead" id="playhead" aria-hidden="true"><span></span></div>
-        </div>
-
-        <div class="timeline-footer"><span id="timeline-caption"></span><span id="tick-caption"></span></div>
-      </section>
-
-      <section class="analysis-layout">
-        <section class="transcript-panel" aria-labelledby="transcript-heading">
-          <div class="section-heading">
-            <div><h2 id="transcript-heading">Conversation</h2></div>
-            <span id="turn-count"></span>
-          </div>
-          <p class="activity-note">Backend activity grouped by speech timing; event timestamps are unchanged.</p>
-          <ol class="transcript-list" id="transcript-list"></ol>
-        </section>
-
-        <aside class="evidence-panel" aria-labelledby="evidence-heading">
-          <div class="section-heading">
-            <div><h2 id="evidence-heading">Signals</h2></div>
-          </div>
-          <div class="architecture-block"><span id="interaction-mode"></span><p id="interaction-explanation"></p></div>
-          <div id="metric-list"></div>
-          <div class="tool-block"><h3>Tool activity</h3><div id="tool-list"></div></div>
-          <div class="outcome-block"><h3>Outcome</h3><p id="outcome-message"></p></div>
-        </aside>
-      </section>
-    </main>
-  </div>
-  <audio id="conversation-audio" preload="metadata"></audio>
-  <script id="viewer-data" type="application/json">{payload}</script>
-  <script>{javascript}</script>
-</body>
-</html>
-"""
+    return html.replace(slot + "</script>", slot + payload + "</script>")
 
 
 def export_viewer(
@@ -635,16 +547,36 @@ def export_viewer(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse export options without reading or writing artifacts."""
-    parser = argparse.ArgumentParser(description="Export RUN conversations to a standalone interactive HTML viewer.")
+    parser = argparse.ArgumentParser(description="Export RUN conversations to HTML or serve the viewer locally.")
     parser.add_argument("--results", required=True, type=Path, help="Path to an existing RUN results.json file.")
     parser.add_argument("--scenario", default=None, help="Export one scenario; defaults to every scenario in the run.")
-    parser.add_argument("--output", type=Path, default=None, help="HTML output path; defaults to <run>/viewer.html.")
-    return parser.parse_args(argv)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--output", type=Path, help="HTML output path; defaults to <run>/viewer.html.")
+    mode.add_argument(
+        "--serve", nargs="?", const=8000, type=int, metavar="PORT", help="Serve on 127.0.0.1 (default port 8000)."
+    )
+    args = parser.parse_args(argv)
+    if args.serve is not None and not 1 <= args.serve <= 65535:
+        parser.error("--serve requires a port from 1 to 65535")
+    return args
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Run the public `run-view` standalone conversation-export command."""
+    """Export a standalone report or serve the selected conversations on loopback."""
     args = parse_args(argv)
+    if args.serve is not None:
+        try:
+            from run_harness.visualization.server import serve
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"fastapi", "uvicorn"}:
+                raise
+            raise SystemExit(
+                "Serving requires the viewer extra. Try "
+                "'uv run --extra viewer run-view --results /path/to/results.json --serve'."
+            ) from exc
+
+        serve(viewer_index().parent, build_view_data(args.results, args.scenario), args.serve)
+        return
     output = export_viewer(args.results, args.output, args.scenario)
     print(f"Viewer: {output}")
 

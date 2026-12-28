@@ -12,13 +12,16 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 import docker
+import docker.errors
 from docker.models.containers import Container
 from openai import AsyncOpenAI, NotFoundError
 from openai.types.beta import AgentSessionEvent
 from openai.types.beta.agents.session_create_params import Agent
 
+from ...executor_connection import wait_for_executor
 from .memory import load_history, recall_incidents, save_history
 from .slack import SLACK_CHANNEL, SlackChannel, approval_blocks
 from .tools import PROGRESS, configured_tools, get_service, get_service_evidence
@@ -59,6 +62,15 @@ def start_executor(environment_id: str, remote_url: str) -> Container:
     )
 
 
+def alert_fingerprint(alert: dict[str, Any]) -> str:
+    if fingerprint := alert.get("fingerprint"):
+        return str(fingerprint)
+    labels = alert.get("labels", {})
+    if not isinstance(labels, dict):
+        raise ValueError("Alert labels must be an object.")
+    return f"{labels.get('service', '')}:{labels.get('alertname', '')}"
+
+
 @dataclass
 class Incident:
     id: str
@@ -70,6 +82,7 @@ class Incident:
     channel: str = SLACK_CHANNEL
     status: str = "investigating"
     session_id: str | None = None
+    session_to_delete: str | None = None
     sandbox: Container | None = field(default=None, repr=False)
     slack_thread_ts: str | None = None
     slack_approval_ts: str | None = None
@@ -130,20 +143,28 @@ class IncidentBot:
         return get_service(self.operations, name)
 
     def start_incident(self, alert: dict[str, Any]) -> Incident:
-        labels = alert.get("labels", {})
-        annotations = alert.get("annotations", {})
-        service = str(labels.get("service", ""))
-        fingerprint = str(
-            alert.get("fingerprint") or f"{service}:{labels.get('alertname', '')}"
-        )
+        fingerprint = alert_fingerprint(alert)
         existing = self.fingerprints.get(fingerprint)
         if existing is not None:
             return self.incidents[existing]
 
+        incident = self.prepare_incident(alert, fingerprint)
+        self.register_incident(incident)
+        return incident
+
+    def prepare_incident(
+        self, alert: dict[str, Any], fingerprint: str, *, offset: int = 0
+    ) -> Incident:
+        """Build an incident without reserving its number or fingerprint."""
+        labels = alert.get("labels", {})
+        annotations = alert.get("annotations", {})
+        if not isinstance(labels, dict) or not isinstance(annotations, dict):
+            raise ValueError("Alert labels and annotations must be objects.")
+        service = str(labels.get("service", ""))
         service_info = self.service(service)
         severity = "SEV-1" if labels.get("severity") == "critical" else "SEV-2"
         incident = Incident(
-            id=f"INC-{self.next_incident_number}",
+            id=f"INC-{self.next_incident_number + offset}",
             fingerprint=fingerprint,
             service=service,
             severity=severity,
@@ -152,11 +173,13 @@ class IncidentBot:
             ),
             team=str(service_info["team"]),
         )
-        self.next_incident_number += 1
         incident.record(f"Received {severity} alert for {service}.")
-        self.incidents[incident.id] = incident
-        self.fingerprints[fingerprint] = incident.id
         return incident
+
+    def register_incident(self, incident: Incident) -> None:
+        self.next_incident_number += 1
+        self.incidents[incident.id] = incident
+        self.fingerprints[incident.fingerprint] = incident.id
 
     def get_service_evidence(self, arguments: dict[str, Any]) -> dict[str, Any]:
         return get_service_evidence(self.operations, arguments)
@@ -183,7 +206,8 @@ class IncidentBot:
 
         if incident.action is None:
             incident.action = {
-                "id": f"ACTION-{incident.id.removeprefix('INC-')}",
+                "id": uuid4().hex,
+                "session_id": incident.session_id,
                 "service": service_name,
                 "version": version,
                 "reason": str(arguments["reason"]),
@@ -215,12 +239,14 @@ class IncidentBot:
         async with incident.lock:
             if incident.status in {"resolved", "resolving"}:
                 return "This incident is closing or already resolved."
+            # Slack follow-ups can retry directly, without going through queue_alerts.
+            if incident.status == "failed":
+                incident.status = "investigating"
             try:
                 return await self._investigate(incident, question)
             except Exception as error:
-                incident.status = "failed"
                 incident.record(f"Investigation failed: {error}")
-                await self.close_runtime(incident)
+                await self.close_runtime(incident, failed=True)
                 raise
 
     async def _investigate(self, incident: Incident, question: str | None) -> str:
@@ -247,6 +273,11 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             )
             incident.record("Received a follow-up question.")
         else:
+            # Finish interrupted cleanup before replacing either resource.
+            if incident.session_to_delete is not None or incident.sandbox is not None:
+                await self.close_runtime(incident)
+                if incident.status == "resolving":
+                    return ""
             await self.publish(
                 incident,
                 f"*{incident.severity} {incident.id}* {incident.title}\n"
@@ -276,6 +307,7 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             incident.sandbox = await asyncio.to_thread(
                 start_executor, environment.id, environment.remote_url
             )
+            await wait_for_executor(self.client, session.id)
             incident.record("Started an incident sandbox with AWS skills.")
             logger.info(
                 "%s: sandbox %s, session %s",
@@ -297,7 +329,7 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             incident.analysis += f"\n\nFollow-up: {question}\n{answer}"
         else:
             incident.analysis = answer
-        if incident.status in {"investigating", "failed"}:
+        if incident.status == "investigating":
             incident.status = "investigated"
         await self.publish(incident, f"*Incident update*\n{answer}")
         incident.record(f"Posted investigation results to {incident.channel}.")
@@ -366,6 +398,9 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             return
         # Independent of the stream's lock: the turn waits here for the Slack decision.
         async with incident.approval_lock:
+            # The session can retire while this webhook waits for the lock.
+            if incident.session_id != session_id:
+                return
             if incident.status in {"resolved", "resolving", "failed"}:
                 return
             session = await self.client.beta.agents.sessions.retrieve(session_id)
@@ -374,6 +409,7 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
                     continue
                 if (
                     incident.action is not None
+                    and incident.action["session_id"] == session_id
                     and incident.action.get("call_id") == action.call_id
                     and incident.action.get("turn_id") == action.turn_id
                 ):
@@ -416,7 +452,22 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
                 )
                 incident.slack_approval_ts = str(approval["ts"])
 
-    async def decide_rollback(self, incident_id: str, approved: bool) -> dict[str, Any]:
+    def expire_rollback_request(self, incident: Incident) -> None:
+        """Clear pending work under approval_lock and keep decisions for resolution."""
+        if incident.action is None or incident.action["status"] != "awaiting_approval":
+            return
+        incident.action = None
+        incident.slack_approval_ts = None
+        incident.record("Expired the pending rollback request from the closed session.")
+
+    async def decide_rollback(
+        self,
+        incident_id: str,
+        approved: bool,
+        call_id: str | None = None,
+        *,
+        proposal_id: str | None = None,
+    ) -> dict[str, Any]:
         incident = self.incident(incident_id)
         async with incident.approval_lock:
             if incident.status in {"resolved", "resolving", "failed"}:
@@ -424,6 +475,14 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             action = incident.action
             if action is None or incident.session_id is None:
                 raise ValueError("No rollback is awaiting approval.")
+            if (
+                action["session_id"] != incident.session_id
+                or (call_id is not None and action.get("call_id") != call_id)
+                or (proposal_id is not None and action["id"] != proposal_id)
+            ):
+                raise ValueError(
+                    "This approval belongs to an earlier rollback request."
+                )
             decision = "approved" if approved else "rejected"
             if action["status"] == decision:
                 return action
@@ -434,6 +493,7 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             )
             if not any(
                 pending.type == "function_call"
+                and pending.name == "propose_rollback"
                 and pending.call_id == action["call_id"]
                 and pending.turn_id == action["turn_id"]
                 for pending in session.required_actions
@@ -463,10 +523,14 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             incident.record(f"Rollback {decision}; returned the decision to the agent.")
             return action
 
-    async def submit_slack_decision(self, incident_id: str, approved: bool) -> None:
+    async def submit_slack_decision(
+        self, incident_id: str, approved: bool, call_id: str, proposal_id: str
+    ) -> None:
         incident = self.incident(incident_id)
         try:
-            decision = await self.decide_rollback(incident_id, approved)
+            decision = await self.decide_rollback(
+                incident_id, approved, call_id, proposal_id=proposal_id
+            )
         except Exception:
             logger.exception(
                 "Could not submit the rollback decision for %s", incident_id
@@ -523,6 +587,11 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
             save_history(self.history_path, history)
             self.history = history
             incident.status = "resolved"
+            # A new firing can arrive while Slack is posting the resolution.
+            if self.fingerprints.get(incident.fingerprint) == incident.id:
+                del self.fingerprints[incident.fingerprint]
+            if incident.slack_thread_ts is not None:
+                self.slack_threads.pop(incident.slack_thread_ts, None)
             if (
                 incident.action is not None
                 and incident.action["status"] == "awaiting_approval"
@@ -537,28 +606,33 @@ If a rollout caused the incident, propose a rollback to the previous healthy ver
                 incident.status = "failed"
             raise
         finally:
-            if incident.status == "resolved":
-                if incident.slack_thread_ts is not None:
-                    self.slack_threads.pop(incident.slack_thread_ts, None)
-                self.fingerprints.pop(incident.fingerprint, None)
             await self.close_runtime(incident)
             incident.record("Closed the incident session and sandbox.")
 
-    async def close_runtime(self, incident: Incident) -> None:
+    async def close_runtime(self, incident: Incident, *, failed: bool = False) -> None:
         original_error = sys.exception()
-        session_id = incident.session_id
+        # Retire the session atomically with its approval state. Deletion can take
+        # time or fail, so keep its handle separate from the active session.
+        async with incident.approval_lock:
+            if failed and incident.status not in {"resolving", "resolved"}:
+                incident.status = "failed"
+            self.expire_rollback_request(incident)
+            if incident.session_id is not None:
+                incident.session_to_delete = incident.session_id
+                incident.session_id = None
+        session_id = incident.session_to_delete
         errors: list[Exception] = []
         if session_id is not None and session_id not in self.closed_sessions:
             try:
                 await self.client.beta.agents.sessions.delete(session_id)
             except NotFoundError:
                 self.closed_sessions.add(session_id)
-                incident.session_id = None
+                incident.session_to_delete = None
             except Exception as error:
                 errors.append(error)
             else:
                 self.closed_sessions.add(session_id)
-                incident.session_id = None
+                incident.session_to_delete = None
         if incident.sandbox is not None:
             try:
                 await asyncio.to_thread(incident.sandbox.remove, force=True)

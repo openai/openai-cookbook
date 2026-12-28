@@ -31,15 +31,18 @@ def prepare_suite(suite: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return normalized
 
 
-def check_rubric_grades(test_case: dict, grading: dict, *, expects_rubric: bool) -> None:
-    """Promptfoo 0.121.9 reports some grader errors as failed assertions."""
-    # The notebook uses flat assertions. Component results follow assertion order.
+def check_rubric_grades(
+    test_case: dict, grading: dict, *, expects_rubric: bool
+) -> None:
+    """Some exports represent grader errors as failed assertions."""
+    # The saved examples use flat assertions. Component results follow assertion order.
     checks = test_case.get("assert") or []
     grades = grading.get("componentResults") or []
     if not grades and len(checks) <= 1:
         grades = [grading]
     rubric_indices = {
-        i for i, check in enumerate(checks)
+        i
+        for i, check in enumerate(checks)
         if isinstance(check, dict) and check.get("type") == "llm-rubric"
     }
     for i, grade in enumerate(grades):
@@ -48,9 +51,11 @@ def check_rubric_grades(test_case: dict, grading: dict, *, expects_rubric: bool)
         if (grade.get("assertion") or {}).get("type") == "llm-rubric":
             rubric_indices.add(i)
     if checks and (rubric_indices or expects_rubric) and len(grades) != len(checks):
-        raise ValueError("Cannot confirm a completed rubric grade from partial results.")
+        raise ValueError(
+            "Cannot confirm a completed rubric grade from partial results."
+        )
     if expects_rubric and not rubric_indices:
-        # The notebook appends its rubric last, even if the export omits assertions.
+        # The legacy format appends its rubric last, even if the export omits assertions.
         rubric_indices.add(len(grades) - 1)
 
     for i in sorted(rubric_indices):
@@ -61,21 +66,29 @@ def check_rubric_grades(test_case: dict, grading: dict, *, expects_rubric: bool)
             or not isinstance(prompt, str)
             or not prompt.strip()
         ):
-            raise ValueError(f"Cannot confirm a completed rubric grade for assertion {i + 1}.")
+            raise ValueError(
+                f"Cannot confirm a completed rubric grade for assertion {i + 1}."
+            )
 
 
 def promptfoo_summary(
     path: Path, suite: list[dict[str, Any]] | None = None
 ) -> dict[str, Any]:
     """Check the result structure and, when supplied, the full eval-to-trace mapping."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return summarize(data, suite)
+
+
+def summarize(data: dict, suite: list[dict] | None = None) -> dict:
     expected = {}
     if suite is not None:
         expected = {item["eval_id"]: item for item in prepare_suite(suite)}
 
-    data = json.loads(path.read_text(encoding="utf-8"))
     report = data.get("results")
     if not isinstance(report, dict):
         raise ValueError("Missing Promptfoo results.")
+    if report.get("outputs") and report.get("results"):
+        raise ValueError("Conflicting Promptfoo result lists.")
     results = report.get("outputs") or report.get("results")
     if not isinstance(results, list) or not results:
         raise ValueError("Expected a nonempty list of Promptfoo results.")
@@ -86,8 +99,12 @@ def promptfoo_summary(
             raise ValueError("Each result needs a boolean success flag.")
         # Promptfoo distinguishes a failed assertion (1) from a runner error (2).
         reason_code = result.get("failureReason")
-        if reason_code in (2, "2") or (result.get("error") and reason_code not in (1, "1")):
-            raise ValueError("Promptfoo reported an execution error. Check the run before grading.")
+        if reason_code in (2, "2") or (
+            result.get("error") and reason_code not in (1, "1")
+        ):
+            raise ValueError(
+                "Promptfoo reported an execution error. Check the run before grading."
+            )
         test_case = result.get("testCase") or {}
         test_vars = test_case.get("vars") or {}
         key = eval_id((test_case.get("metadata") or {}).get("eval_id"))
@@ -101,7 +118,9 @@ def promptfoo_summary(
         seen.add(key)
         grading = result.get("gradingResult") or {}
         components = grading.get("componentResults") or []
-        check_rubric_grades(test_case, grading, expects_rubric="rubric" in expected.get(key, {}))
+        check_rubric_grades(
+            test_case, grading, expects_rubric="rubric" in expected.get(key, {})
+        )
         failing_component = next(
             (
                 component
@@ -115,15 +134,17 @@ def promptfoo_summary(
             reason = str(failing_component.get("reason") or "")
         if not reason and components and isinstance(components[0], dict):
             reason = str(components[0].get("reason") or "")
-        rows.append({
-            "eval_id": key,
-            "title": test_case.get("description") or "Untitled",
-            "trace_id": trace,
-            "trace_label": test_vars.get("trace_label"),
-            "passed": result["success"],
-            "score": result.get("score"),
-            "explanation": reason,
-        })
+        rows.append(
+            {
+                "eval_id": key,
+                "title": test_case.get("description") or "Untitled",
+                "trace_id": trace,
+                "trace_label": test_vars.get("trace_label"),
+                "passed": result["success"],
+                "score": result.get("score"),
+                "explanation": reason,
+            }
+        )
     if expected and seen != set(expected):
         raise ValueError("Promptfoo omitted one or more expected evals.")
     return {
@@ -137,12 +158,14 @@ def promptfoo_summary(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("report", type=Path, nargs="?", default=Path(__file__).with_name("demo.json"))
+    parser.add_argument(
+        "report", type=Path, nargs="?", default=Path(__file__).with_name("demo.json")
+    )
     args = parser.parse_args()
     try:
         summary = promptfoo_summary(args.report)
-    except (OSError, ValueError, TypeError, AttributeError) as exc:
-        parser.error(str(exc))
+    except (OSError, ValueError, TypeError, AttributeError):
+        parser.error("Check the report path, trace IDs and completed grades.")
     print(json.dumps(summary, indent=2))
 
 

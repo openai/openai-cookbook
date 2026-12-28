@@ -7,7 +7,7 @@ import json
 import logging
 import os
 import sys
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, Inexact, localcontext
 from pathlib import Path
 from typing import Any
 from unicodedata import normalize
@@ -16,6 +16,7 @@ from docker.errors import NotFound as ContainerNotFound
 from docker.models.containers import Container
 from openai import AsyncOpenAI, NotFoundError
 
+from ...executor_connection import wait_for_executor
 from .sandbox import SKILLS_DIRECTORY, start_executor
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,13 @@ async def review_activity(client: AsyncOpenAI, session_id: str) -> list[dict[str
     return commands
 
 
+def _invoice_number(value: Any) -> Decimal:
+    number = Decimal(str(value))
+    if not number.is_finite():
+        raise ValueError("Invoice amounts must be finite")
+    return number
+
+
 def validate_review(report: dict[str, Any], document: str) -> None:
     """Reject incomplete reports and inconsistent invoice arithmetic."""
     if (
@@ -83,25 +91,45 @@ def validate_review(report: dict[str, Any], document: str) -> None:
     try:
         calculation = report["calculation"]
         line_items = calculation["line_items"]
-        if not line_items:
+        if not isinstance(line_items, list) or not line_items:
             raise ValueError("No invoice line items were extracted")
-        amounts = [
-            Decimal(str(item["quantity"])) * Decimal(str(item["unit_price"]))
-            for item in line_items
-        ]
-        shipping = Decimal(str(calculation["shipping"]))
-        stated = Decimal(str(report["amount"]))
-        calculated = Decimal(str(calculation["calculated_total"]))
-        difference = Decimal(str(calculation["difference"]))
-        if not all(
-            value.is_finite()
-            for value in [*amounts, shipping, stated, calculated, difference]
-        ):
-            raise ValueError("Invoice amounts must be finite")
-        if sum(amounts) + shipping != calculated or stated - calculated != difference:
-            raise ValueError("Invoice totals do not match the extracted line items")
-    except (KeyError, TypeError, ValueError, InvalidOperation) as error:
+        shipping = _invoice_number(calculation["shipping"])
+        stated = _invoice_number(report["amount"])
+        calculated = _invoice_number(calculation["calculated_total"])
+        difference = _invoice_number(calculation["difference"])
+        with localcontext() as context:
+            context.traps[Inexact] = True
+            subtotal = sum(
+                _invoice_number(item["quantity"]) * _invoice_number(item["unit_price"])
+                for item in line_items
+            )
+            if subtotal + shipping != calculated or stated - calculated != difference:
+                raise ValueError("Invoice totals do not match the extracted line items")
+
+        # The report's arithmetic must be correct even when the invoice is wrong.
+        printed = calculation["stated_subtotal"]
+        mismatch = printed is not None and _invoice_number(printed) != subtotal
+        if (mismatch or difference != 0) and report["decision"] != "escalated":
+            raise ValueError("Invoice discrepancies require escalation")
+        if printed is None and report["decision"] == "ready_for_approval":
+            raise ValueError("A missing subtotal requires follow-up")
+    except (KeyError, TypeError, ValueError, DecimalException) as error:
         raise ValueError(f"{document}: invalid invoice calculation: {error}") from error
+
+
+def load_review(path: Path, document: str) -> dict[str, Any]:
+    """Validate a report without rounding JSON numbers before comparison."""
+
+    def parse_number(token: str) -> float | str:
+        number = float(token)
+        try:
+            return number if Decimal(str(number)) == Decimal(token) else token
+        except DecimalException as error:
+            raise ValueError(f"{document}: invalid decimal number") from error
+
+    report = json.loads(path.read_text(encoding="utf-8"), parse_float=parse_number)
+    validate_review(report, document)
+    return report
 
 
 def _report_key(document: Path) -> str:
@@ -177,6 +205,7 @@ async def review_documents(
                 environment.remote_url,
             )
             logger.info("Sandbox started: %s", container.short_id)
+            await wait_for_executor(client, session.id)
             parts: list[str] = []
             subagents: set[str] = set()
             prompt = f"""\
@@ -248,8 +277,7 @@ and summarize the most important findings for the human approver.
                     raise RuntimeError(
                         f"The agent did not create {document_report.name}."
                     )
-                report = json.loads(document_report.read_text())
-                validate_review(report, document.name)
+                report = load_review(document_report, document.name)
                 reviews.append(
                     {
                         "document": document.name,
@@ -261,7 +289,9 @@ and summarize the most important findings for the human approver.
 
             activity = await review_activity(client, session.id)
             activity_path = output_directory / "review-activity.json"
-            activity_path.write_text(json.dumps(activity, indent=2) + "\n")
+            activity_path.write_text(
+                json.dumps(activity, indent=2) + "\n", encoding="utf-8"
+            )
             logger.info(
                 "Command attribution saved: %s (%s commands)",
                 activity_path,
@@ -270,7 +300,7 @@ and summarize the most important findings for the human approver.
 
             return {
                 "summary": "".join(parts),
-                "report": json.loads(report_path.read_text()),
+                "report": json.loads(report_path.read_text(encoding="utf-8")),
                 "reviews": reviews,
                 "status": "awaiting_approval",
                 "session_id": session.id,

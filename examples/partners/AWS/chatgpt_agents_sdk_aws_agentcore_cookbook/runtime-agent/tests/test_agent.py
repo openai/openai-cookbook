@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import cast
 
 import pytest
 
@@ -314,9 +314,9 @@ def test_trace_processor_setup_rebuilds_adot_without_duplicates(monkeypatch) -> 
         # This assertion intentionally observes installed SDK state; production
         # code uses only public setup APIs above.
         provider = get_trace_provider()
-        provider_state = cast(dict[str, Any], vars(provider))
+        provider_state = vars(provider)
         multi_processor = provider_state["_multi_processor"]
-        processor_state = cast(dict[str, Any], vars(multi_processor))
+        processor_state = vars(multi_processor)
         return [type(processor).__name__ for processor in processor_state["_processors"]]
 
     OpenAIAgentsInstrumentor().uninstrument()

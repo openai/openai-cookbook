@@ -9,9 +9,10 @@ import unittest
 from unittest.mock import patch
 import wave
 
-EXAMPLE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(EXAMPLE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import spanish_tuning as tuning
+
+EXAMPLE = Path(__file__).resolve().parents[1]
 
 
 def wav_bytes(sample=0, seconds=90):
@@ -24,7 +25,7 @@ def wav_bytes(sample=0, seconds=90):
 
 def review(accent, naturalness=4):
     result = {key: {"score": score, "reason": "Audible in this excerpt."} for key, score in
-              zip(tuning.DIMENSIONS, (accent, naturalness, 4, 5, 5))}
+              zip(tuning.DIMENSIONS, (accent, naturalness, 4, 5, 5), strict=True)}
     result["evidence"] = [{"seconds": 1, "quote": "ciudad", "observation": "The c sounds like s."}]
     return result
 
@@ -58,8 +59,8 @@ class SpanishSelectionTests(unittest.TestCase):
         with TemporaryDirectory() as temp, patch.object(tuning, "assess", return_value="Only the start.") as assess:
             with self.assertRaises(ValueError):
                 tuning.check_reading(wav_bytes(), model="test", passage="Only the start and a missing ending.", destination=temp)
-            self.assertEqual((Path(temp) / "transcript.txt").read_text(), "Only the start.")
-            self.assertFalse(json.loads((Path(temp) / "reading-check.json").read_text())["accepted"])
+            self.assertEqual((Path(temp) / "transcript.txt").read_text(encoding="utf-8"), "Only the start.")
+            self.assertFalse(json.loads((Path(temp) / "reading-check.json").read_text(encoding="utf-8"))["accepted"])
             self.assertNotIn("missing ending", str(assess.call_args))
 
     def test_proposal_request_uses_current_evidence_and_preserves_edits(self):
@@ -73,7 +74,7 @@ class SpanishSelectionTests(unittest.TestCase):
             result = tuning.propose_description(best, brief="Peninsular Spanish.", targets=tuning.DEFAULT_TARGETS,
                 model="test-model", instructions="Use the audio evidence.", history=[], destination=destination)
             self.assertEqual(result, proposed)
-            self.assertEqual(json.loads((destination / "proposal.json").read_text()), proposed)
+            self.assertEqual(json.loads((destination / "proposal.json").read_text(encoding="utf-8")), proposed)
         body = post.call_args.args[1]
         task = json.loads(body["input"][0]["content"][0]["text"])
         self.assertEqual(task["description"], best["description"])
@@ -124,7 +125,7 @@ class SpanishLoopTests(unittest.TestCase):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "run"
-        self.study = json.loads((EXAMPLE / "fixtures/spanish_voice_design.json").read_text())
+        self.study = json.loads((EXAMPLE / "fixtures/spanish_voice_design.json").read_text(encoding="utf-8"))
         self.description = self.study["clips"][0]["description"]
         self.settings = dict(destination=self.root, rubric="Blind Spanish rubric.",
                              proposal_instructions="Suggest grounded description edits.",
@@ -159,7 +160,7 @@ class SpanishLoopTests(unittest.TestCase):
             self.assertEqual(call.args[0], self.study["passage"])
             self.assertEqual(call.kwargs["instructions"], self.study["generation"]["session_instructions"])
         self.assertTrue((self.root / result["rounds"][-1]["audio"]).is_file())
-        self.assertEqual(json.loads((self.root / "run.json").read_text())["best_round"], 2)
+        self.assertEqual(json.loads((self.root / "run.json").read_text(encoding="utf-8"))["best_round"], 2)
 
     def test_rejected_candidate_does_not_become_next_parent(self):
         result, _, _, _, propose = self.run_mocked(
@@ -211,7 +212,7 @@ class SpanishLoopTests(unittest.TestCase):
              patch.object(tuning, "assess") as assess, self.assertRaises(ValueError):
             tuning.run_voice_tuning(self.study, **self.settings)
         assess.assert_not_called()
-        state = json.loads((self.root / "run.json").read_text())
+        state = json.loads((self.root / "run.json").read_text(encoding="utf-8"))
         self.assertEqual(state["status"], "failed")
         self.assertTrue((self.root / "round-00/recording.wav").is_file())
 

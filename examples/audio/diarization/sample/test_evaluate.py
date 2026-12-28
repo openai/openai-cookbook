@@ -2,9 +2,9 @@
 
 import copy
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from evaluate import evaluate, load_run, normalized, render_report
 
@@ -149,6 +149,19 @@ class EvaluationTests(unittest.TestCase):
         output = render_report(evaluate(self.ref, self.final))
         self.assertNotIn("</script><script>alert", output)
         self.assertIn("\\u003c/script\\u003e", output)
+
+    def test_report_preserves_template_markers_in_transcript(self):
+        self.final["segments"][0]["text"] = "Read __AUDIO__ and __DATA__ literally."
+        for audio in (False, True):
+            with self.subTest(audio=audio):
+                output = render_report(self.final, audio=audio)
+                markup, _, script = output.partition(
+                    '<script type="application/json" id="data">'
+                )
+                self.assertEqual(
+                    json.loads(script.split("</script>", 1)[0]), self.final
+                )
+                self.assertEqual('<audio id="audio"' in markup, audio)
 
     def test_window_drafts_receive_recording_offsets(self):
         with tempfile.TemporaryDirectory() as folder:

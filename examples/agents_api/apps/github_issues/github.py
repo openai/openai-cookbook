@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,11 @@ def verify_signature(payload: bytes, signature: str, secret: str) -> bool:
 
 
 def clone_repository(url: str, workspace: Path) -> None:
+    if not isinstance(url, str) or not re.fullmatch(
+        r"https://github\.com/[\w-]+/[\w.-]+\.git", url, re.ASCII
+    ):
+        raise ValueError("Expected a clone URL like https://github.com/owner/repo.git")
+
     environment = os.environ.copy()
     if token := environment.get("GITHUB_TOKEN"):
         credentials = base64.b64encode(f"x-access-token:{token}".encode()).decode()
@@ -33,7 +39,7 @@ def clone_repository(url: str, workspace: Path) -> None:
         )
 
     subprocess.run(
-        ["git", "clone", "--depth", "1", url, str(workspace)],
+        ["git", "clone", "--depth", "1", "--", url, str(workspace)],
         check=True,
         capture_output=True,
         text=True,

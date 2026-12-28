@@ -29,6 +29,6 @@ Do not attach a provisioning webhook handler to these sessions.
 ## References
 
 - [Vercel Sandbox documentation](https://vercel.com/docs/sandbox)
-- [Vercel Sandbox SDK reference](https://vercel.com/docs/sandbox/sdk-reference)
+- [Vercel Sandbox Python SDK reference](https://vercel.com/docs/sandbox/sdk/python)
 - [Webhook-managed example](../webhook_managed/README.md)
 - [Webhook setup and lifecycle](../../webhook_managed.md#set-up-once)

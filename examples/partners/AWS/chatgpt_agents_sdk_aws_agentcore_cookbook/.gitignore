@@ -11,3 +11,4 @@ runtime-agent/evals/results/
 *.tmp
 notebooks/*.executed.ipynb
 notebooks/.ipynb_checkpoints/
+mcp-adapter/public/flight-widget.html

@@ -1,3 +1,0 @@
-pandas>=3.1.2
-matplotlib>=3.11.2
-tabulate>=0.10.0

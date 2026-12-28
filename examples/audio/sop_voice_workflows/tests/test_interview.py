@@ -1,26 +1,15 @@
 """The semantic model is substituted only in offline tests. The runtime takes PCM and native events."""
 
 import asyncio
-
 import json
-
-from pathlib import Path
-
-import sys
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from voice.audio import FRAME_BYTES
-
 from interview_app.live import Controller
-
 from interview_app.meaning import INTERPRETER, read_proposal, request, start_event
-
 from interview_app.store import ATS
-
 from interview_app.workflow import Interview
+from voice.audio import FRAME_BYTES
 
 
 def intent(action, *, day="none", shift="none", focus="current", delivered=False, evidence=""):
@@ -960,7 +949,7 @@ def test_network_adapter_closes_and_writes_the_receipt(monkeypatch, tmp_path, ca
         async def close(self):
             pass
 
-    monkeypatch.setattr(live.aiohttp, "ClientSession", Http)
+    monkeypatch.setattr(aiohttp, "ClientSession", Http)
     path = tmp_path / "user.wav"
     Recorder.save_mono(path, LOUD)
     received = []

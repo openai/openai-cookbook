@@ -33,9 +33,7 @@ def validate(entries, root=ROOT):
                 or not path.is_file()
                 or path.resolve() != path
             ):
-                raise ValueError(
-                    f"Expected a regular file under examples/ for {name!r}"
-                )
+                raise ValueError(f"Expected a regular file at {name!r}")
 
 
 def load_catalog():

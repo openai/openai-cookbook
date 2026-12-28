@@ -1,80 +1,135 @@
 # Build a per-run spending controller with the Responses API
 
-A support agent drafts a reply to ticket #4821. It has $0.02 to spend on model tokens. The first draft costs $0.01. Another could cost up to $0.0146. Should the agent try again?
+A support agent has $0.02 to spend on model tokens for one ticket. Its first draft costs $0.01. Can it afford to try again?
 
-Give the run its own budget and reserve the maximum estimated cost before each generation. In this example, the controller stops before it sends the second request. The numbers in this example are fictional.
+The next draft could cost up to $0.0146. The remaining cent won't cover it. To make that decision **before sending the request**, reserve the maximum estimated cost. When the response arrives, record the cost of the reported usage and release the rest.
 
-Use the [runnable controller](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/controller.py) to try the policy. It handles synchronous, non-streaming text requests on the default processing tier. It estimates model-token spend. Your final bill can include other charges.
+[Platform spend limits](https://developers.openai.com/api/docs/guides/spend-limits) apply to an organization, project or API key over a month. Here, your application gives each ticket its own budget across requests.
+
+## Run offline
+
+From the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), run the [Python controller](../examples/responses/run_budget/controller.py) with a current version of [uv](https://docs.astral.sh/uv/). The first run may download Python 3.14 and the locked dependencies. The example replays a fictional reply and usage data. It needs no API key and sends nothing to a customer.
+
+```bash
+cd examples/responses/run_budget
+uv run --no-env-file --python 3.14 --locked python controller.py
+```
+
+Look for `"second_request": "blocked"`. The controller reserved $0.0146 for the first draft, recorded $0.01 in estimated spend and released $0.0046. That leaves $0.01 available and nothing pending.
+
+![The first draft leaves one cent, less than the $0.0146 required for another reservation.](../images/per_run_spending_controller/support_ticket.svg)
+
+Now give the ticket exactly enough for the first draft's cost plus the next reservation. Stay in `examples/responses/run_budget`.
+
+```bash
+uv run --no-env-file --python 3.14 --locked python controller.py --budget-usd 0.0246
+```
+
+| Starting budget | Available after the first draft | `second_request` | Final `spent_usd` |
+| ---: | ---: | --- | ---: |
+| $0.0200 | $0.0100 | `blocked` | `"0.01"` |
+| $0.0245 | $0.0145 | `blocked` | `"0.01"` |
+| $0.0246 | $0.0146 | `completed` | `"0.02"` |
+
+Both offline drafts happen to cost one cent each. The controller only learns that **after** each draft finishes. Try `--budget-usd 0.0245` to see how a difference of $0.0001 changes the decision.
 
 ## Estimate what a Responses API request could cost
 
-Count the input tokens and set a limit on output tokens. Assume each input token could cost as much as the most expensive input category. The example uses these fictional prices.
+![Count the input, reserve funds if the request fits, call the model, then record usage.](../images/per_run_spending_controller/decision_flow.svg)
 
-| Token type | Example USD per million tokens |
+You can [count the input tokens](https://developers.openai.com/api/docs/guides/token-counting) in advance and set an output limit. The price of an input token depends on whether the model reads it from cache, writes it to cache or processes it at the ordinary rate. For a conservative estimate, use the highest applicable input price for every input token.
+
+The offline example uses these fictional prices.
+
+| Token type | USD per million tokens |
 | --- | ---: |
 | Ordinary input | $4.00 |
 | Cached input | $2.00 |
 | Cache writes | $8.00 |
 | Output | $20.00 |
 
-For 1,200 input tokens and up to 250 output tokens, reserve $0.0146.
+For 1,200 input tokens and up to 250 output tokens, `RateCard.ceiling` computes the reservation.
 
 ```text
 (1,200 × $8 + 250 × $20) / 1,000,000 = $0.0146
 ```
 
-![Count the input, reserve the maximum cost, run the model, and record the actual cost.](../images/per_run_spending_controller/decision_flow.svg)
+## Reserve funds before calling the model
 
-## Keep each run within its budget
+To inspect the first draft step by step, start Python in the sample directory and run the next two Python blocks in the same session.
 
-### Define the model and prices
-
-Keep the model, token limits, and prices together. The script uses Python's `Fraction` type for exact arithmetic. Its offline command uses `EXAMPLE`. Its live command uses a separate `STANDARD` rate card.
-
-Before running live, check [API pricing](https://developers.openai.com/api/docs/pricing), the [model guide](https://developers.openai.com/api/docs/models/gpt-6.3-astra), and the [cache lifetime](https://developers.openai.com/api/docs/guides/prompt-caching). A model change can affect all three.
-
-### Track the run's budget
-
-`RunBudget` tracks what the run has spent and what it's holding for requests in flight. A lock protects the balance check and reservation in one Python process. Each successful reservation returns a handle that you can settle only once.
-
-```python
-hold = budget.reserve(rates.ceiling(count))
+```bash
+uv run --no-env-file --python 3.14 --locked python
 ```
 
-If the reservation would take the run over budget, `reserve` raises `BudgetExceeded` before the model call. If the request times out, the service may still charge for it. The controller blocks further reservations and keeps the uncertain amount pending. Check usage before you start another run.
-
-### Check the budget before each request
-
-Use the same request fields to count tokens and to generate a reply. For example, the live path counts the fictional ticket with the model and reasoning setting it will use.
+Create one `RunBudget` per ticket and reuse it for every attempt. The controller uses `Fraction` to compare dollar amounts exactly, including at the $0.0246 boundary.
 
 ```python
-count = client.responses.input_tokens.count(**request(rates)).input_tokens
+from fractions import Fraction
+
+from controller import EXAMPLE, RunBudget, dollars
+
+budget = RunBudget(Fraction("0.02"))
+reservation = EXAMPLE.ceiling(1200)
+hold = budget.reserve(reservation)
+print(dollars(budget.pending))  # 0.0146
 ```
 
-The two proposed drafts use identical input, so this example can reuse the count. Recount whenever the input or settings change. If you add instructions, tools, or conversation history, include them in both requests and account for any additional charges.
+`reserve` checks whether **spent + pending + new reservation** exceeds the budget. If it does, `reserve` raises `BudgetExceeded` before the model call. Otherwise, it adds the reservation to `pending` and returns a handle. A lock keeps two requests in the same process from reserving the same money.
 
-After reserving funds, the controller calls `responses.create` with `store=False`, the default service tier, and the configured output limit. It disables [SDK retries](https://github.com/openai/openai-python#retries) so an automatic retry can't start a second generation under one reservation.
+## Settle the reservation from usage
 
-For a response with valid usage, settle the actual estimate and release the unused amount. If the model or tier differs from the rate card, or the usage can't be reconciled, stop the run. If the response is incomplete but the charge is known, record that charge and stop.
+Use the offline response to see how the balance changes. The handle ties the reported cost to the reservation so you can settle it only once.
 
-## Set a budget for a support ticket
+```python
+from controller import OfflineResponses, actual_cost
 
-The offline client reports 1,200 input tokens, including 400 cached tokens and 500 cache writes. That leaves 300 ordinary input tokens. The first draft used 200 output tokens. Reasoning tokens already count toward output.
+reply = OfflineResponses().create()
+cost = actual_cost(reply.usage, EXAMPLE)
+budget.settle(hold, cost)
+available = budget.maximum - budget.spent - budget.pending
+print(dollars(budget.spent), dollars(budget.pending), dollars(available))
+# 0.01 0 0.01
+print(available >= reservation)  # False
+```
+
+Of the 1,200 input tokens, 400 came from cache and 500 were cache writes. That leaves 300 at the ordinary rate. The 200 output tokens already include reasoning tokens, so count them once.
 
 ```text
 (300 × $4 + 400 × $2 + 500 × $8 + 200 × $20) / 1,000,000 = $0.01
 ```
 
-![The first answer costs $0.01. The second reservation of $0.0146 exceeds the remaining $0.01.](../images/per_run_spending_controller/support_ticket.svg)
+The comparison shows why the second draft gets blocked. In your application, always call `reserve` for the next attempt. A separate balance check could go stale while another request reserves funds.
 
-The first draft leaves $0.01. The controller needs another $0.0146 reservation for a second draft, so it blocks the request before calling the API.
+## Connect the controller to the Responses API
 
-[Run the support ticket example](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/README.md) to reproduce the calculation offline or try one paid generation. The [tests](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/test_controller.py) show what happens when one of two concurrent requests times out.
+The [live example](../examples/responses/run_budget/README.md#check-a-live-request) uses a separate rate card, `STANDARD`. Before making a paid request, check its [model](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [pricing](https://developers.openai.com/api/docs/pricing) and [cache lifetime](https://developers.openai.com/api/docs/guides/prompt-caching). The live command requires `OPENAI_API_KEY` and explicit rate confirmation. It sets the budget to one maximum reservation and makes at most one paid generation. The `--budget-usd` option works only offline.
+
+In this excerpt, `request(rates)` supplies the same model, input and reasoning settings to both calls. Pass `max_output_tokens` only when generating the reply, using the same limit you priced in the reservation. The controller creates its client with `max_retries=0` so an [automatic retry](https://github.com/openai/openai-python#retries) can't start a second generation under one reservation.
+
+```python
+responses = client.responses
+count = responses.input_tokens.count(**request(rates)).input_tokens
+hold = budget.reserve(rates.ceiling(count))
+reply = responses.create(
+    **request(rates),
+    max_output_tokens=rates.output_limit,
+    service_tier="default",
+    store=False,
+)
+```
+
+The two drafts have identical inputs, so the controller can reuse the count. If you ask for a revision and include the first draft in the next prompt, count the new input before reserving funds. Do the same whenever instructions, tools or history change.
+
+## Handle a timeout without spending twice
+
+If a request times out, the model may still finish it. Releasing its reservation immediately could let a retry spend the same money again.
+
+- **Known cost.** Validate the model, service tier and usage, then settle the reservation. If the response is incomplete or contains no reply text, record the known cost and stop the run.
+- **Unknown cost.** Keep the reservation pending, block new requests and reconcile usage before retrying. The [concurrency test](../examples/responses/run_budget/test_controller.py) shows how another request already in flight can still settle.
 
 ## Limits and other costs
 
-A process restart discards the budget. For multiple workers, use a durable shared store that checks the balance and reserves funds atomically. Reconcile interrupted requests before releasing their reservations.
+The sample keeps balances in memory. A restart loses them. For multiple workers, store reservations and balances in a shared database. Check the balance and reserve funds in one transaction.
 
-This example excludes hosted tools, storage, long contexts, regional pricing, non-default tiers, background work, and account-specific charges. Setting `store=False` doesn't guarantee Zero Data Retention. See [data controls](https://developers.openai.com/api/docs/guides/your-data).
-
-Use [project spending limits](https://developers.openai.com/api/docs/guides/spend-limits) for broader controls. Review daily totals with the [Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs). Neither provides a reservation for a single task.
+This example estimates model-token costs for synchronous, non-streaming text requests on the default tier. Hosted tools, storage, long contexts, regional pricing and account-specific charges need separate accounting. Review daily costs with the [Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs). See [data controls](https://developers.openai.com/api/docs/guides/your-data) for what `store=False` covers.

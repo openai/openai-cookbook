@@ -24,6 +24,26 @@ uv run --project ../runtime-agent --python 3.12 --locked --extra dev python ../r
 
 The deterministic tools search DAL to MDW and check the status of the first match. Look for `get_live_status`, flight `ELZ1234` and the same travel date. No AWS or OpenAI credentials are needed.
 
+The sample date defaults to 45 days from today in UTC. To repeat a check with the same date, set `COOKBOOK_DEMO_TRAVEL_DATE` to a future date in `YYYY-MM-DD` format. Here’s one run.
+
+```json
+{
+  "provider": "agentcore-runtime",
+  "executionMode": "local",
+  "action": "get_live_status",
+  "data": {
+    "flight": {
+      "flightNumber": "ELZ1234",
+      "origin": "DAL",
+      "destination": "MDW",
+      "travelDate": "2027-02-11",
+      "status": "ON_TIME",
+      "summary": "Mock live status is on time."
+    }
+  }
+}
+```
+
 ## How the pieces fit together
 
 **Model Context Protocol (MCP)** lets ChatGPT discover tools, call them with structured inputs, and receive structured results. The **MCP adapter** in this repository is the server that exposes our three flight tools. It checks the request, runs the agent, and validates the response before returning it to ChatGPT.
@@ -62,6 +82,38 @@ npm --prefix ../mcp-adapter ci
 
 A **schema** defines the fields and values a request or response accepts. [RuntimeRequest](../runtime-agent/schemas.py) validates the action and its arguments before any tool runs. For `search_flights`, it requires an origin, destination, and travel date.
 
+In `flight_demo.py`, `check_flight` uses the flight number and origin from the first match for the status request. The Python request uses `flight_number`, while the serialized response uses `flightNumber`.
+
+```python
+from agent import run_deterministic
+from demo_date import demo_travel_date
+from schemas import RuntimeRequest
+
+date = demo_travel_date()
+search = RuntimeRequest(
+    action="search_flights", origin="DAL", destination="MDW", travel_date=date
+)
+result = run_deterministic(search, execution_mode="local").model_dump(
+    mode="json", by_alias=True
+)
+flights = result["data"]["flights"]
+if not flights or any(f["travelDate"] != date for f in flights):
+    raise ValueError("No matching flights for the demo date")
+first = flights[0]
+status = RuntimeRequest(
+    action="get_live_status",
+    flight_number=first["flightNumber"],
+    origin=first["origin"],
+    travel_date=date,
+)
+answer = run_deterministic(status, execution_mode="local").model_dump(
+    mode="json", by_alias=True
+)
+print(answer["data"]["flight"]["status"])
+```
+
+This excerpt runs from `../runtime-agent` in its Python environment and prints `ON_TIME`. The script also checks that the status belongs to the selected flight and date before returning it.
+
 [build_agent](../runtime-agent/agent.py) maps that action to a function tool, a Python function exposed to the model through the Agents SDK. It supplies only the tool for the requested action and tells the model to call it once. The core configuration in `agent.py` is:
 
 ```python
@@ -83,13 +135,21 @@ Here, `tools` contains the selected function and `tool_choice` is its name. `sto
 
 By default, `build_bedrock_model()` uses the Amazon Bedrock model ID `openai.gpt-oss-120b`. To select a different model, set `OPENAI_AGENTS_MODEL` in the runtime environment. If you pass a model directly to `build_agent()`, it uses that model.
 
-The sample date defaults to UTC today plus 45 days. Set `COOKBOOK_DEMO_TRAVEL_DATE` to pin it for repeatable checks.
-
 Run the [developer checks](../README.md#developer-checks) for the agent and adapter. The local command calls the deterministic implementation directly. The production path uses the Agents SDK to select the tool and return its result.
 
 ## 3. Call the runtime HTTP interface locally
 
 Add `--http` to the local flight command to start a temporary server on an available loopback port. The script checks `/ping` and posts a status request to `/invocations`. A response tagged `deployed` identifies the interface, even when the server runs on your workstation. The server stops at the end of the check.
+
+```bash
+uv run --project ../runtime-agent --python 3.12 --locked --extra dev python ../runtime-agent/flight_demo.py --http
+```
+
+After the JSON above, look for this line.
+
+```text
+Local HTTP check passed.
+```
 
 ## 4. Check the MCP adapter and widget
 
@@ -128,7 +188,13 @@ RUN_PROMPTFOO_AGENT_EVALUATION=1 uv run --project ../runtime-agent --python 3.12
 
 The example passes only the required settings and credentials to the evaluation process and summarizes the new report. Reports stay in the ignored `runtime-agent/evals/results/` directory. Promptfoo sharing, telemetry, and remote generation are disabled.
 
-A passing report does not confirm trace delivery. Run the trace smoke command and use its **correlation ID**, an identifier shared by records from the same invocation, with the [AWS trace checker](../docs/tracing-and-publication.md#trace-verification-is-a-separate-step). Allow for ingestion delay. In dual mode, a verifier must also find the matching ID in OpenAI Traces; the example does not use an undocumented trace-query API.
+A passing report does not confirm trace delivery. After building the adapter and configuring credentials, run one representative status request from `notebooks`. This command uses the selected local or hosted route and can incur AWS and model charges.
+
+```bash
+npm --prefix ../runtime-agent run --silent trace:run
+```
+
+Use `correlation_id` and `started_at` from that run with the [AWS trace checker](../README.md#generate-and-verify-one-trace). Allow time for ingestion. If the reported tracing mode is `unknown`, ask the Runtime owner to confirm the mode. In dual mode, also find the matching ID in OpenAI Traces. See the [trace verification instructions](../docs/tracing-and-publication.md#trace-verification-is-a-separate-step) for both tracing modes.
 
 [AgentCore Evaluations](../docs/aws-evaluation.md) provides an optional AWS-native alternative. It invokes a dedicated non-production Runtime, waits for completed CloudWatch spans, and scores them with built-in evaluators. Those evaluators need prompt, response, and tool content, so the Runtime owner must approve and enable content capture there. Evaluation runs separately from ordinary ChatGPT requests.
 

@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 from threading import Lock
@@ -190,12 +191,19 @@ def _send(client, count, budget):
         if reply.model != rates.model or reply.service_tier != "default":
             raise UncertainCharge("Unexpected model or service tier.")
         cost = actual_cost(reply.usage, rates)
-        if reply.status != "completed" or reply.usage.input_tokens != count:
+        text = reply.output_text
+        if (
+            reply.status != "completed"
+            or reply.usage.input_tokens != count
+            or not isinstance(text, str)
+            or not text.strip()
+        ):
+            # A refusal or incomplete response can still incur a known charge.
             budget.block()
             budget.settle(hold, cost)
-            raise UncertainCharge("Response incomplete or input count changed.")
+            raise UncertainCharge("No usable draft or input count changed.")
         budget.settle(hold, cost)
-        return reply.output_text
+        return text
     except BaseException:
         # A timed-out or interrupted request might still have been billed.
         budget.block()
@@ -215,38 +223,59 @@ def dollars(amount):
     return f"{whole}.{part:07d}".rstrip("0").rstrip(".")
 
 
-def demo(client=None):
+def offline_budget(value):
+    """Accept positive dollar amounts that dollars() can print exactly."""
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,7})?", value):
+        raise argparse.ArgumentTypeError("Use USD with up to seven decimal places.")
+    amount = Fraction(value)
+    if amount <= 0:
+        raise argparse.ArgumentTypeError("Use a positive budget.")
+    return amount
+
+
+def demo(client=None, *, budget_usd=None):
     if client is None:
         rates, count = EXAMPLE, 1200
-        budget = RunBudget(Fraction("0.02"))
+        budget = RunBudget(Fraction("0.02") if budget_usd is None else budget_usd)
     else:
+        if budget_usd is not None:
+            raise ValueError("Custom budgets are for offline runs only.")
         if client.max_retries != 0:
             raise ValueError("Disable retries.")
         rates = STANDARD
         count = client.responses.input_tokens.count(**request(rates)).input_tokens
         budget = RunBudget(rates.ceiling(count))
 
-    text = _send(client, count, budget)
+    text = None
     try:
+        text = _send(client, count, budget)
         _send(client, count, budget)
     except BudgetExceeded:
-        return {
-            "mode": "fixture" if client is None else "live",
-            "model": rates.model,
-            "reply": text,
-            "input_tokens": count,
-            "budget_usd": dollars(budget.maximum),
-            "reservation_usd": dollars(rates.ceiling(count)),
-            "spent_usd": dollars(budget.spent),
-            "pending_usd": dollars(budget.pending),
-            "second_request": "blocked",
-        }
-    raise RuntimeError("The second request should have been blocked.")
+        second_request = "skipped" if text is None else "blocked"
+    else:
+        second_request = "completed"
+    return {
+        "mode": "fixture" if client is None else "live",
+        "model": rates.model,
+        "reply": text,
+        "input_tokens": count,
+        "budget_usd": dollars(budget.maximum),
+        "reservation_usd": dollars(rates.ceiling(count)),
+        "spent_usd": dollars(budget.spent),
+        "pending_usd": dollars(budget.pending),
+        "second_request": second_request,
+    }
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--budget-usd",
+        type=offline_budget,
+        help="Set the fictional offline budget in USD (default 0.02).",
+    )
+    mode.add_argument(
         "--live",
         action="store_true",
         help="Count tokens and make one paid model request.",
@@ -268,7 +297,7 @@ def main(argv=None):
             with OpenAI(max_retries=0, timeout=60) as client:
                 result = demo(client)
         else:
-            result = demo()
+            result = demo(budget_usd=args.budget_usd)
     except (
         OpenAIError,
         OSError,

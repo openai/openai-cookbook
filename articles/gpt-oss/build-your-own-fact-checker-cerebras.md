@@ -11,7 +11,38 @@ cd examples/gpt-oss
 python3 fact_check.py
 ```
 
-The offline example checks a fixed verdict against a paraphrased NASA source. The record of a Moon landing alone cannot resolve a claim about Mars, so the answer is `uncertain`.
+The offline example pairs a fixed verdict with a paraphrase of NASA’s Apollo 11 page. Run this snippet from the same directory to see how the validator resolves a citation.
+
+```python
+import json
+
+from fact_check import EXAMPLE, SAMPLE, validate_verdict
+
+verdict = {
+    "label": "uncertain",
+    "reason": "The Apollo 11 record describes the Moon and alone cannot rule out other missions.",
+    "sources": [1],
+}
+print(json.dumps(validate_verdict(SAMPLE, verdict, [EXAMPLE]), indent=2))
+```
+
+The script prints a list with this one report.
+
+```json
+{
+  "claim": "Humans landed on Mars in 1969.",
+  "label": "uncertain",
+  "reason": "The Apollo 11 record describes the Moon and alone cannot rule out other missions.",
+  "evidence": [
+    {
+      "url": "https://www.nasa.gov/mission/apollo-11/",
+      "excerpt": "Apollo 11 landed on the Moon in July 1969."
+    }
+  ]
+}
+```
+
+Try changing `[1]` to `[2]`. The validator raises `ValueError: Cite numbered search results only` because the example supplies just one source. Even a valid citation can leave the claim unresolved. Apollo 11’s destination tells us nothing about whether a different mission reached Mars.
 
 ## Check public text or a URL
 
@@ -29,11 +60,32 @@ uv run fact_check.py --live --limit 2 --url https://www.nasa.gov/mission/apollo-
 3. The model returns a label, an explanation and source numbers. `validate_verdict` rejects unknown source numbers and definitive answers without evidence. Without usable excerpts, the result stays uncertain.
 4. Open the cited pages and check dates, context and whether the evidence supports the conclusion. A valid source number only establishes that a result was retrieved. For high-stakes decisions, require independent review.
 
-Use `--limit` to select one to six claims. A live run can make one claim extraction call and one search and verdict call per claim, plus a page extraction for URL input.
+In `check_text`, the search uses the extracted claim as the query. Here `web` is the authenticated Parallel client. The order of this list determines the source numbers the model can cite.
+
+```python
+def search_sources(web, claim):
+    hits = web.search(
+        search_queries=[claim],
+        mode="basic",
+        objective="Find authoritative primary sources that confirm or contradict this claim.",
+        max_chars_total=8000,
+    )
+    return [
+        {"url": r.url, "excerpt": " ".join(r.excerpts)[:1600]}
+        for r in hits.results
+        if r.excerpts and r.url.startswith("https://")
+    ][:5]
+```
+
+Use `--limit` to select one to six claims. Budget for one claim extraction call, up to one search and one verdict call per claim, and a page extraction for URL input.
+
+**Disclaimer**
+
+This is an educational example. Treat article text and search results as untrusted input. Before accepting arbitrary URLs in a service, restrict destinations and redirects. Review the cited passages for relevance and check claims against independent sources.
 
 **Contributors**
 
-This guide serves as a joint collaboration effort between OpenAI, [Cerebras Systems](https://www.cerebras.ai/), and [Parallel Web Systems](https://parallel.ai/), with attributions to the following for their valuable feedback and support.
+OpenAI, [Cerebras Systems](https://www.cerebras.ai/), and [Parallel Web Systems](https://parallel.ai/) collaborated on this guide. Thanks to the following contributors for their feedback and support.
 
 - Vaibhav Srivastav
 - Dominik Kundel

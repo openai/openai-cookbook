@@ -1,17 +1,20 @@
-# Give a support ticket a model-token budget
+# Spending controller for the Responses API
 
-Run [controller.py](https://github.com/openai/openai-cookbook/blob/main/examples/responses/run_budget/controller.py) to draft a support reply for a fictional order. The controller blocks a second attempt and prints the first draft and its estimated cost. It never sends the draft to a customer. The [spending controller walkthrough](https://developers.openai.com/cookbook/articles/per_run_spending_controller_responses_api) explains how the reservation works.
+[controller.py](controller.py) checks the budget before each attempt to draft a support reply. It never sends a reply to a customer. For the calculations and implementation, see [Build a per-run spending controller with the Responses API](https://developers.openai.com/cookbook/articles/per_run_spending_controller_responses_api).
 
 ## Run offline
 
-Use Python 3.14 and [uv](https://docs.astral.sh/uv/). From the root of a [Cookbook checkout](https://github.com/openai/openai-cookbook), run the following commands. The default run installs the pinned SDK if necessary and needs no API key.
+From the root of a [Cookbook checkout](https://github.com/openai/openai-cookbook), use [uv](https://docs.astral.sh/uv/) to run both cases. The first run may download Python 3.14 and the locked dependencies. Neither command needs an API key. If an older version of uv asks to update the lockfile on a clean checkout, upgrade uv and try again.
 
 ```bash
 cd examples/responses/run_budget
 uv run --no-env-file --python 3.14 --locked python controller.py
+uv run --no-env-file --python 3.14 --locked python controller.py --budget-usd 0.0246
 ```
 
-Check that `mode` is `fixture`. The example reserves $0.0146 of the fictional $0.02 budget, records $0.01 in token costs, releases the balance, and blocks the second attempt. Expect `pending_usd` to be `"0"` and `second_request` to be `"blocked"`.
+Both runs print `"mode": "fixture"` and end with `"pending_usd": "0"`. The default $0.02 budget blocks the second draft after $0.01 in estimated spend. At $0.0246, `second_request` is `"completed"` and `spent_usd` is `"0.02"`.
+
+Use `--budget-usd` with a positive dollar amount and up to seven decimal places. Below $0.0146, even the first reservation fails, so `reply` is `null` and `second_request` is `"skipped"`. Custom budgets are available only offline.
 
 ## Check a live request
 
@@ -22,6 +25,8 @@ Check [API pricing](https://developers.openai.com/api/docs/pricing) against `STA
 On December 23, 2026, the corresponding prices in USD per million tokens were $8 for ordinary input, $0.40 for cached input, $10 for cache writes, and $40 for output. If your rates differ, skip the live command until you've updated the card and tests. The flag records your confirmation for this invocation only. The script doesn't fetch prices.
 
 Set `OPENAI_API_KEY` in your environment. The live command sends the fictional ticket for a token count and makes one paid generation with at most 100 counted input tokens and 256 output tokens. At these rates the reservation is at most $0.01124. This estimate excludes other costs and doesn't enforce an account spending limit.
+
+If you use a SOCKS proxy, add `--with socksio` immediately before `python controller.py` in the live command.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python controller.py --live --confirm-rates

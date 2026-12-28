@@ -6,6 +6,7 @@ on:
     - cron: '37 9 * * 2'
   pull_request:
     paths:
+      - 'articles/**'
       - 'examples/**'
       - '.github/sample-catalog*'
       - 'ci/pyproject.toml'

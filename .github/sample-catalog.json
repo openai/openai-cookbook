@@ -1061,7 +1061,7 @@
     ]
   },
   {
-    "entry": "examples/responses/run_budget/README.md",
+    "entry": "articles/per_run_spending_controller_responses_api.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -1231,7 +1231,7 @@
     ]
   },
   {
-    "entry": "examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.md",
+    "entry": "examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,

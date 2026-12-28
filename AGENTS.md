@@ -57,6 +57,8 @@ Before a pull request is merged, run the repository's `docs-editor` skill on eve
 
 ## Metadata & Publication Workflow
 
+When you add a runnable example to an existing Cookbook article or guide, update that page with the implementation choices, a link to the code, an offline command and the expected result. Keep detailed setup, testing and maintenance instructions in the example README. Only register the README as a separate page in `registry.yaml` if it teaches a distinct task that readers can follow independently.
+
 For new or relocated content on the [Cookbook site](https://developers.openai.com/cookbook), point `path` in `registry.yaml` at the Markdown or MDX guide and check the date and tags. If the guide also appears in `.github/sample-catalog.json`, use the same guide path for `entry` and the runnable source file for `source`.
 
 Add new author profiles to `authors.yaml` and coordinate author slugs to avoid duplicates. Run `uv run --project ci --locked python .github/scripts/check_registry.py` to validate publication metadata before submitting.

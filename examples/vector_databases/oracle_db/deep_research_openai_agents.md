@@ -41,7 +41,7 @@ AI agent applications generally fall into three operational modes:
 - How to store long-lived research findings as durable **memories** (separate from short-term conversation history)
 - How to verify memory continuity across sessions — the agent can pick up where it left off
 
-> **💡 Key insight:** Short-term memory (conversation history for the current run) and long-term memory (durable findings across runs) are different access patterns over the same store. We use `Session` for the former and `add_memory()` for the latter.
+> **💡 Key insight:** Short-term memory (conversation history for the current run) and long-term memory (durable findings across sessions in the same run) are different access patterns over the same store. We use `Session` for the former and `add_memory()` for the latter.
 
 ## Run the example locally
 
@@ -52,7 +52,37 @@ cd examples/vector_databases/oracle_db
 python3 research_memory.py
 ```
 
-Two ordered messages replay in the first session. A second session starts empty. This local check uses an in-memory message store and requires no credentials.
+The offline check needs only the standard library. It uses an in-memory store that returns rows in reverse order. The adapter sorts them by `session_seq` before replay. Try the same check from the example directory.
+
+```python
+import asyncio
+from types import SimpleNamespace
+
+from research_memory import LocalStore, OracleAgentMemorySession
+
+
+async def replay():
+    client = SimpleNamespace(_store=LocalStore(), create_thread=lambda **kwargs: None)
+    first = OracleAgentMemorySession("one", client, "user", "agent")
+    fresh = OracleAgentMemorySession("two", client, "user", "agent")
+    turns = [
+        {"role": "user", "content": "Find public BRCA1 sources."},
+        {"role": "assistant", "content": "Start with NCBI."},
+    ]
+    await first.add_items(turns)
+    if await first.get_items() != turns or await fresh.get_items():
+        raise RuntimeError("Session order or isolation failed")
+    print("Replayed two messages in order. Fresh session has zero messages.")
+
+
+asyncio.run(replay())
+```
+
+```text
+Replayed two messages in order. Fresh session has zero messages.
+```
+
+Both sessions use the same client, user and agent. Only the session ID changes. This checks replay order and isolation. The next steps use a real database to test whether a saved finding is available to the second session.
 
 ## 1. Prepare the live environment
 
@@ -60,7 +90,7 @@ The live path needs an Oracle AI Database configured for vector search and a ded
 
 ## 2. Configure API keys and the Oracle connection
 
-Export `OPENAI_API_KEY`, `TAVILY_API_KEY`, `DB_USER`, `DB_PASSWORD` and `DB_CONNECT_STRING` from a secret manager. Set `OPENAI_MODEL` to override the default model. Run the command from the same directory.
+Export `OPENAI_API_KEY`, `TAVILY_API_KEY`, `DB_USER`, `DB_PASSWORD` and `DB_CONNECT_STRING` from a secret manager. Set `OPENAI_MODEL` to override the default model, `gpt-5.4`. Run the command from the same directory.
 
 ```bash
 uv run --python 3.12 --locked --group research research_memory.py --live
@@ -79,13 +109,40 @@ We use `text-embedding-3-small` for semantic search over durable findings.
 
 ## 4. Register the research user and agent
 
-Use a unique run scope so rerunning the example does not mix old demo memories with the current run. This keeps `CREATE_IF_NECESSARY` safe while avoiding stale long-term findings from previous executions.
+The script registers a user and an agent with the same run ID. Keep the printed `Run scope` value for cleanup.
+
+```python
+from uuid import uuid4
+
+RUN_ID = uuid4().hex
+
+USER_ID = f"genome-researcher-{RUN_ID}"
+AGENT_ID = f"deep-research-agent-{RUN_ID}"
+```
+
+Each execution creates a new pair of IDs. To test cross-session recall, use the two sessions in one execution. Restarting the script changes the search scope even though the earlier records remain in Oracle.
 
 ## 5. Implement the `Session` protocol on top of Oracle AI Agent Memory
 
 The OpenAI Agents SDK `Session` protocol handles **short-term session persistence**: the runner asks for previous items and appends new items during the agent loop.
 
 In this implementation, session items are stored as Oracle Agent Memory `message` records with `metadata={"session_item": true}`. They are scoped by `session_id`, `user_id`, and `agent_id`, and they are used only for replaying the conversation. Durable long-term findings are stored separately as `memory` records through the `save_research_finding` tool.
+
+The adapter stores a sequence number with each item. This method selects the records to sort and replay.
+
+```python
+def _session_records(self) -> list:
+    return self._store.list(
+        "message",
+        thread_id=self.session_id,
+        user_id=self._user_id,
+        agent_id=self._agent_id,
+        limit=10_000,
+        metadata_filter={"session_item": True},
+    )
+```
+
+The adapter uses the client’s private `_store` interface and reads up to 10,000 records. Check compatibility and pagination before adapting it to longer histories.
 
 > **Important:** Raw model/tool messages can be large and noisy. They should not appear as long-term research findings unless a tool deliberately promotes a concise conclusion.
 
@@ -98,6 +155,33 @@ The agent needs three tools:
 3. **`recall_research_findings`** — search the long-term memory for prior findings on a topic
 
 Tools 2 and 3 are how the agent manages its **long-term** memory. They're distinct from the `Session` machinery, which handles short-term conversation history automatically.
+
+In `save_research_finding`, the agent supplies a topic and a finding. The application supplies the user and agent IDs.
+
+```python
+memory_id = memory_client.add_memory(
+    f"[{topic}] {finding}",
+    user_id=USER_ID,
+    agent_id=AGENT_ID,
+    metadata={"topic": topic, "kind": "research_finding", "durable": True},
+)
+```
+
+The search requires exact user and agent matches and limits results to `memory` records. Leaving out the thread ID lets the agent retrieve notes from other sessions in the same scope.
+
+```python
+results = memory_client.search(
+    query,
+    user_id=USER_ID,
+    agent_id=AGENT_ID,
+    exact_user_match=True,
+    exact_agent_match=True,
+    max_results=max_results,
+    record_types=["memory"],
+)
+```
+
+An empty search returns `(no prior durable findings)`. If the tool never saves a note, replaying the conversation won’t add one to the search results.
 
 > **📌 The `@function_tool` decorator** auto-generates the tool's JSON schema from Python type hints and parses the docstring for the description the LLM sees. Write informative docstrings — the LLM reads them.
 
@@ -113,7 +197,7 @@ The agent's `instructions` are its system prompt — the place to encode the beh
 
 ## 8. Run a research session
 
-We create a session (tied to a `thread_id` in the memory store) and run the agent over a sequence of research questions. Because we pass `session=session`, the SDK will automatically inject prior conversation items at the start of each turn and persist new items at the end.
+We create a session (tied to a `thread_id` in the memory store) and run the agent over a sequence of research questions. Because we pass `session=session` to `Runner.run`, the SDK will automatically inject prior conversation items at the start of each turn and persist new items at the end.
 
 > **📌 Separation of concerns.**
 > - The `Session` persists the **raw conversation** (working memory).
@@ -131,11 +215,28 @@ At this point the agent has accumulated two different kinds of records:
 
 The two lists should look different. Session items may include user messages, tool calls, and tool outputs. Durable findings should be short, factual, reusable research notes — not raw `call_id` JSON or full tool output.
 
+After the first three questions, the script prints a `Memory inspection` table. Check the saved notes for concise findings and compare them with the cited sources. The count comes from a search limited to ten matches. The script flags notes starting with `{`, so manually check for other raw tool output too.
+
 ## 10. Verify continuity — resume a fresh session with the same memory store
 
-The real test of a memory-aware agent is whether it can pick up where a prior session left off. Let's create a *new* session (simulating a separate process or later day) and ask a question that builds on prior durable findings.
+To test the follow-up in `research`, check the transcript just before the first call on the new thread. Running this check uses the same paid services as the live example.
 
-If the agent recalls BRCA1 findings from the previous run without depending on the previous session transcript, we've demonstrated end-to-end durable memory continuity.
+```python
+from agents import Runner
+
+
+async def check_fresh_session(memory_client, research_agent, followup):
+    fresh_session = OracleAgentMemorySession(
+        session_id=f"genome-session-{RUN_ID}-002",
+        client=memory_client,
+        user_id=USER_ID,
+        agent_id=AGENT_ID,
+    )
+    assert await fresh_session.get_items() == []
+    return await Runner.run(research_agent, followup, session=fresh_session)
+```
+
+To confirm recall, inspect the returned run’s `new_items`. Look for a `recall_research_findings` call and a matching tool output containing a note from the table. The follow-up answer alone could also come from a new search or the model’s own knowledge.
 
 This is an educational genomics example, not medical advice. The follow-up asks the agent to summarize guideline-backed discussion topics with citations, not to provide patient-specific clinical recommendations.
 
@@ -145,7 +246,7 @@ The connection closes even when a query fails. Closing it leaves the messages an
 
 ## Key Takeaways
 
-> **🎯 1. The `Session` protocol is the clean integration point.** Four async methods (`get_items`, `add_items`, `pop_item`, `clear_session`) is all the OpenAI Agents SDK needs to plug in a custom session backend. You don't have to modify the runner — you implement the protocol and pass an instance via `session=`.
+> **🎯 1. The `Session` protocol is the clean integration point.** This backend provides a `session_id` and four async methods (`get_items`, `add_items`, `pop_item`, `clear_session`). You don't have to modify the runner — you implement the protocol and pass an instance via `session=`.
 
 > **🎯 2. Session persistence is not the same as long-term memory.** The session handles short-term conversation replay for the current agent loop. Durable findings should be concise conclusions written through explicit tools, not raw conversation or tool output dumped into long-term memory.
 
@@ -155,6 +256,6 @@ The connection closes even when a query fails. Closing it leaves the messages an
 
 > **🎯 5. Oracle AI Database gives you one governed substrate for both tiers.** Short-term session items and durable findings can live in one backend while remaining separate record types with different lifecycles.
 
-> **🎯 6. Continuity is testable.** A new `session_id` with the same `user_id` / `agent_id` should produce an agent that reasons over prior durable findings. That's the simplest end-to-end test of a memory-aware agent.
+> **🎯 6. Continuity is testable.** A new `session_id` with the same `user_id` / `agent_id` lets the agent search for prior durable findings. Check the actual tool output to confirm recall. That's the simplest end-to-end test of a memory-aware agent.
 
 [View the original notebook and its saved content](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/examples/vector_databases/oracle_db/deep_research_openai_agents.ipynb).

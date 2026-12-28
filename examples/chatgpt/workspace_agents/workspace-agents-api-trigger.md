@@ -12,11 +12,21 @@ Use Python 3.12. From the repository root, run the [Python example](https://gith
 
 ```bash
 cd examples/chatgpt/workspace_agents
-python3 trigger.py --save event.json
+python3 trigger.py
 python3 test_workspace_agent_trigger.py
 ```
 
-The preview prints the request and its idempotency key with `queued` set to `false`. It creates a new file and refuses to overwrite an existing event. This sample needs only the standard library.
+This preview uses only the standard library. It prints the payload and a delivery summary without saving a file or contacting the agent. Each preview generates a fresh request ID. Here’s one summary.
+
+```json
+{
+  "request_id": "DEMO-bd2dee2999f0448a8c5bb6b597fe1de8",
+  "conversation_key": "workspace-agent-api-demo-DEMO-bd2dee2999f0448a8c5bb6b597fe1de8",
+  "idempotency_key": "workspace-agent-api-demo-DEMO-bd2dee2999f0448a8c5bb6b597fe1de8-v1",
+  "queued": false,
+  "status": null
+}
+```
 
 ## What you will build
 
@@ -127,13 +137,32 @@ Export `WORKSPACE_AGENT_TRIGGER_ID` and `WORKSPACE_AGENT_ACCESS_TOKEN` securely.
 
 ## 5. Send one source event
 
-Inspect the saved event and confirm the destination. Use `python3 trigger.py --event event.json` to preview it again. Do not edit a previously submitted event.
+Once you’ve chosen the destination, save a new event from the same directory. The script refuses to overwrite an existing file.
+
+```bash
+python3 trigger.py --save event.json
+python3 trigger.py --event event.json
+```
+
+Check the `Output destination` line in `input` and compare the two summaries. Both should have the same request ID, conversation key, and idempotency key. Changing `WORKSPACE_AGENT_OUTPUT_DESTINATION` later leaves the saved event unchanged. If the destination is wrong, save a fresh event under a new filename and use that file in step 6.
+
+Here’s how the script maps a saved request ID to the conversation in the JSON body and the retry key in the `Idempotency-Key` header. You can run this snippet offline alongside `trigger.py`.
+
+```python
+import json
+from pathlib import Path
+
+from trigger import build_backend_trigger_request
+
+event = json.loads(Path("event.json").read_text(encoding="utf-8"))
+request = build_backend_trigger_request(event)
+print(request["payload"]["conversation_key"])
+print(request["idempotency_key"])
+```
 
 Map the source event into plain text before calling the trigger endpoint. The API passes the event to the agent. The agent's saved instructions, app permissions, and approval settings control the write.
 
-Use `conversation_key` when multiple events should continue the same agent conversation, such as several updates for the same request.
-
-For retries, send an `Idempotency-Key` header. Reuse the same key only when retrying the same source event.
+Keep the conversation key stable for updates that belong in one conversation. Give each distinct event its own idempotency key and reuse it only for retries of that event. The demo derives both keys from `request_id`. To group distinct events in a single conversation, use a separate conversation identifier in your backend.
 
 ## 6. Trigger the agent from the API
 
@@ -166,6 +195,21 @@ The live call above is the minimal test. The `handle_source_event` helper wraps 
 
 If the worker times out, the API may already have queued the event. Retry with the original event, `conversation_key`, and `Idempotency-Key` so the retry cannot start a second run.
 
+Calling `delivery_action(event)` sends the saved event to the live agent, which may write to the destination and consume credits. Check for `None` before testing for rejection.
+
+```python
+from trigger import handle_source_event
+
+
+def delivery_action(event):
+    result = handle_source_event(event, live=True)
+    if result["queued"] is None:
+        return "Keep the original event for retry"
+    if result["queued"]:
+        return "Verify the destination"
+    return f"Check the rejection (HTTP {result['status']})"
+```
+
 For a live call, use `queued` to decide what to do next.
 
 | `queued` | What the worker received | Next step |
@@ -186,7 +230,7 @@ The API does not return the completed response, so verify the action in the agen
 
 *The HTTP response tells you the trigger was received. Verify the actual work in the destination.*
 
-Search the configured destination for the generated request ID printed by the live trigger step. The update should start with:
+Search the destination for the request ID printed by the live command. The update should begin like this, with the ID from your saved event.
 
 ```text
 Workspace Agent API demo received: DEMO-2f41897292884411b5a9be271248f092

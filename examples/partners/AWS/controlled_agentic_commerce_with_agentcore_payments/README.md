@@ -17,6 +17,12 @@ uv run --python 3.12 --group dev python purchase.py
 
 The scripted model makes one synthetic purchase. The application rejects a second request without approval and a fabricated receipt. No value moves and no credentials are required.
 
+```text
+{'model_turns': 2, 'tool_calls': ['x402_fetch'], 'merchant_requests': 2, 'synthetic_charges': 1, 'model_inference_calls': 0, 'aws_calls': 0, 'value_transferred': False}
+```
+
+Why two merchant requests for one charge? The first request returns an HTTP `402 Payment Required` challenge. The second presents proof of payment. Both happen inside one tool call, and the scripted model uses its second turn to summarize the report.
+
 ## Why agents need access to paid services
 
 Consider a procurement agent reviewing a fictional supplier named Northstar Components. The agent has basic supplier information, but it needs a current risk report from a paid API before it can summarize potential concerns for a human reviewer.
@@ -51,6 +57,28 @@ Open [purchase.py](purchase.py) to follow how the runner sets up the supplier, m
 The application needs to establish its payment rules before the model can request a tool. In this example, the supplier report costs 0.25 synthetic USDC. The application also defines the approved merchant, the permitted research purpose, a maximum amount for this purchase, and the total budget available to the agent run.
 
 `ApprovalGrant` ties the purchase to a particular request ID and resource URL. Its expiry limits how long that authorization remains valid. The application supplies these values when it creates the tool. The model cannot change them.
+
+In `purchase.py`, the local simulation’s grant expires after ten minutes.
+
+```python
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+from agentic_commerce.merchant import RESOURCE_URL
+from agentic_commerce.models import ApprovalGrant
+
+now = datetime.now(UTC)
+approval = ApprovalGrant(
+    approval_id="approval-cookbook-001",
+    request_id="request-cookbook-001",
+    resource_url=RESOURCE_URL,
+    purpose="supplier_due_diligence",
+    maximum_amount=Decimal("0.25"),
+    approved_by="synthetic-cookbook-reviewer",
+    approved_at=now,
+    expires_at=now + timedelta(minutes=10),
+)
+```
 
 ### Who approves a purchase?
 
@@ -114,13 +142,17 @@ The application still checks the merchant, purpose, approval, and spending limit
 
 This alternative calls a real Bedrock-hosted GPT-5.6 Sol model, so it runs only when `ALLOW_PAID_INFERENCE=1` and valid AWS credentials are configured. It does not enable a live payment or transfer funds.
 
-To make two paid Bedrock calls against the simulated payment service, configure AWS credentials and run `ALLOW_PAID_INFERENCE=1 uv run --python 3.12 python purchase.py --responses`. The default command skips this step.
+On a successful run, the script makes two paid model calls. Set `AWS_REGION` (default `us-east-2`) and, if needed, `BEDROCK_AWS_PROFILE` for the authorized account. From the same directory, run the following command to opt in.
+
+```bash
+ALLOW_PAID_INFERENCE=1 uv run --python 3.12 python purchase.py --responses
+```
 
 ## 5. Verifying the supplier report, receipt, and audit history
 
 The model returns a structured supplier summary, but a valid schema only establishes that the response has the expected shape. The application still needs to check whether the reported receipt, amount, currency, and supplier details match the completed tool request.
 
-The application compares the agent's proposed result with the application-owned receipt. The audit log shows the audit sequence from the initial resource request through authorization, payment proof creation, the merchant retry, and returned content.
+The SDK run uses `validate_supplier_research_output` to compare the proposed summary with the purchase captured by the tool. Find `typed_agent_proposal` and `application_receipt` in the output. The receipt ID, amount (`0.25`) and currency (`USDC`) should match. The audit events should show `authorization_checked` before `payment_attempted` and `merchant_retry` before `content_returned`.
 
 ## 6. Checking rejected purchases and fabricated receipts
 
@@ -130,7 +162,29 @@ The existing synthetic charge count should remain unchanged after the request is
 
 The second check changes the receipt identifier in an otherwise valid supplier summary. The output validator compares that response with the purchase observed by the application and rejects the mismatch.
 
-These two checks cover separate boundaries: authorization before payment and evidence verification after the model responds.
+This excerpt from `purchase.py` checks the copy against the purchase recorded in `run`.
+
+```python
+fabricated = run.output.model_copy(update={"receipt_id": "receipt-fabricated"})
+try:
+    validate_supplier_research_output(
+        fabricated,
+        PurchaseResultRecorder(results=[run.purchase]),
+    )
+except AgentResultInvalid as exc:
+    negative_result = {"status": "REJECTED", "code": exc.code}
+else:
+    raise AssertionError("Fabricated output unexpectedly passed validation")
+```
+
+Look for both results at the end of the local run.
+
+```text
+{'status': 'DENIED', 'reason': 'human_approval_required', 'synthetic_charges': 1}
+{'status': 'REJECTED', 'code': 'agent_output_mismatch'}
+```
+
+The count stays at one because the second request lacked approval. The fabricated receipt passes the shape check but fails the comparison with the recorded purchase.
 
 ### Run the tests
 
@@ -204,9 +258,23 @@ AgentCore Runtime is not used by this example. The example process remains the a
 
 ### Checking testnet readiness before network calls
 
-Use `uv run --extra agentcore agentic-commerce-agentcore-e2e --check` to inspect local configuration without contacting AWS, the model, the merchant, or the wallet. Keep `--check` in the command to prevent a live run. The check confirms that the required payment opt-ins are present, AWS roles are separated, the session budget is finite, and no payment session is recorded in the local state file.
+From the example directory, run the local configuration check on its own. Keep `--check` in the command to prevent a live run. Leave all payment gates disabled for the first run.
 
-The check also rejects proxy settings that are incompatible with the merchant connection's DNS and TLS protections. With the default configuration, the expected result is `NOT_READY` because live payment gates are disabled.
+```bash
+uv run --python 3.12 --extra agentcore agentic-commerce-agentcore-e2e --check
+```
+
+Expect exit code `2` with the default settings. These fields come from the JSON report.
+
+```json
+{
+  "live_calls": 0,
+  "result": "NOT_READY",
+  "value_transferred": false
+}
+```
+
+Read `missing_opt_ins` and the configuration checks before proceeding. The check looks for separate AWS profiles, a finite session budget, compatible proxy settings and no outstanding session in local state. A `READY` result (exit code `0`) only verifies local configuration. The check never contacts AWS, the model, merchant or wallet.
 
 Run the deterministic budget check from this directory. It must pass without AWS, merchant, wallet or payment calls.
 
@@ -216,7 +284,13 @@ uv run --group dev pytest -q tests/test_agentcore_payments.py -k insufficient_se
 
 ### Inspecting the payment instrument and network
 
-Set only `ALLOW_AGENTCORE_READ_ONLY=1`, run `uv run --extra agentcore agentic-commerce-agentcore-infrastructure`, then return the gate to `0`. These two read-only AWS calls inspect the configured payment instrument without creating a session. The instrument must be `ACTIVE`, use the `ETHEREUM` wallet network, and report the exact `BASE_SEPOLIA` and `USDC` balance scope.
+After you configure the testnet resources, enable only the read-only gate for this command. It contacts AWS using the configured profile.
+
+```bash
+ALLOW_AGENTCORE_READ_ONLY=1 uv run --python 3.12 --extra agentcore agentic-commerce-agentcore-infrastructure
+```
+
+These two read-only AWS calls inspect the configured payment instrument without creating a session. The instrument must be `ACTIVE`, use the `ETHEREUM` wallet network, and report the exact `BASE_SEPOLIA` and `USDC` balance scope.
 
 A missing gate returns `SKIPPED`. A network or asset mismatch returns `NOT_READY`. These checks do not expose a balance amount, generate a payment proof, contact the merchant, or transfer value.
 
@@ -226,7 +300,7 @@ An operator can enable the managed testnet run only after checking the approved 
 
 The combined execution path checks those gates again before starting model inference or payment activity. It creates one bounded session, sends the agent's request through the application policy, requests an AgentCore payment proof, and retries the approved merchant once.
 
-After reviewing the configuration, enable the five gates for one run only. The following command calls `run_managed_e2e`. It can create a real payment session, incur charges and send a testnet transaction. The session lasts 15 minutes and is capped at the approved request amount.
+After reviewing the configuration, enable the five gates for one run only. The `--testnet` flag runs the readiness and instrument checks before calling `run_managed_e2e`. It can create a real payment session, incur charges and send a testnet transaction. The session lasts 15 minutes and is capped at the approved request amount.
 
 ```bash
 uv run --python 3.12 --extra agentcore python purchase.py --testnet

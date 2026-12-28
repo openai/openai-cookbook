@@ -4,9 +4,12 @@
 examples. The [publication registry](../registry.yaml) still controls the site.
 Adding a candidate does not publish it or commit anyone to supporting it.
 
-Use a unique `entry` for each example and `source` for the primary runnable
-file. Paths are relative to the repository root. For sandbox providers the
-initial scope is the application-managed example. Record one primary
+Use a unique `entry` for each example. For a published guide, use its registry
+`path` as the `entry`, even when the guide is a Markdown or MDX file under
+`articles/`. Set `source` to the primary runnable file. Keep source, dependency
+and test files under `examples/`. All paths are relative to the repository root.
+
+For sandbox providers, start with the application-managed example. Record one primary
 `guide` on developers.openai.com. Check the link and the fit by hand.
 
 Use `null` for missing evidence. List the default model IDs in `models` and

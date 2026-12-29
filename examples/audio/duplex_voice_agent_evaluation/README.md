@@ -14,15 +14,13 @@ This guide focuses on continuous, task-focused voice-agent evaluation as prompts
 
 Use the [harness reference](#harness-reference) for setup, configuration, metrics, and tests.
 
-The repository includes a harness for each evaluation mode:
+The [evaluation project](https://github.com/openai/openai-cookbook/tree/main/examples/audio/duplex_voice_agent_evaluation) includes a harness for each mode.
 
 - [Crawl](https://github.com/openai/openai-cookbook/tree/main/examples/audio/duplex_voice_agent_evaluation/crawl_harness) (single-turn replay)
 
 - [Walk](https://github.com/openai/openai-cookbook/tree/main/examples/audio/duplex_voice_agent_evaluation/walk_harness) (single-turn recorded audio replay)
 
 - [Run](https://github.com/openai/openai-cookbook/tree/main/examples/audio/duplex_voice_agent_evaluation/run_harness) (multi-turn caller simulation)
-
-Instructions for running the eval are in the repository.
 
 You can point Codex at the harness you want and ask it to adapt the evaluation to your application, data, and graders.
 
@@ -561,6 +559,9 @@ enter either assistant. Client delegation prefers actual transcript events,
 passes incremental timestamped conversation to the backend, and keeps backend
 history under application control regardless of model provider.
 
+After [setup](#3-set-up-and-run), run these commands to compare the two
+implementations. Each starts a separate paid evaluation.
+
 ```bash
 # Compare the same frontend against both delegation architectures.
 uv run run-eval --scenario restaurant_booking_complete --assistant responses
@@ -710,9 +711,9 @@ do. Pass either layout through the common `--data` argument.
 - Python 3.12 or later and `uv`.
 - Node.js 26 and npm to build the RUN viewer from source. Installed wheels
   and exported HTML work without Node.js.
-- An OpenAI API key for a project with access to GPT Live and the
-  configured supporting models.
-- Outbound HTTPS and WebSocket access to the configured OpenAI endpoint.
+- For live runs, an OpenAI API key for a project with access to GPT Live and
+  the configured supporting models, plus outbound HTTPS and WebSocket access
+  to the configured OpenAI endpoint.
 - An audio output device only when using `--listen`; WALK recordings must be
   mono, 16-bit PCM WAV files at 24 kHz.
 
@@ -752,14 +753,18 @@ Listen to generated recordings to check that the caller reads the scenario
 as written before you compare scores. Disclose that the voice is AI-generated
 if you share the audio with listeners.
 
-Clone the Cookbook and enter the harness directory:
+If you ran the [false confirmation test](#test-whether-your-grader-catches-a-false-confirmation),
+stay in the harness directory. If you have a checkout but skipped that test,
+open `duplex_voice_agent_evaluation` under `examples/audio`.
+
+Only run the next two commands if you need a new checkout.
 
 ```bash
 git clone https://github.com/openai/openai-cookbook.git
 cd openai-cookbook/examples/audio/duplex_voice_agent_evaluation
 ```
 
-From this directory, install the locked dependencies:
+From the harness directory, install the locked dependencies.
 
 ```bash
 uv sync --locked
@@ -806,7 +811,8 @@ RUN's `--no-judge` disables post-run grading only; it does not disable the
 completion observer or either voice participant's backend. Budgeting should
 include those calls even though they are excluded from target-agent metrics.
 
-Run one representative scenario from each module:
+The RUN commands below are alternatives.
+To inspect a conversation you already recorded, [open the saved result](#visualize-a-run-conversation).
 
 ```bash
 # Synthetic single-turn request.
@@ -1068,14 +1074,17 @@ do not publish them anonymously. Ordinary deletion does not guarantee secure era
 
 ### Visualize a RUN conversation
 
-In a source checkout, [build the RUN viewer](#build-the-run-viewer) first.
-Add `--visualize` to a RUN evaluation to save detailed timing traces and create
-an interactive, standalone `viewer.html` beside `results.json`:
+If you used `--visualize`, open the printed `Viewer:` path in a browser.
+The standalone `viewer.html` sits beside `results.json`. If you only have
+`results.json`, use `run-view` below. Neither option repeats the evaluation.
+
+In a source checkout, [build the RUN viewer](#build-the-run-viewer) before
+using `run-view` or `--visualize`. For a new conversation, add `--visualize`
+to save detailed timing traces and create the HTML file. Start with the
+[single booking example](#run-offline-and-live-examples) or choose one of
+the following two commands for your own data. Both commands make paid API calls.
 
 ```bash
-# Start with one conversation before evaluating the full dataset.
-uv run run-eval --scenario restaurant_booking_complete --visualize
-
 # Use your own application, tools, prompts, and conversation scenarios.
 uv run run-eval \
   --data ./customer/conversations.json \
@@ -1092,9 +1101,9 @@ The viewer is domain-independent: scenario names, conversation text, tools,
 and outcomes come from your configured dataset and assistant implementation. The
 bundled restaurant is only an example.
 
-Open the printed `Viewer:` path directly in a browser. The viewer synchronizes
-caller and assistant audio, the transcript, overlap, delegations, tool events,
-and evaluation evidence without a web server or additional dependencies.
+The viewer synchronizes caller and assistant audio, the transcript, overlap,
+delegations, tool events, and evaluation evidence without a web server or
+additional dependencies.
 Each delegation can show its final backend response text and associated
 application tools. Click its timeline marker to jump to the details. A backend
 can answer or ask for clarification without making a tool call.
@@ -1102,7 +1111,7 @@ Scenarios that end in infrastructure errors are omitted. If optional
 visualization fails, `results.json` is still saved and the evaluator prints
 `Viewer unavailable:` without changing the evaluation outcome.
 
-To visualize a historical RUN result, use:
+To generate a viewer from a saved RUN result, replace the path with your own.
 
 ```bash
 uv run run-view --results /path/to/run/results.json

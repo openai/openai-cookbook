@@ -28,9 +28,13 @@ An assistant message also has a channel. Check the channel and recipient togethe
 
 ## Harmony renderer library
 
-Try the [Python example](https://github.com/openai/openai-cookbook/tree/main/examples/harmony_response_format) to see which tokens belong to the prompt and which belong to the completion. It uses the official [Harmony library](https://github.com/openai/harmony) to render a weather request and parse a tool call and a final answer. The replies and temperature are fixed so you can check the exact result without model weights, a GPU or an API key.
+Try the [Python example](https://github.com/openai/openai-cookbook/tree/main/examples/harmony_response_format) to see which tokens belong to the prompt and which belong to the completion. It uses the official [Harmony library](https://github.com/openai/harmony) to render a weather request and parse a tool call and a final answer. The replies and temperature are fixed so you can check the exact result without model weights, a GPU or an API key. The script never contacts a weather service.
 
-From a Cookbook checkout, use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 through 3.14. The first run downloads and caches the tokenizer vocabulary. For Windows activation or offline setup, see the [local setup instructions](#run-the-example).
+From a Cookbook checkout, use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 through 3.14. In PowerShell, use `.\.venv\Scripts\Activate.ps1` in place of the `source` command below.
+
+The first time you run `weather.py`, Harmony downloads the [o200k vocabulary](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken), verifies its hash and caches it. Each conversation stays local. If the download fails, check access to the vocabulary URL.
+
+To run offline after installing the dependencies, copy the verified `o200k_base.tiktoken` file into a local directory and set `TIKTOKEN_ENCODINGS_BASE` to that directory before starting Python.
 
 ```sh
 cd examples/harmony_response_format
@@ -41,12 +45,12 @@ python weather.py
 
 The script prints `The temperature in Tokyo is 20 degrees Celsius.` only after both parsers agree on the tool call and the answer.
 
-Follow the flow in [weather.py](https://github.com/openai/openai-cookbook/blob/main/examples/harmony_response_format/weather.py).
+In [weather.py](https://github.com/openai/openai-cookbook/blob/main/examples/harmony_response_format/weather.py), `weather_prompt` defines the weather function and asks for the temperature in Tokyo. Follow the call through `completion_tokens` and `parse_completion`.
 
 1. `render_conversation_for_completion` ends the prompt with `<|start|>assistant`. A model would start generating after that prefix.
 2. The example uses `render_conversation_for_training` to create a complete sequence from a known reply. It checks the prompt prefix and removes it to get just the new tokens. With a running model, use its generated tokens instead.
 3. `parse_messages_from_completion_tokens` reads the completion in one batch. `StreamableParser.process` consumes the same tokens one at a time. Both start with `Role.ASSISTANT` because the prompt already supplied the role.
-4. The example checks the exact call to `functions.get_current_weather`, appends a fixed tool result addressed to the assistant, then repeats the process for the final answer.
+4. `run_example` checks the exact call to `functions.get_current_weather`, appends a fixed tool result addressed to the assistant, then repeats the process for the final answer. The function call ends with `<|call|>` and the answer ends with `<|return|>`.
 
 To see where the completion starts, open `python` in the same environment and directory. Use the fixed Tokyo request from `weather.py`. Give both renders the same settings so they agree on the history leading up to the call.
 
@@ -101,7 +105,7 @@ except ValueError as error:
 Expected a complete assistant action including its stop token.
 ```
 
-This example keeps the action stop token and expects one message per completion. A real completion may contain several messages. If your engine strips a confirmed stop token, use `process_eos()` to finish the streaming parser. A timeout or token limit can leave an incomplete call. Never execute a partial request.
+This example keeps the action stop token and expects one message per completion. A real completion may include separate messages for reasoning or a preamble before the action. If your engine strips a confirmed stop token, use `process_eos()` to finish the streaming parser. A timeout or token limit can leave an incomplete call. Never execute a partial request.
 
 ## Prompt format
 
@@ -214,9 +218,17 @@ A response can include private reasoning on the `analysis` channel. For the [ari
 
 #### Handling reasoning output in subsequent sampling
 
-When the assistant finishes a turn with a `final` answer, remove that turn's `analysis` messages **before saving it to history**. Repeat this for every completed turn. If you already have several turns in storage, filter each completed turn before reusing it. The default renderer in Harmony 0.0.8 can leave reasoning from later turns in the prompt.
+When the assistant finishes a turn with a `final` answer, remove that turn's `analysis` messages **before saving it to history**. Repeat this for every completed turn. If you already have several turns in storage, filter each completed turn before reusing it. The default [Harmony 0.0.8 renderer](https://github.com/openai/harmony/tree/v0.0.8) can leave reasoning from later turns in the prompt.
 
-The `completed_turn_history` function in `weather.py` shows this step. After two answers, the prompt for a third question includes both final answers and no private reasoning.
+Let `history` hold the earlier turns and `turn` contain just the messages from the turn that finished. Use the helper from `weather.py` to append the messages you want to keep.
+
+```python
+from weather import completed_turn_history
+
+history.extend(completed_turn_history(turn))
+```
+
+After two answers, the prompt for a third question includes both final answers and no private reasoning.
 
 ```text
 <|start|>user<|message|>What is 2 + 2?<|end|>
@@ -228,6 +240,8 @@ The `completed_turn_history` function in `weather.py` shows this step. After two
 ```
 
 When a tool call interrupts a turn, keep its preceding reasoning in the model context until the assistant produces a final answer. Add the [tool result](#handling-tool-calls) before resuming generation.
+
+Pass only cleaned history and the active turn to `completion_tokens`. It disables automatic filtering for both renders so that appending a known final answer doesn't change the prompt prefix.
 
 ### Function calling
 
@@ -472,39 +486,12 @@ When you send a message containing Python code to python, it will be executed in
 
 Python calls typically use the `analysis` channel with `python` as the recipient.
 
-## Run the example
-
-[weather.py](weather.py) uses the official [Harmony renderer](https://github.com/openai/harmony/tree/v0.0.8) with fixed messages. The weather and both assistant replies are examples. The script runs no model, contacts no weather service and needs no API key or GPU.
-
-Use [uv](https://docs.astral.sh/uv/getting-started/installation/) and Python 3.11 through 3.14. In PowerShell, activate with `.venv\Scripts\Activate.ps1` instead of the `source` command.
-
-See the [renderer commands](#harmony-renderer-library) for the full sequence.
-
-The first run downloads the [o200k vocabulary](https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken) and checks its hash. Harmony caches the file for later runs. Only the vocabulary is fetched during this step. Each conversation stays local.
-
-## Follow the token boundary
-
-1. `weather_prompt` defines the weather function and asks for the temperature in Tokyo.
-2. `completion_tokens` renders the prompt with the assistant prefix. It renders the same conversation with a known reply and removes the prompt tokens. In a serving loop, use the new tokens from your model here.
-3. `parse_completion` checks a complete action, first as a batch and then one token at a time. This example expects exactly one message per action. The function call ends with `<|call|>`.
-4. `run_example` checks the exact call before appending a fixed tool result addressed to the assistant. The second completion ends with `<|return|>` and contains the answer.
-
-A real generation can include reasoning or a preamble before an action. Keep those messages separate from the final answer. Validate a requested tool, its arguments and the caller's permissions before executing anything. Never treat a timeout or a token limit as a completed action.
-
-## Prepare the next prompt
-
-During a tool exchange, keep the current turn in memory while you append the result and resume generation. Once the assistant finishes its final answer, call `history.extend(completed_turn_history(turn))` with just that turn's messages. Do this for each turn to remove private `analysis` messages before saving the history. The renderer alone can leave them in later prompts.
-
-Pass only cleaned history and the active turn to `completion_tokens`. It disables automatic filtering for both renders so that appending a known final answer doesn't change the prompt prefix.
-
 ## Run the tests offline
 
-After running the example once, keep the same environment and vocabulary cache. From this directory in the full checkout, run the tests.
+After running `weather.py`, use the same environment and vocabulary cache. Run the tests from `examples/harmony_response_format`.
 
 ```sh
 python -m unittest discover -v
 ```
 
 The tests check the call in the article, the token IDs, Unicode text, the final reply and malformed completions. They also verify that the third prompt keeps both earlier answers and omits both private messages.
-
-If the first download fails, check access to the vocabulary URL. For a machine without network access, copy the verified `o200k_base.tiktoken` file into a local directory and set `TIKTOKEN_ENCODINGS_BASE` to that directory before starting Python.

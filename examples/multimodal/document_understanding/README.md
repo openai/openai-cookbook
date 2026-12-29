@@ -15,18 +15,16 @@ Use the [runnable Python example](#start-with-the-local-tests) to try five docum
 
 ## Start with the local tests
 
-Use Python 3.14 and [uv](https://docs.astral.sh/uv/) from a Cookbook checkout. The first command changes to the sample directory. The second installs the pinned packages and tests the image handling without calling the API.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/) from the root of a Cookbook checkout. The first command changes to the [sample directory](https://github.com/openai/openai-cookbook/tree/main/examples/multimodal/document_understanding). The second installs the pinned packages and tests the image handling without calling the API.
 
 ```bash
 cd examples/multimodal/document_understanding
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -v
 ```
 
-### Test locally
-
 Look for `OK`. The tests decode the actual images and use scripted replies for the model calls. [test_documents.py](test_documents.py) also covers incomplete responses, invalid boxes, and cleanup when a request fails.
 
-For a paid run, set `OPENAI_API_KEY` and follow the [live setup and cleanup steps](#run-the-live-example). The sample uses `gpt-6.3-astra` and requires access to image inputs, structured outputs, files and containers.
+For a paid run, follow the [live setup and cleanup steps](#run-the-live-example).
 
 ## Read handwriting and transcribe a heading
 
@@ -157,7 +155,7 @@ The expected answer is `{"year_built": 2005}`. If the first read had picked up `
 
 Set `OPENAI_API_KEY` in the environment. Use a project with access to `gpt-6.3-astra`, image input, Structured Outputs, file uploads, containers and Code Interpreter. Keep your key out of source control and shell history.
 
-The command makes seven paid Responses requests, including one with a 1 GB Code Interpreter container. [Model and container charges](https://developers.openai.com/api/docs/pricing) apply. The requests use the bundled newspaper, plan, chart and bracket, plus a local crop of the property section. The full application stays on your machine. The sample sets `store=False` and prints the checked fields to the terminal.
+Run the command from the sample directory. It makes seven paid Responses requests, including one with a 1 GB Code Interpreter container. [Model and container charges](https://developers.openai.com/api/docs/pricing) apply. The requests use the bundled newspaper, plan, chart and bracket, plus a local crop of the property section. The full application stays on your machine. The sample sets `store=False` and prints the checked fields to the terminal.
 
 The script tries to delete the temporary container and uploaded crop even if extraction fails. It reports cleanup failures separately and exits without printing a result. If cleanup fails or you interrupt the run, check the project for leftover resources. The upload expires after an hour and the container expires after 20 minutes of inactivity. No output files are required.
 
@@ -169,4 +167,4 @@ A successful run prints seven JSON objects inside one result. Look for `2005` in
 
 If the checks fail, inspect the indicated source image and the relevant prompt in [read_documents.py](read_documents.py). Keep the reference checks independent of model output. The image digests, crop and reference points in [regions.py](regions.py) apply only to these fixtures. Review new inputs for sensitive information before adapting this code.
 
-The sample awaits a maintainer and a review date. Rerun both checks after changing a model, dependency, input image, or tool configuration.
+Rerun both checks after changing a model, dependency, input image, or tool configuration.

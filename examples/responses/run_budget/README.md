@@ -19,7 +19,7 @@ Look for `"second_request": "blocked"`. The controller reserved $0.0146 for the 
 
 ![The first draft leaves one cent, less than the $0.0146 required for another reservation.](../../../images/per_run_spending_controller/support_ticket.svg)
 
-Now give the ticket exactly enough for the first draft's cost plus the next reservation. Stay in `examples/responses/run_budget`.
+Now give the ticket exactly enough for the first draft's cost plus the next reservation. Stay in [`examples/responses/run_budget`](https://github.com/openai/openai-cookbook/tree/main/examples/responses/run_budget).
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python controller.py --budget-usd 0.0246
@@ -33,7 +33,7 @@ uv run --no-env-file --python 3.14 --locked python controller.py --budget-usd 0.
 
 Both offline drafts happen to cost one cent each. The controller only learns that **after** each draft finishes. Try `--budget-usd 0.0245` to see how a difference of $0.0001 changes the decision.
 
-Both runs print `"mode": "fixture"` and end with `"pending_usd": "0"`. The default $0.02 budget blocks the second draft after $0.01 in estimated spend. At $0.0246, `second_request` is `"completed"` and `spent_usd` is `"0.02"`.
+All three runs print `"mode": "fixture"` and end with `"pending_usd": "0"`.
 
 Use `--budget-usd` with a positive dollar amount and up to seven decimal places. Below $0.0146, even the first reservation fails, so `reply` is `null` and `second_request` is `"skipped"`. Custom budgets are available only offline.
 
@@ -166,4 +166,4 @@ uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-The sample is a candidate for ongoing maintenance. A maintainer and review date are pending. Recheck rates, cache accounting and model support when updating the SDK.
+Recheck rates, cache accounting and model support when updating the SDK.

@@ -61,7 +61,7 @@ Wesley Pasfield's [proposal in #3470](https://github.com/openai/openai-cookbook/
 
 ## Inspect a new run
 
-Return to `examples/agents_sdk/agent_improvement` in your checkout for the rest of this guide. Open `../agent_prompt_comparison.md` for the [prompt comparison](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_prompt_comparison.md). Use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Use a new output directory each time.
+Return to `examples/agents_sdk/agent_improvement` in your checkout for the rest of this guide. Use the [prompt comparison](guides/agent_prompt_comparison/README.md) to compare prompts or the [improvement loop](guides/agent_improvement_loop/README.md) to turn failures into test cases. Use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Use a new output directory each time.
 
 ```bash
 npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund

@@ -309,7 +309,7 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/agent_improvement_loop.md",
+    "entry": "examples/agents_sdk/agent_improvement/guides/agent_improvement_loop/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -332,7 +332,7 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/agent_prompt_comparison.md",
+    "entry": "examples/agents_sdk/agent_improvement/guides/agent_prompt_comparison/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -372,7 +372,7 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/context_personalization.md",
+    "entry": "examples/agents_sdk/context_personalization/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": "2027-01-22",
@@ -445,7 +445,7 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/session_memory.md",
+    "entry": "examples/agents_sdk/session_memory/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": "2027-01-22",
@@ -1061,7 +1061,7 @@
     ]
   },
   {
-    "entry": "articles/per_run_spending_controller_responses_api.md",
+    "entry": "examples/responses/run_budget/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -1193,7 +1193,7 @@
     ]
   },
   {
-    "entry": "examples/partners/AWS/policy_to_review_prior_authorization_agents_sdk_agentcore.md",
+    "entry": "examples/partners/AWS/policy_to_review_prior_authorization_agents_sdk_agentcore/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -1213,7 +1213,7 @@
     ]
   },
   {
-    "entry": "examples/partners/AWS/evidence_grounded_aml_agent_with_bedrock.md",
+    "entry": "examples/partners/AWS/evidence_grounded_aml_agent_with_bedrock/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -1248,7 +1248,7 @@
     ]
   },
   {
-    "entry": "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md",
+    "entry": "examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -1266,7 +1266,7 @@
     ]
   },
   {
-    "entry": "examples/vector_databases/oracle_db/deep_research_openai_agents.md",
+    "entry": "examples/vector_databases/oracle_db/deep_research_openai_agents/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -1285,7 +1285,7 @@
     ]
   },
   {
-    "entry": "examples/partners/AWS/openai_models_with_amazon_bedrock.md",
+    "entry": "examples/partners/AWS/openai_models_with_amazon_bedrock/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,

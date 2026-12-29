@@ -25,7 +25,7 @@ from weather import (
     weather_prompt,
 )
 
-ARTICLE = Path(__file__).resolve().parents[2] / "articles" / "openai-harmony.md"
+ARTICLE = Path(__file__).resolve().with_name("README.md")
 
 
 class WeatherTests(unittest.TestCase):

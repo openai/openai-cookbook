@@ -22,6 +22,34 @@ uv run --no-env-file --python 3.14 --locked python evidence_review.py review --p
 
 Open `outputs/offline-case/review.json`. The open question comes first. Compare its quote with `ACME-B2-001` in [documents.json](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/evidence_review/documents.json). Internal Audit asked for confirmation. The document gives no answer. The expected value for `subsequent_review` is `unknown`.
 
+To check the approval status at release, start `uv run --no-env-file --python 3.14 --locked python` in the same directory. Compare the memo's clarification with the original approval thread.
+
+```python
+import json
+from pathlib import Path
+
+from evidence_review import load_documents
+
+review = json.loads(Path("outputs/offline-case/review.json").read_text())
+memo = review["memo"]
+finding = next(s for s in memo["sections"] if s["section"] == "clarification")
+source = finding["source"]
+assert finding["quote"] in load_documents()[source]
+print(source, finding["quote"])
+print("At release:", memo["finance_approval_at_release"])
+print("Later review:", memo["subsequent_review"])
+print("Checkpoint:", json.dumps(review["checkpoint"]))
+```
+
+```text
+ACME-B2-002 Finance Ops approval was still pending
+At release: pending
+Later review: unknown
+Checkpoint: null
+```
+
+The thread establishes what was pending at release. You'd need a later record to tell whether Finance Ops completed the review.
+
 ## Save a reusable preference
 
 Set `OPENAI_API_KEY` for a project that can use `gpt-6.3-astra` and Responses compaction. The next two commands make five paid requests in a successful run. They send synthetic feedback, evidence, and session context to OpenAI. The script disables tracing, uses `store=False` for agent responses, and exposes no shell or file tools. Keep the generated files private and remove each output directory after inspection. Use fresh paths if you rerun a command.
@@ -53,6 +81,14 @@ after = await session.get_items()
 ```
 
 The sample disables automatic triggers so you can observe one checkpoint on a small fixture. It checks for an encrypted compaction item before sending the remediation plan in the final turn. The SDK can retain earlier user messages. The item counts in `checkpoint` tell you about the shape of the history. Measure token usage separately when evaluating savings.
+
+Compare the `null` checkpoint in the offline memo with the result of `test_compact_before_final_batch` in [the offline tests](./test_evidence_review.py). The test runs the SDK with scripted replies.
+
+```json
+{"items_before": 4, "items_after": 1}
+```
+
+In this test, one simulated compaction item replaces two user messages and two replies. The final request includes that item and the new document `ACME-B3-001`. The test checks which items reach the agent. The encrypted content stays opaque in a live run, and the counts can differ.
 
 ## Verify what changed
 

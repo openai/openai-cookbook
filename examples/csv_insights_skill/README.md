@@ -36,13 +36,33 @@ uv run --no-env-file --python 3.14 --locked python demo.py
 
 Check `output/report.md` for three rows, three columns, and one missing `quantity`. The last order has a price but no quantity. The text histogram in `output/histogram.txt` should include only the quantities 2 and 3. Remove the output directory when you're finished.
 
+Each bar counts one order. The missing quantity doesn't add a bar at zero.
+
+```text
+quantity
+2 | # (1)
+3 | # (1)
+```
+
 The second command builds a ZIP in memory. [demo.py](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/demo.py) names each file explicitly so local results, credentials, and tests stay out of the archive. Review the three files before uploading. Only run code you trust.
+
+```text
+Packaged in memory: SKILL.md, run.py, assets/example.csv
+```
 
 ## Mount a specific version
 
 When you upload the ZIP, the API returns a skill ID and a default version. A newly created version can briefly return a 404. The example retries that lookup with a short delay and uses the returned version to create a container. Pinning the version keeps the run independent of future changes to the default.
 
-This excerpt from `demo.py` shows the mount. Here `client` is an OpenAI client, `skill` is the upload result, and `version` is the version string from the lookup.
+These excerpts come from the paid `--live` path in `demo.py`. The script passes the ZIP bytes from `bundle(ROOT)` to `hosted` as `archive`. It uploads the ZIP once, then `ready_version` looks up the default version using the ID from that upload.
+
+```python
+skill = client.skills.create(files=("csv-insights.zip", archive, "application/zip"))
+cleanup.callback(remove, client.skills.delete, skill.id)
+version = ready_version(client, skill)
+```
+
+Here `client` is the OpenAI client and `cleanup` is an `ExitStack`. Registering the delete callback immediately lets the script clean up the skill even if the version lookup fails. The mount uses the same `skill.id` and the version that the lookup returned.
 
 ```python
 container = client.containers.create(

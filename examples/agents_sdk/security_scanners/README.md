@@ -23,6 +23,27 @@ return requests.get(url, verify=False)
 
 Both scanners flag a missing timeout and disabled certificate verification. The JSON report should show `alerts` equal to 4, one call, and two observations with status `scanner_only`. The application never executes the sample request.
 
+To see which alerts refer to the same problem, start `uv run --no-env-file --python 3.14 --locked python` in the same directory. Run the scanners on the fixture and print the rule IDs for each observation.
+
+```python
+from evidence import collect
+from review import report
+
+sites = collect(remote=False)
+result = report(sites, remote=False, agreement=None)
+print(result["alerts"], "alerts on", result["calls"], "call")
+for item in result["observations"]:
+    print(item["location"], "/".join(item["rules"]), item["status"])
+```
+
+```text
+4 alerts on 1 call
+fixture.py#L4 B113/S113 scanner_only
+fixture.py#L4 B501/S501 scanner_only
+```
+
+If you grouped alerts by line alone, you'd lose one issue. Adding a timeout would address `B113/S113` while leaving `verify=False` and the `B501/S501` finding in place.
+
 ## Check the source before reviewing findings
 
 Now run the same scanners against [OWASP crAPI](https://github.com/OWASP/crAPI/tree/700f03d12a392d9e408260b4beae72ed02a4a1a4), an intentionally vulnerable training application. The next command downloads three public Python files from the pinned commit. It makes no model calls.

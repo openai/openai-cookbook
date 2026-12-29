@@ -75,7 +75,27 @@ The [custom tool](https://developers.openai.com/api/docs/guides/function-calling
 
 Follow the [setup and run instructions](#preview-and-test) for Python 3.14 and uv. Preview the input and run the offline tests first. The optional `--live` command requires `OPENAI_API_KEY` and makes two paid requests. Success means both results match the expected file exactly. The example never runs the generated code. It checks the text of the handler, so it doesn't test a browser click.
 
-Try changing the expected event name in the test fixture alone. The check should fail even though the output still looks like a button. For a real component, also test the user interaction in an isolated environment.
+After the [offline setup](#preview-and-test), start `uv run --no-env-file --python 3.14 --locked python` in `examples/codex/prompting`. Use the [test helpers](./test_prompting.py) to simulate two proposals. Keep the Cancel label and change just the event the handler logs.
+
+```python
+from prompting import INSERT, checked_page
+from test_prompting import insert, response
+
+button = '<button onClick={() => console.log("cancel clicked")}>Cancel</button>'
+for line in (button, button.replace("cancel clicked", "cancelled")):
+    try:
+        checked_page(response(insert(line)), INSERT)
+        print("Accepted")
+    except ValueError as error:
+        print(error)
+```
+
+```text
+Accepted
+Unexpected page contents
+```
+
+Both lines fit the grammar. Comparing the entire file catches the wrong event. For a real component, also test the user interaction in an isolated environment.
 
 ## Running a longer task
 

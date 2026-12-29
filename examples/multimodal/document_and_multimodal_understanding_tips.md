@@ -22,15 +22,45 @@ cd examples/multimodal/document_understanding
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -v
 ```
 
-For a paid run, follow the [live setup and cleanup steps](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/document_understanding/README.md#run-the-live-example). The sample uses `gpt-6.3-astra` and requires access to image inputs, structured outputs, files and containers.
+Look for `OK`. The tests decode the actual images and use scripted replies for the model calls.
+
+For a paid run, set `OPENAI_API_KEY` and follow the [live setup and cleanup steps](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/document_understanding/README.md#run-the-live-example). The sample uses `gpt-6.3-astra` and requires access to image inputs, structured outputs, files and containers.
 
 ## Read handwriting and transcribe a heading
 
 [regions.py](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/document_understanding/regions.py) checks the source image's digest before applying a fixed crop. It re-encodes the property section in memory, leaving out the contact fields and original file metadata. For a different form, review the layout and the pixels you plan to send before changing the digest.
 
-[read_documents.py](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/document_understanding/read_documents.py) asks for the square footage and construction year as integers. The property section shows 1,200 square feet and the year 2005. The script uses [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) to enforce the response shape. It checks the values separately.
+![Property section with neighboring handwritten Square Footage and Year of Construction fields](images/property-section.png)
 
-For the newspaper page, the prompt names the arts section and requests only the heading and first play title. The checker ignores capitalization, line breaks, and punctuation. For a verbatim transcription test, compare the original text without that normalization.
+[read_documents.py](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/document_understanding/read_documents.py) asks for the square footage and construction year as integers. The [property section](images/property-section.png) shows 1,200 square feet and the year 2005. The script uses [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) to enforce the response shape. It checks the values separately.
+
+The `read` helper sends the text and image together with `detail="original"`. This excerpt from the paid run limits the answer to the two fields in `Property`.
+
+```python
+section = fixture("form")
+prop = read(
+    client,
+    section,
+    "Read the handwritten Square Footage and Year of Construction.",
+    Property,
+)
+```
+
+Compare the expected fields with the handwriting above.
+
+```json
+{"square_feet": 1200, "year_built": 2005}
+```
+
+![Newspaper page with the Ticket To The Arts listings](images/newspaper.png)
+
+For the [newspaper page](images/newspaper.png), the prompt names the arts section and requests only the heading and first play title. The checker ignores capitalization, line breaks, and punctuation. For a verbatim transcription test, compare the original text without that normalization.
+
+The sample passes `text={"verbosity": "high"}` to `read` for this page. Check the first play under THEATER against the reference transcription from the offline test.
+
+```json
+{"section": "Ticket To\nThe Arts", "first_play": "Crumbs from the Table of Joy"}
+```
 
 ## Check relationships across an image
 
@@ -42,7 +72,28 @@ The rooms immediately east of the kitchen and south of the study are Dining and 
 
 For the chart, fix the interval before comparing slopes. From the fourth quarter of 2023 to the first quarter of 2024, Online Sales rose by about $0.14 million and Retail Partners fell by about $0.05 million. The plotted lines give estimates, so the test accepts a range for each signed change.
 
+Here is how the example narrows the question and requests more reasoning for the comparison.
+
+```python
+chart = read(
+    client,
+    fixture("chart"),
+    "Compare 2023 Q4 to 2024 Q1 only. Give the channel names from the legend with "
+    "the largest gain and largest loss. Estimate their signed changes in millions. "
+    "Use a negative number for the loss.",
+    Chart,
+    effort="high",
+)
+```
+
+![Tournament brackets with the final matchups in the center of each half](images/bracket.png)
+
 In the [tournament bracket](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/images/bracket.png), use the championship boxes in the center of each half. Ask for team names without scores or seeds. The script checks both winners and both runners-up.
+
+| Bracket | Champion | Runner-up |
+| --- | --- | --- |
+| Women | L.S.U. | Iowa |
+| Men | Connecticut | S.D. State |
 
 ## Locate, crop, and reread
 
@@ -53,3 +104,49 @@ In the [tournament bracket](https://github.com/openai/openai-cookbook/blob/main/
 5. Compare the two reads with the reference year. Agreement alone can hide a repeated mistake.
 
 If you already have reviewed coordinates, pass them to `crop_year` directly. The [offline test](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/document_understanding/test_documents.py) demonstrates this path without a container. For unfamiliar layouts, collect your own reference boxes and route uncertain cases to a person before using the values.
+
+From the sample directory, start `uv run --no-env-file --python 3.14 --locked python`. Use the two boxes from the test to reproduce the crop locally. These coordinates apply to the 1,570 by 265 pixel property section above.
+
+```python
+import png
+
+from regions import Region, Regions, boxes_in_pixels, crop_year, fixture
+
+section = fixture("form")
+regions = Regions(
+    fields=[
+        Region(label="year_built", box=[889, 386, 936, 477]),
+        Region(label="square_feet", box=[628, 378, 674, 492]),
+    ]
+)
+width, height, _, _ = png.Reader(bytes=section).read()
+for label, box in boxes_in_pixels(regions, width, height).items():
+    print(label, box)
+
+year_image = crop_year(section, regions)
+print("Padded crop", png.Reader(bytes=year_image).read()[:2])
+```
+
+```text
+year_built (1396, 102, 1471, 127)
+square_feet (986, 100, 1060, 131)
+Padded crop (91, 41)
+```
+
+The right and bottom bounds in the output are exclusive. After padding, the second request sees just this part of the form.
+
+![Isolated handwritten year 2005](images/year-built.png)
+
+In the live example, `locate` asks Code Interpreter for the boxes. The second read receives only the crop and a fresh prompt.
+
+```python
+regions = locate(client, section)
+year = read(
+    client,
+    crop_year(section, regions),
+    "Read the handwritten four-digit year in this crop.",
+    Year,
+)
+```
+
+The expected answer is `{"year_built": 2005}`. If the first read had picked up `1200` from the neighboring field, this check would catch the error.

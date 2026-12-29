@@ -16,7 +16,42 @@ Use the original fictional fares from SFO to JFK on May 10, 2026. The date is fi
 | UA-882 | $735 | Yes | Over budget |
 | DL-441 | $689 | No | Exclude |
 
-The limit is inclusive. A $642 limit allows AS-301. A $600 limit requires escalation. These are expected outcomes for the migration test. You only need the OpenAI side of the migration to run these checks.
+You can try the policy in Python without either SDK. The application supplies the user's original budget and checks every fare, including the nonrefundable one. Try a limit exactly equal to the price of AS-301, too.
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Flight:
+    flight_id: str
+    price_usd: int
+    refundable: bool
+
+
+# The original migration guide's fixed route and date, not live fares.
+FLIGHTS = (
+    Flight("AS-301", 642, True),
+    Flight("UA-882", 735, True),
+    Flight("DL-441", 689, False),
+)
+
+
+def eligible(limit: int) -> list[str]:
+    return [f.flight_id for f in FLIGHTS if f.refundable and f.price_usd <= limit]
+
+
+for budget in (700, 642, 600):
+    print(budget, eligible(budget))
+```
+
+```text
+700 ['AS-301']
+642 ['AS-301']
+600 []
+```
+
+The limit is inclusive. At $642, AS-301 still qualifies. At $600, the empty list tells the advisor to escalate.
 
 ### Run the policy locally
 
@@ -34,6 +69,38 @@ $700: AS-301
 $600: escalate
 ```
 
+### Claude custom tools
+
+In the original app, each tool was a function decorated with `@tool`. The Claude Agent SDK exposed the two functions through an in-process MCP server.
+
+```python
+travel_tools = create_sdk_mcp_server(
+    name="travel",
+    version="1.0.0",
+    tools=[search_flights, check_travel_policy],
+)
+
+options = ClaudeAgentOptions(
+    system_prompt=(
+        "You help users evaluate flight options. "
+        "Always search flights and check travel policy before recommending. "
+        "Recommend a compliant option when one exists. "
+        "If no compliant option exists, recommend escalation instead. "
+        "Do not purchase tickets or charge a card."
+    ),
+    mcp_servers={"travel": travel_tools},
+    # Pre-approve these travel MCP tools so the demo runs without
+    # permission prompts. This does not hide or disable other tools.
+    # Use `tools` and/or `disallowed_tools` for hard availability limits.
+    allowed_tools=[
+        "mcp__travel__search_flights",
+        "mcp__travel__check_travel_policy",
+    ],
+)
+```
+
+The app passed this server to `ClaudeAgentOptions` under the name `travel`. Its `allowed_tools` list pre-approved the two read-only calls. Keep that permission decision separate from the decision about which tools to register.
+
 ## Port the tools and the agent loop
 
 Move the business rules first. The [migrated example](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/migrate-from-claude-agent-sdk/flight_migration.py) keeps the route, date and budget in the host application. It exposes two functions without arguments. The model can request fares or a policy check. It cannot pass a higher budget to the policy function.
@@ -45,7 +112,59 @@ Move the business rules first. The [migrated example](https://github.com/openai/
 | `allowed_tools` pre-approves matching calls in the original setup | Choose which tools to expose, then set `needs_approval` for operations that need a decision | A tool being visible does not authorize a change. |
 | `ClaudeSDKClient.query` and `receive_response` | `await Runner.run(...)` and `result.final_output` | Check the actions the agent took and validate the typed result. |
 
-The agent calls `search_flights` once, then `check_travel_policy` once. The policy tool evaluates all fares against the original limit and refund rule. The agent returns a flight ID or `null`. The application checks the order of the tool calls and compares the ID with the expected decision. Even a correct guess fails if the model skipped the policy check.
+### Port the custom tools
+
+In `flight_migration.py`, the policy tool inside `recommend` uses the caller's `limit`. Both functions record their calls in order. The search returns all three fares so you can see why a cheap flight might still fail the policy check.
+
+```python
+calls = []
+
+
+@function_tool
+def search_flights() -> list[dict]:
+    """List the fixed route's fares, including non-refundable flights."""
+    calls.append("search")
+    return [asdict(f) for f in FLIGHTS]
+
+
+@function_tool
+def check_travel_policy() -> list[str]:
+    """Return IDs of refundable flights within the user's original budget."""
+    calls.append("policy")
+    return eligible(limit)
+```
+
+### Port the run loop
+
+Pass the functions directly to `Agent`. The following excerpt uses the configured OpenAI model and the sample's `Recommendation` output type. Run these SDK calls through the paid command below.
+
+```python
+agent = Agent(
+    name="Travel advisor",
+    model=model,
+    model_settings=settings(),
+    instructions=(
+        "Call search_flights, then check_travel_policy, each exactly once. "
+        "Choose the cheapest allowed flight. If none qualifies return a null "
+        "flight_id to escalate. Never book or charge anything."
+    ),
+    tools=[search_flights, check_travel_policy],
+    output_type=Recommendation,
+)
+result = await Runner.run(
+    agent,
+    f"Recommend a refundable flight from {ROUTE} for at most ${limit}.",
+    max_turns=3,
+    run_config=RunConfig(tracing_disabled=True),
+)
+if calls != ["search", "policy"]:
+    raise ValueError("Expected a search followed by a policy check.")
+answer = result.final_output.flight_id
+if answer != CASES[limit]:
+    raise ValueError("The recommendation differs from the migration fixture.")
+```
+
+Check both the tool sequence and the flight ID. Even a correct guess fails if the model skipped the policy check.
 
 For your own app, capture representative decisions before changing SDKs. Include cases where the agent should decline or ask for more information. Replace the two fixed expectations with those cases in your evaluation suite. Keep authorization and fare validation in the application.
 
@@ -72,7 +191,34 @@ uv run --no-env-file --python 3.14 --locked python flight_migration.py --live --
 3. Press Enter at the prompt to reject the request. Expect `AS-301 bags in memory: 0`.
 4. Run the command again and type `y` to approve the example. Expect `AS-301 bags in memory: 1`. The counter disappears when the process exits.
 
-The program gets the paused run with `first.to_state()`. It calls `state.approve(call)` or `state.reject(call)` on that one request and passes the state back to `Runner.run`. This resumes the same run. The program checks the actual counter after the decision. It stops if another approval appears.
+In `baggage`, the write itself checks the booking and quantity even after approval.
+
+```python
+@function_tool(needs_approval=True, failure_error_function=None)
+def add_checked_bag(booking_id: str, bags: int) -> str:
+    """Add one checked bag to the existing sample booking."""
+    if booking_id != "AS-301" or bags != 1 or booking.bags:
+        raise ValueError("Invalid or duplicate request.")
+    booking.bags += bags
+    return "added"
+```
+
+After the first `Runner.run` returns, check that the tool paused before it made a change. `review_request` validates the pending call and asks for a decision. Resume with the saved state so the SDK applies that decision to the same call.
+
+```python
+if len(first.interruptions) != 1 or booking.bags:
+    raise ValueError("Expected one paused request before any change.")
+call = first.interruptions[0]
+state = first.to_state()
+approved = review_request(call)
+if approved:
+    state.approve(call)
+else:
+    state.reject(call)
+resumed = await Runner.run(agent, state, run_config=config)
+if resumed.interruptions or booking.bags != int(approved):
+    raise ValueError("Unexpected result after review.")
+```
 
 In a real application, authenticate the reviewer, verify access to the booking, show any fee, and bind the decision to the exact proposed change. Protect the write against retries. A prompt in a terminal only demonstrates [the interruption and resume flow](https://developers.openai.com/api/docs/guides/agents/guardrails-approvals).
 

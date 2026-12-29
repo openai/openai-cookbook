@@ -1,6 +1,12 @@
 # Image Evals for Image Generation and Editing Use Cases
 
-A bakery asks you to replace **FIELD** with **BUTTER** in its logo. The edit gets the word right but also changes the wheat icon. Would you ship it?
+A bakery asks you to replace **FIELD** with **BUTTER** in its logo. The edit gets the word right but changes the background and lettering. Would you ship it?
+
+| Original | Edited image |
+| --- | --- |
+| ![FIELD & FLOUR bakery logo on a transparent background](../../images/logo_generation_1.png) | ![BUTTER & FLOUR bakery logo on a black background](../../images/edit_logo_year_edit_gpt-image-1.5-logo_1769659071403_0.png) |
+
+The original PNG has a transparent background. The edit adds a solid black background. Compare the lettering under the loaf, too. The [original evaluation](https://github.com/openai/openai-cookbook/blob/70ddb44b10ae224e8ae03e4c8a046c41957a7462/examples/multimodal/image_evals.ipynb) gave the edit 5 out of 5 for changing the word and 0 for preserving the rest of the image. The example images and recorded scores below come from that historical GPT Image 1.5 run. The live commands below use newer models.
 
 Use separate checks for the requested change and for everything that should stay the same. This walkthrough applies that idea to four cases. The [Python sample](https://github.com/openai/openai-cookbook/tree/main/examples/evals/imagegen_evals) runs the [Images API](https://developers.openai.com/api/docs/guides/image-generation), sends each candidate to a vision model and computes the final verdict in Python.
 
@@ -15,16 +21,51 @@ Write the requirements before you look at any outputs. For generation, the judge
 | Jacket try-on | Compare the edited person with the original and the jacket with its reference. | 3 of 5 for facial similarity, garment fidelity and preservation of body shape. |
 | Bakery logo | Check the word replacement and inspect the rest of the logo for unintended changes. | 4 of 5 for edit accuracy, preservation outside the edit and style consistency. |
 
-The [grader](https://github.com/openai/openai-cookbook/blob/main/examples/evals/imagegen_evals/vision_harness/graders.py) requests a structured result with one field per metric and an explanation. A logo scoring 5 for the new word, 2 for preservation and 5 for style fails. Its average of 4 hides the damaged icon. Apply thresholds before you aggregate scores.
+The [grader](https://github.com/openai/openai-cookbook/blob/main/examples/evals/imagegen_evals/vision_harness/graders.py) requests a structured result with one field per metric and an explanation. Even scores of 5, 2 and 5 would fail the logo check. The average of 4 would hide the failed preservation check. Apply thresholds before you aggregate scores.
 
 ## 2. Run the four cases
 
-Start from a checkout of [openai-cookbook](https://github.com/openai/openai-cookbook) with [uv](https://docs.astral.sh/uv/) and Python 3.14. The [README](https://github.com/openai/openai-cookbook/blob/main/examples/evals/imagegen_evals/README.md) includes offline tests you can run without a key.
+Start from a checkout of [openai-cookbook](https://github.com/openai/openai-cookbook) with [uv](https://docs.astral.sh/uv/) and Python 3.14. Start with the [offline tests](https://github.com/openai/openai-cookbook/blob/main/examples/evals/imagegen_evals/README.md#test-locally). They use local images and simulated responses. You don't need an API key.
+
+```bash
+cd examples/evals/imagegen_evals
+uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_image_evals.py -v
+```
+
+Look for `OK`. The tests check that every image gets a grade and that a failed check changes the verdict.
+
+### Score the logo offline
+
+Try the same decision with the recorded scores and a shortened explanation. From this directory, start `uv run --no-env-file --python 3.14 --locked python` and paste the following code.
+
+```python
+from vision_harness.graders import rubric_scores
+
+grade = {
+    "edit_intent_correctness": 5,
+    "non_target_invariance": 0,
+    "character_and_style_integrity": 2,
+    "reason": "The word changed, but so did the background and lettering.",
+}
+scores = rubric_scores(grade, "logo_eval", threshold=4)
+for score in scores:
+    print(score.key, score.value)
+```
+
+```text
+edit_intent_correctness 5
+non_target_invariance 0
+character_and_style_integrity 2
+verdict FAIL
+```
+
+Change just `non_target_invariance` to 5 and rerun the grader. The style score of 2 still blocks the edit. Exit Python before running the shell commands.
+
+### Generate and grade new candidates
 
 For a live run, set `OPENAI_API_KEY` in your shell with access to `gpt-image-2.6-sunburst` and `gpt-6.1-terra`. The commands incur charges for four image outputs, four grades and one transcription. They send the public reference images and generated outputs to the API. Each script creates a local folder under its own `results/` directory. Delete those folders when you finish reviewing the outputs.
 
 ```bash
-cd examples/evals/imagegen_evals
 uv run --no-env-file --python 3.14 --locked python generation_harness/run_imagegen_evals.py --live --run-ocr
 uv run --no-env-file --python 3.14 --locked python editing_harness/run_imagegen_evals.py --live
 ```
@@ -33,11 +74,47 @@ Expect two graded images from each command. Open each run's `results.json` and c
 
 ## 3. Investigate a failed check
 
+### Mobile checkout and coffee flyer
+
+| Mobile checkout | Coffee flyer |
+| --- | --- |
+| ![Checkout screen with Edit Cart and Place Order controls](../../images/gen_ui_checkout_mockup_gpt-image-1.5-ui_1769656414221_0.png) | ![Sunrise Coffee flyer advertising Winter Latte Week](../../images/gen_coffee_flyer_generation_gpt-image-1.5_1769657762450_0.png) |
+
 **Checkout.** Find the total and the “Place Order” button. A screen can have every required label and still make the secondary “Edit Cart” action look more important. Use the layout and control scores to distinguish that problem from a spelling error.
 
-**Flyer.** Look for `20% OFF - Mon-Thu`. The [generation script](https://github.com/openai/openai-cookbook/blob/main/examples/evals/imagegen_evals/generation_harness/run_imagegen_evals.py) uses the same list for the prompt and the copy check. With `--run-ocr`, a separate vision call transcribes the text. Python compares the lines, including repeated lines and punctuation. A mismatch fails the image even when the visual judge likes it. Check the pixels yourself to distinguish a transcription mistake from incorrect artwork.
+The checkout passed both hard checks. The judge gave both layout and controls 5 out of 5.
+
+**Flyer.** The visual judge passed the original flyer, but the transcription returned `20% OFF - Mon-Thu` where the prompt required `20% OFF • Mon–Thu`. The old report kept a passing verdict. Check the pixels yourself to distinguish a transcription mistake from incorrect artwork.
+
+The current [generation script](https://github.com/openai/openai-cookbook/blob/main/examples/evals/imagegen_evals/generation_harness/run_imagegen_evals.py) asks for the hyphenated offer and uses the same list for the prompt and the copy check. With `--run-ocr`, a separate vision call transcribes the text. Python compares the lines, including repeated lines and punctuation. A mismatch now fails the image even when the visual judge likes it.
+
+To reproduce that one difference in Python, count whole lines. Counting preserves duplicates even if the lines arrive in a different order.
+
+```python
+from collections import Counter
+
+required = ["20% OFF • Mon–Thu"]
+transcribed = ["20% OFF - Mon-Thu"]
+missing = sorted((Counter(required) - Counter(transcribed)).elements())
+extra = sorted((Counter(transcribed) - Counter(required)).elements())
+print("Missing", missing)
+print("Extra", extra)
+```
+
+```text
+Missing ['20% OFF • Mon–Thu']
+Extra ['20% OFF - Mon-Thu']
+```
+
+### Virtual try-on and logo editing
+
+| Person | Garment | Edited image |
+| --- | --- | --- |
+| ![Person before the edit](../../images/base_woman.png) | ![Jacket with notched lapels](../../images/jacket.png) | ![The same person wearing the jacket](../../images/edit_vto_jacket_tryon_gpt-image-1.5-vto_1769658750053_0.png) |
 
 **Jacket.** Compare the lapels, button count and pockets with the garment reference. Then check that the person's appearance, pose and background stayed consistent. A close crop can help a human reviewer catch a changed button that disappears at full-frame scale.
+
+The recorded scores were 5 for facial similarity, 4 for outfit fidelity and 4 for body shape preservation. All three cleared the minimum of 3.
 
 **Logo.** Compare the new word with the request, then inspect the wheat icon, remaining lettering and spacing against the source. The [editing script](https://github.com/openai/openai-cookbook/blob/main/examples/evals/imagegen_evals/editing_harness/run_imagegen_evals.py) keeps the case ID `logo_year_edit`. Add `--cases logo_year_edit` to rerun only that case.
 

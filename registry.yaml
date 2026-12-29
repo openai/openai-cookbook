@@ -790,9 +790,11 @@
     - responses
 
 - title: Monitor project usage and costs with the Admin API
-  path: examples/completions_usage_api.md
+  path: examples/completions_usage_api/README.md
   slug: completions-usage-api
   redirects:
+    - examples/completions_usage_api
+    - examples/completions_usage_api.md
     - examples/completions_usage_api.ipynb
   description: Compare two days of completions usage and project costs, follow page cursors, and reconcile daily USD amounts with line items.
   date: 2025-01-14
@@ -861,9 +863,11 @@
     - codex
 
 - title: Prompt Personalities
-  path: examples/prompting/prompt_personalities.md
+  path: examples/prompting/personalities/README.md
   slug: prompt-personalities
   redirects:
+    - examples/prompting/prompt_personalities
+    - examples/prompting/prompt_personalities.md
     - examples/gpt-5/prompt_personalities
     - examples/gpt-5/prompt_personalities.md
     - examples/gpt-5/prompt_personalities.ipynb

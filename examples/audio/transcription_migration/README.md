@@ -196,7 +196,7 @@ Compare old and new results against human transcripts on recordings you have per
 
 ## Check the example offline
 
-Start in `examples/audio/transcription_migration` with [uv](https://docs.astral.sh/uv/) and Python 3.14. The only direct runtime dependency is `openai[realtime]==3.75.0`, which includes WebSocket support. The commands below make no API calls and require no key.
+Start in `examples/audio/transcription_migration` with [uv](https://docs.astral.sh/uv/) and Python 3.14. The only direct runtime dependency is `openai[realtime]`, which includes WebSocket support. The `--locked` commands use the version in [uv.lock](./uv.lock). The commands below make no API calls and require no key.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_transcribe.py -v
@@ -222,4 +222,4 @@ The comparison has a 90-second timeout. If a request fails, the program exits wi
 
 ## Maintenance
 
-This is a Python candidate pending a maintainer and next review date. It exercises server-side WebSockets and file uploads. It does not include browser WebRTC or other SDKs. The offline suite and Ruff run on relevant pull requests and weekly. Rerun the live comparison after SDK, model, fixture or session changes.
+This Python example exercises server-side WebSockets and file uploads. It does not include browser WebRTC or other SDKs. The offline suite and Ruff run on relevant pull requests and weekly. Rerun the live comparison after SDK, model, fixture or session changes.

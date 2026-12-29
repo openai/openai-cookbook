@@ -92,4 +92,4 @@ The example uses fixed, trusted inputs and a single exact match grader. Review a
 
 ## Maintenance
 
-This candidate supports [Migrate from OpenAI Evals](https://developers.openai.com/api/docs/guides/evals). A maintainer and review date still need confirmation before it can land. Repeat the tests and the live comparison after changes to the model, Promptfoo version, prompt, or cases. Update the expected grades only after checking each saved answer by hand.
+This example accompanies [Migrate from OpenAI Evals](https://developers.openai.com/api/docs/guides/evals). The maintainer and next review date are still unconfirmed. Repeat the tests and the live comparison after changes to the model, Promptfoo version, prompt, or cases. Update the expected grades only after checking each saved answer by hand.

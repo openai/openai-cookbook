@@ -12,7 +12,7 @@ Use the [OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents
 
 ## Inspect a review without an API key
 
-Start in a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the pinned packages. These commands use a fixed preference and a sample memo. They run the citation checks locally and skip model calls and compaction.
+Start in a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the dependencies listed in [pyproject.toml](./pyproject.toml). Use a fresh output directory for each command. These commands use a fixed preference and a sample memo. They run the citation checks locally and skip model calls and compaction.
 
 ```bash
 cd examples/agents_sdk/evidence_review
@@ -20,7 +20,7 @@ uv run --no-env-file --python 3.14 --locked python evidence_review.py remember -
 uv run --no-env-file --python 3.14 --locked python evidence_review.py review --preference outputs/offline-layout/preference.json --out outputs/offline-case
 ```
 
-Open `outputs/offline-case/review.json`. The open question comes first. Compare its quote with `ACME-B2-001` in [documents.json](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/evidence_review/documents.json). Internal Audit asked for confirmation. The document gives no answer. The expected value for `subsequent_review` is `unknown`.
+Open `outputs/offline-case/review.json`. The [sample memo](./example_memo.json) has five citations and lists `open_question` first. Compare its quote with `ACME-B2-001` in [documents.json](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/evidence_review/documents.json). Internal Audit asked for confirmation. The document gives no answer. The expected value for `subsequent_review` is `unknown`.
 
 To check the approval status at release, start `uv run --no-env-file --python 3.14 --locked python` in the same directory. Compare the memo's clarification with the original approval thread.
 
@@ -52,7 +52,7 @@ The thread establishes what was pending at release. You'd need a later record to
 
 ## Save a reusable preference
 
-Set `OPENAI_API_KEY` for a project that can use `gpt-6.3-astra` and Responses compaction. The next two commands make five paid requests in a successful run. They send synthetic feedback, evidence, and session context to OpenAI. The script disables tracing, uses `store=False` for agent responses, and exposes no shell or file tools. Keep the generated files private and remove each output directory after inspection. Use fresh paths if you rerun a command.
+Set `OPENAI_API_KEY` for a project that can use `gpt-6.3-astra` and Responses compaction. The next two commands make five paid requests in a successful run. They send synthetic feedback, evidence, and session context to OpenAI. The script disables tracing, uses `store=False` for agent responses, and gives the agent no tools. Keep the generated files private and remove each output directory after inspection. Use fresh paths if you rerun a command.
 
 The reviewer wants unanswered questions at the top. Send that feedback in one request.
 
@@ -60,7 +60,7 @@ The reviewer wants unanswered questions at the top. Send that feedback in one re
 uv run --no-env-file --python 3.14 --locked python evidence_review.py remember --live --out outputs/layout
 ```
 
-Inspect `outputs/layout/preference.json` before using it. Expect `{"layout": "questions_first"}`. The only other allowed value is `chronological`. The application rejects extra fields and maps each value to a fixed instruction. This keeps investigation details and free-form instructions out of reusable memory.
+Inspect `outputs/layout/preference.json` before using it. Expect `{"layout": "questions_first"}`. The only other allowed value, `chronological`, puts the policy first. The application rejects extra fields and maps each value to a fixed instruction. This keeps investigation details and free-form instructions out of reusable memory.
 
 For workflows that need a sandbox to maintain its own memory files, see [sandbox agents](https://developers.openai.com/api/docs/guides/agents/sandboxes). In this example, the application controls all file access.
 
@@ -92,42 +92,26 @@ In this test, one simulated compaction item replaces two user messages and two r
 
 ## Verify what changed
 
-Open `outputs/case/review.json`. Look for the open question first, followed by the evidence behind the initial note, clarification, and next step. Compare the five quoted passages with the source documents.
+Open `outputs/case/review.json` and confirm that `checkpoint` contains the item counts. Look for the open question first, followed by the evidence behind the initial note, clarification, and next step. Compare the five quoted passages with the source documents.
 
 - The exception note records verbal approval. It leaves the Finance Ops log unconfirmed.
 - The approval thread identifies Legal's approval. Finance Ops approval was pending at release.
 - The remediation plan calls for reconciliation. It doesn't establish whether anyone completed the later review.
 
-The sample checks each source ID, literal quote, and the two expected statuses for this fixture. A person still needs to decide whether the text supports each assessment. The [offline example](#run-offline) explains how to test the checkpoint and diagnose a failed review.
+The sample checks each source ID, literal quote, and the two expected statuses for this fixture. The file stays marked `review_required` because a quote can match and still support a different conclusion. Check each assessment against the cited text.
+
+If the run fails, check API permissions, the input layout and the sample documents. The script stops when compaction lacks an encrypted checkpoint or a fixture check fails. It leaves no approved memo. The in-memory session ends with the process. A retry in a new directory repeats the paid calls for that command.
 
 ## Run offline
 
-Follow the [offline review](#inspect-a-review-without-an-api-key) with Python 3.14 and uv. The first run installs the packages in [pyproject.toml](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/evidence_review/pyproject.toml). Use a fresh output directory for each command. Then run the tests from `examples/agents_sdk/evidence_review`.
+To test the checkpoint without paying for a live review, run the tests in the same directory.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -v
 ```
 
-Inspect `outputs/offline-case/review.json`. The fixed [sample memo](./example_memo.json) has five citations to [synthetic documents](./documents.json). The first section is `open_question` and `checkpoint` is `null`. The tests use the real SDK runner and session with simulated model and compaction replies.
-
-## Run live
-
-Set `OPENAI_API_KEY` in the environment for a project with access to `gpt-6.3-astra` and the Responses compaction endpoint. The two commands below send synthetic data to OpenAI. A successful run makes five paid requests. The agent has no tools. The application writes files locally, disables tracing, and requests `store=False` on agent calls. Keep the outputs private. Remove the directories you created when you finish.
-
-First classify the reviewer's feedback in one model call.
-
-See [Save a reusable preference](#save-a-reusable-preference) for the command.
-
-Check `outputs/layout/preference.json`. Expect the single field `layout` with value `questions_first`. Choose `chronological` instead to put the policy first. The preference cannot carry case evidence. The application reads it in a separate process and supplies a fixed instruction for that layout.
-
-Now review three batches in order. [evidence_review.py](evidence_review.py) calls the agent once per batch and compacts the session between batches two and three.
-
-See [Compact the active case](#compact-the-active-case) for the command.
-
-Inspect `outputs/case/review.json`. Confirm a checkpoint, five source IDs with exact quotations, a pending Finance Ops approval at release, and an unknown subsequent review. The file stays marked `review_required` because a quote can match and still support a different conclusion.
-
-If the run fails, check API permissions, the input layout and the sample documents. The script stops when compaction lacks an encrypted checkpoint or a fixture check fails. It leaves no approved memo. A retry in a new directory repeats the paid calls for that command. The in-memory session ends with the process.
+The tests use the real SDK runner and session with simulated model and compaction replies. The [offline review](#inspect-a-review-without-an-api-key) skips compaction, so its `checkpoint` stays `null`.
 
 ## Maintenance
 
-This is a candidate pending a maintainer and review date. CI runs the offline tests and Ruff. Repeat both live commands after changes to the SDK, model, fixtures, or prompts. The scoring rules in `checked_memo` apply to these five documents.
+CI runs the offline tests and Ruff. Repeat both live commands after changes to the SDK, model, fixtures, or prompts. The scoring rules in `checked_memo` apply to these five documents.

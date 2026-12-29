@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import base64
 import importlib
 import json
 import os
 from copy import deepcopy
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -58,14 +59,15 @@ def _dataset(path: Path, scenarios: list[dict]) -> Path:
     return path
 
 
-def _client() -> SimpleNamespace:
-    return SimpleNamespace(
-        audio=SimpleNamespace(
-            speech=SimpleNamespace(
-                create=AsyncMock(return_value=SimpleNamespace(content=b"\x01\x00" * 480)),
-            )
-        )
-    )
+def _client() -> MagicMock:
+    client = MagicMock()
+    connection = client.realtime.connect.return_value.__aenter__.return_value
+    connection.response.create = AsyncMock()
+    connection.__aiter__.return_value = [
+        SimpleNamespace(type="response.output_audio.delta", delta=base64.b64encode(b"\x01\x00" * 480)),
+        SimpleNamespace(type="response.done", response=SimpleNamespace(status="completed", audio=None)),
+    ]
+    return client
 
 
 @pytest.mark.parametrize("identifier", BAD_IDS)
@@ -245,7 +247,7 @@ async def test_generator_preflights_every_recording(tmp_path: Path, bad_path: st
     client = _client()
     with pytest.raises(ValueError):
         await generate(parse_args(["--data", str(source), "--force"]), client=client)
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
     assert not (tmp_path / "audio").exists()
 
 
@@ -259,7 +261,7 @@ async def test_generator_interprets_backslashes_using_the_native_filesystem(tmp_
     else:
         with pytest.raises(ValueError):
             await generate(args, client)
-        client.audio.speech.create.assert_not_called()
+        client.realtime.connect.assert_not_called()
 
 
 async def test_generator_writes_wav_and_dataset_without_windows_fchmod(
@@ -279,7 +281,7 @@ async def test_generator_writes_wav_and_dataset_without_windows_fchmod(
     recording = load_scenario_dataset(output).scenarios[0].input.recordings[0]
     assert read_mono_wav(output.parent / recording.path, sample_rate_hz=24_000) == b"\x01\x00" * 480
     assert await generate(args, client) == 0
-    client.audio.speech.create.assert_awaited_once()
+    client.realtime.connect.assert_called_once()
 
 
 @pytest.mark.parametrize("force", [False, True])
@@ -308,7 +310,7 @@ async def test_generator_can_retry_after_a_truncated_later_source(tmp_path: Path
     assert await generate(parse_args([*flags, "--seed", "42"]), client) == 2
     assert len(list(output.parent.rglob("*.wav"))) == 2
     assert output.is_file()
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
 
 
 @pytest.mark.parametrize("background", [False, True])
@@ -326,7 +328,7 @@ async def test_generator_validates_recordings_before_paid_synthesis(tmp_path: Pa
     client = _client()
     with pytest.raises(ValueError, match="truncated"):
         await generate(parse_args(flags), client)
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
     assert not list(output.parent.rglob("*.wav"))
 
 
@@ -344,14 +346,14 @@ async def test_generator_validates_existing_output_and_force_can_repair_it(tmp_p
         await generate(parse_args(flags), client)
     assert await generate(parse_args([*flags, "--force"]), client) == 1
     assert recording.read_bytes() == intact
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
 
 
 async def test_generator_discards_pending_files_on_synthesis_failure(tmp_path: Path) -> None:
     source = _dataset(tmp_path / "data.json", [_scenario("first"), _scenario("second")])
     output = tmp_path / "derived/scenarios.json"
     client = _client()
-    client.audio.speech.create.side_effect = [SimpleNamespace(content=bytes(200)), RuntimeError("TTS failed")]
+    client.realtime.connect.side_effect = [client.realtime.connect.return_value, RuntimeError("TTS failed")]
     with pytest.raises(RuntimeError, match="TTS failed"):
         await generate(parse_args(["--data", str(source), "--output-data", str(output)]), client)
     assert not output.exists()
@@ -383,7 +385,7 @@ async def test_generator_refuses_linked_destinations(tmp_path: Path, kind: str) 
     client = _client()
     with pytest.raises(ValueError, match="link"):
         await generate(parse_args(["--data", str(data), "--force"]), client=client)
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
     assert victim.read_bytes() == b"untouched"
 
 
@@ -394,7 +396,7 @@ async def test_force_cannot_overwrite_an_unselected_scenarios_recording(tmp_path
     client = _client()
     with pytest.raises(ValueError, match="collision"):
         await generate(parse_args(["--data", str(data), "--example", "first", "--force"]), client=client)
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
     assert not (tmp_path / "audio").exists()
 
 
@@ -405,7 +407,7 @@ async def test_derived_names_cannot_collide_with_existing_scenario_owners(tmp_pa
     client = _client()
     with pytest.raises(ValueError, match="collision"):
         await generate(parse_args(["--data", str(source), "--output-data", str(output), "--force"]), client=client)
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -414,7 +416,7 @@ async def test_derived_ids_are_validated_before_tts(tmp_path: Path) -> None:
     client = _client()
     with pytest.raises(ValueError, match="artifact id"):
         await generate(parse_args(["--data", str(source), "--vary-conditions"]), client=client)
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -428,6 +430,6 @@ async def test_external_wav_can_be_read_but_not_overwritten(tmp_path: Path) -> N
         await generate(parse_args(["--data", str(data), "--force"]), client=client)
     output = tmp_path / "derived/data.json"
     assert await generate(parse_args(["--data", str(data), "--output-data", str(output)]), client=client) == 1
-    client.audio.speech.create.assert_not_called()
+    client.realtime.connect.assert_not_called()
     assert external.read_bytes() == original
     assert (output.parent / "audio/sample_clean.wav").is_file()

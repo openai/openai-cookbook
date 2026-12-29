@@ -172,7 +172,8 @@ def test_missing_playback_extra_has_actionable_error(monkeypatch: pytest.MonkeyP
 def test_playback_is_optional_and_entrypoints_do_not_modify_import_paths() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert not any(item.startswith("sounddevice") for item in project["dependencies"])
-    assert project["optional-dependencies"]["playback"] == ["sounddevice>=0.5"]
+    assert project["optional-dependencies"]["playback"] == ["sounddevice>=0.5,<0.6"]
+    assert any(item.startswith("openai[realtime]") for item in project["dependencies"])
     for module in project["scripts"].values():
         source = (ROOT / (module.split(":")[0].replace(".", "/") + ".py")).read_text()
         assert "sys.path.insert" not in source and "noqa: E402" not in source

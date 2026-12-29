@@ -346,6 +346,10 @@ The generator synthesizes the caller request once, applies the selected
 deterministic acoustic condition, saves a mono 24 kHz PCM16 WAV, and writes
 a separate scenario dataset with the condition and generation provenance.
 The generator processes reusable recordings before requesting new speech.
+For missing recordings it reads each script aloud with `gpt-realtime-2.1-mini`
+over a Realtime WebSocket. If you previously set `OPENAI_TTS_MODEL` to a
+Speech API model, remove that override or use `--model` to select a Realtime
+model. Listen to each generated recording before using it in an evaluation.
 It validates existing output WAVs before skipping them. Use `--force` to
 replace outputs owned by the same scenario. This may require new TTS calls.
 

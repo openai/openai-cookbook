@@ -26,6 +26,7 @@ from shared.audio.effects import (
     audio_realism_from_args,
 )
 from shared.audio.pcm import read_mono_wav, rms_pcm16, write_mono_wav
+from shared.audio.speech import DEFAULT_TTS_MODEL, synthesize_speech
 from shared.environment import load_environment
 from shared.paths import is_installed_package_path, package_path, require_external_output
 from shared.private_files import private_directory, private_write_text
@@ -50,7 +51,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA_JSON)
     parser.add_argument("--output-data", type=Path, help="Write a separate WALK scenario dataset and generated WAVs.")
     parser.add_argument("--example", default="all", help="Generate one scenario ID or every single-turn scenario.")
-    parser.add_argument("--model", default=os.getenv("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"))
+    parser.add_argument("--model", default=os.getenv("OPENAI_TTS_MODEL", DEFAULT_TTS_MODEL))
     parser.add_argument("--voice", default=os.getenv("OPENAI_WALK_TTS_VOICE", "marin"))
     add_audio_realism_arguments(parser)
     parser.add_argument(
@@ -353,16 +354,7 @@ async def generate(args: argparse.Namespace, client: AsyncOpenAI | None = None) 
                     if not os.getenv("OPENAI_API_KEY", "").strip():
                         raise ValueError("OPENAI_API_KEY is required to synthesize missing caller recordings")
                     client = await stack.enter_async_context(AsyncOpenAI(timeout=45, max_retries=2))
-                response = await client.audio.speech.create(
-                    model=args.model,
-                    voice=args.voice,
-                    input=plan.scenario.input.text,
-                    instructions="Speak naturally and conversationally, like a restaurant customer.",
-                    response_format="pcm",
-                )
-                pcm = response.content
-                if not pcm or len(pcm) % 2:
-                    raise RuntimeError(f"TTS returned invalid PCM16 audio for {plan.scenario.id}")
+                pcm = await synthesize_speech(client, plan.scenario.input.text, args.model, args.voice)
                 source_kind = "synthetic_speech"
 
             if processor is not None:

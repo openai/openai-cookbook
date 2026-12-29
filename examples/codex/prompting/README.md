@@ -143,7 +143,7 @@ Use the same React component to compare a model-generated diff with a single JSX
 Start in the root of an OpenAI Cookbook checkout with [uv](https://docs.astral.sh/uv/)
 and Python 3.14. The first run may download packages. The Python example uses
 `openai` for the API and `openai-agents` for its in-memory diff parser.
-[pyproject.toml](https://github.com/openai/openai-cookbook/blob/main/examples/codex/prompting/pyproject.toml) pins both versions. You don't need Node or a Codex installation.
+[pyproject.toml](https://github.com/openai/openai-cookbook/blob/main/examples/codex/prompting/pyproject.toml) specifies compatible ranges for both packages. [uv.lock](./uv.lock) records the exact versions. You don't need Node or a Codex installation.
 
 ```bash
 cd examples/codex/prompting
@@ -183,7 +183,6 @@ Each live retry incurs new usage for requests that run.
 
 ## Maintenance
 
-This Python-only sample is a candidate pending an owner and a review date.
 The repository runs offline tests and Ruff on relevant pull requests and weekly.
 Recheck both live edits after model, SDK, or prompt changes. If support ends,
 point readers to the Apply Patch guide and update the walkthrough links.

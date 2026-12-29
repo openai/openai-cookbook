@@ -6,14 +6,14 @@ Start with the bundled examples. The original GPT Image 2 assets and screenshots
 
 ## Open the local review page
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/), a browser and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run the commands below. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/pyproject.toml). You don't need an API key for the bundled examples.
+Use Python 3.14, [uv](https://docs.astral.sh/uv/), a browser and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). Keep this folder and its sibling `images/transparent-image-assets` directory together. Start at the repository root. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/pyproject.toml). The default command uses only the bundled files, ignores `RUN_IMAGE_GENERATION` and needs no API key.
 
 ```bash
 cd examples/multimodal/transparent_assets
 uv run --no-env-file --python 3.14 --locked python assets.py
 ```
 
-Open the `index.html` path that the command prints. The page shows the same print over two garments, followed by a light and dark comparison for each image. The [runner](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/assets.py) creates a new `png-review-*` directory for each run and keeps the original files intact.
+Open the `index.html` path that the command prints. The page shows the same print over two garments, followed by twelve pairs of images on cream and navy. Each pair uses one PNG. [preview.html](./preview.html) supplies the backgrounds and positions the print with CSS. The [runner](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/assets.py) creates a new `png-review-*` directory for each run and keeps the original files intact.
 
 ### Inspect the bundled products
 
@@ -43,7 +43,7 @@ reed-diffuser: 69.8% clear
 garden-candle: 45.8% clear
 ```
 
-A larger percentage can simply mean a narrower bottle. Use the gallery to check the edge of the glass on both backgrounds.
+The runner uses PyPNG to check the PNG structure, RGBA channels, dimensions and pixel opacity. The percentage counts pixels with an alpha value of zero. A larger percentage can simply mean a narrower bottle. Use the gallery to check the edge of the glass on both backgrounds.
 
 To see what details to look for, print the description used for the oil. The shared brief adds instructions about lighting, padding and the transparent background.
 
@@ -71,15 +71,17 @@ Exit Python to return to your shell.
 
 ## Generate one example from each group
 
-To use the API, set `OPENAI_API_KEY` in your shell for a project with access to [GPT-Image-2.6 Flare](https://developers.openai.com/api/docs/guides/gpt-image-2.6). Run the following command from the same directory.
+To use the API, set `OPENAI_API_KEY` in your shell for a project with access to [GPT-Image-2.6 Flare](https://developers.openai.com/api/docs/guides/gpt-image-2.6). Keep the key out of files and command history. Run the following command from the same directory.
 
-It makes **four paid requests**, one for each name after `--generate`. You can reduce the cost by choosing just one name. Only the prompts and generation options go to the API. Remove the output directory when you finish comparing the images. If a request fails, check the partial output before trying again. A new run requests every selected asset again.
+It makes **four paid requests** at high quality, one for each name after `--generate`. For one request, keep only `merchandise-design`. See [prompts.py](./prompts.py) or use `--help` for the full set of names. Only the prompts and generation options go to the API.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python assets.py --generate botanical-oil quarterly-revenue-growth design-sticker merchandise-design
 ```
 
-If you run the command as shown, look for the model name on four cards in the new gallery. The other eight use the bundled PNGs.
+If you run the command as shown, look for the model name on four cards in the new gallery. The other eight say **Bundled**. Both shirts should use the new print. Check chart text against the fictional values in the prompt before sharing. Remove the output directory when you finish comparing the images.
+
+If a request, image check or save fails, inspect the new `png-review-*` directory before retrying. The runner keeps earlier validated PNGs and gives each file its final name only after writing and closing it. Ignore leftover `.tmp` files. A request may have been billed. The runner disables SDK retries. A new run uses a fresh directory and requests every selected asset again.
 
 The `generate` function in [assets.py](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/assets.py) looks up each prompt and size, requests a transparent PNG from `gpt-image-2.6-flare` and checks the response before decoding it.
 
@@ -163,30 +165,6 @@ The [review page template](https://github.com/openai/openai-cookbook/blob/main/e
 
 The mockups show approximate placement. Check the print dimensions and color requirements with your supplier before production. The [test and maintenance section](#test-and-maintain-the-sample) includes the regression tests and links to all source files.
 
-## Start with the bundled images
-
-Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a browser. Keep this folder and its sibling `images/transparent-image-assets` directory together. Start at the repository root.
-
-See [Open the local review page](#open-the-local-review-page) for the commands.
-
-The first run installs [the dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/pyproject.toml). After setup, the default command uses only the bundled files. It ignores `RUN_IMAGE_GENERATION` and needs no API key. Open the printed `index.html` path in your browser.
-
-Look for two garments with the same print and twelve pairs of images on cream and navy. Each pair uses one PNG. The percentage counts pixels with an alpha value of zero. [assets.py](assets.py) uses PyPNG to check the PNG structure, RGBA channels, dimensions and pixel opacity. [preview.html](./preview.html) supplies the backgrounds and positions the print with CSS.
-
-## Try the Image API
-
-See the [Image API guide](https://developers.openai.com/api/docs/guides/image-generation) for the supported request options. Set `OPENAI_API_KEY` in your shell for a project with access to `gpt-image-2.6-flare`. Keep the key out of files and command history. The example sends only text prompts and generation options. It doesn't upload existing images.
-
-Every run creates a new `png-review-*` directory under the current directory. It contains the PNG files and, after a successful run, `index.html`. The files are local and the sample never replaces a bundled image. You can delete the generated directory after review.
-
-If a request, image check or save fails, inspect the output directory before retrying. Each PNG gets its final filename only after the entire file has been written and closed. Ignore any leftover `.tmp` files. A request may have been billed. The runner disables SDK retries and keeps earlier validated PNGs. A rerun uses a fresh directory and requests each selected name again. It won't reuse partial results.
-
-The generation command makes **four paid image requests** at high quality, one per name. For one request, keep only `merchandise-design` after `--generate`. See [prompts.py](prompts.py) or use `--help` for the full set of names.
-
-See [Generate one example from each group](#generate-one-example-from-each-group) for the command.
-
-Open the new path. Check that exactly the chosen cards show the model name. The remaining cards say **Bundled**. Both shirts should use the print from the new folder. Check chart text against the fictional values in the prompt before sharing.
-
 ## Test and maintain the sample
 
 Run these commands in this directory. Tests cover the bundled CLI, corrupt and opaque images, mock responses, credentials, interrupted writes and failures between requests. They make no paid calls.
@@ -197,4 +175,4 @@ uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-Confirm a maintainer and next review date for this candidate. Repeat the offline suite and the four-image review when you change the model, SDK, prompts or output checks. Compare the rendered images on both backgrounds, inspect the print placement and verify every numeric label.
+Repeat the offline suite and the four-image review when you change the model, SDK, prompts or output checks. Compare the rendered images on both backgrounds, inspect the print placement and verify every numeric label.

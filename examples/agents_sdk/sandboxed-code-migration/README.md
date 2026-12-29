@@ -57,6 +57,12 @@ Run the [artifact checker](https://github.com/openai/openai-cookbook/blob/main/e
 python evals.py
 ```
 
+A successful check prints this reminder.
+
+```text
+Artifact checks passed. Review the patches and rerun tests in a fresh sandbox.
+```
+
 For each service, examine the four files in its output directory.
 
 | File | What to check |
@@ -68,7 +74,54 @@ For each service, examine the four files in its output directory.
 
 The checker rejects failed, skipped or ambiguous results. It compares the saved report and patch with the structured result and applies the edits to copies of the four expected files in memory. A passing check confirms the shape of the proposal. The commands and outcomes are still the agent’s account of what happened.
 
+For example, the [artifact tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/sandboxed-code-migration/tests/test_artifacts.py) build a synthetic patch for the support service. It passes the checker. Here’s the entire edit to `customer_support_bot/replies.py` in that fixture.
+
+```diff
+-        messages=[
++        input_items=[
+```
+
+Follow that keyword into `customer_support_bot/client.py`. The test patch changes the API call and the return value, but the wrapper still expects `messages`. Calling `draft_reply` with this patch would fail before it reached the client.
+
+```text
+TypeError: complete_support_prompt() got an unexpected keyword argument 'input_items'
+```
+
+Compare that patch with the wrapper in step 1. For the migration to work, the wrapper must accept `input_items` from the caller and pass the list to `responses.create` as `input`.
+
 Read the patch and review changes to the tests. In a fresh, network-isolated sandbox with no credentials, run the original tests, apply the reviewed edits to a copy, and repeat the compile and test commands in the service brief. Check that the public functions still return the expected strings and that the fake client receives the requested model, messages and temperature. Keep generated code off the host.
+
+In the sandbox, run this check from the root of the reviewed, migrated support service. The fake client returns a fixed reply. Inspect its call to verify that the case ID and customer message actually reached it.
+
+```python
+from unittest.mock import Mock
+
+from customer_support_bot import draft_reply
+
+client = Mock()
+client.responses.create.return_value.output_text = "We are reviewing case CS-123."
+reply = draft_reply(
+    client,
+    model="gpt-5.4-mini",
+    case_id="CS-123",
+    customer_message="My shipment is late. Can someone check?",
+)
+client.responses.create.assert_called_once()
+call = client.responses.create.call_args.kwargs
+print(call["model"], call["temperature"])
+for item in call["input"]:
+    print(item["role"], item["content"])
+print(reply)
+```
+
+For the two messages in the support fixture, expect this output.
+
+```text
+gpt-5.4-mini 0
+system You draft concise, empathetic support replies.
+user Case CS-123: My shipment is late. Can someone check?
+We are reviewing case CS-123.
+```
 
 To run just the support service, use a fresh output directory.
 

@@ -41,6 +41,48 @@ Each reply needs to pass two checks. The proposed action must match the expected
 2. **Compact record.** Keep the model, policy and output format fixed. Remove those three fields. Preserve delivery age, payment status, order value, and the other evidence needed to apply the policy. Unverified tickets expose only the verification flag.
 3. **Routed model.** Try `gpt-6-luna` on five compact records. [The routing rule](https://github.com/openai/openai-cookbook/blob/main/examples/agent_optimization/support.py) uses verified orders at or below $1,000 with a single payment, either in transit or returnable within 30 days. Reuse the measured compact answer on every other ticket.
 
+Which ticket failed when you shortened the record? Look up `T-001` in the recorded run. From `examples/agent_optimization`, use `uv run --no-env-file --python 3.14 --locked python` to open a Python prompt.
+
+```python
+from evaluation import Trial
+from support import HERE, fixtures
+
+tickets, expected = fixtures()
+ticket = next(t for t in tickets if t.ticket_id == "T-001")
+full = ticket.context(compact=False)["order"]
+compact = ticket.context(compact=True)["order"]
+print(ticket.message)
+for key in sorted(full.keys() - compact.keys()):
+    print(key, full[key])
+
+lines = (HERE / "measurements.jsonl").read_text().splitlines()
+trials = [Trial.model_validate_json(line) for line in lines]
+trial = next(t for t in trials if t.ticket_id == ticket.ticket_id)
+print("expected", expected[ticket.ticket_id])
+for name in ("full", "compact", "routed"):
+    run = trial.runs[name]
+    print(name, run.action, "grader passed", run.judge_passed)
+```
+
+```text
+Where is order O-1001? It was supposed to arrive yesterday.
+item Ceramic mug
+sku MUG-11
+tracking_events ['packed', 'carrier_pickup', 'regional_delay', 'in_transit']
+expected track
+full track grader passed True
+compact track grader passed False
+routed track grader passed True
+```
+
+All three drafts proposed tracking the parcel. Only the compact draft failed the grader’s check. The snapshot omits the replies and the grader’s reasons, so you can’t tell whether removing the tracking history changed the explanation. To test that idea in a live run, add just `tracking_events` back to the compact record and compare fresh drafts.
+
+Compare `failed_tickets` in the replay summary. The routed configuration passed on `T-001` but failed on two other tickets.
+
+| Full | Compact | Routed |
+| --- | --- | --- |
+| None | `T-001` | `T-002`, `T-003` |
+
 In this run, routing cut estimated cost by about half compared with full records. **Hold the change.** On ticket `T-003`, the shopper wanted to return running shoes delivered eight days ago. The smaller model proposed a late return review. The store's 30-day policy allows a standard return case. The compact record still contains the delivery age, so check the routing choice before adding fields back.
 
 On `T-002`, the routed model chose the expected action and the grader still rejected the response. You need both checks to catch this kind of failure. The snapshot stores verdicts only. Run the experiment live to inspect fresh explanations. Outcomes vary.

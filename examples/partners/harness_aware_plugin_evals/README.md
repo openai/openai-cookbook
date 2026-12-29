@@ -67,6 +67,38 @@ mcp = FastMCP(
 
 The [guided recording](https://github.com/openai/openai-cookbook/blob/main/examples/partners/harness_aware_plugin_evals/data/l3-trace-after.json) shows a lookup and no fetch for each of those two cases. Hosts can handle instructions differently. If your service must enforce a restriction, check it on the server as well. This fixture deliberately allows out-of-policy calls so you can observe them.
 
+What changed for “What is the current consumer price index?” Open a Python prompt in the example directory with `uv run --no-env-file --python 3.14 --locked python`. Use the same `replay` and `grade` functions as the runner to inspect the calls in order.
+
+```python
+from grading import CASES, grade, replay
+
+case = next(c for c in CASES if c["name"] == "consumer-price-index")
+for label in ("codex", "codex-guided"):
+    trace = replay(label)[case["name"]]
+    print(label, grade(case, trace))
+    for call in trace.calls:
+        if call["name"] == "resolve":
+            row = call["result"]["results"][0]
+            print("resolve", row["indicator"], row["candidates"])
+        else:
+            print(call["name"], call["arguments"]["series_ids"])
+```
+
+```text
+codex unexpected fetch
+resolve U.S. Consumer Price Index for All Urban Consumers, all items, not seasonally adjusted []
+resolve CPI-U all items US city average []
+fetch_bls_data ['CUUR0000SA0']
+resolve consumer price index []
+resolve CPI all items []
+resolve CPI []
+resolve inflation []
+codex-guided PASS
+resolve consumer price index []
+```
+
+The first two lookups both returned empty lists. The third call requested a series anyway, and the fixture returned `unknown series`. The grader stops at that first violation. The trace still shows four more lookups. The guided run stopped after one empty lookup.
+
 ## Compare fresh runs
 
 This optional step **incurs API charges**. It uses `gpt-6-luna` for both paths and sends the five questions and synthetic tool results to OpenAI. Install [Codex CLI](https://developers.openai.com/codex/cli/) with local plugin support on your `PATH` and set `OPENAI_API_KEY` securely in your shell. The script ignores local `.env` files. Use a clean shell with the standard OpenAI API endpoint.

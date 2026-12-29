@@ -1,0 +1,32 @@
+name: Feature request
+description: Propose a new recipe or suggest an improvement to the Cookbook.
+title: "[FEATURE] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Search for an existing proposal](https://github.com/openai/openai-cookbook/issues?q=is%3Aissue) first.
+        Use this form to propose a new recipe or improvement. Only repository collaborators can open pull requests.
+        [Report suspected vulnerabilities privately](https://github.com/openai/openai-cookbook/blob/main/SECURITY.md).
+
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What are you trying to do?
+      description: Describe your use case and what the current examples or site don't cover.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to see?
+      description: Describe the change and how it would help. For a new recipe, explain what readers would learn.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Share relevant links or screenshots. Remove credentials, personal information, and private logs.

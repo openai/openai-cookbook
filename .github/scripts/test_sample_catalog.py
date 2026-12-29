@@ -40,6 +40,29 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValidationError):
                 validate([{**self.entry, key: None}], self.root)
 
+    def test_article_can_be_the_guide_only(self):
+        (self.root / "articles").mkdir()
+        for name in ("articles/guide.md", "articles/guide.mdx"):
+            (self.root / name).touch()
+            validate([dict(self.entry, entry=name)], self.root)
+            for field in ("source", "dependencies", "tests"):
+                value = name if field == "source" else [name]
+                with (
+                    self.subTest(field=field, name=name),
+                    self.assertRaises(ValidationError),
+                ):
+                    validate([{**self.entry, field: value}], self.root)
+
+        (self.root / "articles/run.py").touch()
+        with self.assertRaises(ValidationError):
+            validate([dict(self.entry, entry="articles/run.py")], self.root)
+        with self.assertRaises(ValueError):
+            validate([dict(self.entry, entry="articles/missing.md")], self.root)
+        with self.assertRaises(ValueError):
+            validate(
+                [dict(self.entry, entry="articles/../articles/guide.md")], self.root
+            )
+
     def test_rejects_duplicates_and_bad_references(self):
         with self.assertRaises(ValueError):
             validate([self.entry, self.entry], self.root)

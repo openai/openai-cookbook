@@ -4,6 +4,24 @@
 # should build pages for, and indicates metadata such as tags, creation date and
 # authors for each page.
 
+- title: Turn agent feedback into regression tests for Codex
+  path: examples/agents_sdk/agent_improvement/guides/agent_prompt_comparison/README.md
+  slug: agent-prompt-comparison
+  redirects:
+    - examples/agents_sdk/agent_prompt_comparison
+    - examples/agents_sdk/agent_prompt_comparison.md
+  description: Compare two prompts on the same five cases, check the answers and citations with Promptfoo, and give Codex a list of regressions to investigate.
+  date: 2026-12-24
+  authors:
+    - jbeckwith-oai
+  tags:
+    - agents-sdk
+    - agents
+    - evals
+    - promptfoo
+    - tracing
+    - codex
+
 - title: How to govern an agent improvement loop
   path: examples/agents_sdk/governance_loop/README.md
   slug: governing-an-agent-improvement-loop
@@ -31,8 +49,11 @@
     - functions
 
 - title: Building Guardrails for GPT-Live Voice Agents
-  path: examples/gpt_live_guardrails/gpt_live_guardrails.md
+  path: examples/gpt_live_guardrails/README.md
   slug: gpt-live-guardrails
+  redirects:
+    - examples/gpt_live_guardrails/gpt_live_guardrails
+    - examples/gpt_live_guardrails/gpt_live_guardrails.md
   description: Compare prompting with input and output guardrails for a GPT-Live cooking assistant, including safety checks, audio buffering, and audio quality checks.
   date: '2026-12-18'
   authors:
@@ -65,8 +86,12 @@
     - evals
 
 - title: Review speaker labels and timing with audio understanding
-  path: examples/audio/diarization/audio_understanding_diarization.md
+  path: examples/audio/diarization/README.md
   slug: audio-understanding-diarization
+  redirects:
+    - examples/audio/diarization/audio_understanding_diarization
+    - examples/audio/diarization/audio_understanding_diarization.md
+    - examples/audio/diarization/audio_understanding_diarization.ipynb
   description: Replay unclear speech, compare voices, and check changes to speaker labels, timing, and words against an annotated meeting transcript.
   date: '2026-12-11'
   authors:
@@ -79,8 +104,11 @@
     - evals
 
 - title: Guide on Evaluating & Tuning GPT-Live Conversations with Audio Understanding
-  path: examples/audio/audio_understanding_voice_tuning_guide.md
+  path: examples/audio/audio_understanding_voice_tuning/guides/conversation-evaluation/README.md
   slug: audio_understanding_voice_tuning_guide
+  redirects:
+    - examples/audio/audio_understanding_voice_tuning_guide
+    - examples/audio/audio_understanding_voice_tuning_guide.md
   description: Automate listening checks, use audio evidence to revise voice and session prompts, and compare recordings across languages and longer conversations.
   date: '2026-12-11'
   authors:
@@ -94,8 +122,12 @@
     - prompt-optimization
 
 - title: Evaluating and tuning GPT-Live voices with Audio Understanding
-  path: examples/audio/audio_understanding_voice_tuning.md
+  path: examples/audio/audio_understanding_voice_tuning/guides/voice-tuning/README.md
   slug: audio-understanding-voice-tuning
+  redirects:
+    - examples/audio/audio_understanding_voice_tuning
+    - examples/audio/audio_understanding_voice_tuning.md
+    - examples/audio/audio_understanding_voice_tuning.ipynb
   description: Listen to Hindi, Spanish, and Arabic recordings in your browser, then use Python to check saved scores and compare GPT-Live voices and prompts.
   date: '2026-12-11'
   authors:
@@ -109,8 +141,11 @@
     - prompt-optimization
 
 - title: Build a voice agent that follows an SOP
-  path: articles/sop_to_voice_agent_builder.md
+  path: examples/audio/sop_voice_workflows/README.md
   slug: sop-to-voice-agent-builder
+  redirects:
+    - articles/sop_to_voice_agent_builder
+    - articles/sop_to_voice_agent_builder.md
   description: Turn a written SOP into prompts, tools, and application checks that keep a voice agent on the right procedure when a caller changes their request or corrects an answer.
   date: '2026-11-03'
   authors:
@@ -123,8 +158,12 @@
     - evals
 
 - title: Evaluate one plugin across model harnesses
-  path: examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.md
+  path: examples/partners/harness_aware_plugin_evals/README.md
   slug: harness-aware-plugin-evals
+  redirects:
+    - examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals
+    - examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.md
+    - examples/partners/harness_aware_plugin_evals/harness_aware_plugin_evals.ipynb
   description: Compare how a resolver, a standalone model loop and a Codex plugin handle five questions. Learn to detect incorrect fetches and test MCP server instructions.
   date: 2026-09-23
   authors:
@@ -153,8 +192,12 @@
     - automation
 
 - title: Build a prior authorization review assistant with the OpenAI Agents SDK and Amazon Bedrock AgentCore
-  path: examples/partners/AWS/policy_to_review_prior_authorization_agents_sdk_agentcore.md
+  path: examples/partners/AWS/policy_to_review_prior_authorization_agents_sdk_agentcore/README.md
   slug: prior-authorization-review-agentcore
+  redirects:
+    - examples/partners/aws/policy_to_review_prior_authorization_agents_sdk_agentcore
+    - examples/partners/aws/policy_to_review_prior_authorization_agents_sdk_agentcore.md
+    - examples/partners/aws/policy_to_review_prior_authorization_agents_sdk_agentcore.ipynb
   description: Build and deploy a prior authorization review assistant that retrieves public CMS policy documents with a Bedrock Managed Knowledge Base, maps submitted evidence to policy criteria with the OpenAI Agents SDK, validates citations and review routing in code, and runs on Amazon Bedrock AgentCore.
   date: 2026-08-10
   authors:
@@ -229,8 +272,12 @@
     - agents
 
 - title: Review scanner findings with the OpenAI Agents SDK
-  path: examples/agents_sdk/security_scanners_with_agents_sdk.md
+  path: examples/agents_sdk/security_scanners/README.md
   slug: evidence-grounded-security-review-swarm
+  redirects:
+    - examples/agents_sdk/security_scanners_with_agents_sdk
+    - examples/agents_sdk/security_scanners_with_agents_sdk.md
+    - examples/agents_sdk/security_scanners_with_agents_sdk.ipynb
   description: Group Bandit and Ruff alerts by Python call, compare two agent readings, and prepare a Codex prompt for human review.
   date: 2026-08-05
   authors:
@@ -240,8 +287,11 @@
     - security
 
 - title: Manage SharePoint site access with the ChatGPT Admin API
-  path: examples/chatgpt/sharepoint_site_access/sharepoint_site_access.md
+  path: examples/chatgpt/sharepoint_site_access/README.md
   slug: manage-sharepoint-site-access-chatgpt-admin-api
+  redirects:
+    - examples/chatgpt/sharepoint_site_access/sharepoint_site_access
+    - examples/chatgpt/sharepoint_site_access/sharepoint_site_access.md
   description: Resolve SharePoint URLs into site-collection identifiers and safely manage a ChatGPT workspace allowlist with the Admin API.
   date: 2026-08-27
   authors:
@@ -255,8 +305,12 @@
     - security
 
 - title: Generate and check transparent PNG assets
-  path: examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.md
+  path: examples/multimodal/transparent_assets/README.md
   slug: transparent-image-assets-for-campaigns-and-presentations
+  redirects:
+    - examples/multimodal/transparent-image-assets-for-campaigns-and-presentations
+    - examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.md
+    - examples/multimodal/transparent-image-assets-for-campaigns-and-presentations.ipynb
   description: Generate transparent PNGs with GPT-Image-2.6 Flare and check the same assets on light and dark backgrounds before using them in campaigns, slides, templates and merchandise.
   date: 2026-08-20
   authors:
@@ -271,8 +325,11 @@
     - codex
 
 - title: Iterating Development Workflows with Codex
-  path: examples/codex/iterating-development-workflows-with-codex.md
+  path: examples/codex/workflow_review/README.md
   slug: iterating-development-workflows-with-codex
+  redirects:
+    - examples/codex/iterating-development-workflows-with-codex
+    - examples/codex/iterating-development-workflows-with-codex.md
   description: Use Codex to correct a proposed project plan, check the file list with Python, and turn repeated mistakes into regression tests.
   date: 2026-08-03
   authors:
@@ -284,32 +341,30 @@
     - automation
     - documentation
 
-- title: Give a support ticket a model-token budget
-  path: examples/responses/run_budget/README.md
-  slug: responses-support-ticket-budget
-  description: Run a Python example that drafts one reply, checks the estimated cost, and blocks a second draft that would exceed the ticket budget.
-  date: '2026-12-24'
-  authors:
-    - jbeckwith-oai
-  tags:
-    - responses
-    - cost-management
-
 - title: Build a per-run spending controller with the Responses API
-  path: articles/per_run_spending_controller_responses_api.md
+  path: examples/responses/run_budget/README.md
   slug: per-run-spending-controller-responses-api
-  description: Enforce an application-owned model-token budget for each Responses API run using token counts, maximum-cost estimates, usage tracking, and safe error handling.
+  description: Set a token spending limit per ticket. Run the Python example offline to see how reserving funds before each request changes which drafts the agent can afford.
+  redirects:
+    - articles/per_run_spending_controller_responses_api
+    - articles/per_run_spending_controller_responses_api.md
+    - responses-support-ticket-budget
   date: 2026-08-17
   authors:
     - alexey-openai
+    - jbeckwith-oai
   tags:
     - responses
     - agents
     - cost-management
 
 - title: Migrate from Whisper to GPT-Transcribe and GPT-Live-Transcribe
-  path: examples/migrating_from_whisper_to_gpt_transcribe.md
+  path: examples/audio/transcription_migration/README.md
   slug: migrating-from-whisper-to-gpt-transcribe
+  redirects:
+    - examples/migrating_from_whisper_to_gpt_transcribe
+    - examples/migrating_from_whisper_to_gpt_transcribe.md
+    - examples/migrating_from_whisper_to_gpt_transcribe.ipynb
   description: Compare file uploads, streamed results, live captions and committed turns on the same recording using the OpenAI Python SDK.
   date: 2026-07-28
   authors:
@@ -322,8 +377,12 @@
     - whisper
 
 - title: AML Analysis with the Agents SDK on Amazon Bedrock
-  path: examples/partners/AWS/evidence_grounded_aml_agent_with_bedrock.md
+  path: examples/partners/AWS/evidence_grounded_aml_agent_with_bedrock/README.md
   slug: evidence-grounded-aml-agent-amazon-bedrock
+  redirects:
+    - examples/partners/aws/evidence_grounded_aml_agent_with_bedrock
+    - examples/partners/aws/evidence_grounded_aml_agent_with_bedrock.md
+    - examples/partners/aws/evidence_grounded_aml_agent_with_bedrock.ipynb
   description: Run a synthetic AML analysis with the OpenAI Agents SDK and GPT-5.6 Sol on Amazon Bedrock, verify structured claims against deterministic evidence, test failure cases, and enforce an application-owned human review gate.
   date: 2026-07-23
   authors:
@@ -338,8 +397,12 @@
     - security
 
 - title: Controlled Agentic Commerce with AgentCore Payments
-  path: examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.md
+  path: examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/README.md
   slug: controlled-agentic-commerce-agentcore-payments
+  redirects:
+    - examples/partners/aws/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce
+    - examples/partners/aws/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.md
+    - examples/partners/aws/controlled_agentic_commerce_with_agentcore_payments/controlled_agentic_commerce.ipynb
   description: Build a controlled agentic-commerce workflow with the OpenAI Agents SDK, x402, application-owned payment authority, deterministic validation, and an optional gated Amazon Bedrock AgentCore Payments testnet path.
   date: 2026-08-13
   authors:
@@ -354,8 +417,12 @@
     - payments
 
 - title: Build a ChatGPT plugin with the OpenAI Agents SDK and Amazon Bedrock AgentCore
-  path: examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md
+  path: examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/README.md
   slug: chatgpt-agents-sdk-amazon-bedrock-agentcore
+  redirects:
+    - examples/partners/aws/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook
+    - examples/partners/aws/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.md
+    - examples/partners/aws/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks/chatgpt_agents_sdk_aws_agentcore_cookbook.ipynb
   description: Build a private ChatGPT flight-assistant plugin with the OpenAI Agents SDK on Amazon Bedrock, connect it through Secure MCP Tunnel, and validate tracing and Promptfoo evaluations.
   date: 2026-09-03
   authors:
@@ -374,8 +441,12 @@
     - evals
 
 - title: Enabling Long-Term Agent Memory with Oracle AI Agent Memory
-  path: examples/vector_databases/oracle_db/deep_research_openai_agents.md
+  path: examples/vector_databases/oracle_db/deep_research_openai_agents/README.md
   slug: deep-research-openai-agents
+  redirects:
+    - examples/vector_databases/oracle_db/deep_research_openai_agents
+    - examples/vector_databases/oracle_db/deep_research_openai_agents.md
+    - examples/vector_databases/oracle_db/deep_research_openai_agents.ipynb
   description: Build a deep-research agent with the OpenAI Agents SDK, Oracle-backed session persistence, durable memory, and Tavily web search.
   date: 2026-07-16
   authors:
@@ -387,8 +458,12 @@
     - deep-research
 
 - title: Trace meeting notes back to the speaker
-  path: examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence.md
+  path: examples/audio/speaker_aware_meeting_intelligence/README.md
   slug: speaker-aware-meeting-intelligence
+  redirects:
+    - examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence
+    - examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence.md
+    - examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence.ipynb
   date: 2026-06-18
   authors:
     - saptob
@@ -402,8 +477,12 @@
   description: Build a meeting brief from a saved transcript and check each note against the speaker, timestamp, and words from the recording.
 
 - title: Trigger a Workspace Agent from the API
-  path: examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md
+  path: examples/chatgpt/workspace_agents/README.md
   slug: workspace-agents-api-trigger
+  redirects:
+    - examples/chatgpt/workspace_agents/workspace-agents-api-trigger
+    - examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md
+    - examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb
   description: Configure a Workspace Agent, add an API channel, and send a live trigger that writes to the agent's configured destination.
   date: 2026-06-18
   authors:
@@ -417,8 +496,12 @@
     - workspace-agents
 
 - title: Rehearse a database change with the OpenAI Agents SDK
-  path: examples/partners/schemaflow_design_guide/schemaflow_cookbook.md
+  path: examples/partners/schemaflow_design_guide/README.md
   slug: schemaflow-design-guide
+  redirects:
+    - examples/partners/schemaflow_design_guide/schemaflow_cookbook
+    - examples/partners/schemaflow_design_guide/schemaflow_cookbook.md
+    - examples/partners/schemaflow_design_guide/schemaflow_cookbook.ipynb
   description: Use typed agent outputs and a retrieved specification to select a reviewed PostgreSQL script, test a backfill, and verify rollback.
   date: 2026-06-05
   authors:
@@ -437,8 +520,12 @@
     - structured-outputs
 
 - title: Getting Started with OpenAI Models on Amazon Bedrock
-  path: examples/partners/AWS/openai_models_with_amazon_bedrock.md
+  path: examples/partners/AWS/openai_models_with_amazon_bedrock/README.md
   slug: openai-models-with-amazon-bedrock
+  redirects:
+    - examples/partners/aws/openai_models_with_amazon_bedrock
+    - examples/partners/aws/openai_models_with_amazon_bedrock.md
+    - examples/partners/aws/openai_models_with_amazon_bedrock.ipynb
   description: Learn how to invoke an OpenAI-compatible Amazon Bedrock endpoint using the OpenAI Python SDK, along with equivalent cURL examples, and leverage Responses API capabilities available through Amazon Bedrock.
   date: 2026-05-31
   authors:
@@ -452,8 +539,12 @@
 
 
 - title: Find recurring handoff patterns in agent traces
-  path: examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.md
+  path: examples/partners/macro_evals_for_agentic_systems/README.md
   slug: macro-evals-for-agentic-systems
+  redirects:
+    - examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems
+    - examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.md
+    - examples/partners/macro_evals_for_agentic_systems/macro_evals_for_agentic_systems.ipynb
   description: Cluster handoffs from synthetic agent traces, rank groups by the number of failing orders, and compare a failure with a passing control.
   date: 2026-05-19
   authors:
@@ -469,8 +560,12 @@
     - clustering
 
 - title: Evaluate a floor plan with vision and Structured Outputs
-  path: examples/multimodal/grounded_spatial_reasoning_layouts.md
+  path: examples/multimodal/floorplan/README.md
   slug: grounded-spatial-reasoning-layouts
+  redirects:
+    - examples/multimodal/grounded_spatial_reasoning_layouts
+    - examples/multimodal/grounded_spatial_reasoning_layouts.md
+    - examples/multimodal/grounded_spatial_reasoning_layouts.ipynb
   description: Read a floor plan, propose two desk placements, and check room dimensions, doorway clearance, and overlap.
   date: 2026-05-11
   authors:
@@ -484,8 +579,12 @@
     - evals
 
 - title: Using Goals in Codex
-  path: examples/codex/using_goals_in_codex.md
+  path: examples/codex/goals/README.md
   slug: using-goals-in-codex
+  redirects:
+    - examples/codex/using_goals_in_codex
+    - examples/codex/using_goals_in_codex.md
+    - examples/codex/using_goals_in_codex.ipynb
   description: Set a measurable goal in Codex, verify a latency benchmark with Python, and use the results to steer the next turn.
   date: 2026-05-09
   authors:
@@ -498,8 +597,11 @@
     - planning
 
 - title: Building workspace agents in ChatGPT to complete repeatable, end-to-end work
-  path: articles/chatgpt-agents-sales-meeting-prep.md
+  path: articles/chatgpt-agents-sales-meeting-prep/README.md
   slug: chatgpt-agents-sales-meeting-prep
+  redirects:
+    - articles/chatgpt-agents-sales-meeting-prep
+    - articles/chatgpt-agents-sales-meeting-prep.md
   description: Build, test, schedule, and share a ChatGPT workspace agent that prepares sales meeting briefs with calendar, SharePoint, and web search context.
   date: 2026-04-22
   authors:
@@ -511,8 +613,12 @@
     - security
 
 - title: Computer Use Agents in Daytona Sandboxes
-  path: examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.md
+  path: examples/agents_sdk/computer_use_with_daytona/README.md
   slug: computer-use-with-daytona
+  redirects:
+    - examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona
+    - examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.md
+    - examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.ipynb
   description: Build an Agents SDK agent that uses Computer Use on a Daytona sandbox desktop to fill a multi-section web form end to end.
   date: 2026-04-19
   authors:
@@ -524,8 +630,12 @@
     - security
 
 - title: Migrate a Legacy Codebase with Sandbox Agents
-  path: examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.md
+  path: examples/agents_sdk/sandboxed-code-migration/README.md
   slug: sandboxed-code-migration-agent
+  redirects:
+    - examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent
+    - examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.md
+    - examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent.ipynb
   description: Migrate two Python services to the Responses API with the Agents SDK. Review the patches and check the reported test results.
   date: 2026-04-07
   authors:
@@ -565,8 +675,12 @@
     - deployment
 
 - title: Read documents and check visual evidence with the Responses API
-  path: examples/multimodal/document_and_multimodal_understanding_tips.md
+  path: examples/multimodal/document_understanding/README.md
   slug: vision-understanding
+  redirects:
+    - examples/multimodal/document_and_multimodal_understanding_tips
+    - examples/multimodal/document_and_multimodal_understanding_tips.md
+    - examples/multimodal/document_and_multimodal_understanding_tips.ipynb
   description: Extract handwritten fields, read a chart, and verify a small region with a second image request.
   date: 2026-03-06
   authors:
@@ -579,8 +693,12 @@
     - responses
 
 - title: Realtime Eval Guide
-  path: examples/Realtime_eval_guide.md
+  path: examples/evals/realtime_evals/README.md
   slug: realtime-eval-guide
+  redirects:
+    - examples/realtime_eval_guide
+    - examples/realtime_eval_guide.md
+    - examples/realtime_eval_guide.ipynb
   date: 2026-01-25
   authors:
     - minh-hoque
@@ -592,8 +710,12 @@
     - evals
 
 - title: Build your own content fact checker with gpt-oss-120B, Cerebras, and Parallel
-  path: articles/gpt-oss/build-your-own-fact-checker-cerebras.md
+  path: examples/gpt-oss/fact_checker/README.md
   slug: build-your-own-fact-checker-cerebras
+  redirects:
+    - articles/gpt-oss/build-your-own-fact-checker-cerebras
+    - articles/gpt-oss/build-your-own-fact-checker-cerebras.md
+    - articles/gpt-oss/build-your-own-fact-checker-cerebras.ipynb
   description: Cookbook to build a content fact checker with gpt-oss-120B on Cerebras using Parallel.
   date: 2026-01-13
   authors:
@@ -607,8 +729,11 @@
     - cerebras
 
 - title: User guide for gpt-oss-safeguard
-  path: articles/gpt-oss-safeguard-guide.md
+  path: articles/gpt-oss-safeguard-guide/README.md
   slug: gpt-oss-safeguard-guide
+  redirects:
+    - articles/gpt-oss-safeguard-guide
+    - articles/gpt-oss-safeguard-guide.md
   date: 2025-10-29
   authors:
     - roost
@@ -618,8 +743,12 @@
     - guardrails
 
 - title: Context Engineering - Short-Term Memory Management with Sessions
-  path: examples/agents_sdk/session_memory.md
+  path: examples/agents_sdk/session_memory/README.md
   slug: session-memory
+  redirects:
+    - examples/agents_sdk/session_memory
+    - examples/agents_sdk/session_memory.md
+    - examples/agents_sdk/session_memory.ipynb
   description: Compare trimming and summarizing the same conversation with the Agents SDK and an in-memory SQLite session.
   date: 2025-09-09
   authors:
@@ -628,8 +757,11 @@
     - agents-sdk
 
 - title: Automating Code Quality and Security Fixes with Codex CLI on GitLab
-  path: examples/codex/secure_quality_gitlab.md
+  path: examples/codex/secure_quality_gitlab/README.md
   slug: secure-quality-gitlab
+  redirects:
+    - examples/codex/secure_quality_gitlab
+    - examples/codex/secure_quality_gitlab.md
   date: 2025-08-29
   authors:
     - jonlim-openai
@@ -639,8 +771,11 @@
     - security
 
 - title: Verifying gpt-oss implementations
-  path: articles/gpt-oss/verifying-implementations.md
+  path: articles/gpt-oss/verifying-implementations/README.md
   slug: verifying-implementations
+  redirects:
+    - articles/gpt-oss/verifying-implementations
+    - articles/gpt-oss/verifying-implementations.md
   date: 2025-08-11
   authors:
     - dkundel-openai
@@ -650,8 +785,12 @@
     - gpt-oss-providers
 
 - title: Fine-tuning with gpt-oss and Hugging Face Transformers
-  path: articles/gpt-oss/fine-tune-transfomers.md
+  path: examples/gpt-oss/fine_tuning/README.md
   slug: fine-tune-transfomers
+  redirects:
+    - articles/gpt-oss/fine-tune-transfomers
+    - articles/gpt-oss/fine-tune-transfomers.md
+    - articles/gpt-oss/fine-tune-transfomers.ipynb
   date: 2025-08-05
   authors:
     - edbeeching
@@ -663,8 +802,11 @@
     - gpt-oss-fine-tuning
 
 - title: How to handle the raw chain of thought in gpt-oss
-  path: articles/gpt-oss/handle-raw-cot.md
+  path: articles/gpt-oss/handle-raw-cot/README.md
   slug: handle-raw-cot
+  redirects:
+    - articles/gpt-oss/handle-raw-cot
+    - articles/gpt-oss/handle-raw-cot.md
   date: 2025-08-05
   authors:
     - dkundel-openai
@@ -675,8 +817,11 @@
     - gpt-oss-providers
 
 - title: How to run gpt-oss with Transformers
-  path: articles/gpt-oss/run-transformers.md
+  path: articles/gpt-oss/run-transformers/README.md
   slug: run-transformers
+  redirects:
+    - articles/gpt-oss/run-transformers
+    - articles/gpt-oss/run-transformers.md
   date: 2025-08-05
   authors:
     - dkundel-openai
@@ -686,8 +831,11 @@
     - gpt-oss-server
 
 - title: How to run gpt-oss locally with Ollama
-  path: articles/gpt-oss/run-locally-ollama.md
+  path: articles/gpt-oss/run-locally-ollama/README.md
   slug: run-locally-ollama
+  redirects:
+    - articles/gpt-oss/run-locally-ollama
+    - articles/gpt-oss/run-locally-ollama.md
   date: 2025-08-05
   authors:
     - dkundel-openai
@@ -697,8 +845,11 @@
     - gpt-oss-local
 
 - title: OpenAI Harmony Response Format
-  path: articles/openai-harmony.md
+  path: examples/harmony_response_format/README.md
   slug: openai-harmony
+  redirects:
+    - articles/openai-harmony
+    - articles/openai-harmony.md
   date: 2025-08-05
   authors:
     - dkundel-openai
@@ -710,8 +861,12 @@
     - gpt-oss-fine-tuning
 
 - title: Answer questions with a time-aware knowledge graph
-  path: examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.md
+  path: examples/partners/temporal_agents_with_knowledge_graphs/README.md
   slug: temporal-agents
+  redirects:
+    - examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents
+    - examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.md
+    - examples/partners/temporal_agents_with_knowledge_graphs/temporal_agents.ipynb
   description: Build a small graph from earnings call excerpts, follow two relationships and verify which reports were available on each date.
   date: 2025-07-22
   authors:
@@ -727,8 +882,12 @@
     - responses
 
 - title: Monitor project usage and costs with the Admin API
-  path: examples/completions_usage_api.md
+  path: examples/completions_usage_api/README.md
   slug: completions-usage-api
+  redirects:
+    - examples/completions_usage_api
+    - examples/completions_usage_api.md
+    - examples/completions_usage_api.ipynb
   description: Compare two days of completions usage and project costs, follow page cursors, and reconcile daily USD amounts with line items.
   date: 2025-01-14
   authors:
@@ -739,8 +898,12 @@
     - cost-api
 
 - title: Build Live Translation Apps with gpt-realtime-translate
-  path: examples/voice_solutions/realtime_translation_guide.mdx
+  path: examples/voice_solutions/realtime_translation_guide/README.md
   slug: realtime-translation-guide
+  redirects:
+    - examples/voice_solutions/realtime_translation_guide
+    - examples/voice_solutions/realtime_translation_guide.md
+    - examples/voice_solutions/realtime_translation_guide.mdx
   description: Cookbook for building browser, phone, and video-call translation experiences with Realtime Translation.
   date: 2026-05-07
   authors:
@@ -754,8 +917,12 @@
     - websockets
 
 - title: Context engineering for personalization with a travel agent
-  path: examples/agents_sdk/context_personalization.md
+  path: examples/agents_sdk/context_personalization/README.md
   slug: context-personalization
+  redirects:
+    - examples/agents_sdk/context_personalization
+    - examples/agents_sdk/context_personalization.md
+    - examples/agents_sdk/context_personalization.ipynb
   description: Use the Agents SDK to remember confirmed preferences across trips in one process, override them for one trip and clear the profile.
   date: 2026-01-05
   authors:
@@ -763,10 +930,12 @@
   tags:
     - agents-sdk
 - title: Codex Prompting Guide
-  path: examples/codex/codex_prompting_guide.md
+  path: examples/codex/prompting/README.md
   slug: codex-prompting-guide
   description: Prompt a coding agent to edit a React component, compare two tools in the Responses API, and verify the result without running generated code.
   redirects:
+    - examples/codex/codex_prompting_guide
+    - examples/codex/codex_prompting_guide.md
     - examples/gpt-5/codex_prompting_guide
     - examples/gpt-5/codex_prompting_guide.md
     - examples/gpt-5/codex_prompting_guide.ipynb
@@ -784,8 +953,11 @@
     - compaction
 
 - title: Modernizing your Codebase with Codex
-  path: examples/codex/code_modernization.md
+  path: examples/codex/reporting_parity/README.md
   slug: code-modernization
+  redirects:
+    - examples/codex/code_modernization
+    - examples/codex/code_modernization.md
   description: Find a rounding error with Codex, compare a new reporting job with a fixed reference, and plan a COBOL migration around parity tests.
   date: 2025-11-19
   authors:
@@ -794,9 +966,11 @@
     - codex
 
 - title: Prompt Personalities
-  path: examples/prompting/prompt_personalities.md
+  path: examples/prompting/personalities/README.md
   slug: prompt-personalities
   redirects:
+    - examples/prompting/prompt_personalities
+    - examples/prompting/prompt_personalities.md
     - examples/gpt-5/prompt_personalities
     - examples/gpt-5/prompt_personalities.md
     - examples/gpt-5/prompt_personalities.ipynb
@@ -811,8 +985,12 @@
     - prompt-personalities
 
 - title: Image Evals for Image Generation and Editing Use Cases
-  path: examples/multimodal/image_evals.md
+  path: examples/evals/imagegen_evals/README.md
   slug: image-evals
+  redirects:
+    - examples/multimodal/image_evals
+    - examples/multimodal/image_evals.md
+    - examples/multimodal/image_evals.ipynb
   description: Grade generated images and edits with four Python examples that check layout, text and preservation of reference details.
   date: 2026-01-29
   authors:
@@ -824,8 +1002,12 @@
     - images
 
 - title: Run a CSV analysis skill with hosted shell
-  path: examples/skills_in_api.md
+  path: examples/csv_insights_skill/README.md
   slug: skills-in-api
+  redirects:
+    - examples/skills_in_api
+    - examples/skills_in_api.md
+    - examples/skills_in_api.ipynb
   description: Package a Python script as a skill, mount a specific version, and check a CSV report and histogram.
   date: 2026-02-10
   authors:
@@ -836,8 +1018,11 @@
     - security
 
 - title: ChatGPT Enterprise Prompting Guide
-  path: examples/chatgpt/chatgpt_prompt_guide/chatgpt_prompt_guide.md
+  path: examples/chatgpt/chatgpt_prompt_guide/README.md
   slug: chatgpt_prompt_engineering
+  redirects:
+    - examples/chatgpt/chatgpt_prompt_guide/chatgpt_prompt_guide
+    - examples/chatgpt/chatgpt_prompt_guide/chatgpt_prompt_guide.md
   description: Cookbook for writing better prompts for everyday work in ChatGPT Enterprise.  
   date: 2026-04-27
   authors:
@@ -847,8 +1032,12 @@
     - chatgpt
 
 - title: Use memory and compaction to review evidence across agent runs
-  path: examples/agents_sdk/building_reliable_agents_memory_compaction.md
+  path: examples/agents_sdk/evidence_review/README.md
   slug: building-reliable-agents-memory-compaction
+  redirects:
+    - examples/agents_sdk/building_reliable_agents_memory_compaction
+    - examples/agents_sdk/building_reliable_agents_memory_compaction.md
+    - examples/agents_sdk/building_reliable_agents_memory_compaction.ipynb
   description: Use a saved preference and an Agents SDK compaction checkpoint to draft a memo with verifiable citations across three batches of synthetic evidence.
   date: 2026-05-01
   authors:
@@ -861,8 +1050,12 @@
     - compaction
 
 - title: Build iterative repair loops with Codex
-  path: examples/codex/Build_iterative_repair_loops_with_Codex.md
+  path: examples/codex/iterative_repair/README.md
   slug: build-iterative-repair-loops-with-codex
+  redirects:
+    - examples/codex/build_iterative_repair_loops_with_codex
+    - examples/codex/build_iterative_repair_loops_with_codex.md
+    - examples/codex/build_iterative_repair_loops_with_codex.ipynb
   description: Use Codex to select reviewed fixes for three stale Python examples, check the results locally, and retry only the examples that still fail.
   date: 2026-05-11
   authors:
@@ -872,10 +1065,14 @@
     - agents
     - evals
 
-- title: Turn agent feedback into regression tests for Codex
-  path: examples/agents_sdk/agent_improvement_loop.md
+- title: Build an Agent Improvement Loop with Traces, Evals, and Codex
+  path: examples/agents_sdk/agent_improvement/guides/agent_improvement_loop/README.md
   slug: agent-improvement-loop
-  description: Compare two prompts on the same five cases, check the answers and citations with Promptfoo, and give Codex a list of regressions to investigate.
+  redirects:
+    - examples/agents_sdk/agent_improvement_loop
+    - examples/agents_sdk/agent_improvement_loop.md
+    - examples/agents_sdk/agent_improvement_loop.ipynb
+  description: Turn agent traces and reviewer feedback into Promptfoo evaluations, use HALO to rank changes and hand the evidence to Codex.
   date: 2026-05-12
   authors:
     - PASFIELD-OAI
@@ -888,8 +1085,11 @@
     - codex
 
 - title: Verify an OpenAI Evals migration to Promptfoo
-  path: examples/evaluation/moving-from-openai-evals-to-promptfoo.md
+  path: examples/evaluation/promptfoo_migration/README.md
   slug: moving-from-openai-evals-to-promptfoo
+  redirects:
+    - examples/evaluation/moving-from-openai-evals-to-promptfoo
+    - examples/evaluation/moving-from-openai-evals-to-promptfoo.md
   description: Replay saved answers in Promptfoo, check for missing cases, and compare a fresh run with the original grades.
   date: 2026-06-03
   authors:
@@ -899,8 +1099,12 @@
     - promptfoo
 
 - title: Measure cost and quality on the same support tickets
-  path: examples/agent_optimization/optimizing_agents_for_cost_and_quality.md
+  path: examples/agent_optimization/README.md
   slug: optimizing_agents_for_cost_and_quality
+  redirects:
+    - examples/agent_optimization/optimizing_agents_for_cost_and_quality
+    - examples/agent_optimization/optimizing_agents_for_cost_and_quality.md
+    - examples/agent_optimization/optimizing_agents_for_cost_and_quality.ipynb
   description: Measure how smaller tool results and model routing affect usage, latency, and the quality of ten support replies.
   date: 2026-09-14
   authors:
@@ -911,8 +1115,11 @@
     - agents
 
 - title: GPT-Live evaluation guide
-  path: examples/audio/voice_agent_evaluation.md
+  path: examples/audio/duplex_voice_agent_evaluation/README.md
   slug: voice-agent-evaluation
+  redirects:
+    - examples/audio/voice_agent_evaluation
+    - examples/audio/voice_agent_evaluation.md
   description: Evaluate full-duplex voice agents with controlled requests, recorded audio, and simulated conversations, measuring interaction quality and verified task outcomes.
   date: '2026-09-10'
   authors:
@@ -927,8 +1134,12 @@
     - responses
 
 - title: Catch product and campaign mistakes with the Decisions API
-  path: examples/decisions/product_content_review/product_content_review.md
+  path: examples/decisions/product_content_review/README.md
   slug: decisions_product_content_review
+  redirects:
+    - examples/decisions/product_content_review/product_content_review
+    - examples/decisions/product_content_review/product_content_review.md
+    - examples/decisions/product_content_review/product_content_review.ipynb
   description: Check nine product and campaign images against catalog records and route mismatches and unclear evidence for human review.
   date: "2026-11-18"
   authors:

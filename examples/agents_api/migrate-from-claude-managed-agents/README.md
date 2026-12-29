@@ -17,6 +17,24 @@ Start with an example conversation from your existing assistant. Record the ques
 
 These are the expected results for the fixture. You can use them without a Claude account. The [original Claude example](https://github.com/openai/openai-cookbook/blob/4daef606756d479637819cfabd4fe913684fcadd/examples/agents_api/migrate-from-claude-managed-agents/README.md#establish-the-claude-baseline) shows how to collect your own baseline. It also demonstrates why a late `requires_action` notification on Claude doesn't mean the answer is ready. Wait for the turn to finish and check the reply.
 
+In the original Claude event loop, the request arrives as `agent.custom_tool_use`. This excerpt shows how the application matches its reply to that request. The original lookup helper takes the tool name and arguments separately.
+
+```python
+for event in stream:
+    if event.type == "agent.custom_tool_use":
+        record = lookup_order(event.name, event.input)
+        calls.append(record["order_id"])
+        # Use the tool request's event ID to match this result to the call.
+        result = {
+            "type": "user.custom_tool_result",
+            "custom_tool_use_id": event.id,
+            "content": [{"type": "text", "text": json.dumps(record)}],
+        }
+        sessions.events.send(sid, events=[result])
+```
+
+With the Agents API, the Python SDK handles this exchange when you register a function in `tool_handlers`. Keep the order lookup in your application.
+
 ## Run the local check
 
 From the root of your Cookbook checkout, change to the example directory. Run the remaining commands there. Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
@@ -28,6 +46,36 @@ python3 orders.py
 
 The script checks that the local fixture returns `shipped` for A104. This first command uses the Python standard library and makes no network requests.
 
+```text
+Local fixture: A104 is shipped. No model ran.
+```
+
+### Define the order lookup
+
+The two definitions of `lookup_order` share the same argument schema. Here is how the Claude definition maps to the function in `orders.py`. You can try this comparison locally in Python from the example directory.
+
+```python
+from orders import ORDER_TOOL, lookup_order
+
+CLAUDE_TOOL = {
+    "type": "custom",
+    "name": ORDER_TOOL["name"],
+    "description": ORDER_TOOL["description"],
+    "input_schema": ORDER_TOOL["parameters"],
+}
+print(CLAUDE_TOOL["type"], CLAUDE_TOOL["name"])
+print(ORDER_TOOL["type"], ORDER_TOOL["name"])
+print(lookup_order({"order_id": "A104"}))
+```
+
+```text
+custom lookup_order
+function lookup_order
+{'order_id': 'A104', 'status': 'shipped'}
+```
+
+### Match each result to the right call
+
 Next, replay fictional events through the Python SDK. This command installs the pinned SDK and runs the [tests](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/migrate-from-claude-managed-agents/test_orders.py) without an API key.
 
 ```bash
@@ -35,6 +83,15 @@ uv run --no-env-file --python 3.12 --locked python -m unittest discover -s . -p 
 ```
 
 The replay sends two notifications for one tool call. The test checks that the SDK submits one result with the original turn and call IDs. It also checks that an early answer followed by a failure, cancellation or disconnect can't pass.
+
+In the test, `tool` is the request body the SDK sent back. Unpacking a single event makes the test fail if the SDK sent two results together. The test also checks the full request sequence for extra submissions.
+
+```python
+(sent,) = tool["events"]
+self.assertEqual((sent["turn_id"], sent["call_id"]), ("turn_1", "call_1"))
+self.assertTrue(sent["success"])
+self.assertEqual(json.loads(sent["output"]), {"order_id": "A104", "status": "shipped"})
+```
 
 ## Map calls from Claude Managed Agents to the OpenAI Agents API
 
@@ -55,14 +112,109 @@ The model supplies one string, `order_id`. In this example, `ORDERS` represents 
 
 The SDK handles [function calls](https://developers.openai.com/api/docs/guides/agents-api/tools/functions) while you consume the stream. If you work directly with events, inspect `session.required_actions` on `agent.session.requires_action`. Use both IDs from each pending call to route its result. For webhooks, listen for [`agent.session.action_required`](https://developers.openai.com/api/docs/guides/agents-api/sessions/webhooks).
 
+### Start an OpenAI session
+
+In the live path, `sessions` is `client.beta.agents.sessions`. These excerpts from `orders.py` show the two sides of the call. First, `run_orders` registers a handler that checks the order and records each lookup. Rejecting a second call makes an unnecessary lookup visible even when the answer is correct.
+
+```python
+lookups = []
+
+
+def lookup(args):
+    if lookups:
+        raise ValueError("No additional lookup allowed.")
+    result = lookup_order(args)
+    lookups.append(result["order_id"])
+    return result
+
+
+agent = {
+    "model": model,
+    "instructions": (
+        "Call lookup_order once for a status. Reply with only the status. "
+        "Use history for the follow-up. Never guess a missing order."
+    ),
+    "tools": [ORDER_TOOL],
+}
+```
+
+The `session` helper opens the stream. Here `question` is `QUESTIONS[0]` and `tool_handlers` is `{"lookup_order": lookup}`. Save the session ID as soon as it arrives so you can clean up after a disconnect. The helper initializes `sid` to `None`, wraps this block in a `try` and attempts cleanup in `finally`. Run the paid example below to exercise these excerpts together.
+
+```python
+with sessions.create(
+    agent=agent,
+    environment=environment or {"type": "none"},
+    input=question,
+    stream=True,
+    spend_control={"limit": 100},
+    expires_after={"anchor": "last_active_at", "minutes": 15},
+    tool_handlers=tool_handlers,
+).with_result_collection() as stream:
+    for event in stream:
+        if event.type == "agent.session.created":
+            sid = event.session.id
+            break
+        if event.type == "agent.session.turn.created":
+            sid = event.session_id
+            break
+    if not sid:
+        raise MigrationError(
+            "No session ID received. Check the project before retrying."
+        )
+    first = stream.get_final_result()
+```
+
 ### Keep both turns in one session
 
-![The application looks up A104 and sends the result to the Agents API with the turn and call IDs. The assistant answers the follow-up in the same session without another lookup.](assets/order-lookup-sequence.png)
+```mermaid openai
+---
+title: One session, two turns
+---
+sequenceDiagram
+    accTitle: One session, two turns
+    accDescr: The application looks up A104 once and sends the result to the Agents API with the turn and call IDs. The assistant replies "shipped" and answers the follow-up with "A104" in the same session without another lookup.
+    participant API as OpenAI Agents API
+    participant App as Your application
+    participant Orders as Order service
+    properties API: {"icon":"openai"}
+    properties App: {"icon":"code"}
+    properties Orders: {"icon":"cube","accent":"green"}
+
+    Note over API,Orders: Turn 1 · Start a session
+    App->>API: Has order A104 shipped?
+    API->>App: requires_action
+    App->>Orders: lookup_order("A104")
+    Orders->>App: shipped
+    App->>API: tool_result(turn_id, call_id)
+    API->>App: shipped
+
+    Note over API,Orders: Turn 2 · Continue in the same session
+    App->>API: Which order was that?
+    Note over Orders: No lookup
+    API->>App: A104
+```
 
 1. In `orders.py`, `session` starts a stream with the first question. It enables result collection before reading events, then saves the session ID for cleanup.
 2. `run_orders` checks that the application looked up A104 once and the reply was `shipped`. The second question has no order ID in it.
 3. `sessions.stream` checks that the session is idle and subscribes before sending the follow-up. Use one writer per session. Sending input during an active turn can steer that turn instead of starting another.
 4. The script requires a new turn ID, the same session ID and the answer `A104`. It checks the [saved items](https://developers.openai.com/api/docs/guides/agents-api/sessions/events) for exactly one completed function call across both turns.
+
+Here is the part of `run_orders` that connects the two turns. Only the first question names A104.
+
+```python
+with session(
+    sessions,
+    agent=agent,
+    question=QUESTIONS[0],
+    tool_handlers={"lookup_order": lookup},
+) as first:
+    check_order(first.output_text, lookups)
+    # Subscribe before submitting the second question in this same idle session.
+    with sessions.stream(first.session_id, input=QUESTIONS[1]) as stream:
+        second = stream.get_final_result()
+    if second.session_id != first.session_id or second.turn_id == first.turn_id:
+        raise MigrationError("Expected a new turn in the original session.")
+```
 
 ## Run the migrated assistant
 
@@ -74,7 +226,13 @@ Each `--live` command creates **one billable OpenAI session** and runs only the 
 uv run --no-env-file --python 3.12 --locked python orders.py --live orders
 ```
 
-A passing run prints `Turn 1: shipped (one lookup). Turn 2: A104 (no lookup).` If the assistant gives a different answer or the saved calls don't match the baseline, the command exits with an error.
+A passing run prints the result of both turns.
+
+```text
+Turn 1: shipped (one lookup). Turn 2: A104 (no lookup).
+```
+
+If the assistant gives a different answer or the saved calls don't match the baseline, the command exits with an error.
 
 If the connection drops, check session state before you retry. A new run creates a new session. If cleanup fails, use the reported ID to inspect and delete the session. If you never received an ID, check recent sessions in the project.
 

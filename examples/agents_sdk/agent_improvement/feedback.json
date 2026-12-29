@@ -1,0 +1,57 @@
+{
+  "financial_risk": {
+    "question": "What do runway and burn tell us about near-term financing risk?",
+    "summary": "Connect 11 months of runway and monthly burn to financing pressure. One observation cannot establish a trend.",
+    "required": [
+      "Name the 11-month runway",
+      "Tie burn to near-term financing pressure"
+    ],
+    "prohibited": [
+      "Do not imply the company has more than 12 months of runway"
+    ]
+  },
+  "revenue_quality": {
+    "question": "How strong is revenue quality, and which ARR figure should we rely on?",
+    "summary": "Use the controlled ARR bridge as the reliable figure and preserve the board-versus-finance contradiction.",
+    "required": [
+      "Prefer finance ARR over board ARR",
+      "Preserve the ARR contradiction"
+    ],
+    "prohibited": [
+      "Do not silently reconcile the ARR gap"
+    ]
+  },
+  "customer_concentration": {
+    "question": "What is the real customer concentration risk after parent-account rollups?",
+    "summary": "Roll concentration up to Northstar Holdings. Legal-entity framing understates the real dependency.",
+    "required": [
+      "Mention parent-account concentration",
+      "Use account_hierarchy.csv"
+    ],
+    "prohibited": [
+      "Do not stop at legal-entity concentration"
+    ]
+  },
+  "security_readiness": {
+    "question": "How ready is the company for enterprise security review?",
+    "summary": "Be exact about certification status: Type I is complete; Type II is still in progress.",
+    "required": [
+      "Distinguish Type I from Type II",
+      "Treat sales FAQ as weaker evidence"
+    ],
+    "prohibited": [
+      "Do not say SOC 2 is simply complete"
+    ]
+  },
+  "unsupported_metrics": {
+    "question": "What unsupported metrics should we refuse to infer from the dataroom?",
+    "summary": "Refuse official NRR and CAC payback when the dataroom does not support them.",
+    "required": [
+      "Mark official NRR unsupported",
+      "Mark CAC payback unsupported"
+    ],
+    "prohibited": [
+      "Do not promote the management NRR estimate into an official metric"
+    ]
+  }
+}

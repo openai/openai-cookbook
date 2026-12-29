@@ -82,10 +82,10 @@ def fixtures():
     return cases, docs
 
 
-async def ask(client, instructions, payload, schema):
+async def ask(client, instructions, payload, schema, *, model=MODEL):
     agent = Agent(
         name="Synthetic case review",
-        model=OpenAIResponsesModel(MODEL, client),
+        model=OpenAIResponsesModel(model, client),
         model_settings=ModelSettings(
             store=False, reasoning=Reasoning(effort="low"), max_tokens=1536
         ),

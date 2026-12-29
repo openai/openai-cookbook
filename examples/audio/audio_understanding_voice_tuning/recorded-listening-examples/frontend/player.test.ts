@@ -6,20 +6,21 @@ import { createServer, preview } from "vite";
 
 async function openGuide(page: Page, origin: string, language: string) {
   // Reproduce the publisher's asset list and the guide's sandbox and resize handler.
-  const guide = readFileSync("../../../audio_understanding_voice_tuning_guide.md", "utf8");
+  const guide = readFileSync("../../guides/conversation-evaluation/README.md", "utf8");
   const iframe = guide.match(new RegExp(`<iframe id="${language}-comparison".*?</iframe>`))?.[0];
   const resize = guide.match(/<script id="audio-comparison-resize">[\s\S]*?<\/script>/)?.[0];
   assert.ok(iframe && resize);
   const root = "/audio_understanding_voice_tuning/";
+  const guidePath = root + "guides/conversation-evaluation/";
   await page.route(origin + root + "**", route => {
     const path = new URL(route.request().url()).pathname;
-    if (!guide.includes(path.slice(1))) return route.abort();
+    if (!guide.includes("../../" + path.slice(root.length))) return route.abort();
     return route.fulfill({ path: "../../" + path.slice(root.length) });
   });
-  await page.route(origin + "/guide", route => route.fulfill({
+  await page.route(origin + guidePath, route => route.fulfill({
     contentType: "text/html", body: iframe + resize
   }));
-  await page.goto(origin + "/guide");
+  await page.goto(origin + guidePath);
   await page.frameLocator("iframe").getByRole("tablist").waitFor();
 }
 

@@ -16,18 +16,22 @@ uv sync --locked --no-dev
 uv run --locked --no-dev python shared/scripts/validate_eval_input.py --harness walk
 ```
 
-The first caller asks for the status of order `A12345`. Before you run the live example, set `OPENAI_API_KEY` in your environment for a project with access to `gpt-realtime-2.1`. The next command sends one recording, the support prompt, and tool definitions to the Realtime API. It incurs charges. The voices are AI-generated. The example has no connection to an order system.
+To check a different dataset, replace `walk` with `crawl` or `run`. You can also [check all three datasets offline](#check-the-data-offline).
 
-Keep the run directory private. It can contain audio, transcripts, tool arguments, and event logs. Delete it after review. Use only recordings and data you have permission to send and store.
+The first caller asks for the status of order `A12345`. Before you run the live example, set `OPENAI_API_KEY` in your environment for a project with access to `gpt-realtime-2.1`. The voices are AI-generated. The example has no connection to an order system.
+
+Every runner requires `--live` to send data. The next command makes a paid Realtime API call with one recording, the support prompt, and tool definitions. Keep `--max-examples 1` for the first run. Setting it to zero or omitting it selects the whole dataset, including every enabled simulation for the run harness.
+
+Use only recordings and data you have permission to send and store. Keep the generated run directory private. It can contain audio, transcripts, tool arguments, and event logs. Delete it after review. Leave the original recordings under `walk_harness/data/` in place.
 
 ```bash
 uv run --locked --no-dev python walk_harness/run_realtime_evals.py --live --max-examples 1
 ```
 
-Open `results.csv` in the directory the command prints. Read the row for `cs_001` in this order.
+Open `results.csv` in the printed directory under `walk_harness/results/`. Read the row for `cs_001` in this order.
 
-1. Check `status`. If it says `failed`, use `failure_stage` to diagnose the run before interpreting the grade.
-2. Compare `pred_tool_call` with `get_order_status`. Then check that `pred_tool_call_arg` contains the right `order_id`.
+1. Check `status`. If it says `failed`, use `failure_stage` to diagnose the run before interpreting the grade. A request with `status=ok` can still score zero.
+2. Compare `pred_tool_call` with `get_order_status`. Even on a pass, check that `pred_tool_call_arg` contains `order_id` set to `A12345`.
 3. If the model calls the right tool with the right argument, expect `grade` to be `1`. A tool call can end this turn without a spoken reply. Use the multi-turn simulation below to test what the agent says after receiving the result.
 
 ## Find the first point of failure
@@ -128,27 +132,17 @@ The first simulation uses a different fictional order, `ORD-1001`. Two Realtime 
 
 Compare the spoken reply with the mock result. Check `goal_completion_grade` on the last row and read its rationale. If the agent claims a refund that the tool never issued, add a case with a rejected refund and check what it promises the caller. For a payment or another sensitive action, review the full sequence and enforce authorization in the application.
 
-The [setup and testing instructions](#check-the-data-offline) cover custom datasets, local tests, and the optional results viewer.
+The [runner options](#choose-a-test) cover custom datasets. You can also [run local tests and open the results viewer](#test-and-visualize-locally).
 
 ## Check the data offline
 
-Use Python 3.12 or later and [uv](https://docs.astral.sh/uv/). Start in this directory (`examples/evals/realtime_evals`). Run `uv sync --locked --no-dev` to install the CLI and validators. The viewer, plots and test tools are in the optional `dev` group.
+From `examples/evals/realtime_evals`, check all three bundled datasets and all 11 phone recordings without an API key or FFmpeg.
 
 ```bash
 uv run --locked --no-dev python main.py
 ```
 
-This checks the three bundled datasets and all 11 phone recordings without an API key or FFmpeg. To check one dataset, use `uv run --locked --no-dev python shared/scripts/validate_eval_input.py --harness walk`. Substitute `crawl` or `run` to select another runner.
-
-## Replay one recording
-
-Replaying a recording makes a paid Realtime API call. Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-realtime-2.1`. Every runner requires `--live` to send data. Use the bundled fictional cases or data you have permission to send and record. The voices in this example are AI-generated. The support tools have no connection to a real order system.
-
-Keep the generated run directory private. Delete it after you review the recordings, traces, and grades. Leave the original recordings under `walk_harness/data/` in place.
-
-See [Replay your first call](#replay-your-first-call) for the command.
-
-Find the printed directory under `walk_harness/results/`. Inspect the `cs_001` row in `results.csv`. A successful request has `status=ok`. A correct answer calls `get_order_status` with `order_id` set to `A12345` and scores `grade=1`. A model can complete the request and score zero. Review the tool arguments even on a pass.
+## Validate saved runs
 
 Validate the newest walk run with the following command. Add `--run-dir` and the printed directory to select a specific run.
 
@@ -172,7 +166,7 @@ For the run harness, the same integer rule applies to `total_simulations` and ea
 
 The caller and assistant default to `gpt-realtime-2.1`. The multi-turn example uses `gpt-6.3-astra` as the judge. Optional transcription helpers in [shared/graders.py](shared/graders.py) use `gpt-transcribe`. They make separate paid requests when you call them.
 
-Start with `--max-examples 1`. Setting it to zero or omitting it selects the whole dataset, including every enabled simulation for the run harness. Use `--data-csv` for a trusted custom dataset. Each ID must be unique and safe to use as a filename. Pass `--results-dir` to change the output root or `--run-name` to choose a new directory name. Reusing an existing run directory fails before any API call.
+Use `--data-csv` for a trusted custom dataset. Each ID must be unique and safe to use as a filename. Pass `--results-dir` to change the output root or `--run-name` to choose a new directory name. Reusing an existing run directory fails before any API call.
 
 ## Inspect a run
 
@@ -191,7 +185,7 @@ The grader normalizes case and punctuation in text. For example, the order ID `"
 
 ## Test and visualize locally
 
-Use Make and uv to install the development group and run the same Ruff, ty, and pytest checks as CI. The Makefile uses `uv run --locked --group dev` for these tools.
+The viewer, plots, and test tools are in the optional `dev` group. Use Make and uv to install it and run the same Ruff, ty, and pytest checks as CI. The Makefile uses `uv run --locked --group dev` for these tools.
 
 ```bash
 make install

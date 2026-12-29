@@ -18,14 +18,14 @@ Measure each desk's northwest corner in whole feet from the study's northwest co
 
 ## Check a known answer first
 
-From the root of a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/), run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/floorplan/evaluate.py). It uses a fixed proposal by default and needs no API key.
+From the root of a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/), run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/floorplan/evaluate.py). The first run installs the locked packages and scores a fixed proposal without an API key.
 
 ```bash
 cd examples/multimodal/floorplan
 uv run --no-env-file --python 3.14 --locked python evaluate.py
 ```
 
-The first desk starts at (3, 0) and ends at x = 7. The second starts at (7, 0) and ends at x = 11. They touch and both clear the door strip, so `violations` is empty.
+Expect `"source": "fixture"` and an empty `violations` list. The first desk starts at (3, 0) and ends at x = 7. The second starts at (7, 0) and ends at x = 11. They touch along one edge and both clear the door strip.
 
 Try changing the second desk's position in the fixture. Each of these changes tests a different rule.
 
@@ -42,13 +42,19 @@ The [tests](https://github.com/openai/openai-cookbook/blob/main/examples/multimo
 
 The script uses [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) to request the dimensions, the wall with the Hall door, and two desk corners. It gives the model the drawing and the placement rules. It withholds the reference measurements and example solution.
 
-Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-6.3-astra`. The next command sends the bundled drawing, prompt and schema in one paid Responses API request. It requires no file upload step or cleanup.
+Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-6.3-astra`. The script checks the image digest before sending the bundled synthetic apartment plan, prompt and schema in one paid Responses API request. It sets `store=False` and requires no separate file upload or cleanup.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python evaluate.py --live
 ```
 
-Check that `source` is `model`. A valid response can use different coordinates from the fixture. If you get `dimensions` or `hall_door`, investigate how the model read the drawing. If you get a bounds, clearance, or overlap error, inspect the two rectangles. The [model evaluation section](#run-the-model) explains the exit codes and offline checks.
+Look for `"source": "model"`. A valid response can use different coordinates from the fixture. Use the exit code to decide what to inspect.
+
+- `0` means all checks passed.
+- `1` means at least one check failed. For `dimensions` or `hall_door`, investigate how the model read the drawing. For bounds, clearance or overlap errors, inspect the two rectangles. For example, `desk_b_bounds` means the second desk extends outside the labeled room.
+- `2` indicates a usage, input, configuration, API or parsing error.
+
+The checks cover the Hall doorway, room bounds and two rectangular desks. They omit other doors, fixtures, seating, accessibility and building codes. A passing result doesn't establish that you can build the layout.
 
 ## What changed in the office experiment
 
@@ -93,22 +99,6 @@ A rule for workstations applied to too many rooms. The team tied the requirement
 A model revision addressed a zone boundary problem. Code then tried rotations and moved desks and storage to clear collisions. The plan passed the physical checks even though some room assignments still differed from the reference.
 
 When you expand the small example, add reference drawings with different door positions and room sizes. Track reading errors separately from collisions, and keep failed proposals so you can compare changes to the prompt or scorer on the same inputs.
-
-## Run locally
-
-Run the [fixture check](#check-a-known-answer-first) with Python 3.14 and uv. It installs the pinned packages and scores a fixed proposal without an API key.
-
-Expect `"source": "fixture"` and an empty `violations` list. Coordinates are in feet from the room's northwest corner. A desk at (3, 0) just clears the strip along the west wall. A second desk at (7, 0) touches the first along one edge.
-
-## Run the model
-
-Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-6.3-astra`. The live example makes one paid Responses API request with the prompt, schema and bundled synthetic apartment plan. It checks the image digest before sending it, sets `store=False` and creates no files or remote resources that you need to delete.
-
-See [Ask the model for a layout](#ask-the-model-for-a-layout) for the command.
-
-Look for `"source": "model"` and inspect the layout. Valid placements vary. Exit code 0 means all checks passed. Exit code 1 means at least one check failed. For example, `desk_b_bounds` means the second desk extends outside the labeled room. Exit code 2 indicates a usage, input, configuration, API or parsing error.
-
-This small exercise uses the printed room dimensions. The rules cover the Hall doorway, room bounds and two rectangular desks. They omit other doors, fixtures, seating, accessibility and building codes. A passing result doesn't establish that you can build the layout.
 
 ## Run the offline checks
 

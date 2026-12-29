@@ -10,7 +10,7 @@ In a chained voice architecture, your application coordinates transcription, a m
 
 - **Recordings:** Nine short calls with a synthetic caller and GPT-Live. Each example says what to listen for, such as a replacement offer, a late handoff, or a cancellation.
 - **Diagrams and tool timelines:** The diagrams show how the app, voice model, and backend divide the work. The timelines put handoffs, tool arguments, and results next to the recording so you can jump to the moment they happened.
-- **Runnable examples:** The [companion package](#run-a-replacement-offline) contains the two apps, their prompts and tools, and instructions for replaying a case offline or trying a call with your microphone.
+- **Runnable examples:** The [companion package](#prerequisites-and-setup) contains the two apps, their prompts and tools, and instructions for replaying a case offline or trying a call with your microphone.
 
 ## Manage workflows during a live call
 
@@ -25,7 +25,7 @@ In a [GPT-Live session](https://developers.openai.com/api/docs/guides/live-conve
 
 ## Prerequisites and setup
 
-Play the recordings inline on the Cookbook site, or use the WebM download links when reading on GitHub. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to set up Python 3.12 for the [companion package](#run-a-replacement-offline). Run the following commands from the root of your OpenAI Cookbook clone. Use a fresh output directory for each run. The recordings below come from earlier runs. A new call can sound different.
+Play the recordings inline on the Cookbook site, or use the WebM download links when reading on GitHub. Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to set up Python 3.12 for the companion package. Run the following commands from the root of your OpenAI Cookbook clone. Use a fresh output directory for each run. The recordings below come from earlier runs. A new call can sound different.
 
 ```sh
 cd examples/audio/sop_voice_workflows
@@ -34,26 +34,42 @@ uv venv --python 3.12
 export PYTHONPATH="$PWD"
 ```
 
-**Replay Blossom offline.** This runs the four scripted caller lines and a scripted backend against the test store. It needs no key, microphone, or package install. Look for `"pass": true` in the terminal and replacement receipt `RP001` in `runs/blossom-reference/reference.json`.
+### Run a replacement offline
+
+After [setup](#prerequisites-and-setup), replay four scripted caller lines against the test store. The scripted backend needs no key, microphone, or package install.
 
 ```sh
 python -m delivery.runner --reference --out runs/blossom-reference
 ```
 
-**Talk to Blossom Store.** This is a paid voice call. Use fictional details, connect headphones, and set `OPENAI_API_KEY` for a project with access to `gpt-live-1.2` and `gpt-6.1-terra`. Keep the run directory private. It contains audio and order details. When you see “Connected. Speak now,” try “My desk lamp arrived with a cracked base. Can I get a replacement?” Use Ctrl-C to finish. In `runs/blossom-mic/final-state.json`, check `store.effects` to see whether the store created a replacement. Asking about one leaves the order unchanged until you accept the offer.
+The customer asks about an order, reports a broken lamp, and accepts a replacement. Look for `"pass": true` in the terminal. In `runs/blossom-reference/reference.json`, check that `create_replacement` returned `RP001` as the `replacement_id` and that `effects` lists exactly one replacement.
+
+Check the [store procedure](delivery/SOP.md), [voice prompt](./delivery/live_prompt.txt), [backend prompt](./delivery/backend_prompt.txt), and [five tools](./delivery/tools.json) to see what controls that decision.
+
+You can [inspect both configurations offline](#inspect-the-configurations-offline) or [test Blossom’s backend with text](#choosing-a-backend-for-blossom).
+
+### Try a microphone
+
+Each voice call sends audio to OpenAI and incurs charges. Use fictional orders and availability. Keep the run directory private because it can contain recordings, transcripts, model requests, and local state. Delete it after review.
+
+Use headphones. On Ubuntu, install `libportaudio2`. On macOS, run `brew install portaudio` if the default device fails to open. Press Ctrl-C to end a call.
+
+**Talk to Blossom Store.** Set `OPENAI_API_KEY` in your environment for a project with access to `gpt-live-1.2` and `gpt-6.1-terra`. Blossom uses Terra for store decisions and a separate consent check.
 
 ```sh
 uv sync --locked
 python -m delivery_voice --mic --output runs/blossom-mic
 ```
 
-**Try the availability interview.** With the same dependencies and access to `gpt-live-1.2` and `gpt-6-luna`, start a fresh paid call. GPT-Live asks the opening question from the applicant tracking system (ATS).
+When you see “Connected. Speak now,” try “My desk lamp arrived with a cracked base. Can I get a replacement?” Wait for an offer and accept it. Asking about a replacement leaves the order unchanged until you accept. Check `store.effects` in `runs/blossom-mic/final-state.json` for exactly one replacement.
+
+**Try the availability interview.** If you skipped Blossom, run `uv sync --locked` and set `OPENAI_API_KEY` first. This paid call uses `gpt-live-1.2` for the conversation and `gpt-6-luna` to interpret answers. GPT-Live asks the opening question from the applicant tracking system (ATS).
 
 ```sh
 python -m interview_app --mic --output runs/interview-01
 ```
 
-To inspect either configuration offline, run `python -m delivery_voice --describe` or `python -m interview_app --describe`. To test Blossom’s backend without a voice session, [run a text-only case](#choosing-a-backend-for-blossom).
+Give your fictional day and shift, listen to the summary, then confirm it if correct. Compare `tool-executions.json` with the final record. The [controller](interview_app/live.py) can start work from a handoff, a [Decisions trigger](interview_app/meaning.py), or a timeout. A late handoff can reuse work already in progress.
 
 ## Example 1: Blossom Store
 
@@ -227,13 +243,17 @@ The [timings](./diagrams/blossom-backend-time.json) cover the backend’s work f
 
 We [tested this check](https://github.com/openai/openai-cookbook/blob/b71327cc3713b87229eab2407c07ff8b95c9a00d/examples/audio/sop_voice_workflows/delivery/REPORT.md#checking-consent-before-a-write) by asking the store to go ahead in every trial, even when the caller said no. A trial passed when the review finished and the store correctly issued or withheld the credit or replacement. Across 78 cases with repeats, Terra passed **142/142** trials and Luna passed **133/142**. The Terra check took a median of 2.00 seconds.
 
-**Try the broken-lamp case.** With the dependencies installed and `OPENAI_API_KEY` set for a project with Terra access, run this paid text-only test of the current app.
+**Try the broken-lamp case.** After [setup](#prerequisites-and-setup), run `uv sync --locked` and set `OPENAI_API_KEY` for a project with access to `gpt-6.1-terra`. The `--live` flag enables paid text requests. Keep `--ids status_to_damage` to try one case. Omitting `--ids` runs the entire file. For cases with credit offers, `gpt-6.2-sol` grades the wording after the run.
 
 ```sh
 python -m delivery.runner --live --ids status_to_damage --out runs/blossom-terra
 ```
 
-Open `status_to_damage__gpt-6.1-terra__1.json` in the output directory to see the tool calls, their results, and the grade. A passing run records one replacement. You can also [run the case with both backends](https://github.com/openai/openai-cookbook/blob/main/examples/audio/sop_voice_workflows/delivery/REPORT.md#try-the-same-case).
+Open `runs/blossom-terra/status_to_damage__gpt-6.1-terra__1.json`. Check `grade.pass` and compare the tool calls and their results in `events` with the changes in `effects`. A passing run records exactly one replacement. The model can make different choices on each run.
+
+If you pass your own file with `--cases`, give each case a unique ID, ignoring case. Start with an ASCII letter or digit and use up to 128 ASCII letters, digits, underscores, or hyphens. Pass each model once and use `--repeats` for multiple trials.
+
+You can also [run the case with both backends](https://github.com/openai/openai-cookbook/blob/main/examples/audio/sop_voice_workflows/delivery/REPORT.md#try-the-same-case). The [benchmark](delivery/REPORT.md) documents earlier runs.
 
 ## Example 2: Structured interviewing
 
@@ -370,38 +390,20 @@ When you bring an SOP into GPT-Live, ask what makes each step complete. Use the 
 
 To test how your workflow handles a complete call, follow the [GPT-Live evaluation guide](https://developers.openai.com/cookbook/examples/audio/voice_agent_evaluation).
 
-## Run a replacement offline
+## Inspect the configurations offline
 
-Follow the [setup and replay steps](#prerequisites-and-setup) from the root of your Cookbook clone. The scripted run needs no packages, API key, or microphone.
-
-Look for `"pass": true`. Open `runs/blossom-reference/reference.json`. The customer asks about an order, reports a broken lamp, and accepts a replacement. The store should create exactly one replacement with receipt `RP001`. Check the [store procedure](delivery/SOP.md), [voice prompt](./delivery/live_prompt.txt), [backend prompt](./delivery/backend_prompt.txt), and [five tools](./delivery/tools.json) to see what controls that decision.
-
-## Prepare for a live run
-
-Stay in the same directory. You can inspect both configurations without installing packages or setting an API key.
+After [setup](#prerequisites-and-setup), you can inspect both configurations without installing packages or setting an API key.
 
 ```sh
 python -m delivery_voice --describe
 python -m interview_app --describe
 ```
 
-Look for the opening question and the two Decisions checks in the interview output. Before you start a voice call or run a live text case, install the dependencies with `uv sync --locked`.
-
-For paid runs, set `OPENAI_API_KEY` in the environment. Both voice apps use `gpt-live-1.2`. Blossom uses `gpt-6.1-terra` for store decisions and a separate consent check. The interviewer uses `gpt-6-luna` to interpret answers. For text cases with credit offers, `gpt-6.2-sol` grades the wording after the run. The recordings and [benchmark](delivery/REPORT.md) document earlier runs.
-
-Use synthetic orders and availability. Voice runs send audio to OpenAI. Keep the output directory private because it can contain recordings, transcripts, model requests, and local state. Choose a new directory for each run and delete it when you finish reviewing it.
-
-## Test the backend with text
-
-The `--live` flag enables paid requests. Choose one case with `--ids`. Omitting `--ids` runs the entire file.
-
-If you bring a case file, give each case a unique ID, ignoring case. Start with an ASCII letter or digit and use up to 128 ASCII letters, digits, underscores, or hyphens. Pass each model once and use `--repeats` for multiple trials.
-
-See [Choosing a backend for Blossom](#choosing-a-backend-for-blossom) for the command.
-
-Check `grade.pass`, `events`, and `effects` in `runs/blossom-terra/status_to_damage__gpt-6.1-terra__1.json`. Compare the proposed tool calls with the store receipts. The model can make different choices on each run.
+Look for the opening question and the two Decisions checks in the interview output.
 
 ## Try voice without a microphone
+
+Follow the [voice setup](#try-a-microphone) for dependencies, model access, and recording privacy. You can skip the microphone and headphone steps.
 
 Supply your own synthetic caller recordings as uncompressed mono PCM16 WAV files at 24 kHz. The following commands make paid calls. They pace the audio and send silence after the last frame until the call ends. The time limit applies to the conversation. Setup and shutdown take additional time.
 
@@ -414,14 +416,6 @@ python -m interview_app --input-wav monday.wav --duration 45 --output runs/monda
 - For `monday.wav`, leave room for the opening question, then say “I could work either shift on Monday.” Check `runs/monday/final-state.json` for both answers. The interview needs a separate confirmation after the summary to finish. A fixed recording can miss that cue if the timing changes.
 
 For either call, check `receipt.json` for session completion and listen to `output.wav`. A closed session alone tells you nothing about whether the procedure succeeded.
-
-## Try a microphone
-
-Use headphones. On Ubuntu, install `libportaudio2`. On macOS, run `brew install portaudio` if the default device fails to open. Each command starts a paid call. Press Ctrl-C to end it.
-
-Use the [microphone commands](#prerequisites-and-setup) for Blossom Store or the interview.
-
-For Blossom, report the damaged lamp, wait for an offer, and accept it. Check that the store created one replacement. For the interview, give your fictional day and shift, listen to the summary, then confirm it if correct. Compare `tool-executions.json` with the final record. The [controller](interview_app/live.py) can start work from a handoff, a [Decisions trigger](interview_app/meaning.py), or a timeout. A late handoff can reuse work already in progress.
 
 ## Inspect the recorded calls
 

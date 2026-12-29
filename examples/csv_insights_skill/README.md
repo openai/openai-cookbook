@@ -26,7 +26,7 @@ The name and description in [SKILL.md](https://github.com/openai/openai-cookbook
 
 ## Establish the expected result
 
-From the root of the Cookbook checkout, use Python 3.14 and [uv](https://docs.astral.sh/uv/) to run the script on three synthetic orders. Choose an empty output directory. You don't need an API key for this step.
+From the root of the Cookbook checkout, use Python 3.14 and [uv](https://docs.astral.sh/uv/) to run the script on three synthetic orders. Choose a new or empty output directory. Neither command needs an API key. Use trusted CSV files because the script includes column names in Markdown.
 
 ```bash
 cd examples/csv_insights_skill
@@ -36,7 +36,7 @@ uv run --no-env-file --python 3.14 --locked python demo.py
 
 Check `output/report.md` for three rows, three columns, and one missing `quantity`. The last order has a price but no quantity. The text histogram in `output/histogram.txt` should include only the quantities 2 and 3. Remove the output directory when you're finished.
 
-Each bar counts one order. The missing quantity doesn't add a bar at zero.
+Each bar in this sample counts one order. The missing quantity doesn't add a bar at zero.
 
 ```text
 quantity
@@ -44,7 +44,9 @@ quantity
 3 | # (1)
 ```
 
-The second command builds a ZIP in memory. [demo.py](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/demo.py) names each file explicitly so local results, credentials, and tests stay out of the archive. Review the three files before uploading. Only run code you trust.
+For more than ten distinct values, the histogram groups them into ten intervals. Each bar stops at 40 marks. The count in parentheses gives the exact frequency.
+
+[demo.py](https://github.com/openai/openai-cookbook/blob/main/examples/csv_insights_skill/demo.py) builds a ZIP in memory and skips the API by default. It names each file explicitly so local results, credentials, and tests stay out of the archive. Before uploading, review [SKILL.md](SKILL.md), [run.py](run.py), and [the sample](./assets/example.csv). Only run code you trust.
 
 ```text
 Packaged in memory: SKILL.md, run.py, assets/example.csv
@@ -77,35 +79,23 @@ The script passes the container ID to the shell tool as a `container_reference`.
 
 ## Verify the hosted outputs
 
-The following command incurs model and container charges. Set `OPENAI_API_KEY` in your environment for a project with access to Skills, Containers, and `gpt-6.3-astra` with hosted shell. It uploads the three files, runs a single Responses API request, and retrieves the report and histogram in memory. The script attempts to delete the container and skill on exit. If interrupted, check for resources from your run and follow the [cleanup instructions](#check-the-hosted-run).
+Set `OPENAI_API_KEY` in your environment for a project with access to Skills, Containers, and `gpt-6.3-astra` with hosted shell. Keep credentials out of the skill folder.
+
+The following command incurs model and container charges. It uploads the three files as a skill, creates a container with outbound network access disabled, makes one Responses API request, and retrieves the report and histogram in memory. Model-generated commands run inside the container. The script tries to delete the container and skill even if a check fails.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python demo.py --live
 ```
+
+On success, the script prints `Verified the report and histogram. Removed the temporary container and skill.`
+
+If the upload times out or the process stops, check the project's skills and containers before retrying. Use the [Skills API](https://developers.openai.com/api/reference/resources/skills/methods/delete) and [Containers API](https://developers.openai.com/api/reference/resources/containers/methods/delete) to identify and remove only resources from your own run. A failed delete prints the affected ID locally. The container expires after 20 minutes of inactivity. The skill needs explicit deletion.
 
 ## Operational best practices
 
 Design the script as a small command-line program. Give it explicit inputs and output paths, make any status messages predictable, and exit with a useful error on invalid arguments. For example, `run.py` refuses a nonempty directory so an old histogram can't pass for a new one.
 
 A completed response alone doesn't tell you whether the analysis produced usable files. The example checks for a shell call, looks up both files in `/mnt/data/csv-insights-output`, checks the three counts against the sample, and verifies both histogram entries. For a production workflow, add checks specific to your data before using a report in a decision.
-
-## Check the files locally
-
-Follow the [local run](#establish-the-expected-result) from a Cookbook checkout with uv and Python 3.14. Neither the CSV analysis nor the ZIP preview needs an API key.
-
-Open `output/report.md`. You should see three rows, three columns, and one missing `quantity`. The text histogram in `output/histogram.txt` shows the two recorded quantities, 2 and 3. The histogram groups more than ten distinct values into ten intervals. Each bar stops at 40 marks and the count in parentheses gives the exact frequency. Use a new or empty directory for each run. Delete the generated directory when you're done.
-
-`demo.py` builds a ZIP in memory and lists the three files it includes. It skips the API by default. Use the original checkout and trusted inputs. The local script includes column names in Markdown.
-
-## Check the hosted run
-
-Review [SKILL.md](SKILL.md), [run.py](run.py), and [the sample](./assets/example.csv). These are the only files the hosted run uploads. Set `OPENAI_API_KEY` in your environment for a project with access to Skills, Containers, and `gpt-6.3-astra` with hosted shell. Keep credentials out of the skill folder.
-
-The live check incurs model and container charges. It creates a skill and a container with outbound network access disabled, makes one Responses API request, and retrieves the two outputs in memory. It checks the report counts and both histogram entries, then tries to delete the container and skill, even on errors. It runs no model-generated commands on your machine.
-
-See [Verify the hosted outputs](#verify-the-hosted-outputs) for the command.
-
-Look for the verification and removal message. If the upload times out or the process stops, check the project's skills and containers before retrying. Use the [Skills API](https://developers.openai.com/api/reference/resources/skills/methods/delete) and [Containers API](https://developers.openai.com/api/reference/resources/containers/methods/delete) to identify and remove only resources from your own run. A failed delete prints the affected ID locally. The container expires after 20 minutes of inactivity. The skill needs explicit deletion.
 
 ## Run the offline tests
 

@@ -17,7 +17,7 @@ OpenAI has [scheduled the shutdown of `whisper-1`](https://developers.openai.com
 
 ## Run the same clip four ways
 
-Use Python 3.14 and [uv](https://docs.astral.sh/uv/) from a checkout of [openai-cookbook](https://github.com/openai/openai-cookbook). Check the bundled WAV file first. This verifies its contents and audio format without sending it to OpenAI.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/) from a checkout of [openai-cookbook](https://github.com/openai/openai-cookbook). Check the [bundled WAV](../duplex_voice_agent_evaluation/walk_harness/data/audio/conditioned/restaurant_001_clean.wav) first. The script checks the audio format and SHA-256 digest locally. It accepts only the checked-in clip.
 
 ```bash
 cd examples/audio/transcription_migration
@@ -30,13 +30,19 @@ Public WAV verified. Use --live for four paid transcriptions.
 
 The [offline tests](#check-the-example-offline) also replay the file and Realtime events. Run the remaining commands from this directory.
 
-For the live comparison, set `OPENAI_API_KEY` in your shell with access to both models. The following command incurs charges for two file transcriptions and two Realtime turns. It uses a public recording from the repository. It needs no microphone, closes both sessions and prints the results without saving them.
+For the live comparison, set `OPENAI_API_KEY` in your shell. Your project needs access to `gpt-transcribe` and `gpt-live-transcribe`, and your network must allow secure WebSockets. Keep credentials out of the repository.
+
+The next command sends the same 4.65-second public clip four times. It makes two billable file requests and opens two billable Realtime sessions with one turn each. It never opens your microphone. The sample closes its connections, prints JSON to the terminal and writes no transcripts to disk.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python transcribe.py --live
 ```
 
-Look for the same details in each result. The caller wants a table for **two**, under **Maya**, on **August 7** at **7 p.m.** The sample counts partial updates in `deltas`. The count can change between runs. Differences like “7” and “seven” preserve the booking details.
+Expect four results named `file`, `streamed_file`, `live` and `committed_turn`. Look for the same details in each result. The caller wants a table for **two**, under **Maya**, on **August 7** at **7 p.m.** Differences like “7” and “seven” preserve the booking details.
+
+The sample prints the final text for each workflow and counts partial updates in `deltas`. The count can change between runs. For `languages`, `null` means the field was missing and `[]` means the model returned no language prediction.
+
+The comparison has a 90-second timeout. If a request fails, the program exits without printing a partial comparison. Earlier requests may still incur charges. Check model permissions, the API key and WebSocket connectivity before retrying.
 
 ## Migrate file uploads
 
@@ -196,7 +202,7 @@ Compare old and new results against human transcripts on recordings you have per
 
 ## Check the example offline
 
-Start in `examples/audio/transcription_migration` with [uv](https://docs.astral.sh/uv/) and Python 3.14. The only direct runtime dependency is `openai[realtime]`, which includes WebSocket support. The `--locked` commands use the version in [uv.lock](./uv.lock). The commands below make no API calls and require no key.
+The only direct runtime dependency is `openai[realtime]`, which includes WebSocket support. The `--locked` commands use the version in [uv.lock](./uv.lock). Run these checks from the example directory without an API key.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_transcribe.py -v
@@ -204,21 +210,7 @@ uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-The [clip check](#run-the-same-clip-four-ways) verifies the [bundled WAV](../duplex_voice_agent_evaluation/walk_harness/data/audio/conditioned/restaurant_001_clean.wav). The tests simulate the API, including interrupted streams and events for other items. They also check that each Realtime path sends exactly the audio frames in the file.
-
-## Run the paid comparison
-
-Set `OPENAI_API_KEY` in your shell. Your project needs access to `gpt-transcribe` and `gpt-live-transcribe`, and your network must allow secure WebSockets. Keep credentials out of the repository.
-
-The command sends the same 4.65-second public clip four times. It makes two billable file requests and opens two billable Realtime sessions with one turn each. It never opens your microphone. The sample closes its connections, prints JSON to the terminal and writes no transcripts to disk. Only the checked-in clip with the expected SHA-256 digest can pass the input check.
-
-Use the same directory as the tests.
-
-See [Run the same clip four ways](#run-the-same-clip-four-ways) for the command.
-
-Expect four results named `file`, `streamed_file`, `live` and `committed_turn`. Check for a table for two under Maya on August 7 at 7 p.m. Spelling, punctuation and number formatting can vary. The example counts deltas but prints only the final text for each workflow. A missing language field appears as `null`. An empty list means the model returned no language prediction.
-
-The comparison has a 90-second timeout. If a request fails, the program exits without printing a partial comparison. Earlier requests may still incur charges. Check model permissions, the API key and WebSocket connectivity before retrying.
+The tests simulate the API, including interrupted streams and events for other items. They also check that each Realtime path sends exactly the audio frames in the file.
 
 ## Maintenance
 

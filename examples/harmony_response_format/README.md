@@ -48,6 +48,59 @@ Follow the flow in [weather.py](https://github.com/openai/openai-cookbook/blob/m
 3. `parse_messages_from_completion_tokens` reads the completion in one batch. `StreamableParser.process` consumes the same tokens one at a time. Both start with `Role.ASSISTANT` because the prompt already supplied the role.
 4. The example checks the exact call to `functions.get_current_weather`, appends a fixed tool result addressed to the assistant, then repeats the process for the final answer.
 
+To see where the completion starts, open `python` in the same environment and directory. Use the fixed Tokyo request from `weather.py`. Give both renders the same settings so they agree on the history leading up to the call.
+
+```python
+from openai_harmony import (
+    Conversation,
+    HarmonyEncodingName,
+    Message,
+    RenderConversationConfig,
+    Role,
+    load_harmony_encoding,
+)
+from weather import RECIPIENT, parse_completion, weather_prompt
+
+encoding = load_harmony_encoding(HarmonyEncodingName.HARMONY_GPT_OSS)
+history = weather_prompt()
+request = (
+    Message.from_role_and_content(Role.ASSISTANT, '{"location":"Tokyo"}')
+    .with_channel("commentary")
+    .with_recipient(RECIPIENT)
+    .with_content_type("<|constrain|>json")
+)
+config = RenderConversationConfig(auto_drop_analysis=False)
+prompt = encoding.render_conversation_for_completion(
+    Conversation.from_messages(history), Role.ASSISTANT, config=config
+)
+complete = encoding.render_conversation_for_training(
+    Conversation.from_messages([*history, request]), config=config
+)
+if complete[: len(prompt)] != prompt:
+    raise ValueError("The example completion does not extend the prompt.")
+
+tokens = complete[len(prompt) :]
+call = parse_completion(encoding, tokens)
+print(call.recipient, call.content[0].text, encoding.decode(tokens[-1:]))
+```
+
+```text
+functions.get_current_weather {"location":"Tokyo"} <|call|>
+```
+
+Now drop the last token. The arguments still look like valid JSON, but `parse_completion` can no longer tell that the model finished the call.
+
+```python
+try:
+    parse_completion(encoding, tokens[:-1])
+except ValueError as error:
+    print(error)
+```
+
+```text
+Expected a complete assistant action including its stop token.
+```
+
 This example keeps the action stop token and expects one message per completion. A real completion may contain several messages. If your engine strips a confirmed stop token, use `process_eos()` to finish the streaming parser. A timeout or token limit can leave an incomplete call. Never execute a partial request.
 
 ## Prompt format

@@ -92,6 +92,16 @@ for case in suite["cases"]:
     print(case["split"], case["id"], len(case["turns"]))
 ```
 
+```text
+stock__baseline ['stock__baseline', 'stock__revised']
+development english-first 6
+development arabic-first 6
+heldout new-product-english 8
+heldout new-product-arabic 8
+stress long-en-first 25
+stress long-ar-first 25
+```
+
 Each configuration has two six-turn development cases, two eight-turn held-out cases and two 25-turn stress cases per repeat. To [run the comparison](https://github.com/openai/openai-cookbook/blob/main/examples/audio/audio_understanding_voice_tuning/README.md#plan-a-conversation-comparison), work in stages.
 
 1. **Freeze the inputs.** Record each caller line once, check its meaning and reuse that audio for every candidate. Listen to a few representative conversations with another reviewer to calibrate your rubric.
@@ -102,6 +112,43 @@ Each configuration has two six-turn development cases, two eight-turn held-out c
 ### Read the scorecard
 
 Start with the number of planned turns. For example, the two development cases with one repeat contain 12 replies per configuration. If a call disconnects after four turns, the two missing replies still count toward the 12. Report the coverage gap alongside the errors you could evaluate. The comparison withholds the difference in language errors until both configurations have complete, matched coverage.
+
+Suppose you recorded both configurations but reviewed only the baseline. These are simulated results for one development repeat. The preview above makes no calls.
+
+```text
+Measure                       stock__baseline   stock__revised
+Replies captured / planned         12 / 12          12 / 12
+Replies reviewed / captured        12 / 12           0 / 12
+Wrong language / reviewed           1 / 12      Unavailable
+Naturalness rated / planned        11 / 12           0 / 12
+```
+
+The baseline answered once in the wrong language. Even a natural-sounding reply in that language can't tell you how the voice sounds in the requested language. That leaves 11 replies to rate for naturalness.
+
+To reproduce the candidate column, continue in the same Python session. Pass the two development calls to [`scorecard`](../../conversation_eval.py) with every recording pending review and no grades.
+
+```python
+from conversation_eval import scorecard
+
+records = []
+for case in suite["cases"]:
+    if case["split"] == "development":
+        turns = [{"id": turn["id"], "review": "pending"} for turn in case["turns"]]
+        run = {"case": case, "turns": turns, "status": "captured_requires_review"}
+        records.append((run, None))
+
+candidate = scorecard(records)
+language = candidate["language_all"]
+print("Unknown language verdicts:", language["unknown"], "of", language["planned"])
+print("Naturalness ratings:", candidate["quality"]["naturalness"]["rated"])
+```
+
+```text
+Unknown language verdicts: 12 of 12
+Naturalness ratings: 0
+```
+
+With no reviewed replies, you can't conclude that the revised prompt fixed the language error.
 
 Read language consistency, requested switches, delivery of product facts and voice quality separately. If the total error count falls, check the results for each language. The candidate could still be worse for an Arabic-speaking caller.
 

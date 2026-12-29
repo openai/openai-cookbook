@@ -295,8 +295,11 @@
     - codex
 
 - title: Iterating Development Workflows with Codex
-  path: examples/codex/iterating-development-workflows-with-codex.md
+  path: examples/codex/workflow_review/README.md
   slug: iterating-development-workflows-with-codex
+  redirects:
+    - examples/codex/iterating-development-workflows-with-codex
+    - examples/codex/iterating-development-workflows-with-codex.md
   description: Use Codex to correct a proposed project plan, check the file list with Python, and turn repeated mistakes into regression tests.
   date: 2026-08-03
   authors:
@@ -534,9 +537,11 @@
     - evals
 
 - title: Using Goals in Codex
-  path: examples/codex/using_goals_in_codex.md
+  path: examples/codex/goals/README.md
   slug: using-goals-in-codex
   redirects:
+    - examples/codex/using_goals_in_codex
+    - examples/codex/using_goals_in_codex.md
     - examples/codex/using_goals_in_codex.ipynb
   description: Set a measurable goal in Codex, verify a latency benchmark with Python, and use the results to steer the next turn.
   date: 2026-05-09
@@ -868,8 +873,11 @@
     - compaction
 
 - title: Modernizing your Codebase with Codex
-  path: examples/codex/code_modernization.md
+  path: examples/codex/reporting_parity/README.md
   slug: code-modernization
+  redirects:
+    - examples/codex/code_modernization
+    - examples/codex/code_modernization.md
   description: Find a rounding error with Codex, compare a new reporting job with a fixed reference, and plan a COBOL migration around parity tests.
   date: 2025-11-19
   authors:
@@ -956,9 +964,11 @@
     - compaction
 
 - title: Build iterative repair loops with Codex
-  path: examples/codex/Build_iterative_repair_loops_with_Codex.md
+  path: examples/codex/iterative_repair/README.md
   slug: build-iterative-repair-loops-with-codex
   redirects:
+    - examples/codex/build_iterative_repair_loops_with_codex
+    - examples/codex/build_iterative_repair_loops_with_codex.md
     - examples/codex/build_iterative_repair_loops_with_codex.ipynb
   description: Use Codex to select reviewed fixes for three stale Python examples, check the results locally, and retry only the examples that still fail.
   date: 2026-05-11

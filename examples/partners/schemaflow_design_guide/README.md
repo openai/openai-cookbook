@@ -16,7 +16,7 @@ The mapping also lists two downstream consumers, `CORE.VW_CUSTOMER_PROFILE` and 
 
 ## Start with a known proposal
 
-From the root of an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), use Python 3.14 and [uv](https://docs.astral.sh/uv/). Run the following commands in the same shell. Choose a new output directory each time.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). Start the [SchemaFlow example](https://github.com/openai/openai-cookbook/tree/main/examples/partners/schemaflow_design_guide) at the root of an OpenAI Cookbook checkout. Run the following commands in the same shell. Choose a new output directory each time.
 
 ```bash
 cd examples/partners/schemaflow_design_guide
@@ -177,7 +177,7 @@ The live JSON includes token counts for the three agent calls. The default and p
 
 ## Evaluate the report
 
-Use Node.js 26 and npm to run [the field checks](check_fields.ts). From the SchemaFlow directory, install Promptfoo once using the [shared lockfile](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/package-lock.json), then run the five offline checks on the saved report.
+Use Node.js 26 and npm to run [the field checks](check_fields.ts). SchemaFlow shares a Promptfoo installation with the [agent improvement example](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/agent_improvement). From the SchemaFlow directory, install Promptfoo once, then run the five offline checks on the saved report.
 
 ```bash
 npm ci --prefix ../../agents_sdk/agent_improvement --ignore-scripts --include=dev --include=optional --no-audit --no-fund

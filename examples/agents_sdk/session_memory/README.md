@@ -10,7 +10,7 @@ Compare two ways to prepare a model request from the same [Agents SDK session hi
 
 If you already have a checkout, run `cd examples/agents_sdk/session_memory` from the repository root and skip to the test command.
 
-You need Git, [uv](https://docs.astral.sh/uv/) and Python 3.14. The first run installs dependencies. Start with the offline tests to check the actual inputs sent to a scripted model. You don't need an API key.
+The [session memory example](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/session_memory) requires Git, [uv](https://docs.astral.sh/uv/) and Python 3.14. The first run installs dependencies. The offline tests use the SDK runner with in-memory SQLite and scripted replies. They check the inputs sent to the model. You don't need an API key.
 
 ```bash
 git clone --depth 1 https://github.com/openai/openai-cookbook.git
@@ -21,8 +21,6 @@ uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p 
 Look for `OK` at the end of the test run. You can follow the Python examples below with the scripted responses even if you skip the live comparison.
 
 ### Compare live responses
-
-The offline tests exercise the SDK runner with in-memory SQLite and scripted replies. Check [the locked project dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/session_memory/pyproject.toml) if setup fails.
 
 To try the live comparison, set `OPENAI_API_KEY` in your shell. The command makes three paid model calls with synthetic support messages. It uses two separate in-memory SQLite sessions and closes both when the demo finishes.
 
@@ -203,4 +201,4 @@ uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-This example covers Python only. There is no TypeScript companion yet. A maintainer still needs to accept ownership. The proposed next review is January 22, 2027, or sooner if the SDK or model changes.
+This example covers Python only. There is no TypeScript companion yet. Repeat the checks when the SDK or model changes.

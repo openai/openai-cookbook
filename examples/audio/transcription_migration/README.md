@@ -202,7 +202,7 @@ Compare old and new results against human transcripts on recordings you have per
 
 ## Check the example offline
 
-The only direct runtime dependency is `openai[realtime]`, which includes WebSocket support. The `--locked` commands use the version in [uv.lock](./uv.lock). Run these checks from the example directory without an API key.
+The only direct runtime dependency is `openai[realtime]`, which includes WebSocket support. Run these checks from the example directory without an API key.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_transcribe.py -v

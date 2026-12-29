@@ -212,7 +212,7 @@ The connected supplier research workflow uses a Bedrock-hosted OpenAI model, Age
 
 *The local simulation and AWS testnet workflow share the same application controls. AgentCore Payments provides bounded payment sessions in the connected environment.*
 
-The original validation used `bedrock-agentcore==1.18.1` on August 10, 2026. The [project dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments/pyproject.toml) now specify a newer SDK. Recheck the preview API and supported AWS Regions before a live run. This example covers testnet payments only.
+The original validation used `bedrock-agentcore==1.18.1` on August 10, 2026. The [current example](https://github.com/openai/openai-cookbook/tree/main/examples/partners/AWS/controlled_agentic_commerce_with_agentcore_payments) uses a newer SDK. Recheck the preview API and supported AWS Regions before a live run. This example covers testnet payments only.
 
 Keep every live gate disabled until the merchant, amount, network, asset,
 wallet provider, payment instrument, and short-lived session are reviewed.

@@ -66,6 +66,7 @@ Add new author profiles to `authors.yaml` and coordinate author slugs to avoid d
 ### Cookbook links
 
 - Check new and changed links. When you move or delete a file, check the pages that link to it. Follow redirects and fix 404s before publishing.
+- In published guides, link once to the example directory on GitHub. Keep setup commands, inline examples, and expected output in the guide. Follow the [publication guidelines](CONTRIBUTING.md#place-and-publish-content) for dependency manifests and lockfiles.
 - In current recipes, use relative paths for companion files or link to `openai/openai-cookbook` on `main`. Use an explicit full commit SHA when readers need a specific revision.
 - Check the HTML and Markdown on the developers site. Links to Cookbook files, directories, raw downloads, and Colab notebooks should use the full 40-character commit SHA the site imported from `main`. Preserve intentional historical pins.
 - For archived recipes, verify the exact path and capitalization at the archive snapshot's SHA. If the file was already gone, pin the last commit that contained it. Keep the snapshot intact and correct stale destinations in the site's Cookbook import policy.

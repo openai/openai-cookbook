@@ -1,6 +1,6 @@
 # Evaluate and tune GPT-Live voices
 
-Check a pronunciation change, compare regional delivery, or test whether an assistant keeps speaking the language a caller chose. The [walkthrough](../audio_understanding_voice_tuning.md) explains the results. The [companion guide](../audio_understanding_voice_tuning_guide.md) covers how to design a listening test.
+Check a pronunciation change, compare regional delivery, or test whether an assistant keeps speaking the language a caller chose. The [walkthrough](guides/voice-tuning/README.md) explains the results. The [companion guide](guides/conversation-evaluation/README.md) covers how to design a listening test.
 
 These examples draw on work by Marlene Spangenberg, Duygu Ider-Schuetz and Anchit Nishant.
 

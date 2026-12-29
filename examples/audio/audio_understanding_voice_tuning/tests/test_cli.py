@@ -15,6 +15,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import voice_tuning as app
 
+ARTICLE = app.HERE / "guides" / "voice-tuning" / "README.md"
+
 
 class CommandTests(unittest.TestCase):
     def setUp(self):
@@ -80,7 +82,7 @@ class CommandTests(unittest.TestCase):
     def test_article_table_matches_all_saved_spanish_scores(self):
         app.replay()
         output = self.out.getvalue().splitlines()
-        article = app.HERE.with_suffix(".md").read_text(encoding="utf-8")
+        article = ARTICLE.read_text(encoding="utf-8")
         rows = [line for line in article.splitlines() if line.startswith("| ")]
         scores = [
             line for line in output if line.startswith("  ") and line.count(" | ") == 3
@@ -93,7 +95,7 @@ class CommandTests(unittest.TestCase):
             )
 
     def test_replay_rejects_missing_or_replaced_reader_clips(self):
-        article = app.HERE.with_suffix(".md").read_text(encoding="utf-8")
+        article = ARTICLE.read_text(encoding="utf-8")
         manifest = app.read_fixture("arabic_assistant_pair.json")
         original_open = Path.open
         for clip in manifest["clips"]:

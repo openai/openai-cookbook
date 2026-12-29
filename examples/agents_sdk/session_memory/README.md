@@ -18,6 +18,8 @@ cd openai-cookbook/examples/agents_sdk/session_memory
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_session_memory.py -v
 ```
 
+Look for `OK` at the end of the test run. You can follow the Python examples below with the scripted responses even if you skip the live comparison.
+
 ### Compare live responses
 
 The offline tests exercise the SDK runner with in-memory SQLite and scripted replies. Check [the locked project dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/session_memory/pyproject.toml) if setup fails.
@@ -54,6 +56,51 @@ A turn starts with a user message and includes everything up to the next user me
 | 2 | Restarted, now amber | Both strategies include the full turn. |
 | 3 | What happened? | Both include the current question. |
 
+Try a wider window. In this diagram, the system instructions stay in place and the last three user turns fit. The oldest exchange drops out of the model input.
+
+![Trimming keeps the last three user turns, including the tool result in the first retained turn.](../../../images/trimingSession.jpg)
+
+The caller checks that `keep` is positive. Then `split_turns()` counts back from the last user message.
+
+```python
+from agents import TResponseInputItem
+
+
+def split_turns(
+    items: list[TResponseInputItem], keep: int
+) -> tuple[list[TResponseInputItem], list[TResponseInputItem]]:
+    """Keep whole user turns, including the current request and any tool exchanges."""
+    starts = [i for i, item in enumerate(items) if item.get("role") == "user"]
+    boundary = starts[-keep] if len(starts) > keep else 0
+    return items[:boundary], items[boundary:]
+```
+
+Try it on the abbreviated items from the offline test. From the example directory, start Python with `uv run --no-env-file --python 3.14 --locked python`. The call and its result share an ID.
+
+```python
+from session_memory import split_turns
+
+items = [
+    {"role": "user", "content": "First"},
+    {"role": "assistant", "content": "Done"},
+    {"role": "user", "content": "Second"},
+    {"type": "function_call", "call_id": "c1"},
+    {"type": "function_call_output", "call_id": "c1", "output": "ok"},
+    {"role": "assistant", "content": "Done"},
+    {"role": "user", "content": "Third"},
+]
+for keep in (2, 1):
+    older, recent = split_turns(items, keep)
+    print(keep, recent[0]["content"], [x["call_id"] for x in recent if "call_id" in x])
+```
+
+```text
+2 Second ['c1', 'c1']
+1 Third []
+```
+
+With two turns, the agent can see the whole tool exchange. With one, it sees just the third question.
+
 When the conversation fits in the window, neither strategy needs a summary. A turn can contain a large tool result, so counting turns alone doesn't enforce a token budget.
 
 ## Carry forward just the facts you need
@@ -67,6 +114,69 @@ The `Case` schema restricts the result to an error code, light color and restart
 ```
 
 The session callback returns only the recent turns. Just before the final model call, `RunConfig.call_model_input_filter` inserts the summary as a temporary assistant message ahead of those turns. This keeps the summary out of the stored transcript. The agent uses newer reports to resolve contradictions. It should retain `E42`, update red to amber and record the restart. Schema validation checks the shape of the answer. The demo checks the facts.
+
+With the same three-turn window, a summary can carry older facts forward.
+
+![A summary of the older conversation precedes three complete turns.](../../../images/summarizingSession.jpg)
+
+The filter inside `answer()` prepends the earlier facts to a copy of the model input. If there’s no summary, it passes the input through unchanged.
+
+```python
+def add_summary(call: CallModelData) -> ModelInputData:
+    # Only the model sees the summary. Keep it out of the session callback's result.
+    if facts is None:
+        return call.model_data
+    return ModelInputData(
+        input=[
+            {
+                "role": "assistant",
+                "content": f"Earlier case summary: {facts.model_dump_json()}",
+            },
+            *call.model_data.input,
+        ],
+        instructions=call.model_data.instructions,
+    )
+```
+
+The final `await` in `answer()` connects both callbacks. The demo uses a two-turn window.
+
+```python
+result = await Runner.run(
+    agent,
+    input=question,
+    session=session,
+    run_config=RunConfig(
+        tracing_disabled=True,
+        session_input_callback=select_turns,
+        call_model_input_filter=add_summary,
+    ),
+    max_turns=1,
+)
+```
+
+To see what changed, run this in the same Python session. The test model supplies three fixed replies and records what the SDK sends it. Compare the two final inputs after taking out the summary.
+
+```python
+import asyncio
+
+from session_memory import demo
+from test_session_memory import COMBINED, FIRST, TRIMMED, ScriptedModel
+
+model = ScriptedModel(TRIMMED, FIRST, COMBINED)
+asyncio.run(demo(model=model))
+trim, summary, combined = model.calls
+print(combined["input"][0]["content"])
+print(combined["input"][1:] == trim["input"])
+```
+
+```text
+trim {"error_code":null,"light":"amber","restarted":true}
+summarize {"error_code":"E42","light":"amber","restarted":true}
+Earlier case summary: {"error_code":"E42","light":"red","restarted":null}
+True
+```
+
+The last line checks that both calls received the same recent conversation. You can use that check even when the model gives the right answer by chance.
 
 Only customer messages contribute to this summary. If a tool supplies authoritative information in your workflow, select and validate the fields you need before including them. Keep raw tool output and user text out of privileged instructions.
 

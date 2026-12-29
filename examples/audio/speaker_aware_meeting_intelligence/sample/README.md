@@ -1,6 +1,6 @@
 # Review a meeting brief
 
-Use [audio understanding](https://developers.openai.com/api/docs/guides/audio-understanding) to check who promised what, especially when two people speak at once. [Read the walkthrough](../speaker_aware_meeting_intelligence.md) for the full recording-to-brief example. [brief.py](brief.py) accepts a saved transcript. It produces a local review copy and never sends a follow-up or updates another system.
+Use [audio understanding](https://developers.openai.com/api/docs/guides/audio-understanding) to check who promised what, especially when two people speak at once. [Read the walkthrough](../README.md) for the full recording-to-brief example. [brief.py](brief.py) accepts a saved transcript. It produces a local review copy and never sends a follow-up or updates another system.
 
 ## Run offline
 

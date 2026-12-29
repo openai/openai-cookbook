@@ -38,6 +38,7 @@ from crawl_harness.graders import (
 from shared.artifacts import artifact_path, create_run_directory, scenario_audio_directory, validate_artifact_id
 from shared.audio.conversation import ConversationRecorder, LiveMonitor
 from shared.audio.pcm import tone_for_text, write_mono_wav
+from shared.audio.speech import DEFAULT_TTS_MODEL, SpeechModelUnavailable, synthesize_speech, tts_to_pcm_bytes
 from shared.config import load_harness_config
 from shared.metrics.evidence import evidence_scores
 from shared.metrics.interaction import build_ticks, compute_interaction_metrics, compute_turn_interaction_metrics
@@ -85,8 +86,6 @@ RESTAURANT_FACTS_PATH = ASSISTANTS_DIR / "responses" / "tools" / "restaurant_fac
 DEFAULT_SYSTEM_PROMPT_PATH = RESTAURANT_SYSTEM_PROMPT_PATH
 DEFAULT_BACKEND_SYSTEM_PROMPT_PATH = RESTAURANT_BACKEND_SYSTEM_PROMPT_PATH
 DEFAULT_TOOLS_PATH = RESTAURANT_TOOLS_PATH
-DEPRECATED_TTS_MODEL = "gpt-4o-mini-tts"
-DEFAULT_TTS_MODEL = DEPRECATED_TTS_MODEL
 DEFAULT_CHUNK_MS = 20
 DEFAULT_SAMPLE_RATE_HZ = 24_000
 DEFAULT_INPUT_AUDIO_FORMAT = "pcm16"
@@ -249,16 +248,6 @@ def write_pcm16_wav(path: Path, pcm: bytes, sample_rate_hz: int) -> Path:
     return write_mono_wav(path, pcm, sample_rate_hz)
 
 
-def tts_to_pcm_bytes(client: OpenAI, text: str, model: str, voice: str) -> bytes:
-    with client.audio.speech.with_streaming_response.create(
-        model=model,
-        voice=voice,
-        input=text,
-        response_format="pcm",
-    ) as response:
-        return b"".join(response.iter_bytes())
-
-
 class _CallerSpeech:
     """Check access once per run using the first recording that needs synthesis."""
 
@@ -281,33 +270,23 @@ class _CallerSpeech:
         await self._first_done.wait()
         if self._denial:
             raise LiveResponseError(
-                f"No Speech request sent. An earlier request failed. {self._denial}",
+                f"No synthesis request sent. An earlier request failed. {self._denial}",
                 failure_stage="audio_synthesis",
             )
         return await self._request(text)
 
     async def _request(self, text: str) -> bytes:
         try:
-            response = await self.client.audio.speech.create(
-                model=self.model, voice=self.voice, input=text, response_format="pcm"
-            )
-            return response.content
-        except APIStatusError as exc:
-            if exc.status_code not in (403, 404) or exc.code != "model_not_found":
-                raise
-            message = (
-                f"Speech returned HTTP {exc.status_code} (model_not_found) for {self.model!r}. "
-                "Check --tts-model and this project's model access."
-            )
-            if self.model == DEPRECATED_TTS_MODEL:
-                message += (
-                    " This model is scheduled to shut down on January 6, 2027."
-                    " Its replacement, gpt-realtime-2.1-mini, requires the Realtime API"
-                    " and cannot be used with /v1/audio/speech."
-                )
-            message += " See https://developers.openai.com/api/docs/guides/text-to-speech"
-            self._denial = message
-            raise LiveResponseError(message, failure_stage="audio_synthesis") from exc
+            return await synthesize_speech(self.client, text, self.model, self.voice)
+        except (APIStatusError, SpeechModelUnavailable) as exc:
+            if isinstance(exc, APIStatusError):
+                if exc.status_code not in (403, 404) or exc.code != "model_not_found":
+                    raise
+                reason = f"Realtime returned HTTP {exc.status_code} (model_not_found)."
+            else:
+                reason = str(exc)
+            self._denial = f"{reason} Check --tts-model ({self.model!r}) and this project's model access."
+            raise LiveResponseError(self._denial, failure_stage="audio_synthesis") from exc
 
 
 def build_error_info(exc: Exception, default_stage: str) -> EvalErrorInfo:
@@ -415,9 +394,15 @@ async def _prepare_input(
             raise LiveResponseError("A TTS client is required for live evaluation", failure_stage="audio_synthesis")
 
         async def synthesize() -> bytes:
-            if isinstance(tts_client, _CallerSpeech):
-                return await tts_client.synthesize(user_text)
-            return await asyncio.to_thread(tts_to_pcm_bytes, tts_client, user_text, config.tts_model, config.voice)
+            try:
+                if isinstance(tts_client, _CallerSpeech):
+                    return await tts_client.synthesize(user_text)
+                return await asyncio.to_thread(tts_to_pcm_bytes, tts_client, user_text, config.tts_model, config.voice)
+            except LiveResponseError:
+                raise
+            except Exception as exc:
+                message = str(exc) or type(exc).__name__
+                raise LiveResponseError(message, failure_stage="audio_synthesis") from exc
 
         if audio_cache is None:
             input_pcm = await synthesize()

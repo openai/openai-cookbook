@@ -132,7 +132,7 @@ def test_example_environment_documents_assistant_caller_and_judge_settings() -> 
     assert values["OPENAI_ASSISTANT_MODE"] == "responses"
     assert values["OPENAI_COMPLETION_MODEL"] == "gpt-5.6-terra"
     assert values["OPENAI_LIVE_BACKEND_MODEL"] == "gpt-5.6-terra"
-    assert values["OPENAI_TTS_MODEL"] == "gpt-4o-mini-tts"
+    assert values["OPENAI_TTS_MODEL"] == "gpt-realtime-2.1-mini"
     assert values["OPENAI_EVAL_JUDGE_MODEL"] == "gpt-5.6-terra"
     assert "# OPENAI_ASSISTANT_MODE=client" in template
     assert "OPENAI_USER_BACKEND" not in template

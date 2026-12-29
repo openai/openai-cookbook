@@ -62,12 +62,12 @@
       <text class="node-title" x="493" y="135">Scenario</text>
       <text class="node-detail" x="493" y="163">scenarios.json</text>
     </g>
-    <g class="card card--tts card--orange" data-node-id="tts" role="group" aria-label="Text-to-speech: gpt-4o-mini-tts">
+    <g class="card card--tts card--orange" data-node-id="tts" role="group" aria-label="Text-to-speech: gpt-realtime-2.1-mini">
       <rect class="card-surface" x="405" y="277" width="510" height="108" rx="19"/>
       <rect class="icon-surface" x="431" y="308" width="46" height="46" rx="13"/>
       <g class="node-icon" transform="translate(441, 318)"><path d="M6 9.3h4l5-4v14l-5-4H6z"/><path d="M18.2 9a5.1 5.1 0 0 1 0 7.1"/><path d="M21 6.2a9 9 0 0 1 0 12.7"/></g>
       <text class="node-title" x="493" y="326">Text-to-speech</text>
-      <text class="node-detail" x="493" y="354">gpt-4o-mini-tts</text>
+      <text class="node-detail" x="493" y="354">gpt-realtime-2.1-mini</text>
     </g>
     <g class="card card--audio card--orange" data-node-id="audio" role="group" aria-label="Synthetic caller audio: audio.wav">
       <rect class="card-surface" x="405" y="454" width="510" height="108" rx="19"/>

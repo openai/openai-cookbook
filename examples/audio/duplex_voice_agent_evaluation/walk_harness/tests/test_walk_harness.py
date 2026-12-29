@@ -6,8 +6,8 @@ import ast
 import json
 import wave
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -303,7 +303,9 @@ async def test_live_walk_requires_an_api_key(monkeypatch: pytest.MonkeyPatch, tm
 
 
 @pytest.mark.asyncio
-async def test_sample_generator_saves_wav_files_from_the_reference_transcript(tmp_path: Path) -> None:
+async def test_sample_generator_saves_wav_files_from_the_reference_transcript(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     dataset = tmp_path / "recordings.json"
     dataset.write_text(
         json.dumps(
@@ -326,29 +328,22 @@ async def test_sample_generator_saves_wav_files_from_the_reference_transcript(tm
         encoding="utf-8",
     )
 
-    class FakeSpeech:
-        def __init__(self) -> None:
-            self.calls: list[dict[str, Any]] = []
-
-        async def create(self, **kwargs: Any) -> SimpleNamespace:
-            self.calls.append(kwargs)
-            return SimpleNamespace(content=b"\x01\x00" * 480)
-
-    speech = FakeSpeech()
-    client = SimpleNamespace(audio=SimpleNamespace(speech=speech))
+    client = Mock()
+    speech = AsyncMock(return_value=b"\x01\x00" * 480)
+    monkeypatch.setattr("walk_harness.generate_audio.synthesize_speech", speech)
     args = parse_generator_args(["--data", str(dataset)])
 
     generated = await generate(args, client=client)
 
     assert generated == 1
-    assert speech.calls[0]["input"] == "Do you have a table for two?"
-    assert speech.calls[0]["response_format"] == "pcm"
+    speech.assert_awaited_once_with(client, "Do you have a table for two?", args.model, args.voice)
     assert read_recorded_pcm(tmp_path / "audio/sample.wav") == b"\x01\x00" * 480
 
 
 @pytest.mark.asyncio
 async def test_sample_generator_creates_reproducible_noisy_walk_data_from_text_only_scenarios(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     source = load_scenario_dataset(PROJECT_ROOT / "crawl_harness/data/scenarios.json").scenarios[2]
     dataset = tmp_path / "text-scenarios.json"
@@ -358,16 +353,9 @@ async def test_sample_generator_creates_reproducible_noisy_walk_data_from_text_o
     )
     source_pcm = tone_for_text(source.input.text)
 
-    class FakeSpeech:
-        def __init__(self) -> None:
-            self.calls = 0
-
-        async def create(self, **_: Any) -> SimpleNamespace:
-            self.calls += 1
-            return SimpleNamespace(content=source_pcm)
-
-    speech = FakeSpeech()
-    client = SimpleNamespace(audio=SimpleNamespace(speech=speech))
+    client = Mock()
+    speech = AsyncMock(return_value=source_pcm)
+    monkeypatch.setattr("walk_harness.generate_audio.synthesize_speech", speech)
     output_data = tmp_path / "conditioned" / "scenarios.json"
     arguments = [
         "--data",
@@ -393,17 +381,17 @@ async def test_sample_generator_creates_reproducible_noisy_walk_data_from_text_o
     assert recording.metadata["generation"]["audio_realism"]["effects"]["noise_rms"] == 120
     assert len(conditioned) == len(source_pcm)
     assert conditioned != source_pcm
-    assert speech.calls == 1
+    assert speech.await_count == 1
 
     assert await generate(parse_generator_args([*arguments, "--force"]), client=client) == 1
     assert read_recorded_pcm(recording.path) == conditioned
-    assert speech.calls == 2
+    assert speech.await_count == 2
 
     assert await generate(parse_generator_args(arguments), client=client) == 0
     reused = load_dataset(output_data)[0].input.recordings[0]
     assert reused.metadata["generation"]["source"] == "synthetic_speech"
     assert reused.metadata["generation"]["audio_realism"]["effects"]["noise_rms"] == 120
-    assert speech.calls == 2
+    assert speech.await_count == 2
 
 
 def test_varied_conditions_use_only_the_seven_existing_acoustic_presets() -> None:
@@ -419,7 +407,9 @@ def test_varied_conditions_use_only_the_seven_existing_acoustic_presets() -> Non
 
 
 @pytest.mark.asyncio
-async def test_sample_generator_varies_conditions_and_preserves_reusable_clean_baselines(tmp_path: Path) -> None:
+async def test_sample_generator_varies_conditions_and_preserves_reusable_clean_baselines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     source_scenarios = load_scenario_dataset(PROJECT_ROOT / "crawl_harness/data/scenarios.json").scenarios[:3]
     source_data = tmp_path / "source.json"
     source_data.write_text(
@@ -433,16 +423,9 @@ async def test_sample_generator_varies_conditions_and_preserves_reusable_clean_b
         encoding="utf-8",
     )
 
-    class FakeSpeech:
-        def __init__(self) -> None:
-            self.calls = 0
-
-        async def create(self, **kwargs: Any) -> SimpleNamespace:
-            self.calls += 1
-            return SimpleNamespace(content=tone_for_text(kwargs["input"]))
-
-    speech = FakeSpeech()
-    client = SimpleNamespace(audio=SimpleNamespace(speech=speech))
+    client = Mock()
+    speech = AsyncMock(side_effect=lambda client, text, model, voice: tone_for_text(text))
+    monkeypatch.setattr("walk_harness.generate_audio.synthesize_speech", speech)
     arguments = [
         "--data",
         str(source_data),
@@ -463,7 +446,7 @@ async def test_sample_generator_varies_conditions_and_preserves_reusable_clean_b
         "restaurant_002_noisy",
         "restaurant_003_telephony",
     ]
-    assert speech.calls == 2
+    assert speech.await_count == 2
     assert scenarios[1].input.recordings[0].metadata["generation"]["source"] == "existing_recording"
     for index, scenario in enumerate(scenarios[1:]):
         recording = scenario.input.recordings[0]
@@ -476,7 +459,7 @@ async def test_sample_generator_varies_conditions_and_preserves_reusable_clean_b
 
     assert await generate(parse_generator_args(arguments), client=client) == 0
     assert len(load_dataset(output_data)) == 4
-    assert speech.calls == 2
+    assert speech.await_count == 2
 
 
 @pytest.mark.asyncio

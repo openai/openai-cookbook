@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "aiohttp>=3.14.3,<4",
-  "openai>=3.76.1,<4",
+  "openai[realtime]>=3.76.1,<4",
   "pydantic>=2.10,<3",
   "python-dotenv>=1.0,<2",
 ]

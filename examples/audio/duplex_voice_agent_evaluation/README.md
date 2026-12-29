@@ -162,6 +162,8 @@ For each scenario, the CRAWL harness:
 
 ![Crawl evaluation workflow](../../../images/voice-agent-evaluation/figure-05.png)
 
+The diagram shows the original speech model. New CRAWL recordings use `gpt-realtime-2.1-mini` over the Realtime API.
+
 ### Evaluation focus and representative failure modes
 
 You can use CRAWL to evaluate dimensions such as:
@@ -251,6 +253,8 @@ For each scenario, the WALK harness:
 The reference transcript, expected answer, tool expectations, and grading criteria remain hidden from the assistant.
 
 ![Walk evaluation workflow](../../../images/voice-agent-evaluation/figure-06.png)
+
+The optional speech step shows how the bundled fixtures were made. New synthetic WALK recordings use `gpt-realtime-2.1-mini`. Playback uses the saved WAV.
 
 ### Evaluation focus and representative failure modes
 
@@ -729,7 +733,7 @@ template and is never loaded at runtime:
 | --- | --- | --- |
 | Target voice assistant | `gpt-live-1` | All live evaluations. |
 | Delegated reasoning and tools | `gpt-5.6-terra` | Scenarios requiring backend delegation. |
-| Caller speech generation | `gpt-4o-mini-tts` | CRAWL and optional synthetic WALK fixture generation. |
+| Caller speech generation | `gpt-realtime-2.1-mini` | New CRAWL audio and optional synthetic WALK fixture generation. |
 | Simulated caller | `gpt-live-1` | RUN's GPT Live caller frontend. |
 | Caller reasoning | `gpt-5.6-luna` (low effort) | RUN caller Responses delegation; configured independently in `run_harness/config.toml`. |
 | Conversation completion | `gpt-5.6-terra` | RUN's independent completion observer, enabled by default. |
@@ -738,6 +742,15 @@ template and is never loaded at runtime:
 The configured models must be enabled for your API project; installing this
 package does not grant model access. Verify the selected models and their
 supported settings before a live run.
+
+To generate new caller recordings, allow secure WebSockets and give your
+project access to [speech generation with Realtime](https://developers.openai.com/api/docs/guides/text-to-speech#generate-speech-with-realtime).
+If you copied an older `.env.example`, remove the old `OPENAI_TTS_MODEL`
+override or set it to `gpt-realtime-2.1-mini`. Changing the model creates a
+new CRAWL cache entry and can incur charges. WALK reuses existing WAVs.
+Listen to generated recordings to check that the caller reads the scenario
+as written before you compare scores. Disclose that the voice is AI-generated
+if you share the audio with listeners.
 
 Clone the Cookbook and enter the harness directory:
 

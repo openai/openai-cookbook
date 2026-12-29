@@ -42,7 +42,7 @@ In this excerpt, `client` is the OpenAI client and `style` is one entry from the
 
 ### Preview without API access
 
-From a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/), preview the question and prompts without an API key. The first run may download packages. The script uses the [OpenAI Python SDK](https://github.com/openai/openai-cookbook/blob/main/examples/prompting/personalities/pyproject.toml) and the standard library.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/) to preview the question and prompts without an API key. Run the [personality comparison](https://github.com/openai/openai-cookbook/tree/main/examples/prompting/personalities) from the root of a Cookbook checkout. The first run may download packages. The script uses the OpenAI Python SDK and the standard library.
 
 ```bash
 cd examples/prompting/personalities

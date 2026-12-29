@@ -12,7 +12,7 @@ Use the [OpenAI Agents SDK](https://developers.openai.com/api/docs/guides/agents
 
 ## Inspect a review without an API key
 
-Start in a Cookbook checkout with Python 3.14 and [uv](https://docs.astral.sh/uv/). The first run installs the dependencies listed in [pyproject.toml](./pyproject.toml). Use a fresh output directory for each command. These commands use a fixed preference and a sample memo. They run the citation checks locally and skip model calls and compaction.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). Start the [evidence review example](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/evidence_review) at the root of a Cookbook checkout. The first run installs the dependencies. Use a fresh output directory for each command. These commands use a fixed preference and a sample memo. They run the citation checks locally and skip model calls and compaction.
 
 ```bash
 cd examples/agents_sdk/evidence_review

@@ -13,11 +13,11 @@ The default path runs the agent on your workstation. You'll start with checks th
 
 A joint cookbook by Eliza and OpenAI.
 
-For a quick local check, start at the repository root and follow the walkthrough below. For AWS permissions, installation, and troubleshooting, jump to the [setup and operations reference](#setup-and-operations-reference).
+For a quick local check, follow the walkthrough below. For AWS permissions, installation, and troubleshooting, jump to the [setup and operations reference](#setup-and-operations-reference).
 
 ## Run the example locally
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent/flight_demo.py).
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the root of your Cookbook checkout, change into the AgentCore project’s `notebooks` directory and run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/runtime-agent/flight_demo.py).
 
 ```bash
 cd examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook/notebooks
@@ -71,9 +71,9 @@ The local check uses Python 3.12 and uv. For the adapter and evaluation steps, i
 
 ## 1. Install the pinned dependencies
 
-A **lockfile** records exact dependency versions. The repository includes `uv.lock` and both npm lockfiles so you can reproduce the tested environment. `uv sync --locked` and `npm ci` fail if a manifest disagrees with its lockfile.
+A **lockfile** records exact dependency versions so you can reproduce the tested environment. `uv sync --locked` and `npm ci` fail if a manifest disagrees with its lockfile.
 
-To follow the optional Node.js steps, install the locked dependencies in both directories. Run these commands from the guide directory after the local flight check.
+For the optional Node.js steps, stay in `notebooks` after the local flight check. Install the dependencies for the runtime and MCP adapter.
 
 ```bash
 npm --prefix ../runtime-agent ci
@@ -255,7 +255,7 @@ This cookbook is a joint collaboration between OpenAI and Eliza.
 
 ## Setup and operations reference
 
-Start in the project root, `examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook`, for the remaining steps.
+The [AgentCore project root](https://github.com/openai/openai-cookbook/tree/main/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook) contains `notebooks`, `runtime-agent` and `mcp-adapter`. If you just ran the walkthrough from `notebooks`, run `cd ..` to return to the project root.
 
 The tunnel client opens an outbound HTTPS connection. The MCP server remains on
 loopback and does not require a public URL or inbound firewall rule. Real agent
@@ -312,10 +312,13 @@ explanation is in [Architecture and trust boundaries](docs/openai-agentkit-cookb
 
 ## Command conventions
 
-The root `.env` is the only project configuration file used by the documented
-commands. Unless a command block says otherwise, run it from the repository
-root. Commands that target a component use `npm --prefix <component>` or
-`uv run --project <component>` so readers do not need to retain a prior `cd`.
+Start each section of this reference in the project root unless the step says
+otherwise. The commands use the `.env` file in that directory.
+Commands that target a component use `npm --prefix <component>` or
+`uv run --project <component>`.
+
+When opening a new terminal, replace the sample path starting with `/path/to/`
+with the full path to your project root. Keep the `/mcp-adapter` suffix where shown.
 
 ## 1. Choose the execution path and request access
 
@@ -393,6 +396,8 @@ curl --version
 ```
 
 ## 3. Clone and install the project
+
+If you already have a Cookbook checkout, start in the project root and skip the first two lines. Otherwise, start in the directory where you want to clone the repository.
 
 ```bash
 git clone https://github.com/openai/openai-cookbook.git
@@ -811,7 +816,7 @@ verify the Runtime's exporters. Ask the Runtime owner to confirm `aws` or
 `dual` before setting `TRACE_MODE`; do not pass `unknown` to the verifier.
 Use the Runtime's Region and span log group for the deployed check.
 
-Then run the bounded, read-only AWS verification from the repository root:
+Run the bounded, read-only AWS verification from the project root, which contains `runtime-agent/` and `.env`.
 
 ```bash
 TRACE_ID='<correlation_id from trace:run output>'
@@ -884,8 +889,7 @@ Results are saved privately under the ignored
 An invoke-only role cannot run the live evaluation. Complete these steps in
 order:
 
-1. Enter `runtime-agent/` and validate the AWS-tagged cases without making
-   cloud calls:
+1. From the project root, enter `runtime-agent/` and validate the AWS-tagged cases without making cloud calls. Stay in that directory for the rest of this evaluation.
 
    ```bash
    cd runtime-agent
@@ -1080,7 +1084,7 @@ Stop only a process you recognize.
 
 ## Developer checks
 
-Start the [flight walkthrough](#run-the-example-locally) in the `notebooks` directory. Run the following checks from the project root.
+The [flight walkthrough](#run-the-example-locally) starts at the root of the Cookbook checkout and changes into `notebooks`. Run the following checks from the project root.
 
 ```bash
 uv run --project runtime-agent --locked --extra dev python runtime-agent/flight_demo.py

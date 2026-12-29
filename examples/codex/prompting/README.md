@@ -75,7 +75,7 @@ The [custom tool](https://developers.openai.com/api/docs/guides/function-calling
 
 Follow the [setup and run instructions](#preview-and-test) for Python 3.14 and uv. Preview the input and run the offline tests first. The optional `--live` command requires `OPENAI_API_KEY` and makes two paid requests. Success means both results match the expected file exactly. The example never runs the generated code. It checks the text of the handler, so it doesn't test a browser click.
 
-After the [offline setup](#preview-and-test), start `uv run --no-env-file --python 3.14 --locked python` in `examples/codex/prompting`. Use the [test helpers](./test_prompting.py) to simulate two proposals. Keep the Cancel label and change just the event the handler logs.
+Start `uv run --no-env-file --python 3.14 --locked python` in `examples/codex/prompting`. Use the [test helpers](./test_prompting.py) to simulate two proposals. Keep the Cancel label and change just the event the handler logs.
 
 ```python
 from prompting import INSERT, checked_page
@@ -134,7 +134,7 @@ Save a few representative tasks and their acceptance checks. Change one instruct
 
 The [original notebook](https://github.com/openai/openai-cookbook/blob/1cb765677a840c887cdc5e18ca619ab89f2fc598/examples/gpt-5/codex_prompting_guide.ipynb) preserves the earlier starter prompt and tool definitions. The [standalone patch script](https://github.com/openai/openai-cookbook/blob/06e8eb7f290531f69c21ef2fee1648733d3cae63/examples/gpt-5/apply_patch.py) is archived for reference.
 
-For new integrations, follow the [current Python example](https://github.com/openai/openai-cookbook/tree/main/examples/codex/prompting), which applies diffs in memory with the Agents SDK.
+For new integrations, follow the Python example above, which applies diffs in memory with the Agents SDK.
 
 ## Preview and test
 
@@ -143,7 +143,7 @@ Use the same React component to compare a model-generated diff with a single JSX
 Start in the root of an OpenAI Cookbook checkout with [uv](https://docs.astral.sh/uv/)
 and Python 3.14. The first run may download packages. The Python example uses
 `openai` for the API and `openai-agents` for its in-memory diff parser.
-[pyproject.toml](https://github.com/openai/openai-cookbook/blob/main/examples/codex/prompting/pyproject.toml) specifies compatible ranges for both packages. [uv.lock](./uv.lock) records the exact versions. You don't need Node or a Codex installation.
+You don't need Node or a Codex installation.
 
 ```bash
 cd examples/codex/prompting

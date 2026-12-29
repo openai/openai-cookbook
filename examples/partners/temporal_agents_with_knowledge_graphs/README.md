@@ -8,7 +8,7 @@ In this example, you’ll build a small graph from six earnings call excerpts. Y
 
 ## Run the example
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run these commands. The first run installs the [Python dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/pyproject.toml). The local example uses reviewed facts and an in-memory SQLite database. It needs no API key and makes no model calls.
+Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). Run the [temporal graph example](https://github.com/openai/openai-cookbook/tree/main/examples/partners/temporal_agents_with_knowledge_graphs) from the repository root. The first run installs the Python dependencies. The local example uses reviewed facts and an in-memory SQLite database. It needs no API key and makes no model calls.
 
 ```bash
 cd examples/partners/temporal_agents_with_knowledge_graphs

@@ -50,7 +50,7 @@ focused on the problem it fixes.
 2. **Models and tests.** Use a supported model for the task and check the [shutdown dates](https://developers.openai.com/api/docs/deprecations). Include a repeatable offline test of the result and a failure case. Document how to run any live checks separately.
 3. **Purpose.** Link to the [developer guide](https://developers.openai.com/) the sample supports. Say what the reader can do after running it and why they need this example.
 4. **One source.** Keep runnable code in standalone source files and link to them from the walkthrough. Readers and CI should be able to run the same example without Jupyter.
-5. **Reproducibility.** List runtime versions and dependencies. Show a command that works from a clean checkout and describe the expected output.
+5. **Reproducibility.** List the required runtimes and tools. Show a command that works from a clean checkout and describe the expected output.
 6. **Safe defaults.** Use synthetic or public data and environment variables for secrets. Make paid calls and external writes explicit opt-ins. Explain costs, permissions and cleanup before the first live command.
 7. **Simplicity.** Keep only the dependencies and setup the example needs. Prefer a short working path through the task.
 8. **Public access.** Make code, tests and fixtures available to readers. Document any service access they need and provide an offline path when possible.
@@ -65,6 +65,7 @@ service logs out of the pull request.
 
 - Write walkthroughs in Markdown (`.md`) or MDX (`.mdx`). Do not add new Jupyter notebooks (`.ipynb`) or register notebooks for publication.
 - Put the guide, runnable source files, tests, and related assets in `examples/<topic>/`. See [Replay an agent evaluation](examples/agents_sdk/agent_improvement/README.md) for an example. Put long-form guides in `articles/` and shared diagrams or screenshots in `images/`.
+- Link once to the example directory on GitHub. Keep setup commands, useful code snippets, and expected output in the walkthrough. Leave dependency manifests and lockfiles such as `pyproject.toml`, `uv.lock`, `package.json`, and `package-lock.json` in the repository. Don't publish them on the Cookbook site, link to them individually, or copy their version pins into the guide.
 - Add an entry to [`registry.yaml`](registry.yaml) for new or relocated content on the [Cookbook site](https://developers.openai.com/cookbook). Set `path` to the Markdown or MDX guide. Include `title`, `slug`, `tags`, `authors`, a description, and the publication date.
 - If the guide also appears in the [sample catalog](.github/sample-catalog.json), set `entry` to the guide path and `source` to the runnable source file.
 - Keep large datasets outside the repository and explain how readers can obtain them.

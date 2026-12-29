@@ -8,7 +8,7 @@ This example uses a small fictional catalog modeled on Bureau of Labor Statistic
 
 ## Replay the five questions
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). From the repository root, run these commands. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/partners/harness_aware_plugin_evals/pyproject.toml).
+Use Python 3.14, [uv](https://docs.astral.sh/uv/) and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). Run the [plugin evaluation](https://github.com/openai/openai-cookbook/tree/main/examples/partners/harness_aware_plugin_evals) from the repository root. The first run installs the dependencies.
 
 ```bash
 cd examples/partners/harness_aware_plugin_evals

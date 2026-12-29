@@ -6,7 +6,7 @@ Start with the bundled examples. The original GPT Image 2 assets and screenshots
 
 ## Open the local review page
 
-Use Python 3.14, [uv](https://docs.astral.sh/uv/), a browser and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). Keep this folder and its sibling `images/transparent-image-assets` directory together. Start at the repository root. The first run installs the [dependencies](https://github.com/openai/openai-cookbook/blob/main/examples/multimodal/transparent_assets/pyproject.toml). The default command uses only the bundled files, ignores `RUN_IMAGE_GENERATION` and needs no API key.
+Use Python 3.14, [uv](https://docs.astral.sh/uv/), a browser and a checkout of the [Cookbook](https://github.com/openai/openai-cookbook). Keep the [example directory](https://github.com/openai/openai-cookbook/tree/main/examples/multimodal/transparent_assets) and its sibling `images/transparent-image-assets` directory together. Start at the repository root. The first run installs the dependencies. The default command uses only the bundled files, ignores `RUN_IMAGE_GENERATION` and needs no API key.
 
 ```bash
 cd examples/multimodal/transparent_assets

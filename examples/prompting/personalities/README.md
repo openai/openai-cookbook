@@ -71,12 +71,42 @@ If a run fails, check model access, the environment variable and network connect
 
 ## Decide which style helps
 
-Check the three facts first. Then compare the forms. For example, an efficient answer might be as short as this.
+Check the three facts first. Then compare the forms. These four illustrative replies use the same question. The preview prints the prompts only.
+
+**Professional**
+
+```text
+You can claim $75 for today’s meal. Please submit the itemized receipt.
+The policy doesn’t say when you’ll be paid.
+```
+
+**Efficient**
 
 ```text
 $75 is reimbursable.
 Submit the itemized receipt.
 Payment timing isn't specified.
+```
+
+**Fact-based**
+
+```text
+Known
+The $75 daily limit applies to your $82 meal.
+You can claim $75 with an itemized receipt.
+
+Unknown
+The policy gives no payment date.
+```
+
+**Exploratory**
+
+```text
+Your only meal today cost $82. The daily limit is $75, so you can
+claim $75 and cover the remaining $82 − $75 = $7 yourself.
+Submit your itemized receipt. The policy gives no payment date.
+
+You could ask Finance, “When will I be paid if I submit my receipt today?”
 ```
 
 For an exploratory answer, the calculation `$82 − $75 = $7` helps explain why the employee can't claim the full amount. For a manager replying to an email, the professional paragraph may be a better fit.

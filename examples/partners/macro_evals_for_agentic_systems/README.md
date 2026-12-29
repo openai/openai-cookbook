@@ -62,6 +62,37 @@ Open the matching `trace_bundles/<run_id>.json` files in the archive. Compare `r
 
 For example, search for the run IDs starting with `run_0099f287` and `run_25791bbb`. Both orders had a wheel and trim conflict. Both review packets recommended `request_changes`, and the simulation automatically approved both. The first decision failed with a score of 0.10. The second passed with 0.82.
 
+How much of that difference can you see in the handoffs? From the example directory, open a Python prompt with `uv run --no-env-file --python 3.14 --locked python`. Compare the same counts the local clustering code uses, then look up the grades separately.
+
+```python
+from collections import Counter
+
+from helpers.data_prep import DATA, index, load_traces, records
+
+traces, _ = load_traces()
+grades = index(records(DATA / "eval_labels.jsonl"))
+edge = "BuildabilityValidationAgent to HumanEscalationAgent"
+counts = {}
+print("Run           Escalations  Score")
+for prefix in ("run_0099f287", "run_25791bbb"):
+    trace = next(t for t in traces if t.run_id.startswith(prefix))
+    counts[prefix] = Counter(trace.handoffs)
+    scores = grades[trace.run_id]["promptfoo_check_scores"]
+    score = scores["final_decision_quality"]
+    print(f"{prefix}  {counts[prefix][edge]:>11}  {score:.2f}")
+
+print("Same handoff counts:", counts["run_0099f287"] == counts["run_25791bbb"])
+```
+
+```text
+Run           Escalations  Score
+run_0099f287            2  0.10
+run_25791bbb            2  0.82
+Same handoff counts: True
+```
+
+The buildability agent escalated twice in each run. That handoff adds two to the count used for clustering, but each order contributes just once to `in_group`. The two runs have identical counts across all 28 handoffs.
+
 Would you accept either approval? Check the policy and both grading rationales. Once you have a confirmed mistake and a comparable order that followed policy, use the pair in a regression test.
 
 ## Try a different representation

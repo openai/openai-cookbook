@@ -99,9 +99,51 @@ Residual audio can still arrive after an acknowledgment. Test the silence thresh
 
 The example blocks “milk,” “wine” and “meatball” to make the timing easy to observe. Its [streaming matcher](https://github.com/openai/openai-cookbook/blob/main/examples/gpt_live_guardrails/term_detector.py) holds potential matches across fragments. If a fragment ends in “mi,” the next fragment might finish “milk” or “mint.” Checking each fragment on its own would miss that distinction.
 
+Try the fragments from the [streaming test](https://github.com/openai/openai-cookbook/blob/main/examples/gpt_live_guardrails/test_policies.py) with the matcher alone. After `uv sync --locked`, run this with the example’s virtual environment from `examples/gpt_live_guardrails`. It needs no API key or microphone.
+
+```python
+import asyncio
+
+from term_detector import TermDetector, build_term_matcher, find_term_matches
+
+
+async def check_fragments():
+    detector = TermDetector(
+        terms=["milk", "meatball", "wine"],
+        build_matcher=build_term_matcher,
+        find_matches=find_term_matches,
+    )
+    await detector.start()
+    try:
+        for fragment in ("milky ", "Mi", "LK."):
+            matches = await detector.push(fragment)
+            print(repr(fragment), matches, "pending", repr(detector.pending))
+    finally:
+        await detector.aclose()
+
+
+asyncio.run(check_fragments())
+```
+
+```text
+'milky ' [] pending ''
+'Mi' [] pending 'Mi'
+'LK.' ['milk'] pending ''
+```
+
+The space ends `milky` without a match. The matcher keeps `Mi` until the period in `LK.` closes the word. It compares the combined text without regard to case and reports `milk` once.
+
 ![The output guardrail holds matching audio and requests a fresh answer after a forbidden term.](images/output_guardrail_grouped_extended.svg)
 
 When a match occurs, the application asks for a fresh answer that avoids the terms. It refills the local playback reserve before resuming. Try `python guardrails.py --live safety` for the insult or `python guardrails.py --live terms` for the recipe. A live reply might avoid all three terms on its first attempt.
+
+Compare these three entries from the first recorded demo in `python guardrails.py`. Playback starts 1.38 seconds after the “Output resumed” event.
+
+```text
+19.85s  “milk” detected
+20.07s  Output resumed
+21.45s  Agent playback starts
+```
 
 ## Keep the conversation on topic
 

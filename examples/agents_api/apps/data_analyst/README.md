@@ -22,6 +22,32 @@ Open the local URL Vite prints in your terminal. If port 8000 is busy, run `npm 
 
 **Without an API key**, the app runs three fixed SQLite queries on synthetic data. Click the example buttons to check the results. Of eight signups, five were paid. Two paid signups came from mobile and three from the web. Three paid signups were enterprise customers. You can also save and remove temporary notes.
 
+Choose **How many signups were paid?** The [offline demo](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/server.ts) runs this query.
+
+```sql
+SELECT COUNT(*) AS signups
+FROM signups
+WHERE paid = 1
+```
+
+```text
+Paid signups: 5
+```
+
+Now choose **Only include enterprise signups. Run a new SQL count with a segment filter.** Keep the definition of a paid signup and narrow the result to one segment.
+
+```sql
+SELECT COUNT(*) AS signups
+FROM signups
+WHERE paid = 1 AND segment = 'enterprise'
+```
+
+```text
+Paid signups: 3
+```
+
+What would happen if the analyst kept only `segment = 'enterprise'`? You’d get **4**. The [demo table](https://github.com/openai/openai-cookbook/blob/main/examples/agents_api/apps/data_analyst/sqlite.ts) includes one unpaid mobile signup in that segment. The offline buttons use fixed queries. In a live session, check that the follow-up still includes `paid = 1`.
+
 ## Try the live demo
 
 Use an application key with `api.agents.read`, `api.agents.write` and `api.responses.write`. Export it as `OPENAI_API_KEY` in your terminal. See the [Agents API quickstart](https://developers.openai.com/api/docs/guides/agents-api/quickstart) for setup. The default model is `gpt-6.3-astra`. Set `OPENAI_MODEL` to choose another [supported model](https://developers.openai.com/api/docs/guides/agents-api/configuration#choose-a-model) with access to the same tools.

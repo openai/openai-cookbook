@@ -166,7 +166,33 @@ with sessions.create(
 
 ### Keep both turns in one session
 
-![The application looks up A104 and sends the result to the Agents API with the turn and call IDs. The assistant answers the follow-up in the same session without another lookup.](assets/order-lookup-sequence.png)
+```mermaid openai
+---
+title: One session, two turns
+---
+sequenceDiagram
+    accTitle: One session, two turns
+    accDescr: The application looks up A104 once and sends the result to the Agents API with the turn and call IDs. The assistant replies "shipped" and answers the follow-up with "A104" in the same session without another lookup.
+    participant API as OpenAI Agents API
+    participant App as Your application
+    participant Orders as Order service
+    properties API: {"icon":"openai"}
+    properties App: {"icon":"code"}
+    properties Orders: {"icon":"cube","accent":"green"}
+
+    Note over API,Orders: Turn 1 · Start a session
+    App->>API: Has order A104 shipped?
+    API->>App: requires_action
+    App->>Orders: lookup_order("A104")
+    Orders->>App: shipped
+    App->>API: tool_result(turn_id, call_id)
+    API->>App: shipped
+
+    Note over API,Orders: Turn 2 · Continue in the same session
+    App->>API: Which order was that?
+    Note over Orders: No lookup
+    API->>App: A104
+```
 
 1. In `orders.py`, `session` starts a stream with the first question. It enables result collection before reading events, then saves the session ID for cleanup.
 2. `run_orders` checks that the application looked up A104 once and the reply was `shipped`. The second question has no order ID in it.

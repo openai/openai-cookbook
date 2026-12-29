@@ -6,7 +6,7 @@ short-lived client secret. The [React app](src/public/App.tsx) sends the
 selected tab's audio to OpenAI over WebRTC. The API key stays on the server.
 
 See the [Realtime translation guide](https://developers.openai.com/api/docs/guides/realtime-translation)
-for the session settings and the [Cookbook walkthrough](../../realtime_translation_guide.mdx)
+for the session settings and the [Cookbook walkthrough](../README.md)
 for other ways to connect audio.
 
 ## Run locally

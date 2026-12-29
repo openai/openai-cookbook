@@ -28,7 +28,15 @@ The Q3 figure refers to a quarter that had already ended. The Q3 call entered th
 
 The [source records](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/excerpts.json) preserve the issuer, fiscal quarter, call date and a short passage from each transcript. The call date is the first day a statement can appear in this exercise. Treat the whole day as available. For a question about a particular hour, you’d need a timestamp, a time zone and a record of when your system received the report.
 
+Start with AMD’s July 25 call (`s3`).
+
+> In our server business, last month, we launched our EPYC family of high-performance data center processors, reentering the incredibly important $16 billion data center market and setting several new industry performance records.
+
 Use `s3` to connect EPYC to AMD. The passage mentions a launch “last month.” It supports the relationship by the call date. It doesn’t give an exact launch day.
+
+Now read the May 1 call (`s1`). Which amount would you attach to the first quarter?
+
+> Long-term debt on the balance sheet was $1.41 billion, down from $1.44 billion at year-end, primarily due to debt reduction activities.
 
 Use `s1` to distinguish the current balance from a comparison. It mentions both $1.41 billion and $1.44 billion. The first is the balance for Q1 2017. The second describes an earlier period. The [reviewed extraction](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/expected.json) records 1,410 for `s1`. The model never receives the reviewed labels. Two other excerpts contain forecasts. They contribute no balance.
 
@@ -37,6 +45,12 @@ For this dataset, a sentence is enough context for each extraction. When working
 ## Keep the old facts
 
 The [graph](https://github.com/openai/openai-cookbook/blob/main/examples/partners/temporal_agents_with_knowledge_graphs/graph.py) uses one SQLite table for launches and another for balances. Each edge carries a source ID and report date. A new balance ends the previous balance’s time as the **latest known report**. Both records remain available for historical questions.
+
+Consider the change of CEO in the original notebook. When the new CEO takes office, the old relationship gains an end date. You can still answer who ran the company the year before.
+
+![The previous CEO’s term ends on December 31, 2023, and the new CEO’s term starts on January 1, 2024.](../../../images/03_statement_invalidation.png)
+
+For the debt question, we care about when a reader could have learned each balance. Each call date marks the point when a new balance supersedes the previous one.
 
 Filter the reports by issuer and cutoff before computing the next disclosure date.
 
@@ -50,6 +64,38 @@ LIMIT 2
 ```
 
 For the first question, the Q2 row has no known successor. For the second, Q2 has a successor dated October 24. Computing `LEAD` across the entire history before filtering would reveal the next report date even if you hid its balance.
+
+Trace both lookups in the same database. From the example directory, run `uv run --no-env-file --python 3.14 --locked python`. Load the reviewed extractions, including Q3, before asking either question.
+
+```python
+import sqlite3
+from contextlib import closing
+from datetime import date
+
+from graph import balances_for, issuer_for, load_examples, populate
+from temporal_agents import HERE
+
+with closing(sqlite3.connect(":memory:")) as db:
+    populate(db, *load_examples(HERE))
+    for day in (date(2017, 10, 23), date(2017, 10, 24)):
+        launch = issuer_for(db, "EPYC", day)
+        latest, previous = balances_for(db, launch["issuer"], day)
+        change = latest["usd_millions"] - previous["usd_millions"]
+        print(day, launch["issuer"], launch["source"], change)
+        for row in (previous, latest):
+            print(row["source"], row["reported_on"], row["superseded_on"])
+```
+
+```text
+2017-10-23 AMD s3 -30
+s1 2017-05-01 2017-07-25
+s4 2017-07-25 None
+2017-10-24 AMD s3 -20
+s4 2017-07-25 2017-10-24
+s6 2017-10-24 None
+```
+
+Follow `s4` across the two answers. Its report date stays July 25. On October 23 the graph returns `None` for its successor date. A day later `s6` supplies that date and `s4` becomes the previous balance. Exit Python to return to the shell.
 
 The example rejects conflicting reports for the same issuer and day or quarter. If you need to handle restatements, store each version with its own publication time and the period it corrects. Decide which version was visible at the requested instant before you calculate a change.
 

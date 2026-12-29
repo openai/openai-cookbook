@@ -43,11 +43,63 @@ A schema constrains the answer's shape. It can't tell you whether an edit applie
 
 [The edit menu](https://github.com/openai/openai-cookbook/blob/main/examples/codex/iterative_repair/cases.py) defines each change in Python. For example, `eval_requests` builds one request body per SQL question. `score_locally` compares two fixed answers with the references. That exact comparison makes a useful regression check here. Equivalent SQL can have different spellings, so use a stronger grading method for a real benchmark.
 
+The `score_locally` edit adds the scoring code below. The first SQL string matches its reference. The second, `SELECT 0`, gives the example a known failure.
+
+```python
+answers = ["SELECT Id FROM cars_data WHERE Horsepower > 100", "SELECT 0"]
+correct = sum(
+    answer == row["ideal"] for answer, row in zip(answers, eval_rows, strict=True)
+)
+print(f"{len(answers)} answers, {correct} correct")
+```
+
 On each pass, the runner verifies the input digest and rebuilds a script from the original cells plus the accepted edits. Codex can choose an operation. It can't supply the Python, a file path, or a shell command. This design works when you know which migrations you want to allow. For an unfamiliar failure, hand the example to a maintainer who can review a new operation and test it.
 
 ## Validate the result
 
 The runner executes the script with an empty environment, checks the exit code and output, and lists any missing edits. Only then does a separate Codex invocation judge the API shapes, local setup and teaching purpose. The case passes only if every check passes and the judge lists no further work. If the judge rejects a fully edited example, the runner saves the record and stops for human review.
+
+Replay both passes without calling Codex. From the repository root, run `cd examples/codex/iterative_repair` and start `python3`. The [offline test](https://github.com/openai/openai-cookbook/blob/main/examples/codex/test_iterative_repair.py) supplies a passing judgment. The runner still has to execute the repaired example before it can ask for that judgment.
+
+```python
+from unittest.mock import Mock
+
+from cases import CASES
+from repair import RUBRIC, validate
+
+case = next(item for item in CASES if item.name == "getting_started_evals")
+judge = Mock(return_value=dict.fromkeys(RUBRIC, True) | {"remaining": []})
+edits = ["eval_requests"]
+output, remaining = validate(case, edits, judge)
+print(repr(output))
+print(*remaining, sep="\n")
+print("Judge calls", judge.call_count)
+```
+
+```text
+''
+Compare sample answers to the ideals without an external results file.
+Expected output: 2 answers, 1 correct
+Judge calls 0
+```
+
+The first pass prepares the requests, but the script prints nothing. Keep the first edit and add the local comparison. Run this in the same session.
+
+```python
+edits.append("score_locally")
+output, remaining = validate(case, edits, judge)
+print(output)
+print("Remaining", remaining)
+print("Judge calls", judge.call_count)
+```
+
+```text
+2 answers, 1 correct
+Remaining []
+Judge calls 1
+```
+
+One wrong SQL answer is the expected result of this exercise. The repair passes because the example counts it correctly and the scripted judge accepts the changes. Exit Python and run `cd ../../..` to return to the repository root.
 
 These checks exercise the examples locally. They don't establish whether an external vector database, a hosted model endpoint or a remote evaluation service will accept a request.
 

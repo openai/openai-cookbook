@@ -70,9 +70,11 @@
     - evals
 
 - title: Review speaker labels and timing with audio understanding
-  path: examples/audio/diarization/audio_understanding_diarization.md
+  path: examples/audio/diarization/README.md
   slug: audio-understanding-diarization
   redirects:
+    - examples/audio/diarization/audio_understanding_diarization
+    - examples/audio/diarization/audio_understanding_diarization.md
     - examples/audio/diarization/audio_understanding_diarization.ipynb
   description: Replay unclear speech, compare voices, and check changes to speaker labels, timing, and words against an annotated meeting transcript.
   date: '2026-12-11'
@@ -257,8 +259,11 @@
     - security
 
 - title: Manage SharePoint site access with the ChatGPT Admin API
-  path: examples/chatgpt/sharepoint_site_access/sharepoint_site_access.md
+  path: examples/chatgpt/sharepoint_site_access/README.md
   slug: manage-sharepoint-site-access-chatgpt-admin-api
+  redirects:
+    - examples/chatgpt/sharepoint_site_access/sharepoint_site_access
+    - examples/chatgpt/sharepoint_site_access/sharepoint_site_access.md
   description: Resolve SharePoint URLs into site-collection identifiers and safely manage a ChatGPT workspace allowlist with the Admin API.
   date: 2026-08-27
   authors:
@@ -412,9 +417,11 @@
     - deep-research
 
 - title: Trace meeting notes back to the speaker
-  path: examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence.md
+  path: examples/audio/speaker_aware_meeting_intelligence/README.md
   slug: speaker-aware-meeting-intelligence
   redirects:
+    - examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence
+    - examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence.md
     - examples/audio/speaker_aware_meeting_intelligence/speaker_aware_meeting_intelligence.ipynb
   date: 2026-06-18
   authors:
@@ -429,9 +436,11 @@
   description: Build a meeting brief from a saved transcript and check each note against the speaker, timestamp, and words from the recording.
 
 - title: Trigger a Workspace Agent from the API
-  path: examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md
+  path: examples/chatgpt/workspace_agents/README.md
   slug: workspace-agents-api-trigger
   redirects:
+    - examples/chatgpt/workspace_agents/workspace-agents-api-trigger
+    - examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md
     - examples/chatgpt/workspace_agents/workspace-agents-api-trigger.ipynb
   description: Configure a Workspace Agent, add an API channel, and send a live trigger that writes to the agent's configured destination.
   date: 2026-06-18
@@ -554,9 +563,11 @@
     - security
 
 - title: Computer Use Agents in Daytona Sandboxes
-  path: examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.md
+  path: examples/agents_sdk/computer_use_with_daytona/README.md
   slug: computer-use-with-daytona
   redirects:
+    - examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona
+    - examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.md
     - examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.ipynb
   description: Build an Agents SDK agent that uses Computer Use on a Daytona sandbox desktop to fill a multi-section web form end to end.
   date: 2026-04-19
@@ -790,9 +801,11 @@
     - responses
 
 - title: Monitor project usage and costs with the Admin API
-  path: examples/completions_usage_api.md
+  path: examples/completions_usage_api/README.md
   slug: completions-usage-api
   redirects:
+    - examples/completions_usage_api
+    - examples/completions_usage_api.md
     - examples/completions_usage_api.ipynb
   description: Compare two days of completions usage and project costs, follow page cursors, and reconcile daily USD amounts with line items.
   date: 2025-01-14
@@ -804,8 +817,12 @@
     - cost-api
 
 - title: Build Live Translation Apps with gpt-realtime-translate
-  path: examples/voice_solutions/realtime_translation_guide.mdx
+  path: examples/voice_solutions/realtime_translation_guide/README.md
   slug: realtime-translation-guide
+  redirects:
+    - examples/voice_solutions/realtime_translation_guide
+    - examples/voice_solutions/realtime_translation_guide.md
+    - examples/voice_solutions/realtime_translation_guide.mdx
   description: Cookbook for building browser, phone, and video-call translation experiences with Realtime Translation.
   date: 2026-05-07
   authors:
@@ -861,9 +878,11 @@
     - codex
 
 - title: Prompt Personalities
-  path: examples/prompting/prompt_personalities.md
+  path: examples/prompting/personalities/README.md
   slug: prompt-personalities
   redirects:
+    - examples/prompting/prompt_personalities
+    - examples/prompting/prompt_personalities.md
     - examples/gpt-5/prompt_personalities
     - examples/gpt-5/prompt_personalities.md
     - examples/gpt-5/prompt_personalities.ipynb
@@ -907,8 +926,11 @@
     - security
 
 - title: ChatGPT Enterprise Prompting Guide
-  path: examples/chatgpt/chatgpt_prompt_guide/chatgpt_prompt_guide.md
+  path: examples/chatgpt/chatgpt_prompt_guide/README.md
   slug: chatgpt_prompt_engineering
+  redirects:
+    - examples/chatgpt/chatgpt_prompt_guide/chatgpt_prompt_guide
+    - examples/chatgpt/chatgpt_prompt_guide/chatgpt_prompt_guide.md
   description: Cookbook for writing better prompts for everyday work in ChatGPT Enterprise.  
   date: 2026-04-27
   authors:

@@ -721,7 +721,7 @@
     ]
   },
   {
-    "entry": "examples/chatgpt/workspace_agents/workspace-agents-api-trigger.md",
+    "entry": "examples/chatgpt/workspace_agents/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,
@@ -1304,7 +1304,7 @@
     ]
   },
   {
-    "entry": "examples/agents_sdk/computer_use_with_daytona/computer_use_with_daytona.md",
+    "entry": "examples/agents_sdk/computer_use_with_daytona/README.md",
     "owner": null,
     "stage": "candidate",
     "review_by": null,

@@ -8,9 +8,7 @@ Build a loop that makes that second repair possible. Codex reviews a Python exam
 
 ## Try the checks first
 
-Leave the three input files in place. The runner checks each file against its recorded hash before applying any edits.
-
-### Test offline
+Leave the three input files in place. The [repair example](https://github.com/openai/openai-cookbook/tree/main/examples/codex/iterative_repair) checks each file against its recorded hash before applying any edits.
 
 With Python 3.14, run the [offline tests](https://github.com/openai/openai-cookbook/blob/main/examples/codex/test_iterative_repair.py) from the repository root.
 
@@ -137,4 +135,4 @@ For another workflow, start with an outcome you can check outside the model. For
 
 The runner sends only named edits to its local patching code. It checks fixture hashes and runs the resulting Python with an empty environment. Python's isolated mode still allows file and network access. Use only the bundled inputs and trusted operations. For arbitrary code, use a separate sandbox with resource and network limits.
 
-The sample awaits a maintainer and a review date. Repeat the offline and paid checks when the CLI, model, edit menu or input fixtures change.
+Repeat the offline and paid checks when the CLI, model, edit menu or input fixtures change.

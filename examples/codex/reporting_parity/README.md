@@ -8,20 +8,18 @@ In this walkthrough, you'll use Codex to diagnose a small reporting discrepancy.
 
 A parity check feeds the same input to two implementations and compares the observable results. If you can't run the legacy implementation locally, start with a reviewed snapshot of its output. Keep that reference separate from the new implementation.
 
-### Run offline
+### Reproduce the failure
 
-This example compares five synthetic rows with a fixed reference for four accounts. You can run the checks without a COBOL runtime or any external accounts.
+The [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/codex/reporting_parity/report.py) compares five synthetic rows with a fixed reference for four accounts. It uses only the standard library and needs no COBOL runtime or external accounts.
 
-#### Reproduce the failure
-
-From a Cookbook checkout, run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/codex/reporting_parity/report.py) with Python 3.14. It uses the standard library.
+From the root of a Cookbook checkout, run these commands with Python 3.14.
 
 ```bash
 cd examples/codex/reporting_parity
 python3 report.py
 ```
 
-The draft rounds each input to the nearest hundredth before adding it to the account total. For exact ties, it rounds to the even digit. The script should exit with status 1 and print three differences.
+The draft rounds each input to the nearest hundredth before adding it to the account total. For exact ties, it rounds to the even digit. The script should exit with status 1 and write three differences to standard error.
 
 ```text
 0001: expected 1.01, got 1.00
@@ -35,9 +33,7 @@ The first two discrepancies cancel out if you only compare the sum. The third co
 
 Run `python3 report.py --prompt` to inspect the task and the synthetic records. It asks Codex to decide **when to round** and **how to break ties**. The checker accepts only those two choices and applies them to the original rows. It never runs model-generated code.
 
-#### Run the live diagnosis
-
-Use Bash and a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli). From the same directory, run the following command. It uses your Codex allowance or incurs API charges.
+For the live diagnosis, use Bash and a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli). From the same directory, run the following command. It uses your Codex allowance or incurs API charges.
 
 ```bash
 (
@@ -174,9 +170,9 @@ need a new reference before another team can reuse them.
 
 The [original walkthrough](https://github.com/openai/openai-cookbook/blob/3e4ad91342e3c558d0156b7102ef1695cc6bfc82/examples/codex/code_modernization.md) includes more prompts for design documents, API specifications and handoff. For the executable example, return to [Run a parity check](#run-a-parity-check).
 
-## Maintain the example
+## Run the offline tests and lint checks
 
-From `examples/codex/reporting_parity`, run the offline tests and lint with [uv](https://docs.astral.sh/uv/).
+Run these commands from [`examples/codex/reporting_parity`](https://github.com/openai/openai-cookbook/tree/main/examples/codex/reporting_parity). The lint checks require [uv](https://docs.astral.sh/uv/).
 
 ```bash
 python3 -m unittest discover -s . -p test_report.py -v
@@ -184,4 +180,4 @@ uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-CI runs the offline tests and Ruff on relevant pull requests and weekly. Repeat the live exercise when the model, CLI, prompt or data changes. This Python sample is a candidate pending an owner and review date.
+CI runs the offline tests and Ruff on relevant pull requests and weekly. Repeat the live exercise when the model, CLI, prompt or data changes.

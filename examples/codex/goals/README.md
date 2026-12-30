@@ -22,13 +22,11 @@ If the benchmark is unavailable, ask Codex to name the missing input and say whi
 
 The [exercise](https://github.com/openai/openai-cookbook/tree/main/examples/codex/goals) uses fixed, synthetic results for four checkout configurations. Your task is to find the **smallest worker count** with p95 latency strictly below 120 ms and no failed correctness tests. The script supplies the measurements. You don't need to run a service or share a real customer workload.
 
-### Prepare the exercise offline
+### Generate the goal
 
-You need a Cookbook checkout and Python 3.14. The script and tests use only the standard library. This step requires no key or notebook.
+From the root of a Cookbook checkout, run [checkout.py](https://github.com/openai/openai-cookbook/blob/main/examples/codex/goals/checkout.py) with Python 3.14. The script and tests use only the standard library and need no API key or notebook.
 
-#### Generate the goal
-
-From the repository root, run [checkout.py](https://github.com/openai/openai-cookbook/blob/main/examples/codex/goals/checkout.py). It prints a single `/goal` command with 80 synthetic request times and each configuration's failed test count. It doesn't start Codex.
+The script prints a single `/goal` command with 80 synthetic request times and each configuration's failed test count. It doesn't start Codex.
 
 ```bash
 cd examples/codex/goals
@@ -37,19 +35,19 @@ python3 checkout.py
 
 Each row contains 20 request times. The goal specifies the nearest-rank definition of p95 so Codex and the checker use the same calculation. Sort the values from smallest to largest and take the value at position 19, counting from one. A different percentile convention can change a close decision.
 
-Run the offline tests from the same directory. To try the verifier without using Codex, skip to [Check the evidence](#check-the-evidence) and use the expected answer below.
+Run the offline tests from the same directory. Look for `OK` at the end.
 
 ```bash
 python3 -m unittest discover -s . -p test_checkout.py -v
 ```
 
+To try the verifier without using Codex, skip to [Check the evidence](#check-the-evidence) and use the expected answer there.
+
 ### Ask Codex to choose
 
 This step uses your Codex allowance or incurs API charges. Use a signed-in [Codex CLI](https://learn.chatgpt.com/docs/codex/cli) with [Goal mode](https://developers.openai.com/codex/long-running-work) available. The calculation requires no tools or file access.
 
-#### Run the goal in Codex
-
-In a second terminal, start Codex in an empty directory with `codex --sandbox read-only -m gpt-6.3-astra`. If the model is unavailable, omit `-m gpt-6.3-astra` to use your configured model. Enter `/goal` followed by a space and the objective printed by the script. Include the measurements and use the `/goal` prefix only once.
+In a second terminal, start Codex in an empty directory with `codex --sandbox read-only -m gpt-6.3-astra`. If the model is unavailable, omit `-m gpt-6.3-astra` to use your configured model. Paste the full command printed by the script. It already includes `/goal` and all 80 measurements.
 
 The goal asks for the recommended worker count followed by the four p95 measurements for 2, 4, 6, and 8 workers, in that order. Asking for the measurements lets you tell a calculation error from a decision that ignores a constraint.
 
@@ -67,11 +65,7 @@ and remove the test goal with `thread/goal/clear`.
 
 ### Check the evidence
 
-The checker reads data from standard input. Never run model output as a shell command.
-
-#### Verify the result
-
-Return to the Python example directory and start the verifier. At its prompt, enter the five numbers from Codex's final line.
+Return to the Python example directory and start the verifier. At its prompt, enter only the five numbers from Codex's final line. Never run model output as a shell command.
 
 ```bash
 python3 checkout.py --check
@@ -89,6 +83,8 @@ The verifier calculates every percentile from the original measurements. It prin
 Try entering `8 120 117 112 101`. Even with all four measurements correct, the checker rejects the recommendation. If the original answer fails, ask Codex to revisit the first mismatch in the same thread. Keep the original measurements and acceptance rule fixed.
 
 There are no service resources to delete. This exercise verifies a decision on synthetic data. For a real performance change, compare the same workload before and after, keep the test suite fixed, and repeat the measurements under representative load.
+
+CI runs the offline tests and Ruff on relevant pull requests and weekly. Repeat the live run when Goal mode, model behavior or the benchmark changes.
 
 ## Steer a longer task
 
@@ -119,9 +115,3 @@ A research task can end with a useful result even when some evidence is missing.
 For example, if you can rebuild a hedge and compare prices but lack the original seeds and checkpoints, report the price comparison and mark exact training replay as blocked. That gives the next researcher a concrete starting point.
 
 The [original notebook](https://github.com/openai/openai-cookbook/blob/3e4ad91342e3c558d0156b7102ef1695cc6bfc82/examples/codex/using_goals_in_codex.ipynb) preserves the full case study and diagrams.
-
-## Maintenance
-
-This Python-only exercise is a candidate pending an agreed owner and review
-date. CI runs the offline tests and Ruff on relevant pull requests and weekly.
-Repeat the live run when Goal mode, model behavior or the benchmark changes.

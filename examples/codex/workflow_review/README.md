@@ -8,13 +8,9 @@ You could correct the list once. In this walkthrough, you'll turn that correctio
 
 The [Python example](https://github.com/openai/openai-cookbook/tree/main/examples/codex/workflow_review) uses a small, fixed project. The team has agreed on four phases and two shared files. `PLANS.md` describes the order of work. `harness/build-log.md` records what actually happened. Each phase gets a plan under `harness/build/`. Phase-specific context waits until work starts.
 
-### Start offline
+### Reproduce the mistake
 
-The fixture models a four-phase to-do list app. Running the checker doesn't build the app or install a skill.
-
-#### Reproduce the mistake
-
-In a Cookbook checkout, run the following commands with Python 3.14. The [checker](https://github.com/openai/openai-cookbook/blob/main/examples/codex/workflow_review/review_plan.py) uses the standard library. No Codex account is needed for this step.
+From the root of a Cookbook checkout, run the [checker](https://github.com/openai/openai-cookbook/blob/main/examples/codex/workflow_review/review_plan.py) with Python 3.14. It uses only the standard library and needs no Codex account. This check doesn't build the app or install a skill.
 
 ```bash
 cd examples/codex/workflow_review
@@ -29,9 +25,7 @@ You can also check a corrected proposal offline. Run `python3 review_plan.py --c
 
 Run `python3 review_plan.py` to inspect the prompt. It includes the proposal and the team's rules. It asks for paths only, so you can pass the answer directly to the checker.
 
-#### Run the live correction
-
-Use Bash and a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli). This step uses your allowance or incurs API charges. Run it from the same example directory. [Non-interactive mode](https://developers.openai.com/codex/non-interactive-mode) sends the final answer to the checker and shows progress separately.
+For the live correction, use Bash and a current, signed-in [Codex CLI](https://developers.openai.com/codex/cli). This step uses your allowance or incurs API charges. Run it from the same example directory. [Non-interactive mode](https://developers.openai.com/codex/non-interactive-mode) sends the final answer to the checker and shows progress separately.
 
 ```bash
 (
@@ -49,7 +43,7 @@ The command runs Codex in an empty temporary directory with a read-only sandbox.
 
 ### Verify changes
 
-The checker should print six paths. Their order can vary.
+On success, the checker prints a confirmation followed by these six paths. Their order can vary.
 
 ```text
 PLANS.md
@@ -62,7 +56,9 @@ harness/build/phase-03-demo-verification.md
 
 The checker compares exact names and rejects duplicates or extra prose. It never executes a proposed path. Passing tells you the names match. You still need to review each phase's purpose, acceptance criteria, and dependencies before approving any writes.
 
-If the check fails, look for a CLI error on standard error. Otherwise, compare the proposed paths with the six above. Run the offline tests and lint checks from `examples/codex/workflow_review`.
+If the check fails, look for a CLI error on standard error. If the CLI succeeded, compare the proposed paths with the six above.
+
+Run the offline tests and lint checks from `examples/codex/workflow_review`. The lint commands require [uv](https://docs.astral.sh/uv/).
 
 ```bash
 python3 -m unittest discover -s . -p test_review_plan.py -v
@@ -70,7 +66,7 @@ uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-CI runs the offline tests and Ruff on relevant pull requests and weekly. The lint commands require [uv](https://docs.astral.sh/uv/). Repeat the live run when the CLI, model, prompt or planning rules change. This Python candidate still needs a maintainer and review date.
+CI runs the offline tests and Ruff on relevant pull requests and weekly. Repeat the live run when the CLI, model, prompt or planning rules change.
 
 ## Adapt the workflow to your repository
 

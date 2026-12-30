@@ -472,8 +472,9 @@ Browser-side translation is the simplest architecture: each listener creates tra
 
 Use Node.js 26 and follow the [LiveKit demo setup](https://github.com/openai/openai-cookbook/tree/main/examples/voice_solutions/realtime_translation_guide/livekit-translation-demo#setup) to install dependencies, build the app, and configure your credentials. LiveKit and OpenAI usage charges may apply.
 
+Stay in `livekit-translation-demo` after setup and start the app. If you opened a new terminal, use the `cd` command from setup to return to that directory first.
+
 ```bash
-cd examples/voice_solutions/realtime_translation_guide/livekit-translation-demo
 npm start
 ```
 

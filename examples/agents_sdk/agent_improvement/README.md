@@ -61,15 +61,17 @@ Wesley Pasfield's [proposal in #3470](https://github.com/openai/openai-cookbook/
 
 ## Inspect a new run
 
-Return to `examples/agents_sdk/agent_improvement` in your checkout for the rest of this guide. Use the [prompt comparison](guides/agent_prompt_comparison/README.md) to compare prompts or the [improvement loop](guides/agent_improvement_loop/README.md) to turn failures into test cases. Use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Use a new output directory each time.
+Return to the [agent improvement directory](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/agent_improvement) for the rest of this guide. If you already ran the [prompt comparison](guides/agent_prompt_comparison/README.md), skip the commands below and inspect its report with `python3 replay.py outputs/demo/report.json`.
+
+For a new run, use Python 3.14, [uv](https://docs.astral.sh/uv/), and Node.js 24.x starting at 24.15 with npm. The demo grades fixed answers locally with the locked Promptfoo CLI. Each run needs a new output directory. If you change the path after `--out`, use that path for the report and handoff too.
 
 ```bash
 npm ci --ignore-scripts --include=dev --include=optional --no-audit --no-fund
-uv run --no-env-file --python 3.14 --locked python improve.py --out outputs/demo
-python3 replay.py outputs/demo/report.json
+uv run --no-env-file --python 3.14 --locked python improve.py --out outputs/replay/demo
+python3 replay.py outputs/replay/demo/report.json
 ```
 
-Expect `security-baseline` to fail and `security-candidate` to pass. Check the two answers against the same security overview in `documents.json` and find **Improved for security** in `outputs/demo/codex_handoff.md`.
+Expect `security-baseline` to fail and `security-candidate` to pass. Check the two answers against the same security overview in `documents.json` and find **Improved for security** in `codex_handoff.md` next to the report.
 
 The script reads single-provider Promptfoo reports with flat assertions and a trace ID for each evaluation. It exits successfully when a recorded answer fails an assertion. It rejects execution errors, duplicate evaluation IDs, and incomplete rubric grades. A report alone cannot tell you which tests are missing. The walkthrough uses the original test list to verify the report before writing a Codex handoff.
 
@@ -77,22 +79,26 @@ Keep reports private. If a grader failed, repeat the run in a fresh output direc
 
 ## Compare two prompts with the Agents SDK
 
-Set `OPENAI_API_KEY` for a project with access to `gpt-6.3-astra`. With `--live`, a full run makes 15 paid requests. It sends five fictional questions, their records, answers and feedback to OpenAI. Keep the local traces, judgments and reports private, then remove the output directory after inspection. Rerunning in a new directory repeats the paid requests.
+If you already have a live report from the prompt comparison, skip the paid run below. Run `python3 replay.py outputs/live/report.json` and inspect the files in that directory. Replaying a report makes no API calls.
+
+For a new comparison, run the [`npm ci` command](#inspect-a-new-run) if you skipped setup. Set `OPENAI_API_KEY` for a project with access to `gpt-6.3-astra`. With `--live`, a full run makes 15 paid requests. It sends five fictional questions, their records, answers and feedback to OpenAI. Keep the local traces, judgments and reports private, then remove the output directory after inspection. Rerunning in a new directory repeats the paid requests.
 
 ```bash
-uv run --no-env-file --python 3.14 --locked python improve.py --live --out outputs/live
-python3 replay.py outputs/live/report.json
+uv run --no-env-file --python 3.14 --locked python improve.py --live --out outputs/replay/live
+python3 replay.py outputs/replay/live/report.json
 ```
 
-Look for ten results. Match each trace ID with the answer and grader explanation in `outputs/live/traces.json`. Review the proposed priorities in `outputs/live/codex_handoff.md` before asking Codex to change a prompt. A missing handoff means the comparison didn't finish. Check the fixtures and CLI installation before retrying.
+Look for ten results. In the directory containing the report, match each trace ID with the answer and grader explanation in `traces.json`. Review the proposed priorities in `codex_handoff.md` before asking Codex to change a prompt. A missing handoff means the comparison didn't finish. Check the fixtures and CLI installation before retrying.
 
 ## Inspect a trace-driven improvement loop
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/) to inspect the [published notebook’s saved results](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb). Run these commands in `examples/agents_sdk/agent_improvement`.
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/) to inspect the [published notebook’s saved results](https://github.com/openai/openai-cookbook/blob/c57984af4a98bdca7fc46ac461f32e184ee98ad9/examples/agents_sdk/agent_improvement_loop.ipynb). If you already exported the traces in the [improvement loop](guides/agent_improvement_loop/README.md), skip the first command and pass that directory (by default, `outputs/saved`) to `halo/diagnose.py`.
+
+For a fresh export, run both commands. If you change the output directory, use the new path in both commands.
 
 ```bash
-python3 loop.py --out outputs/saved
-uv run --project halo --python 3.12 --locked --no-env-file python halo/diagnose.py outputs/saved
+python3 loop.py --out outputs/replay/saved
+uv run --project halo --python 3.12 --locked --no-env-file python halo/diagnose.py outputs/replay/saved
 ```
 
 Look for five passing grades and an unexplained $2.2 million. The second command installs HALO separately and checks its index without calling a model. The five case records contain the published answer excerpts, feedback, generated expectations, examples and grades. Only the first trace had a displayed model critique and six saved artifacts. Inspect those in [saved](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/agent_improvement/saved). The historical handoff contains the published recommendations and evidence summary. This replay cannot recover the original SDK spans.
@@ -113,6 +119,4 @@ uv run --no-env-file --python 3.14 --locked python -m unittest -v test_improveme
 uv run --project halo --python 3.12 --no-env-file --locked python -m unittest discover -s halo -v
 ```
 
-## Maintenance
-
-The improvement loop and live comparison are candidates pending a maintainer and review date. CI exercises the offline paths, Ruff and the local Promptfoo demo. Repeat the live workflows when changing dependencies, models, prompts, or test cases. If maintenance stops, identify a replacement and update links to both the replay and the comparison.
+CI exercises the offline paths, Ruff and the local Promptfoo demo. Repeat the live workflows when changing dependencies, models, prompts, or test cases.

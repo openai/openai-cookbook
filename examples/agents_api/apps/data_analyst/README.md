@@ -8,7 +8,7 @@ The example draws on [OpenAI’s in-house data agent](https://openai.com/index/i
 
 ## Start the app
 
-Install Node.js 26 with npm. From the repository root, switch to the sample directory and install its locked dependencies. Run the remaining commands in that directory.
+Install Node.js 26 with npm. From the repository root, switch to the [sample directory](https://github.com/openai/openai-cookbook/tree/main/examples/agents_api/apps/data_analyst) and install its locked dependencies. Run the remaining commands in that directory.
 
 **If you have exported `OPENAI_API_KEY`**, questions go to the live Agents API and incur charges. To stay offline, unset the key before starting the app.
 
@@ -148,4 +148,4 @@ Run `npm test` to check the signup counts, query limits, read-only access, sessi
 
 If the build fails, confirm that `node --version` reports Node.js 26, then rerun `npm ci --ignore-scripts` and `npm run build` in the sample directory. The dev server works without a build. If the preview reports missing assets, rebuild before restarting it.
 
-Check the offline tests and both live demo counts when the model or SDK changes. The [sample catalog](https://github.com/openai/openai-cookbook/blob/main/.github/sample-catalog.json) lists this example as a candidate pending a confirmed maintainer and next review date.
+Check the offline tests and both live demo counts when the model or SDK changes.

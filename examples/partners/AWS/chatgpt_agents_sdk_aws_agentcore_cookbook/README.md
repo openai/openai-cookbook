@@ -137,7 +137,7 @@ Here, `tools` contains the selected function and `tool_choice` is its name. `sto
 
 By default, `build_bedrock_model()` uses the Amazon Bedrock model ID `openai.gpt-oss-120b`. To select a different model, set `OPENAI_AGENTS_MODEL` in the runtime environment. If you pass a model directly to `build_agent()`, it uses that model.
 
-Run the [developer checks](#developer-checks) for the agent and adapter. The local command calls the deterministic implementation directly. The production path uses the Agents SDK to select the tool and return its result.
+The local command calls the deterministic implementation directly. The production path uses the Agents SDK to select the tool and return its result.
 
 ## 3. Call the runtime HTTP interface locally
 
@@ -182,7 +182,15 @@ npm --prefix ../runtime-agent run eval:agent:validate
 npm --prefix ../runtime-agent run eval:run
 ```
 
-To evaluate fresh agent responses, configure the [local agent credentials](#standard-local-agent-path) in `../.env` and [sign in to AWS](#5-sign-in-to-aws-and-run-the-preflight). Set `AWS_PROFILE` in your shell if your account uses a named profile. Exported variables take precedence over values in the file. Leave the evaluation guard disabled in `../.env` and enable it only for this command. This step can incur model and telemetry charges. To run fewer cases, set `PROMPTFOO_AGENT_EVALUATION_CASE_IDS`.
+**You can stop here for an offline run.** For a full local test suite, see the [developer checks](#developer-checks).
+
+To continue with live calls, run `cd ..` to reach the project root. Follow the [setup and operations reference](#setup-and-operations-reference) through the [AWS preflight](#5-sign-in-to-aws-and-run-the-preflight). After the preflight, return to `notebooks` in the same shell before running any smoke tests.
+
+### Evaluate fresh responses from the local agent
+
+Skip this evaluation if you only have access to an existing Runtime. Choose either the Python command below or the [npm alternative](#recommended-promptfoo-actual-agent-evaluation) in the reference. Both run the same evaluation. Each run can incur model and telemetry charges.
+
+Leave the evaluation guard disabled in `../.env` and enable it only for this command. By default it runs all three cases. For a single case, use the filtered npm command in the reference. Exported variables take precedence over values in the file.
 
 ```bash
 RUN_PROMPTFOO_AGENT_EVALUATION=1 uv run --project ../runtime-agent --python 3.12 --locked --extra dev --env-file ../.env python ../runtime-agent/flight_demo.py --evaluate
@@ -190,21 +198,23 @@ RUN_PROMPTFOO_AGENT_EVALUATION=1 uv run --project ../runtime-agent --python 3.12
 
 The example passes only the required settings and credentials to the evaluation process and summarizes the new report. Reports stay in the ignored `runtime-agent/evals/results/` directory. Promptfoo sharing, telemetry, and remote generation are disabled.
 
-A passing report does not confirm trace delivery. After building the adapter and configuring credentials, run one representative status request from `notebooks`. This command uses the selected local or hosted route and can incur AWS and model charges.
+### Send one request to check tracing
+
+A passing report does not confirm trace delivery. If you are in the project root, run `cd notebooks` first. With the adapter built and credentials configured, run one representative status request from `notebooks`. This command uses the selected local or hosted route and can incur AWS and model charges.
 
 ```bash
 npm --prefix ../runtime-agent run --silent trace:run
 ```
 
-Use `correlation_id` and `started_at` from that run with the [AWS trace checker](#generate-and-verify-one-trace). Allow time for ingestion. If the reported tracing mode is `unknown`, ask the Runtime owner to confirm the mode. In dual mode, also find the matching ID in OpenAI Traces. See the [trace verification instructions](docs/tracing-and-publication.md#trace-verification-is-a-separate-step) for both tracing modes.
+Save `correlation_id` and `started_at` from that run for the [AWS trace checker](#generate-and-verify-one-trace) in the reference. Allow time for ingestion. If the reported tracing mode is `unknown`, ask the Runtime owner to confirm the mode. In dual mode, also find the matching ID in OpenAI Traces. See the [trace verification instructions](docs/tracing-and-publication.md#trace-verification-is-a-separate-step) for both tracing modes.
 
 [AgentCore Evaluations](docs/aws-evaluation.md) provides an optional AWS-native alternative. It invokes a dedicated non-production Runtime, waits for completed CloudWatch spans, and scores them with built-in evaluators. Those evaluators need prompt, response, and tool content, so the Runtime owner must approve and enable content capture there. Evaluation runs separately from ordinary ChatGPT requests.
 
 ## 6. Optionally invoke an existing AWS Runtime
 
-Skip this step if you are following the default local path. For an existing Runtime, this step makes two real `InvokeAgentRuntime` calls through the AWS SDK: a DAL-to-MDW search, followed by a status check for the first result. It validates both responses and checks that the flight and date stay the same. Trace and session identifiers are omitted from this step's output.
+Skip this step if you are following the default local path or already ran `smoke:live` for this Runtime. For an existing Runtime, this step makes two real `InvokeAgentRuntime` calls through the AWS SDK: a DAL-to-MDW search, followed by a status check for the first result. It validates both responses and checks that the flight and date stay the same. Trace and session identifiers are omitted from this step's output.
 
-Follow the [existing runtime setup](docs/existing-agentcore-runtime.md) and configure `AWS_PROFILE`, `AGENTCORE_RUNTIME_AGENT_ARN` and `AGENTCORE_RUNTIME_REGION`. After building the adapter, run this command from `notebooks`. These AWS calls can incur charges.
+Check `AWS_PROFILE`, `AGENTCORE_RUNTIME_AGENT_ARN` and `AGENTCORE_RUNTIME_REGION` against the [existing Runtime configuration](docs/existing-agentcore-runtime.md#required-configuration). Run this command from `notebooks` with the built adapter. These AWS calls can incur charges.
 
 ```bash
 uv run --project ../runtime-agent --python 3.12 --locked --extra dev --env-file ../.env python ../runtime-agent/flight_demo.py --live
@@ -212,7 +222,7 @@ uv run --project ../runtime-agent --python 3.12 --locked --extra dev --env-file 
 
 ## 7. Test the plugin connection in ChatGPT through Secure MCP Tunnel
 
-Use the [connection walkthrough](#7-connect-the-mcp-server-to-chatgpt) after the local checks pass. If you chose an existing Runtime, complete step 6 first.
+If you chose an existing Runtime, complete step 6 first. After the checks pass, run `cd ..` from `notebooks` to return to the project root. Use this checklist alongside the [server instructions](#6-start-and-test-the-mcp-server) and [connection walkthrough](#7-connect-the-mcp-server-to-chatgpt). You only need to create the connection once.
 
 1. Start the private MCP server with `npm start` from `mcp-adapter/`; it listens on `http://127.0.0.1:8787/mcp`.
 2. Confirm that a Platform administrator created the hosted tunnel, associated it with the correct OpenAI organization and ChatGPT workspace, and gave you the complete tunnel ID and a runtime key with **Tunnels Read + Use**. Then configure an OpenAI `tunnel-client` profile with that tunnel ID and the loopback MCP URL.
@@ -255,7 +265,7 @@ This cookbook is a joint collaboration between OpenAI and Eliza.
 
 ## Setup and operations reference
 
-The [AgentCore project root](https://github.com/openai/openai-cookbook/tree/main/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook) contains `notebooks`, `runtime-agent` and `mcp-adapter`. If you just ran the walkthrough from `notebooks`, run `cd ..` to return to the project root.
+The [AgentCore project root](https://github.com/openai/openai-cookbook/tree/main/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook) contains `notebooks`, `runtime-agent` and `mcp-adapter`. If you are still in `notebooks`, run `cd ..` to return to the project root.
 
 The tunnel client opens an outbound HTTPS connection. The MCP server remains on
 loopback and does not require a public URL or inbound firewall rule. Real agent
@@ -397,14 +407,23 @@ curl --version
 
 ## 3. Clone and install the project
 
-If you already have a Cookbook checkout, start in the project root and skip the first two lines. Otherwise, start in the directory where you want to clone the repository.
+If you already have a Cookbook checkout, start in the project root and skip this block. Otherwise, start in the directory where you want to clone the repository.
 
 ```bash
 git clone https://github.com/openai/openai-cookbook.git
 cd openai-cookbook/examples/partners/AWS/chatgpt_agents_sdk_aws_agentcore_cookbook
+```
+
+Prepare the configuration file in the project root. This keeps any existing settings.
+
+```bash
 test -f .env || install -m 600 .env.example .env
 chmod 600 .env
+```
 
+If you finished the offline walkthrough, you already installed the dependencies and built the adapter. Continue to [configuration](#4-configure-the-selected-execution-path). Otherwise, run the following commands from the project root.
+
+```bash
 cd runtime-agent
 uv sync --locked --extra dev
 npm ci
@@ -555,7 +574,9 @@ catalog. It does not create, modify, deploy, or invoke anything. See
 [tracing and publication boundaries](docs/tracing-and-publication.md) for how
 to interpret a failed check.
 
-Run the smoke test for the selected path.
+If you came from the offline walkthrough, run `cd notebooks` now and return to [the live steps](#evaluate-fresh-responses-from-the-local-agent).
+
+Otherwise, choose one smoke test for the selected path. Both tests make live calls and can incur charges. Skip `smoke:live` if you already ran `flight_demo.py --live` against the same Runtime.
 
 For the local path:
 
@@ -569,8 +590,8 @@ For the existing-Runtime path:
 npm --prefix mcp-adapter run smoke:live
 ```
 
-Run only the command matching `.env`. The smoke searches DAL to MDW for the
-configured future demo date, then checks the first result's live status. Resolve
+Each smoke test searches DAL to MDW for the configured future demo date,
+then checks the first result's live status. Resolve
 that date at any time with `npm --prefix runtime-agent run --silent demo-date`.
 Expected output contains `executionMode: "local"` or `executionMode: "deployed"`
 accordingly.
@@ -623,7 +644,7 @@ The list must include:
 - `get_upcoming_status`
 - `get_live_status`
 
-Make one real tool call:
+In terminal 2, stay in `mcp-adapter` and make one real tool call. This can incur charges.
 
 ```bash
 DEMO_TRAVEL_DATE="$(npm --prefix ../runtime-agent run --silent demo-date)"
@@ -795,11 +816,9 @@ confirmation separately as described in [tracing and publication boundaries](doc
 
 ### Generate and verify one trace
 
-With dependencies installed and the selected `.env`, build the adapter and run
-one representative live-status request through the same route as the MCP server:
+If you already [sent a trace request](#send-one-request-to-check-tracing), use its output below. Otherwise, with the adapter built and the selected `.env` configured, run one live-status request from the project root. This uses the same route as the MCP server and can incur AWS and model charges.
 
 ```bash
-npm --prefix mcp-adapter run build
 npm --prefix runtime-agent run --silent trace:run
 ```
 
@@ -843,7 +862,7 @@ All evaluation paths use
 `runtime-agent/evals/fixtures/flight-status-results.jsonl`. They do not create a
 dataset in Promptfoo, OpenAI, or AWS.
 
-Run every command in this table from `runtime-agent/`.
+Choose the check you need. The table shows commands for `runtime-agent/`. Only `eval:agent` in this table makes live calls.
 
 | Command | What it proves | Cloud calls |
 | --- | --- | --- |
@@ -864,20 +883,33 @@ Promptfoo is the primary evaluator in this cookbook. The cookbook does not
 create OpenAI Evals. OpenAI Traces is an optional observability view for the
 agent runs, not a scoring service.
 
+If you already ran [the Python evaluation](#evaluate-fresh-responses-from-the-local-agent), inspect its report. Each new `eval:agent` run generates fresh responses and can incur additional charges.
+
+If you are in `notebooks`, run `cd ..` to reach the project root. For a new evaluation with npm, make sure you have [local agent credentials](#standard-local-agent-path) and an [active AWS session](#5-sign-in-to-aws-and-run-the-preflight). Validate the configuration if you skipped the offline walkthrough.
+
 ```bash
-cd runtime-agent
-npm run eval:agent:validate
-
-AWS_PROFILE=agentcore-dev \
-PROMPTFOO_AGENT_EVALUATION_CASE_IDS=upcoming-status \
-RUN_PROMPTFOO_AGENT_EVALUATION=1 npm run eval:agent
-
-AWS_PROFILE=agentcore-dev \
-RUN_PROMPTFOO_AGENT_EVALUATION=1 npm run eval:agent
+npm --prefix runtime-agent run eval:agent:validate
 ```
 
-The first live command runs one lower-cost case; the second runs all tagged
-canonical cases. Promptfoo receives the complete request, actual response,
+Choose **one** of the following commands from the project root. Replace `agentcore-dev` with your profile and leave the evaluation guard disabled in `.env`.
+
+To run only the upcoming-status case, use this command.
+
+```bash
+AWS_PROFILE=agentcore-dev \
+PROMPTFOO_AGENT_EVALUATION_CASE_IDS=upcoming-status \
+RUN_PROMPTFOO_AGENT_EVALUATION=1 npm --prefix runtime-agent run eval:agent
+```
+
+To run all three cases, clear the case filter for this invocation.
+
+```bash
+AWS_PROFILE=agentcore-dev \
+PROMPTFOO_AGENT_EVALUATION_CASE_IDS= \
+RUN_PROMPTFOO_AGENT_EVALUATION=1 npm --prefix runtime-agent run eval:agent
+```
+
+Promptfoo receives the complete request, actual response,
 expected response, assertions, and expected tool behavior directly. Normal
 OpenAI and AWS trace exports retain the privacy defaults from step 4.
 
@@ -1084,16 +1116,9 @@ Stop only a process you recognize.
 
 ## Developer checks
 
-The [flight walkthrough](#run-the-example-locally) starts at the root of the Cookbook checkout and changes into `notebooks`. Run the following checks from the project root.
+Use the [flight walkthrough](#run-the-example-locally) for a quick local check. To run the full test suite after a change, start in the project root with the dependencies from step 3 installed. The suite repeats the adapter and evaluation checks from the walkthrough. Node.js 26 runs the TypeScript evaluation scripts directly.
 
-```bash
-uv run --project runtime-agent --locked --extra dev python runtime-agent/flight_demo.py
-```
-
-Node.js 26 runs the TypeScript evaluation scripts directly. From the project
-directory, run these credential-free checks after installing the dependencies
-in step 3. The offline Promptfoo run should pass all 15 fixtures, including
-the cases that expect the contract to reject an invalid response.
+The offline Promptfoo run should pass all 15 fixtures, including the cases that expect the contract to reject an invalid response.
 
 ```bash
 cd runtime-agent

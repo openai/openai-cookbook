@@ -46,13 +46,15 @@ Safety-tuned models excel at content moderation when given clear, structured pro
 
 ### Using gpt-oss-safeguards with HuggingFace Transformers
 
-The Transformers library by Hugging Face provides a flexible way to load and run large language models locally or on a server. [This guide](https://cookbook.openai.com/articles/gpt-oss/run-transformers) takes you through running [OpenAI gpt-oss](https://huggingface.co/openai/gpt-oss-20b) models using Transformers, either with a high-level pipeline or via low-level generate calls with raw token IDs. The simplest way to interact with the server is through the transformers chat CLI
+The Transformers library by Hugging Face provides a flexible way to load and run large language models locally or on a server. [This guide](https://cookbook.openai.com/articles/gpt-oss/run-transformers) takes you through running [OpenAI gpt-oss](https://huggingface.co/openai/gpt-oss-20b) models using Transformers, either with a high-level pipeline or via low-level `generate` calls with raw token IDs.
+
+Follow the setup steps in that guide and start `transformers serve`. In a second terminal, activate the same environment and start a chat with the safeguard model.
 
 ```bash
-transformers chat localhost:8000 --model-name-or-path openai/gpt-oss-safeguard-20b
+transformers chat openai/gpt-oss-safeguard-20b
 ```
 
-or by sending an HTTP request with cURL, e.g.
+You can also send a Chat Completions request with curl. Replace the placeholders with your policy and the content to classify.
 
 ```bash
 curl http://localhost:8000/v1/chat/completions \
@@ -65,11 +67,9 @@ curl http://localhost:8000/v1/chat/completions \
       { "role": "user", "content": "<user content to verify>" }
     ]
   }'
-
-
 ```
 
-Additional use cases, like integrating transformers serve with Cursor and other tools, are detailed in [the documentation](https://huggingface.co/docs/transformers/main/serving).
+Additional use cases, like integrating `transformers serve` with Cursor and other tools, are detailed in [the documentation](https://huggingface.co/docs/transformers/main/serving).
 
 ### Running gpt-oss-safeguard with Ollama
 

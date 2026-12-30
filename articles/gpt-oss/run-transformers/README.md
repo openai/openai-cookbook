@@ -2,7 +2,7 @@
 
 The Transformers library by Hugging Face provides a flexible way to load and run large language models locally or on a server. This guide will walk you through running [OpenAI gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) or [OpenAI gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b) using Transformers, either with a high-level pipeline or via low-level `generate` calls with raw token IDs.
 
-We'll cover the use of [OpenAI gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) or [OpenAI gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b) with the high-level pipeline abstraction, low-level \`generate\` calls, and serving models locally with \`transformers serve\`, with in a way compatible with the Responses API.
+We'll cover the use of [OpenAI gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) or [OpenAI gpt-oss-120b](https://huggingface.co/openai/gpt-oss-120b) with the high-level pipeline abstraction, low-level `generate` calls, and a local Responses API endpoint with `transformers serve`.
 
 In this guide we’ll run through various optimised ways to run the **gpt-oss models via Transformers.**
 
@@ -26,12 +26,12 @@ If you use `bfloat16` instead of MXFP4, memory consumption will be larger (\~48 
 ## Quick setup
 
 1. **Install dependencies**  
-   Use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create a fresh Python environment and install Transformers, Accelerate, and the Triton kernels for MXFP4 compatibility.
+   On a Linux GPU host, use [uv](https://docs.astral.sh/uv/getting-started/installation/) to create a fresh Python environment and install Transformers with its serving dependencies, Accelerate, and the Triton kernels for MXFP4 compatibility.
 
 ```bash
 uv venv
 source .venv/bin/activate
-uv pip install -U transformers accelerate torch triton==3.4 kernels
+uv pip install -U "transformers[serving]" accelerate torch triton kernels
 ```
 
 2. **(Optional) Enable multi-GPU**  
@@ -45,21 +45,23 @@ To launch a server, simply use the `transformers serve` CLI command:
 transformers serve
 ```
 
-The simplest way to interact with the server is through the transformers chat CLI
+Leave the server running. In a second terminal, activate the same virtual environment and start a chat. By default, `transformers chat` connects to `http://localhost:8000`.
 
 ```bash
-transformers chat localhost:8000 --model-name-or-path openai/gpt-oss-20b
+transformers chat openai/gpt-oss-20b
 ```
 
-or by sending an HTTP request with cURL, e.g.
+You can also send a request to the Responses API with curl.
 
 ```bash
-curl -X POST http://localhost:8000/v1/responses -H "Content-Type: application/json" -d '{"messages": [{"role": "system", "content": "hello"}], "temperature": 0.9, "max_tokens": 1000, "stream": true, "model": "openai/gpt-oss-20b"}'
+curl -X POST http://localhost:8000/v1/responses -H "Content-Type: application/json" -d '{"input": "hello", "temperature": 0.9, "max_output_tokens": 1000, "stream": true, "model": "openai/gpt-oss-20b"}'
 ```
 
 Additional use cases, like integrating `transformers serve` with Cursor and other tools, are detailed in [the documentation](https://huggingface.co/docs/transformers/main/serving).
 
 ## Quick inference with pipeline
+
+If you started `transformers serve`, stop it with Ctrl+C to free GPU memory before loading the model in Python.
 
 The easiest way to run the gpt-oss models is with the Transformers high-level `pipeline` API:
 
@@ -168,6 +170,7 @@ Here’s an example of how to use the library to build your prompts and encode t
 
 ```py
 import json
+import torch
 from openai_harmony import (
     HarmonyEncodingName,
     load_harmony_encoding,
@@ -202,13 +205,13 @@ model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype="auto", dev
 
 # Generate
 outputs = model.generate(
-    input_ids=[prefill_ids],
+    input_ids=torch.tensor([prefill_ids], device=model.device),
     max_new_tokens=128,
     eos_token_id=stop_token_ids
 )
 
 # Parse completion tokens
-completion_ids = outputs[0][len(prefill_ids):]
+completion_ids = outputs[0, len(prefill_ids):].tolist()
 entries = encoding.parse_messages_from_completion_tokens(completion_ids, Role.ASSISTANT)
 
 for message in entries:

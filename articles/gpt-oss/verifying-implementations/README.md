@@ -48,13 +48,13 @@ There is currently no generally agreed upon specification in the community with 
 
 ## Quick verification of tool calling and API shapes
 
-To verify if a provider is working you can use the Node.js script published in our [gpt-oss GitHub repository](https://github.com/openai/gpt-oss) that you can also use to run other evals. You’ll need [Node.js](http://nodejs.org/) or a similar runtime installed to run the tests.
+To verify that a provider is working, use the [compatibility test](https://github.com/openai/gpt-oss/tree/main/compatibility-test) in the gpt-oss repository. You’ll need [Node.js](https://nodejs.org/) 20 or later and npm.
 
 These tests will run a series of tool/function calling based requests to the Responses API or Chat Completions API you are trying to test. Afterwards they will evaluate both whether the right tool was called and whether the API shapes are correct.
 
 This largely acts as a smoke test but should be a good indicator on whether the APIs are compatible with our SDKs and can handle basic function calling. It does not guarantee full accuracy of the inference implementation (see the evals section below for details on that) nor does it guarantee full compatibility with the OpenAI APIs. They should still be a helpful indicator of major implementation issues.
 
-To run the test suite run the following commands:
+The built-in `vllm` provider expects `openai/gpt-oss-120b` at `http://localhost:8000/v1` with both APIs available. Start your server first.
 
 ```shell
 # clone the repository
@@ -63,22 +63,30 @@ git clone https://github.com/openai/gpt-oss.git
 # go into the compatibility test directory
 cd gpt-oss/compatibility-test/
 
-# install the dependencies
-npm install
-
-# change the provider config in providers.ts to add your provider
-
-# run the tests
-npm start -- --provider <your-provider-name>
+# install the locked dependencies and the TypeScript runner used by npm start
+npm ci
+npm install --no-save tsx
 ```
 
-Afterwards you should receive a result of both the API implementation and any details on the function call performance.
+For another provider, add an entry in `providers.ts` with its endpoint, model and supported APIs. Use the entry name in place of `vllm`.
 
-If your tests are successful, the output should show 0 invalid requests and over 90% on both pass@k and pass^k. This means the implementation should likely be correct. To be fully sure, you should also inspect the evals as described below.
+Run one case first.
 
-If you want a detailed view of the individual responses, you can the `jsonl` file that was created in your directory.
+```shell
+npm start -- --provider vllm -n 1 -k 1
+```
 
-You can also enable debug mode to view any of the actual request payloads using `DEBUG=openai-agents:openai npm start -- --provider <provider-name>` but it might get noisy. To run only one test use the `-n 1` flag for easier debugging. For testing streaming events you can use `--streaming`.
+With both APIs enabled, look for `Total runs: 2` and zero invalid responses. If you see zero runs, check the `rollout_*.jsonl` file in the current directory for request errors. The script can exit successfully even when a request fails.
+
+Then run the full suite.
+
+```shell
+npm start -- --provider vllm
+```
+
+For the full suite, look for zero invalid responses and over 90% on both `pass@k` and `pass^k`. You should also inspect the evals as described below.
+
+You can view request payloads with `DEBUG=openai-agents:openai npm start -- --provider vllm -n 1`. Use test data because the logs can include prompts and responses. To test streaming, add `--streaming`.
 
 ## Verifying correctness through evals
 
@@ -86,16 +94,25 @@ The team at Artificial Analysis is running AIME and GPQA evals for a variety of 
 
 To be on the safe side you should consider running evals yourself. To run your own evals, you can find in the same repository as the test above a `gpt_oss/evals` folder that contains the test harnesses that we used to verify the AIME (16 attempts per problem), GPQA (8 attempts per problem) and Healthbench (1 attempt per problem) evals for the vLLM implementation and some of our own reference implementations. You can use the same script to test your implementations.
 
-To test a Responses API compatible API run:
+From `gpt-oss/compatibility-test`, return to the repository root and install the evaluation dependencies with [uv](https://docs.astral.sh/uv/). The Python client requires `OPENAI_API_KEY`, so the commands below use `local` as a placeholder for a server without authentication.
 
 ```bash
-python -m gpt_oss.evals --base-url http://localhost:8000/v1 --eval aime25 --sampler responses --model openai/gpt-oss-120b --reasoning-effort high
+cd ..
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install ".[eval]"
 ```
 
-To test a Chat Completions API compatible API run:
+To test a Responses API implementation, run the AIME 2025 evaluation. The current harness downloads the dataset and makes eight attempts per problem by default.
 
 ```bash
-python -m gpt_oss.evals --base-url http://localhost:8000/v1 --eval aime25 --sampler chat_completions --model openai/gpt-oss-120b --reasoning-effort high
+OPENAI_API_KEY=local python -m gpt_oss.evals --base-url http://localhost:8000/v1 --eval aime25 --sampler responses --model openai/gpt-oss-120b --reasoning-effort high
+```
+
+For Chat Completions, change the sampler.
+
+```bash
+OPENAI_API_KEY=local python -m gpt_oss.evals --base-url http://localhost:8000/v1 --eval aime25 --sampler chat_completions --model openai/gpt-oss-120b --reasoning-effort high
 ```
 
 If you are getting similar benchmark results as those published by us and your function calling tests above succeeded you likely have a correct implementation of gpt-oss.

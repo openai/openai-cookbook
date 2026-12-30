@@ -45,7 +45,7 @@ AI agent applications generally fall into three operational modes:
 
 ## Run the example locally
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/vector_databases/oracle_db/research_memory.py).
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, switch to the [Oracle Database directory](https://github.com/openai/openai-cookbook/tree/main/examples/vector_databases/oracle_db) and run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/vector_databases/oracle_db/research_memory.py).
 
 ```bash
 cd examples/vector_databases/oracle_db

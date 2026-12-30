@@ -47,7 +47,7 @@ The live workflow makes paid model calls. The longest sections in the original r
 
 ### Reproduce a failure
 
-Give [loop.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/loop.py) a new output directory each time. This keeps previous traces, eval results, and handoffs intact.
+Run [loop.py](https://github.com/openai/openai-cookbook/blob/main/examples/agents_sdk/agent_improvement/loop.py) from the [agent improvement project](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/agent_improvement) with a new output directory each time. This keeps previous traces, eval results, and handoffs intact.
 
 ```bash
 cd examples/agents_sdk/agent_improvement

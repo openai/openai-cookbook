@@ -23,7 +23,7 @@ The shared instructions tell the model to use the supplied facts, name the amoun
 | Fact-based | Separate evidence from gaps under Known and Unknown. | The payment date is clearly marked as unknown. |
 | Exploratory | Show the calculation and suggest a question for finance. | The $7 difference is explained and the follow-up is useful. |
 
-The [script](https://github.com/openai/openai-cookbook/blob/main/examples/prompting/personalities/compare.py) sends each request independently. The previous answer never becomes input to the next one. The example needs no web search because all four answers draw on the same fictional policy.
+The script sends each request independently. The previous answer never becomes input to the next one. The example needs no web search because all four answers draw on the same fictional policy.
 
 ```python
 response = client.responses.create(
@@ -49,7 +49,7 @@ cd examples/prompting/personalities
 uv run --no-env-file --python 3.14 --locked python compare.py
 ```
 
-The preview prints the input, shared instructions and style prompts. To check that only the instructions vary across requests, run the [offline tests](https://github.com/openai/openai-cookbook/blob/main/examples/prompting/personalities/test_compare.py) from the same directory. They use a fake client.
+The preview prints the input, shared instructions and style prompts. To check that only the instructions vary across requests, run the [offline tests](https://github.com/openai/openai-cookbook/blob/main/examples/prompting/personalities/test_compare.py) from the same directory. They use a fake client. Look for `OK` at the end of the test run.
 
 ```bash
 uv run --no-env-file --python 3.14 --locked python -m unittest discover -s . -p test_compare.py -v
@@ -115,13 +115,13 @@ One run illustrates the differences. To evaluate a style for your application, r
 
 The [original notebook](https://github.com/openai/openai-cookbook/blob/3e4ad91342e3c558d0156b7102ef1695cc6bfc82/examples/gpt-5/prompt_personalities.ipynb) preserves the longer prompts and the examples that use web search.
 
-## Maintain the sample
+## Check changes to the example
 
-Run the tests above and both Ruff checks from `examples/prompting/personalities` when changing the example.
+From `examples/prompting/personalities`, use Ruff to check the code and formatting.
 
 ```bash
 uv run --no-env-file --project ../../../ci --locked ruff check --select E4,E7,E9,F,I,B,UP --target-version py314 .
 uv run --no-env-file --project ../../../ci --locked ruff format --check .
 ```
 
-The offline tests and lint checks run on relevant pull requests and weekly. Repeat the live comparison after changing the model, SDK or instructions. This Python sample is a candidate pending an owner and review date.
+CI runs these checks and the [offline tests](#preview-without-api-access) on relevant pull requests and weekly. Repeat the live comparison after changing the model, SDK or instructions.

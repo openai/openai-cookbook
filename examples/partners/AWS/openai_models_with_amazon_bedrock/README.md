@@ -16,7 +16,7 @@ You will learn how to:
 
 ## Run the example locally
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/partners/AWS/bedrock_responses.py).
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, switch to the [AWS directory](https://github.com/openai/openai-cookbook/tree/main/examples/partners/AWS) and run the [Python example](https://github.com/openai/openai-cookbook/blob/main/examples/partners/AWS/bedrock_responses.py).
 
 ```bash
 cd examples/partners/AWS

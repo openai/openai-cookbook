@@ -8,7 +8,7 @@ This example adapts the financial diligence questions and records from Wesley Pa
 
 ## Reproduce a failure
 
-From an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), use [uv](https://docs.astral.sh/uv/), Python 3.14, and Node.js 24.15 or later in the 24.x series with npm. Install the locked version of [Promptfoo](https://developers.openai.com/api/docs/guides/promptfoo-evals). Include the platform-specific SQLite binding even for a local run.
+From an [OpenAI Cookbook checkout](https://github.com/openai/openai-cookbook), use [uv](https://docs.astral.sh/uv/), Python 3.14, and Node.js 24.15 or later in the 24.x series with npm. Install the locked version of [Promptfoo](https://developers.openai.com/api/docs/guides/promptfoo-evals) in the [agent improvement directory](https://github.com/openai/openai-cookbook/tree/main/examples/agents_sdk/agent_improvement). Include the platform-specific SQLite binding even for a local run.
 
 ```bash
 cd examples/agents_sdk/agent_improvement

@@ -6,7 +6,7 @@ Listen to the Hindi, Spanish and Arabic recordings below without an API key. You
 
 ## Check the saved results
 
-Use Python 3.11 or later. From the root of your Cookbook checkout, run the following commands. The offline check uses only the standard library and requires no API key.
+Use Python 3.11 or later. From the root of your Cookbook checkout, switch to the [voice tuning directory](https://github.com/openai/openai-cookbook/tree/main/examples/audio/audio_understanding_voice_tuning) and run the offline check. It uses only the standard library and requires no API key.
 
 ```sh
 cd examples/audio/audio_understanding_voice_tuning

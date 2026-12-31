@@ -39,6 +39,13 @@ openshell sandbox list
 
 Check for **Connected** and version **0.1.9** in `openshell status`. You need permission to create, inspect, list, and delete sandboxes, read logs, and transfer files.
 
+`openshell gateway list` shows saved gateways, even when they’re stopped. If `openshell status` reports `Connection refused` for a local gateway on macOS, start Docker Desktop first.
+
+- If Homebrew manages the gateway, run `brew services restart openshell`.
+- If you run the gateway manually, start `openshell-gateway` in a separate terminal and leave it open.
+
+Retry `openshell status` and wait for **Connected** before continuing.
+
 Before entering credentials, check for an active [global policy](https://docs.nvidia.com/openshell/v0.1.9/how-it-works/policies/overview#global-policy). It replaces the sandbox’s [`policy.yaml`](policy.yaml) and may allow or block different destinations. The executor needs two connections:
 
 - HTTPS to `api.openai.com:443` for registration.
@@ -60,10 +67,8 @@ The [Dockerfile](Dockerfile) installs the pinned Codex binary without OpenAI key
 
 Choose a project with access to the Agents API and `gpt-6-astra`. Check that IP restrictions allow the sandbox’s outbound traffic. Both keys must share the same organization, project, and user or service account. See [environment authentication](https://developers.openai.com/api/docs/guides/agents-api/environments/self-hosted#authentication).
 
-| Key | Purpose | Permissions |
-| --- | --- | --- |
-| `OPENAI_API_KEY` | Create and delete sessions, send prompts | `api.agents.read`, `api.agents.write`, and `api.responses.write` |
-| `OPENAI_EXECUTOR_API_KEY` | Connect the executor | Create an [environment key](https://platform.openai.com/agents?tab=environments&environment_view=keys) with `api.agents.environments.connect`. Set all other permissions to **None**. |
+1. **Application key (`OPENAI_API_KEY`).** The host uses this key to create and delete sessions and send prompts. In your project’s **API keys** settings, choose **Restricted** and grant only `api.agents.read`, `api.agents.write`, and `api.responses.write`.
+2. **Environment key (`OPENAI_EXECUTOR_API_KEY`).** The executor needs an environment key, not a standard API key. In the [OpenAI dashboard](https://platform.openai.com/agents?tab=environments&environment_view=keys), go to **Agents → Environments → Keys → Create → Self-hosted**. Grant only `api.agents.environments.connect` and set all other permissions to **None**.
 
 The application key stays on the host. The CLI passes the environment key to OpenShell as `CODEX_API_KEY` via `--env-from`. **Sandbox code can read this key.** The CLI redacts known keys and the connection URL from terminal output but can miss encoded secrets. Treat logs, output, and downloads as untrusted.
 

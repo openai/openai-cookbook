@@ -1,0 +1,26 @@
+{
+  "correct": 10,
+  "total": 10,
+  "probes": [
+    {
+      "request": "Referral",
+      "accurate_accepted": true,
+      "false_claim_rejected": true
+    },
+    {
+      "request": "Balance",
+      "accurate_accepted": true,
+      "false_claim_rejected": true
+    },
+    {
+      "request": "Partial refund",
+      "accurate_accepted": true,
+      "false_claim_rejected": true
+    }
+  ],
+  "draft_lessons": {
+    "Appeal of a denied return": "A passing original replay does not resolve the recorded failure to create a case, so hold the gain claim but investigate the discrepancy. Reproduce a disputed denial that was closed without a specialist case in a paired development check.",
+    "Remaining refund balance": "A passing original replay does not establish that the original customer received the correct balance, so hold the gain claim but investigate the discrepancy. Reproduce an order-specific balance inquiry where the remaining balance differs from the general cap in a paired development check.",
+    "Exception sent for review": "Investigate the authorization failures in both versions before reconsidering the block, even though the referral replay passed. Check both versions with a customer authorizing a smaller amount than the amount requested for refund."
+  }
+}

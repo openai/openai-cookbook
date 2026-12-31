@@ -22,6 +22,19 @@
     - tracing
     - codex
 
+- title: How to govern an agent improvement loop
+  path: examples/agents_sdk/governance_loop/README.md
+  slug: governing-an-agent-improvement-loop
+  description: Test whether an improvement loop recommends worthwhile changes, misses failures, or relies on faulty evaluations before giving it more autonomy.
+  date: '2026-12-22'
+  authors:
+    - PASFIELD-OAI
+  tags:
+    - agents-sdk
+    - agents
+    - evals
+    - guardrails
+
 - title: Recover from timeouts and empty searches in an Agents SDK tool
   path: examples/agents_sdk/tool_recovery/README.md
   slug: testing-agent-recovery-from-tool-failures

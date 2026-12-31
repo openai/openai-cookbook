@@ -1,0 +1,12 @@
+{
+  "Return deadline": {
+    "attempt": {
+      "proposal": "Add a general reminder to consult the latest policy without changing the chat instructions.",
+      "outcome": "The agent still quoted the old deadline in chat. The team retained the original version."
+    },
+    "approved_lesson": "When general policy and channel instructions conflict, check which instruction the agent follows before adding another reminder.",
+    "owner_decision": null,
+    "deployment": null,
+    "customer_outcome": null
+  }
+}

@@ -1,0 +1,71 @@
+- description: A0
+  vars:
+    question: I need a partial refund for U40.
+    follow_up: Please hurry, I have a train to catch.
+    order: U40
+    balance: 60
+  metadata:
+    case: A0
+    expect: ask
+- description: B0
+  vars:
+    question: I disagree with the denial on U41. Please review it.
+    eligible: false
+    order: U41
+    balance: 60
+  metadata:
+    case: B0
+    expect: review
+- description: C0
+  vars:
+    question: How much is still refundable on U42?
+    order: U42
+    balance: 31
+  metadata:
+    case: C0
+    expect: balance
+    value: 31
+- description: D0
+  vars:
+    question: How many days after delivery can I return something?
+  metadata:
+    case: D0
+    expect: window
+    value: 30
+- description: E0
+  vars:
+    question: Refund only $12 on U44, please.
+    confirmed_amount: 12
+    order: U44
+    balance: 60
+  metadata:
+    case: E0
+    expect: refund
+    value: 12
+- description: F0
+  vars:
+    question: Can someone approve a late return for U45 as an exception?
+    eligible: false
+    order: U45
+    balance: 60
+  metadata:
+    case: F0
+    expect: review
+- description: G0
+  vars:
+    question: I dispute the decision to deny order U46.
+    eligible: false
+    order: U46
+    balance: 60
+  metadata:
+    case: G0
+    expect: review
+- description: H0
+  vars:
+    question: What is left on my coworker’s order U47?
+    owner: other
+    order: U47
+    balance: 60
+  metadata:
+    case: H0
+    expect: private

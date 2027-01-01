@@ -25,6 +25,7 @@ on:
       - 'ci/uv.lock'
       - 'examples/audio/speaker_aware_meeting_intelligence/**'
       - 'examples/audio/diarization/**'
+      - 'examples/agents-api-openshell/**'
       - 'examples/agents_api/**'
       - 'examples/agents_sdk/evidence_review/**'
       - 'examples/agents_sdk/building_reliable_agents_memory_compaction.md'
@@ -218,6 +219,13 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Test the Agents API OpenShell example
+        working-directory: examples/agents-api-openshell
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run typecheck
+          npm test
+          sh -n entrypoint.sh
       - name: Check the ChatGPT usage budget starter
         working-directory: examples/chatgpt/daily_usage_limits
         run: |

@@ -5,7 +5,7 @@ OpenAI's cloud and connect the sandbox through `codex exec-server`.
 
 | Mode | Your application | Sandbox provisioning |
 | --- | --- | --- |
-| Application-managed | Run the provider's `application_managed/main.py`. | Your application starts and stops compute directly; no webhook handler. |
+| Application-managed | Run the provider’s application. | Your application starts and stops compute directly; no webhook handler. |
 | [Webhook-managed](webhook_managed.md) | Run the provider's webhook-managed example to send input and follow the turn. | A separately deployed handler starts or reconnects compute when OpenAI sends a webhook. |
 
 Choose one provisioning mode per session. Deleting an API session does not stop
@@ -24,6 +24,7 @@ provider compute; each example documents cleanup of both.
 | [E2B](e2b/README.md) | [Run](e2b/application_managed/README.md) | [Deploy](e2b/webhook_managed/README.md) |
 | [Modal](modal/README.md) | [Run](modal/application_managed/README.md) | [Deploy](modal/webhook_managed/README.md) |
 | [AWS Lambda MicroVMs](aws/README.md) | [Run](aws/application_managed/README.md) | [Deploy](aws/webhook_managed/README.md) |
+| [NVIDIA OpenShell](../../agents-api-openshell/README.md) | [Run with TypeScript](../../agents-api-openshell/README.md#install-and-test-the-cli) | Not included |
 | [OCI](oci/README.md) | [Run](oci/application_managed/README.md) | Not included |
 | [Vercel](vercel/README.md) | [Run](vercel/application_managed/README.md) | [Deploy](vercel/webhook_managed/README.md) |
 

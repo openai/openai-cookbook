@@ -186,7 +186,7 @@
   description: Connect a self-hosted executor to the Agents API, run shell commands across turns, and download a file before cleanup.
   date: 2026-11-22
   authors:
-    - openai
+    - charlie-openai
   tags:
     - agents-api
     - agents

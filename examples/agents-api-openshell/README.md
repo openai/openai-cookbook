@@ -2,7 +2,7 @@
 
 OpenAI runs the agent. You choose where its shell commands run and where it writes files. In this example, the agent writes `hello.txt` in a [self-hosted sandbox](https://developers.openai.com/api/docs/guides/agents-api/environments/self-hosted) on the first turn. It can reopen the file on the second turn because both share the same `/workspace` in NVIDIA OpenShell.
 
-![The host sends prompts to the Agents API and provisions the sandbox. The executor connects outbound to OpenAI and works in /workspace.](images/architecture.png)
+![The CLI starts the OpenShell sandbox and sends prompts to the Agents API. The executor connects to OpenAI from inside the sandbox. You can download files from /workspace to your computer.](images/architecture.svg)
 
 The TypeScript CLI on your computer creates the Agents API session, starts the sandbox, and sends prompts to OpenAI. Inside the sandbox, `codex exec-server` connects outbound to OpenAI to receive commands and return results, which can include file contents.
 

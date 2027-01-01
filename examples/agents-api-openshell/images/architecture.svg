@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="536" viewBox="0 0 840 536" role="img" aria-labelledby="title desc">
+  <title id="title">How the CLI and OpenShell connect to OpenAI</title>
+  <desc id="desc">The TypeScript CLI creates an Agents API session and starts an OpenShell sandbox.
+    The CLI sends prompts and receives session events. In the sandbox, codex exec-server opens
+    an outbound connection to OpenAI, runs shell commands in /workspace and returns results.
+    You can download files from /workspace to your computer.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10"
+            markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M5 1 9 5 5 9" fill="none" stroke="#111" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.25"/>
+    </marker>
+    <g id="folder" fill="none" stroke="#2E4780" stroke-linejoin="round" stroke-width="1.25">
+      <path d="M0 3Q0 1 2 1H8L11 4H21Q23 4 23 6V17Q23 19 21 19H2Q0 19 0 17Z"/>
+      <path d="M0 8H23"/>
+    </g>
+  </defs>
+  <rect width="840" height="536" fill="#fff"/>
+  <g fill="#111" font-family="Arial, Helvetica, sans-serif" font-weight="bold">
+    <text x="20" y="36" font-size="19">How the CLI and OpenShell connect to OpenAI</text>
+    <text x="50" y="103" font-size="16">Your computer</text>
+    <text x="520" y="103" font-size="16">NVIDIA OpenShell sandbox</text>
+  </g>
+  <g fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="792" y="16" width="28" height="23" rx="5"/>
+    <path d="m798 23 5 4.5-5 4.5m8 0h7"/>
+  </g>
+
+  <!-- The CLI manages the sandbox and downloads files through OpenShell. -->
+  <g fill="none" stroke="#111" stroke-width="1.1">
+    <rect x="20" y="64" width="330" height="268" rx="5"/>
+    <rect x="490" y="64" width="330" height="268" rx="5"/>
+  </g>
+  <g stroke="#2E4780" stroke-width="1.2">
+    <rect x="95" y="134" width="180" height="48" rx="24" fill="#fff"/>
+    <rect x="565" y="134" width="180" height="48" rx="24" fill="#fff"/>
+    <rect x="79" y="244" width="212" height="60" rx="3" fill="#EAF1FE"/>
+    <rect x="549" y="244" width="212" height="60" rx="3" fill="#EAF1FE"/>
+    <path d="M90 244V304M280 244V304M560 244V304M750 244V304"/>
+    <rect x="336" y="366" width="168" height="130" rx="28" fill="#CEDFFE"/>
+  </g>
+  <use href="#folder" x="120" y="148"/>
+  <use href="#folder" x="590" y="148"/>
+  <g font-family="Menlo, Consolas, monospace" font-size="15" fill="#111" text-anchor="middle">
+    <text x="203" y="163">downloads/</text>
+    <text x="673" y="163">/workspace</text>
+    <text x="185" y="279">TYPESCRIPT CLI</text>
+    <text x="655" y="279">codex exec-server</text>
+    <text x="420" y="426" font-size="17">OPENAI</text>
+    <text x="420" y="448" font-size="17">AGENTS API</text>
+  </g>
+
+  <!-- Dashed arrows show setup. Solid arrows show the flow of data. -->
+  <g fill="none" stroke="#111" stroke-width="1.2" stroke-linecap="round" marker-end="url(#arrow)">
+    <path d="M565 158H276"/>
+    <path d="M185 244V183"/>
+    <path d="M655 244V183"/>
+    <path d="M291 274H489" stroke-dasharray="1 3.5"/>
+    <path d="M236 304V375Q236 387 248 387H335"/>
+    <path d="M336 431H185Q173 431 173 419V305"/>
+    <path d="M110 304V463Q110 475 122 475H335" stroke-dasharray="1 3.5"/>
+    <path d="M504 387H592Q604 387 604 375V305"/>
+    <path d="M667 304V419Q667 431 655 431H505"/>
+    <path d="M730 304V463Q730 475 718 475H505" stroke-dasharray="1 3.5"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14.5" fill="#111">
+    <g text-anchor="middle">
+      <text x="420" y="149">Downloaded files</text>
+      <text x="420" y="264">Starts sandbox</text>
+    </g>
+    <text x="197" y="218">Saves downloads</text>
+    <text x="667" y="218">Reads and writes</text>
+    <text x="286" y="377" text-anchor="middle">Prompts</text>
+    <text x="255" y="421" text-anchor="middle">Events</text>
+    <text x="223" y="465" text-anchor="middle">Creates session</text>
+    <text x="554" y="377" text-anchor="middle">Commands</text>
+    <text x="585" y="421" text-anchor="middle">Results</text>
+    <text x="617" y="465" text-anchor="middle">Opens connection</text>
+  </g>
+</svg>
